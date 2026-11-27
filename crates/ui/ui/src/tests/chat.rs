@@ -15,7 +15,7 @@ use crate::tests::{
     all_texts, changed_files, click, drag_at, press, pressed, release, typed, window, with_repo,
 };
 use crate::views::session::Mode;
-use crate::{Focus, Surface, Ui};
+use crate::{Focus, Ui};
 
 mod asked;
 mod blocks;
@@ -58,7 +58,6 @@ pub(super) fn ran(command: &str) -> Heard {
 
 pub(super) fn chat_ui() -> Ui {
     Ui {
-        surface: Surface::Session,
         focus: Focus::Agent,
         ..Ui::default()
     }

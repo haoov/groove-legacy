@@ -48,6 +48,8 @@ pub enum Of {
         session: groove_types::SessionId,
         section: Option<groove_types::Section>,
     },
+    /// A row of the board's list: what each line does, and whether the panel stays.
+    Board(Vec<views::board::Offered>),
     /// The models the agent switches to, from its row in the sidebar.
     Models {
         session: groove_types::SessionId,

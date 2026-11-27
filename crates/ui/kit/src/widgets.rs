@@ -43,10 +43,10 @@ pub use inset::{
     glass_lit, glass_tinted, inset_row, rounded_slice, sunk_card_row,
 };
 pub use list::{Row, glass_list, list};
-pub use menu::{glass_menu, glass_size};
+pub use menu::{glass_menu, glass_size, menu_pane, menu_row};
 pub use meter::meter;
 pub use modal::{
-    Corner, Material, floating_pane, glass_button, glass_pane, glass_pill, ground_lattice,
+    Corner, Material, dimmed, floating_pane, glass_button, glass_pane, glass_pill, ground_lattice,
     ground_under, modal, panel_at, panel_head, solid_pane, sunk_pane,
 };
 pub use neurons::{NEURON_MS, neurons};
@@ -55,7 +55,10 @@ pub use popup::{Piece, Said, popup};
 pub use question::{Steps, question};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
 pub use search::Search;
-pub use table::{Act, Band, Cell, Column, Laid, Line, Rows, Shown, Slot, Sorted, Table, Width};
+pub use table::{
+    Act, Band, Cell, Column, Laid, Line, Rows, Shown, Slot, Sorted, Table, Width, ranked,
+    sort_clicked,
+};
 pub use tabs::{Tab, glass_tabs, group_width, marked_glass_tabs, tab_group};
 pub use terminal::grid_of;
 pub use terminal::{accent_screen, screen};

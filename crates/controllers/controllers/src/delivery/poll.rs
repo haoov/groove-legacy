@@ -129,8 +129,7 @@ pub(crate) fn took(
     moved(state);
 }
 
-/// What reads the MRs: the surface's notes and the attention rules.
+/// What reads the MRs: the surface's notes.
 fn moved(state: &mut AppState) {
     super::show(state);
-    crate::task::attention::reread(state, Timestamp::now());
 }

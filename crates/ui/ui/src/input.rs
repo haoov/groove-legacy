@@ -198,7 +198,6 @@ pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Ve
             let kind = open.and_then(|open| crate::palette::kind_chosen(app, open, &value));
             let held = &mut ui.session.resources;
             (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
-            ui.surface = crate::Surface::Session;
             ui.session.bring(Mode::Kubernetes);
             ui.focus = crate::Focus::Workspace;
         }

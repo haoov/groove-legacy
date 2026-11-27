@@ -2,7 +2,6 @@
 
 use groove_gfx::{Edges, Rect};
 
-use crate::Surface;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::layout::Edge;
@@ -10,8 +9,8 @@ use crate::layout::Edge;
 /// A grab band over each boundary the surface shows, above whatever drew there.
 /// With both the rail's windows folded the middle, or the board, runs across the rail's column:
 /// neither the rail's edge nor the one between its windows is there.
-pub fn draw(ctx: &mut Ctx, surface: Surface, (stowed, folded): (bool, bool)) {
-    for edge in shown(surface) {
+pub fn draw(ctx: &mut Ctx, (stowed, folded): (bool, bool)) {
+    for edge in &[Edge::Rail, Edge::Manual, Edge::Feed, Edge::Aside] {
         // With either rail window folded the other takes the column: nothing to drag between.
         let rail = stowed && folded && *edge == Edge::Rail;
         if rail || ((stowed || folded) && *edge == Edge::Feed) {
@@ -21,14 +20,6 @@ pub fn draw(ctx: &mut Ctx, surface: Surface, (stowed, folded): (bool, bool)) {
             continue;
         };
         ctx.hit(band, Target::Split(*edge));
-    }
-}
-
-/// The boundaries a surface has: the board has only the rail's.
-fn shown(surface: Surface) -> &'static [Edge] {
-    match surface {
-        Surface::Session => &[Edge::Rail, Edge::Manual, Edge::Feed, Edge::Aside],
-        Surface::Board => &[Edge::Rail, Edge::Feed],
     }
 }
 

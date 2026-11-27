@@ -1,227 +1,311 @@
-//! The board: what its columns hold, and how the window gets to it and back.
+//! The board: a panel over the session, one list at a time, and how it opens and closes.
 
-mod attention;
-mod plan;
-mod review;
-mod top;
+mod lists;
+mod rows;
+mod sorting;
 
-use groove_controllers::AppState;
+use groove_controllers::{AppState, Command};
 use groove_gfx::Fonts;
-use groove_types::{ExternalId, SessionKind};
+use groove_types::{ExternalId, Forge, ReviewMr, Timestamp};
 
 use crate::hit::{Hits, Target};
-use crate::input::Key;
-use crate::tests::{click, full_app, press, render, task, window};
-use crate::{Surface, Ui, view};
+use crate::input::{Input, Key, Modifiers, handle};
+use crate::tests::{ALT, click, full_app, press, render, task, window};
+use crate::views::board::List;
+use crate::{Ui, view};
 
-fn on_board(app: &AppState) -> (Ui, Hits) {
-    let ui = Ui {
-        surface: Surface::Board,
-        ..Ui::default()
-    };
-    let (_, hits) = view(app, &ui, window(), &mut Fonts::embedded());
-    (ui, hits)
-}
+const CTRL: Modifiers = Modifiers {
+    ctrl: true,
+    shift: false,
+    alt: false,
+};
 
-/// Every text the board drew.
-fn texts(app: &AppState, ui: &Ui) -> Vec<String> {
-    render(app, ui, window()).0
-}
-
-#[test]
-fn the_rail_s_board_row_opens_the_board_and_reads_the_sources() {
-    let app = full_app();
+/// The ui with the board open on `list`.
+fn on(list: List) -> Ui {
     let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let row = hits
-        .rect_of(&Target::Board)
-        .expect("the rail names the board");
-    let commands = click(row, &mut ui, &app, &hits);
-    assert_eq!(ui.surface, Surface::Board);
-    assert_eq!(
-        commands.iter().map(|c| c.id()).collect::<Vec<_>>(),
-        [
-            "session.list",
-            "task.load",
-            "delivery.review_queue",
-            "agent.list_skills"
-        ]
-    );
+    ui.board.open = true;
+    ui.board.list = list;
+    ui
 }
 
-#[test]
-fn the_key_into_the_board_reads_what_a_click_reads() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let row = hits.rect_of(&Target::Board).expect("the board row");
-    let clicked = click(row, &mut ui, &app, &hits);
-    ui.surface = Surface::Session;
-    let pressed = crate::tests::press(
-        crate::input::Key::Char('b'),
-        crate::tests::ALT_SHIFT,
-        &mut ui,
-        &app,
-    );
-    assert_eq!(
-        pressed.iter().map(|c| c.id()).collect::<Vec<_>>(),
-        clicked.iter().map(|c| c.id()).collect::<Vec<_>>()
-    );
+/// One MR waiting on the user, last changed `ago` seconds before the epoch.
+fn asked(project: &str, iid: u64, title: &str, ago: i64) -> ReviewMr {
+    ReviewMr {
+        forge: Forge::Github,
+        project: project.into(),
+        iid,
+        title: title.into(),
+        author: "someone".into(),
+        source_branch: "fix/one".into(),
+        target_branch: "main".into(),
+        draft: false,
+        web_url: format!("https://github.com/{project}/pull/{iid}"),
+        updated_at: Timestamp::new(-ago),
+        local_path: None,
+        approved: false,
+        review: None,
+    }
 }
 
-#[test]
-fn the_board_lists_the_open_sessions_and_the_tasks_with_none() {
-    let mut app = full_app();
-    app.task.tasks = vec![
-        task("gh-a-b-1", "waiting one", "github.com/a/b#1"),
-        task("gh-a-b-2", "waiting two", "github.com/a/b#2"),
-    ];
-    let (ui, _) = on_board(&app);
-    let drawn = texts(&app, &ui);
-    assert!(drawn.iter().any(|t| t == "LIVE · 2"), "{drawn:?}");
-    assert!(drawn.iter().any(|t| t == "UP NEXT · 2"), "{drawn:?}");
-    assert!(drawn.iter().any(|t| t == "waiting one"), "{drawn:?}");
-    assert!(drawn.iter().any(|t| t.contains("high")), "{drawn:?}");
-}
-
-#[test]
-fn a_task_with_a_session_of_its_own_is_live_and_not_up_next() {
-    let mut app = full_app();
-    let external = ExternalId::new("github.com/a/b#1");
-    app.task.tasks = vec![task("gh-a-b-1", "already open", external.as_str())];
-    let kind = SessionKind::Task {
-        external_id: external,
-    };
-    app.session
-        .open
-        .first_mut()
-        .expect("the fixture has one")
-        .session
-        .kind = kind.clone();
-    app.session
-        .living
-        .first_mut()
-        .expect("and it lives")
-        .session
-        .kind = kind;
-    let (ui, _) = on_board(&app);
-    let drawn = texts(&app, &ui);
-    assert!(drawn.iter().any(|t| t == "UP NEXT"), "no count: {drawn:?}");
-    assert!(!drawn.iter().any(|t| t == "already open"), "{drawn:?}");
-}
-
-#[test]
-fn the_chord_opens_the_board_and_closes_it_again() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    let opened = press(Key::Char('b'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert_eq!(ui.surface, Surface::Board);
-    assert_eq!(
-        opened.iter().map(|c| c.id()).collect::<Vec<_>>(),
-        [
-            "session.list",
-            "task.load",
-            "delivery.review_queue",
-            "agent.list_skills"
-        ],
-        "the board reads its three columns, and the skills the shared repo holds now"
-    );
-    let closed = press(Key::Char('b'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert_eq!(ui.surface, Surface::Session);
-    assert!(closed.is_empty(), "nothing is read on the way out");
-}
-
-#[test]
-fn the_rail_holds_no_selection_while_the_board_is_up() {
-    let app = full_app();
-    let held = |surface| {
-        let ui = Ui {
-            surface,
-            ..Ui::default()
-        };
-        let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
-        let styles = groove_ui_kit::base::style::Styles::new(
-            app.config.theme(),
-            groove_ui_kit::base::tokens::Tokens::new(1.0),
-        );
-        let layout = crate::layout::Layout::of(window(), &ui);
-        let rows = |quad: &&groove_gfx::Quad| {
-            quad.rect.x < layout.rail.right() && quad.rect.bottom() <= layout.feed.y
-        };
-        let quads = frame.layers()[0].quads.iter();
-        quads
-            .filter(|quad| quad.color == styles.glass_chosen())
-            .filter(rows)
-            .count()
-    };
-    assert_eq!(held(Surface::Session), 1, "the selected session's ground");
-    assert_eq!(
-        held(Surface::Board),
-        1,
-        "the board's own row, and no session"
-    );
-}
-
-#[test]
-fn a_session_picked_while_the_board_is_up_puts_the_window_back_on_it() {
-    let app = full_app();
-    let (mut ui, hits) = on_board(&app);
-    let id = app
-        .session
-        .open
-        .first()
-        .map(|open| open.session.id.clone())
-        .expect("the fixture has a session");
-    let row = hits.rect_of(&Target::Session(id)).expect("a row names it");
-    let commands = click(row, &mut ui, &app, &hits);
-    assert_eq!(ui.surface, Surface::Session);
-    assert_eq!(
-        commands.iter().map(|c| c.id()).collect::<Vec<_>>(),
-        ["session.open"]
-    );
-}
-
-#[test]
-fn every_row_of_a_column_is_a_rounded_card_and_no_rule_parts_them() {
+/// The fixture with three tasks up next and two MRs to review.
+fn filled() -> AppState {
     let mut app = full_app();
     app.task.tasks = vec![
         task("gh-a-b-1", "waiting one", "github.com/a/b#1"),
         task("gh-a-b-2", "waiting two", "github.com/a/b#2"),
         task("gh-a-b-3", "waiting three", "github.com/a/b#3"),
     ];
-    let ui = Ui {
-        surface: Surface::Board,
-        ..Ui::default()
-    };
-    let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let tokens = groove_ui_kit::base::tokens::Tokens::new(1.0);
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), tokens);
-    let board = crate::layout::Layout::of(window(), &ui).board;
-    let width = (board.w / 3.0).floor();
-    let middle = |quad: &&groove_gfx::Quad| {
-        quad.rect.x >= board.x + width && quad.rect.x < board.x + width * 2.0
-    };
-    let quads = &frame.layers()[0].quads;
-    let cards = quads
-        .iter()
-        .filter(middle)
-        .filter(|quad| quad.color == styles.band() && quad.shape.radius == tokens.glass_round)
-        .count();
-    assert_eq!(cards, 3, "a card a task, and no divider");
-    let rules = quads
-        .iter()
-        .filter(middle)
-        .filter(|quad| quad.color == styles.line() && quad.rect.h == tokens.hairline)
-        .count();
-    assert_eq!(rules, 0, "no rule under the heading or between the cards");
+    app.delivery.reviews = vec![
+        asked("acme/groove", 7, "fix(forge): read the checks", 3600),
+        asked("acme/other", 12, "feat: a thing", 7200),
+    ];
+    app
+}
+
+fn ids(commands: &[Command]) -> Vec<&'static str> {
+    commands.iter().map(Command::id).collect()
+}
+
+const READS: [&str; 4] = [
+    "session.list",
+    "task.load",
+    "delivery.review_queue",
+    "agent.list_skills",
+];
+
+#[test]
+fn alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged() {
+    let app = filled();
+    let mut ui = Ui::default();
+    let before = (app.session.selected.clone(), ui.session.mode, ui.focus);
+    let opened = press(Key::Char('b'), ALT, &mut ui, &app);
+    assert!(ui.board.open);
+    assert_eq!(ids(&opened), READS, "its lists are read again");
+    let (texts, _) = render(&app, &ui, window());
+    assert!(
+        texts.iter().any(|t| t == "Alpha"),
+        "the session stays under it"
+    );
+    assert!(press(Key::Escape, Modifiers::default(), &mut ui, &app).is_empty());
+    assert!(!ui.board.open);
+    assert_eq!(
+        (app.session.selected.clone(), ui.session.mode, ui.focus),
+        before
+    );
 }
 
 #[test]
-fn closing_the_last_session_leaves_the_board_showing() {
-    let mut app = full_app();
-    let ui = Ui::default();
-    assert_eq!(ui.showing(&app), Surface::Session, "a session is open");
-    app.session.open.clear();
-    app.session.selected = None;
-    assert_eq!(ui.showing(&app), Surface::Board, "nothing is left to show");
+fn tab_walks_the_lists_and_shift_tab_walks_back() {
+    let app = filled();
+    let mut ui = on(List::Live);
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    };
+    press(Key::Tab, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.board.list, List::Next);
+    press(Key::Tab, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.board.list, List::Review);
+    press(Key::Tab, shift, &mut ui, &app);
+    assert_eq!(ui.board.list, List::Next);
+}
+
+#[test]
+fn the_head_holds_each_list_and_its_count_as_tabs() {
+    let app = filled();
+    let (texts, hits) = render(&app, &on(List::Next), window());
+    for tab in ["LIVE 2", "UP NEXT 3", "REVIEW 2"] {
+        assert!(texts.iter().any(|t| t == tab), "{tab}: {texts:?}");
+    }
+    let mut ui = on(List::Next);
+    let review = hits
+        .rect_of(&Target::BoardList(List::Review))
+        .expect("its tab");
+    click(review, &mut ui, &app, &hits);
+    assert_eq!(ui.board.list, List::Review);
+}
+
+#[test]
+fn each_list_heads_its_columns_in_small_capitals() {
+    let app = filled();
+    let heads = [
+        (
+            List::Live,
+            ["KIND", "TITLE", "REPOS", "WORKTREES", "AGENT", "OPENED"].as_slice(),
+        ),
+        (
+            List::Next,
+            ["#", "TICKET", "PRIORITY", "SIZE", "SOURCE"].as_slice(),
+        ),
+        (
+            List::Review,
+            ["TITLE", "PROJECT", "AUTHOR", "REVIEWERS", "UPDATED"].as_slice(),
+        ),
+    ];
+    for (list, labels) in heads {
+        let (texts, _) = render(&app, &on(list), window());
+        for label in labels {
+            assert!(
+                texts.iter().any(|t| t == label),
+                "{list:?} {label}: {texts:?}"
+            );
+        }
+    }
+    let (texts, _) = render(&app, &on(List::Next), window());
+    for cell in ["1", "waiting one", "high", "4h", "github #1"] {
+        assert!(texts.iter().any(|t| t == cell), "{cell}: {texts:?}");
+    }
+}
+
+#[test]
+fn ctrl_f_opens_the_find_row_and_its_words_narrow_the_rows_by_title() {
+    let app = filled();
+    let mut ui = on(List::Next);
+    press(Key::Char('f'), CTRL, &mut ui, &app);
+    assert!(ui.board.find.as_ref().is_some_and(|one| one.typing));
+    crate::tests::typed("thr", &mut ui, &app);
+    let (texts, _) = render(&app, &ui, window());
+    assert!(texts.iter().any(|t| t == "waiting three"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "waiting one"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "1 of 3"), "{texts:?}");
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert!(
+        ui.board.find.is_none() && ui.board.open,
+        "Escape lets the find go first"
+    );
+}
+
+#[test]
+fn a_paste_on_the_board_lands_in_its_find_row_and_narrows_the_rows() {
+    let app = filled();
+    let mut ui = on(List::Next);
+    let (_, hits) = render(&app, &ui, window());
+    handle(Input::Paste("thr".into()), &mut ui, &app, &hits, window());
+    assert!(ui.board.find.as_ref().is_some_and(|one| one.typing));
+    let (texts, _) = render(&app, &ui, window());
+    assert!(texts.iter().any(|t| t == "waiting three"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "waiting one"), "{texts:?}");
+}
+
+/// Enter on the first row of `list`, with `mods`.
+fn entered(app: &AppState, list: List, mods: Modifiers) -> (Ui, Vec<Command>) {
+    let mut ui = on(list);
+    press(Key::Down, Modifiers::default(), &mut ui, app);
+    let sent = press(Key::Enter, mods, &mut ui, app);
+    (ui, sent)
+}
+
+#[test]
+fn enter_opens_the_row_and_switches_to_it_and_ctrl_enter_opens_it_in_the_background() {
+    let app = filled();
+    let cases = [
+        (List::Live, "session.open", "session.open_beside"),
+        (List::Next, "task.start", "task.start"),
+        (List::Review, "session.open_review", "session.review_beside"),
+    ];
+    for (list, switched, background) in cases {
+        let (ui, sent) = entered(&app, list, Modifiers::default());
+        assert_eq!(ids(&sent), [switched], "{list:?}");
+        assert!(!ui.board.open, "Enter goes to the session");
+        let (ui, sent) = entered(&app, list, CTRL);
+        assert_eq!(ids(&sent), [background], "{list:?}");
+        assert!(ui.board.open, "ctrl+Enter keeps the panel");
+    }
+    let (_, sent) = entered(&app, List::Next, Modifiers::default());
+    let switched = matches!(
+        sent.first(),
+        Some(Command::Task(groove_controllers::task::Command::Start {
+            beside: false,
+            ..
+        }))
+    );
+    assert!(
+        switched,
+        "Enter starts the task and switches to it: {sent:?}"
+    );
+}
+
+#[test]
+fn a_click_on_a_review_opens_it_and_ctrl_click_opens_it_in_the_background() {
+    let app = filled();
+    let mut ui = on(List::Review);
+    let (_, hits) = render(&app, &ui, window());
+    let row = hits
+        .rect_of(&Target::BoardRow(0))
+        .expect("the first review");
+    let (x, y) = (row.x + row.w / 2.0, row.y + row.h / 2.0);
+    let pressed = |ui: &mut Ui, hits: &Hits, mods| {
+        handle(Input::Press { x, y, mods }, ui, &app, hits, window())
+    };
+    let sent = pressed(&mut ui, &hits, CTRL);
+    assert_eq!(
+        sent,
+        [Command::Session(
+            groove_controllers::session::Command::ReviewBeside {
+                project: "acme/groove".into(),
+                iid: 7,
+            }
+        )],
+        "the newest first"
+    );
+    assert!(ui.board.open);
+    pressed(&mut ui, &hits, Modifiers::default());
+    assert!(!ui.board.open);
+}
+
+#[test]
+fn alt_arrows_move_the_selected_task_in_the_user_s_order() {
+    let app = filled();
+    let mut ui = on(List::Next);
+    press(Key::Down, Modifiers::default(), &mut ui, &app);
+    let sent = press(Key::Down, ALT, &mut ui, &app);
+    let landing = |id: &str, before: Option<&str>| {
+        Command::Task(groove_controllers::task::Command::Plan(
+            groove_controllers::task::Landing {
+                external_id: ExternalId::new(id),
+                before: before.map(ExternalId::new),
+            },
+        ))
+    };
+    assert_eq!(
+        sent,
+        [landing("github.com/a/b#1", Some("github.com/a/b#3"))]
+    );
+    assert_eq!(ui.board.selected, Some(1), "the selection follows the task");
+    let sent = press(Key::Up, ALT, &mut ui, &app);
+    assert_eq!(
+        sent,
+        [landing("github.com/a/b#2", Some("github.com/a/b#1"))]
+    );
+}
+
+#[test]
+fn the_panel_holds_no_icon_but_the_sort_caret_and_no_attention_text() {
+    let mut app = filled();
+    app.task.tasks[0].dates.due = Some(Timestamp::now().day().plus_days(-2));
+    for list in List::ALL {
+        let ui = on(list);
+        let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
+        let panel = hits.rect_of(&Target::BoardPanel).expect("the panel");
+        let icons = frame.layers().iter().flat_map(|layer| layer.icons.iter());
+        let inside = icons.filter(|one| panel.contains(one.rect.x + 1.0, one.rect.y + 1.0));
+        let marks: Vec<_> = inside.map(|one| one.icon).collect();
+        let sorting = [groove_gfx::Icon::CaretDown];
+        assert!(
+            marks.iter().all(|one| sorting.contains(one)),
+            "{list:?}: only the header's sort caret, {marks:?}"
+        );
+        let texts = crate::tests::all_texts(&frame);
+        let said = [
+            "overdue",
+            "due ",
+            "waiting 5d",
+            "CI failed",
+            "changes requested",
+        ];
+        assert!(
+            !texts.iter().any(|t| said.iter().any(|one| t.contains(one))),
+            "{texts:?}"
+        );
+    }
 }

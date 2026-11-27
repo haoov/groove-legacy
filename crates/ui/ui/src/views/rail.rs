@@ -18,18 +18,16 @@ use self::order::Entry;
 use groove_gfx::{Edges, Rect};
 use groove_types::Section;
 
+use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
 use crate::offsets::listed;
-use crate::{Surface, Ui};
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::top_rule;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, flat_row, ground_under, lead, panel_head, solid_pane};
+use groove_ui_kit::widgets::{Button, flat_row, ground_under, panel_head, solid_pane};
 
 /// What the rail remembers between frames.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -67,8 +65,7 @@ pub enum Fold {
     Event(groove_types::TimelineKind),
 }
 
-/// Two opaque windows in the rail's place: the sessions' header, the Board row and the
-/// sessions by state, then the feed under them.
+/// Two opaque windows in the rail's place: the sessions by state, then the feed under them.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     ground_under(ctx, layout.rail, Ground::Deep);
@@ -81,7 +78,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
 /// Both windows folded: the session's middle runs across the column, and
 /// their heads stand over it, drawn after it as the sidebar's is.
 pub fn over(app: &AppState, ui: &Ui) -> bool {
-    let session = ui.showing(app) == Surface::Session && app.session.selected().is_some();
+    let session = app.session.selected().is_some();
     session && ui.rail.stowed && ui.rail.folded
 }
 
@@ -90,27 +87,21 @@ pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     solid_pane(ctx, layout.sessions);
     solid_pane(ctx, layout.feed);
-    let [head, board, rows] = parts_of(&ctx.tokens, layout.sessions);
+    let [head, rows] = parts_of(&ctx.tokens, layout.sessions);
     panel_head(ctx, head, ui.rail.stowed);
     header(ctx, app, ui, head);
     feed::draw(ctx, layout.feed, app, ui);
     if ui.rail.stowed {
         return;
     }
-    board_row(ctx, app, ui, board);
-    top_rule(ctx, rows, ctx.styles.line());
     let rows = rows_in(&ctx.tokens, rows);
     items(ctx, app, ui, rows);
     ctx.clipped(rows, |ctx| drag::draw(ctx, app, ui, rows));
 }
 
-/// The sessions' window cut in its header, its Board row and its list.
-fn parts_of(tokens: &Tokens, sessions: Rect) -> [Rect; 3] {
-    let tall = |height: f32| Spec::default().height(height);
-    column_in(
-        sessions,
-        [tall(tokens.bar), tall(tokens.header), Spec::fill()],
-    )
+/// The sessions' window cut in its header and its list.
+fn parts_of(tokens: &Tokens, sessions: Rect) -> [Rect; 2] {
+    column_in(sessions, [Spec::default().height(tokens.bar), Spec::fill()])
 }
 
 fn rows_in(tokens: &Tokens, rows: Rect) -> Rect {
@@ -119,7 +110,7 @@ fn rows_in(tokens: &Tokens, rows: Rect) -> Rect {
 
 /// The room the rail's list stands in, within the sessions' window.
 pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
-    let [_, _, rows] = parts_of(tokens, sessions);
+    let [_, rows] = parts_of(tokens, sessions);
     rows_in(tokens, rows)
 }
 
@@ -147,25 +138,6 @@ fn ask_count(app: &AppState) -> usize {
         activity.is_some_and(|one| one.class() == groove_types::AttentionClass::NeedsYou)
     };
     app.session.open.iter().filter(asks).count()
-}
-
-/// The board. It carries the attention count when it is not zero.
-fn board_row(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect) {
-    let up = ui.showing(app) == Surface::Board;
-    let row = flat_row(ctx, rect, Target::Board, up);
-    let md = ctx.tokens.md;
-    let mut room = row.pad(Edges::across(md, md));
-    asking(ctx, &mut room, app.task.attention.len());
-    lead(ctx, &mut room, Mark::Board, Role::Faint);
-    Label::new("Board", ctx.styles.label(Role::Text)).draw(ctx, room);
-}
-
-/// How many items need the user, at the right of `room`.
-fn asking(ctx: &mut Ctx, room: &mut Rect, count: usize) {
-    if count > 0 {
-        let style = ctx.styles.small(Role::Attention);
-        Label::new(&count.to_string(), style).right(ctx, room, ctx.tokens.sm);
-    }
 }
 
 /// One item per line of the rail, scrolled and clipped to `area`; the carried one ghosted.
@@ -214,8 +186,8 @@ fn ghosted(entry: &Entry, carried: Option<&SessionId>) -> bool {
 
 fn line(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, entry: &Entry) {
     match entry {
-        Entry::Session(open) => item::draw(ctx, app, ui, rect, open),
-        Entry::Child { open, last } => item::draw_child(ctx, app, ui, rect, open, *last),
+        Entry::Session(open) => item::draw(ctx, app, rect, open),
+        Entry::Child { open, last } => item::draw_child(ctx, app, rect, open, *last),
         Entry::Heading(section, count) => {
             let named = groove_ui_kit::widgets::Heading::new(label_of(*section))
                 .count(*count)

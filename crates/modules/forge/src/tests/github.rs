@@ -43,9 +43,6 @@ pub(super) fn pr() -> serde_json::Value {
               "author": { "login": "passer-by" } }
         ]},
         "reviewRequests": { "nodes": [{ "requestedReviewer": { "login": "awaited" } }] },
-        "timelineItems": { "nodes": [
-            { "createdAt": "2026-09-18T08:05:00Z", "requestedReviewer": { "login": "awaited" } }
-        ]},
         "commits": { "nodes": [{ "commit": { "statusCheckRollup": { "contexts": { "nodes": [
             { "__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS",
               "detailsUrl": "https://github.com/acme/groove/runs/1",
@@ -162,11 +159,6 @@ async fn the_verdicts_given_and_the_one_still_awaited_are_all_reviewers() {
             ("passer-by", ReviewState::Commented),
             ("awaited", ReviewState::Requested),
         ]
-    );
-    let asked = read.details.review_requested_at().expect("a request time");
-    assert_eq!(
-        asked,
-        groove_types::Timestamp::parse("2026-09-18T08:05:00Z").unwrap()
     );
 }
 

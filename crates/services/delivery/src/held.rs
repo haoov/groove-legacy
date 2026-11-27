@@ -1,7 +1,7 @@
 //! What delivery knows of one worktree's MR: the row, the forge's last answer, its age.
 
 use groove_forge::Snapshot;
-use groove_types::{CiState, Mr, MrDelivery, MrDetails, MrFacts, MrState, MrThread};
+use groove_types::{CiState, Mr, MrDelivery, MrDetails, MrState, MrThread};
 
 #[derive(Debug, Default)]
 pub struct Held {
@@ -58,19 +58,5 @@ impl Held {
             })
             .count();
         u32::try_from(open).unwrap_or(u32::MAX)
-    }
-
-    /// What the attention rules read of it, once the forge has answered.
-    pub fn facts(&self) -> Option<MrFacts> {
-        let (mr, read) = (self.mr.as_ref()?, self.read.as_ref()?);
-        let details = &read.details;
-        Some(MrFacts {
-            state: Some(mr.state),
-            review_requested_at: details.review_requested_at(),
-            changes_requested_at: details.changes_requested_at(),
-            ci: self.ci(),
-            ci_finished_at: read.ci.as_ref().and_then(|one| one.finished_at),
-            approved_at: details.approved_at(),
-        })
     }
 }

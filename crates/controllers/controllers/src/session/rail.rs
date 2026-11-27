@@ -1,6 +1,6 @@
 //! What a session's row remembers, and the board's list of every session.
 
-use groove_types::{Error, SessionId, Timestamp};
+use groove_types::{Error, SessionId};
 
 use crate::spawn::record;
 use crate::{AppState, Continuation, Services, Spawner};
@@ -46,7 +46,7 @@ pub fn rename_explorer(
     });
 }
 
-/// Every session that lives on disk, for the board's Live column.
+/// Every session that lives on disk, for the board's Live list.
 pub fn list(services: &Services, spawner: &dyn Spawner) {
     let service = services.session.clone();
     spawner.spawn(Box::pin(async move {
@@ -56,7 +56,7 @@ pub fn list(services: &Services, spawner: &dyn Spawner) {
                 Ok(living) => state.session.living = living,
                 Err(e) => state.failed(e),
             }
-            crate::task::attention::reread(state, Timestamp::now());
+            crate::task::dates::fill(state);
         }) as Continuation
     }));
 }

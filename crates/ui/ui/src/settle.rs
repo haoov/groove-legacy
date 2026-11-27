@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_types::SessionId;
 
 use crate::views::session::Mode;
-use crate::{Overlay, Surface, Ui};
+use crate::{Overlay, Ui};
 
 impl Ui {
     /// Reads the layout's state, drops what a move left, lands a pending mode, and leaves Kubernetes with no cluster.
@@ -20,7 +20,6 @@ impl Ui {
         self.sheeted(app);
         self.kept_resources(app);
         self.moved(app);
-        self.left(app);
         self.session.arrive(app);
         let held = app
             .session
@@ -106,27 +105,6 @@ impl Ui {
         if let Some(find) = self.session.find.as_mut() {
             find.at = find.at.min(hits.len().saturating_sub(1));
             (find.hits, find.read) = (hits, now);
-        }
-    }
-
-    /// The fields of the surface no longer shown let go of the keys.
-    fn left(&mut self, app: &AppState) {
-        let now = self.showing(app);
-        if std::mem::replace(&mut self.shown, now) == now {
-            return;
-        }
-        match now {
-            Surface::Board => {
-                let session = &mut self.session;
-                session.resources.typing = false;
-                if let Some(find) = session.find.as_mut() {
-                    find.typing = false;
-                }
-                if matches!(self.overlay, Some(Overlay::Scope(_))) {
-                    self.overlay = None;
-                }
-            }
-            Surface::Session => {}
         }
     }
 

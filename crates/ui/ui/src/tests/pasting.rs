@@ -6,7 +6,7 @@ use groove_gfx::Fonts;
 use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{full_app, press, window};
 use crate::views::session::Mode;
-use crate::{Surface, Ui, view};
+use crate::{Ui, view};
 
 fn paste(text: &str, ui: &mut Ui, app: &groove_controllers::AppState) -> Vec<Command> {
     let (_, hits) = view(app, ui, window(), &mut Fonts::embedded());
@@ -94,12 +94,11 @@ fn the_agent_takes_what_is_pasted_when_it_has_the_keyboard() {
 }
 
 #[test]
-fn on_the_board_a_paste_reaches_no_hidden_session_field() {
+fn with_the_board_open_a_paste_reaches_no_session_field_under_it() {
     let app = full_app();
     let mut ui = Ui::default();
     ui.session.resources.typing = true;
-    ui.surface = Surface::Board;
-    ui.settle(&app);
+    ui.board.open = true;
     let asked = paste("app=web", &mut ui, &app);
     assert!(asked.is_empty(), "no file takes it");
     assert_eq!(
@@ -107,7 +106,6 @@ fn on_the_board_a_paste_reaches_no_hidden_session_field() {
         "",
         "nor the hidden search"
     );
-    assert!(!ui.session.resources.typing, "which let go of the keys");
 }
 
 #[test]

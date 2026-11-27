@@ -189,7 +189,6 @@ fn reviewed(state: ReviewState, approved: bool) -> AppState {
     read.details.reviewers = vec![Reviewer {
         name: "reviewer".into(),
         state,
-        at: None,
     }];
     read.details.approval = Some(MrApproval {
         approved,
@@ -244,7 +243,6 @@ fn read() -> Snapshot {
             reviewers: vec![Reviewer {
                 name: "reviewer".into(),
                 state: ReviewState::Approved,
-                at: None,
             }],
         },
         ci: Some(CiStatus {

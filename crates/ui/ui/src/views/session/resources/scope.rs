@@ -34,9 +34,9 @@ pub struct ResourcesUi {
     /// The column the rows are ordered by, and whether downwards.
     pub sort: Option<(String, bool)>,
     /// The widths dragged in the list, by kind, then by column.
-    pub widths: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>,
+    pub widths: std::collections::BTreeMap<String, crate::columns::Widths>,
     /// The widths dragged in an object's tab, by column.
-    pub tab_widths: std::collections::BTreeMap<String, f32>,
+    pub tab_widths: crate::columns::Widths,
     /// The list's order as the last frame built it.
     pub kept: super::list::Kept,
     /// The objects open in tabs beside the list, and the one shown; none is the list.
@@ -47,24 +47,6 @@ pub struct ResourcesUi {
     pub across: f32,
     /// How far the kinds sidebar is scrolled.
     pub kinds: f32,
-}
-
-/// A column's edge held: its table, its label, where the press was, and its width then.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Dragged {
-    pub table: Columns,
-    pub label: String,
-    pub from: f32,
-    pub width: f32,
-}
-
-/// The table whose column widths a drag writes.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Columns {
-    /// The list of one kind.
-    Kind(String),
-    /// An object's own tab.
-    Tab,
 }
 
 /// The contexts the session holds, in the order first attached.

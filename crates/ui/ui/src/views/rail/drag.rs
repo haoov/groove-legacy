@@ -155,5 +155,5 @@ pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
     let lifted = band(rows, top, tall);
     ctx.layer();
     glass_pane(ctx, lifted);
-    item::draw(ctx, app, ui, lifted, open);
+    item::draw(ctx, app, lifted, open);
 }

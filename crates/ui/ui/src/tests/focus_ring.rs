@@ -57,7 +57,6 @@ fn the_open_prompt_stands_in_the_ring() {
     let mut app = crate::tests::agent::asking(Vec::new());
     crate::tests::agent::headless(&mut app);
     let ui = Ui {
-        surface: crate::Surface::Session,
         focus: Focus::Agent,
         overlay: Some(crate::Overlay::Prompt),
         ..Ui::default()

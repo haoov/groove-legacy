@@ -1,5 +1,6 @@
 //! The surfaces: `view` draws the state into a `Frame`, `input` turns keys and clicks into commands.
 
+mod columns;
 mod components;
 mod ctx;
 mod editor;
@@ -34,14 +35,6 @@ pub use ui::{AgentUi, Click, Grid, Held, Losing, Overlay, Ui};
 pub use views::board::BoardUi;
 pub use views::rail::RailUi;
 pub use views::session::{Asked, Mode, Naming, SessionUi};
-
-/// What the window shows beside the rail.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Surface {
-    #[default]
-    Session,
-    Board,
-}
 
 /// Which pane the keyboard belongs to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

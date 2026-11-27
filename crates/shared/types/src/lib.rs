@@ -5,7 +5,6 @@ mod aging;
 mod alert;
 mod approval;
 mod argo;
-mod attention;
 mod cells;
 pub mod chat;
 mod chord;
@@ -37,6 +36,7 @@ mod routine;
 mod secret;
 mod session;
 mod sought;
+mod starts;
 mod syntax;
 mod task;
 mod terminal;
@@ -55,7 +55,6 @@ pub use argo::{
     AppCondition, AppPart, AppResource, AppSource, Destination, Operation, SyncedResource,
     server_of, sync_policy,
 };
-pub use attention::{Attention, MrFacts, Thresholds, attention, starts_today};
 pub use cells::{cell_value, compare_cells};
 pub use chord::{Chord, Stroke};
 pub use cluster::{
@@ -100,6 +99,7 @@ pub use routine::{Action, Routine, RoutineKind, Trigger};
 pub use secret::Secret;
 pub use session::{Section, Session, SessionKind, SessionState, Skill};
 pub use sought::{Sought, ranked, runs, sought, spans};
+pub use starts::starts_today;
 pub use syntax::{Capture, Highlight, spans_within};
 pub use task::{Priority, ProviderId, StatusIntent, Task, TaskDates, TaskKey, TimeSummary, hours};
 pub use terminal::{AnsiPalette, Rgb, Screen, ScreenCell, Selected};

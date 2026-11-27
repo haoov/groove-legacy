@@ -35,7 +35,7 @@ fn the_chord_opens_settings_over_the_whole_window_and_esc_comes_back() {
     assert!(ui.settings.open);
     let (texts, hits) = drawn(&app, &ui);
     assert!(
-        hits.rect_of(&Target::Board).is_none(),
+        hits.rect_of(&Target::SessionsFold).is_none(),
         "the rail is not drawn"
     );
     assert!(texts.iter().any(|one| one == "Preferences"), "{texts:?}");

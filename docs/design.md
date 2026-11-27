@@ -1,12 +1,12 @@
 # Design
 
 Three surfaces, three scopes, and settings beside them. Information never leaks upward:
-what belongs in a session does not reach the board, and what belongs on the board reaches
-the rail only as its attention count.
+what belongs in a session does not reach the board, and the board reaches the rail only as
+its row.
 
 | Surface | Scope | Holds | Capability |
 |---|---|---|---|
-| Board | large | every task, live or not, with its repos and MRs | Tasks |
+| Board | large | every task, live or not, on a panel over the session | Tasks |
 | Rail | mid | the sessions actually open, and what their agents do | Agent › Multi-agent |
 | Session | small | one session, in full | Sessions, Workspace |
 | Settings | whole window | setup, providers, agent, appearance, preferences, keymap | Config |
@@ -51,7 +51,7 @@ the rail only as its attention count.
   `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it` and
   `ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way`.
 - **Alt reaches the session, ctrl what is in it.** An `alt` chord works from every region,
-  the agent and the terminals included: a palette, a region, the board on `alt+shift+b`,
+  the agent and the terminals included: a palette, a region, the board on `alt+b`,
   closing the session on `alt+shift+q`. A `ctrl` chord acts inside the region and leaves the
   terminals' keys to them, except `ctrl+w` and `ctrl+tab`.
   Enforced by `alt_shift_q_closes_the_session`.
@@ -68,11 +68,6 @@ the rail only as its attention count.
   terminals, `ctrl+w` closes the one shown.
   Enforced by `the_list_s_rows_walk_and_open_on_describe_yaml_or_logs` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
-- **The board walks too.** On the board `alt+a`, `alt+o` and `alt+e` take its Live, Up next
-  and Review columns, and `alt+r` the rail. The arrows walk the column; Enter, or a click, opens the session and goes
-  to it, `ctrl+Enter` or `ctrl+click` opens it and stays on the board.
-  Enforced by `the_board_s_columns_walk_by_key_and_enter_goes_or_stays`.
-
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or the
   palette), the editor wraps each line to its width; the arrows step row by row, a click
   lands along the line, and nothing scrolls sideways. A note wraps in its card, and a reply
@@ -101,50 +96,71 @@ the rail only as its attention count.
 
 ## Board — large scope
 
-The board replaces the session's bar, middle and sidebar; the rail stays. Three
-columns, one per list, each scrolling on its own, on the deep ground. The page has no title.
+The board is a panel of glass over the session, centred on the window with a margin around it,
+the window dimmed under it as under the palette. `alt+b`
+or the palette's `Board` opens it and reads its lists again; a second press, a click outside
+it or Escape closes it. The session under it stays as it was. Enforced by
+`alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged`.
 
-**No header.** The columns' headings stand at the top; the board has no filter and no
-button. An explorer starts from the rail or the palette. The columns stand clear of a bar's
-height above and below, and across the rail's column once both its windows are folded.
-Enforced by `the_board_opens_straight_on_its_columns_headings` and
-`the_board_keeps_a_bar_s_room_above_and_below_and_with_the_rail_folded_takes_its_width`.
+**One list at a time.** Its head holds the three lists as tabs, each with its count:
+`LIVE 12`, `UP NEXT 8`, `REVIEW 5`. Nothing else stands on the head. `TAB` and `shift+TAB`
+walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
+`tab_walks_the_lists_and_shift_tab_walks_back`.
 
-| Column | Holds | Sort |
-|---|---|---|
-| **Live** | every session on disk, open or closed | last opened |
-| **Up next** | tickets with no session, in the user's local order — the plan | the user's order |
-| **Review** | the forge queue: MRs where the user is a requested reviewer, neither approved by them nor open in a session | updated |
+| List | Holds | Columns | Own order |
+|---|---|---|---|
+| **Live** | every session on disk, open or closed | kind, title, repos, worktrees, agent, opened | last opened |
+| **Up next** | tasks with no session, in the user's local order — the plan | position, ticket, priority, size, source | the user's order |
+| **Review** | the forge queue: MRs where the user is a requested reviewer, neither approved by them nor open in a session | title, project and number, author, reviewers, updated | updated |
 
-Each column heading carries its count. Each item is a sunk card as the overview's are, the
-band's ground inside a hairline edge; no rule parts them. Enforced by
-`a_board_item_stands_on_a_sunk_card_as_the_overview_s_do`.
+**Each list is a table on the panel's ground**, as the Kubernetes list's: its header in faint
+small capitals, no border and no rule. The selected row and the one under the pointer stand on
+a square tint. **It sorts and resizes as the Kubernetes list does:** every header sorts the
+list by its column, numbers and ages by value, text by text, and marks it with the sort's
+caret; a second click turns the order round, a third gives the list its own order back. Every
+column's edge drags its width, kept for the list. Enforced by
+`every_header_sorts_its_list_a_second_click_turns_it_and_a_third_lets_it_go` and
+`a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists`. No icon stands in the panel but the sort's caret: a kind is a word in small
+capitals, a state a word in its colour, a priority a word in its level's. Enforced by
+`each_list_heads_its_columns_in_small_capitals`,
+`review_shows_the_last_updated_first_and_a_header_orders_it_by_title_then_turns_it` and
+`the_panel_holds_no_icon_but_the_sort_caret_and_no_attention_text`.
 
-**Live item.** One line: the kind icon, blue while the session is open, the title, then
-the repo count and the worktree count when it is not one. A click opens the session,
-which joins the rail. Right click: delete locally.
+**The keys walk it.** The arrows walk the rows and Enter acts on the one selected: Enter or a
+click opens the row and switches to it, the panel closing; `ctrl+Enter` or `ctrl+click` opens it
+in the background, beside the selection, and keeps the panel. `ctrl+f`
+opens the find row over the table, as over the Kubernetes list: its words narrow the rows by
+title, and Escape closes it; a paste lands in it, opening it. Enforced by
+`ctrl_f_opens_the_find_row_and_its_words_narrow_the_rows_by_title` and
+`a_paste_on_the_board_lands_in_its_find_row_and_narrows_the_rows`.
 
-**Up next item.** A position number, title, priority and size as text. Drag to reorder. The order is Groove's and is never
-written to the provider. A ticket that gets a session leaves the plan for Live.
+**Live.** Enter opens the session; in the background a closed one comes back on the rail
+unselected. A closed session's agent reads `closed`. Its menu
+holds `Open`, `Open the task on its source` when its task has a page, and `Delete locally`.
+Enforced by `enter_opens_the_row_and_switches_to_it_and_ctrl_enter_opens_it_in_the_background`,
+`live_holds_every_session_on_disk_with_its_agent_s_state_or_closed` and
+`live_s_menu_opens_the_session_its_task_or_deletes_it_locally`.
 
-**Review item.** Title and updated, then under them the project and MR number, the
-author and where the reviewers stand. Open creates a review session, which joins the
-rail. The column heading sorts by title or by updated; a second click turns the order
-round. Up and down select an item, Enter opens it, Esc lets it go.
+**Up next.** The order is Groove's and is never written to the provider. A drag of a row, or
+`alt+↑` and `alt+↓` on the selected one, moves it, while no header sorts the list: sorted, it
+shows the sort and nothing moves a task until a third click brings the plan back. Enforced by
+`up_next_sorted_by_a_header_is_not_reordered_until_a_third_click_brings_the_plan_back`. Enter starts the task: its session opens, its
+agent briefed with the `start-task` skill. `Start the task` in its menu does it in the
+background, beside the selection, the panel kept; the session joins Live and the rail. Its menu holds `Start the task` and
+`Open in the browser`. A ticket that gets a session leaves Up next for Live. Enforced by
+`up_next_stands_in_the_order_the_plan_gives_it`, `a_task_dragged_lands_where_it_was_dropped`,
+`alt_arrows_move_the_selected_task_in_the_user_s_order`,
+`up_next_s_menu_starts_the_task_in_the_background_or_opens_it_in_the_browser`,
+`a_task_with_a_session_of_its_own_is_live_and_not_up_next` and
+`starting_a_task_opens_its_session_beside_on_the_start_task_skill`.
 
-**Attention.** An item that needs the user gets one line under its title — the reason and
-the age, in peach — and floats to the top of its column whatever the sort:
-
-```
-◎ shop-deploy !88          waiting 5d
-⚑ Harden Groove…             changes requested · 2d
-⚑ finops export              CI failed · 3h
-```
-
-The rules, each with an age and a threshold in Config › Preferences: a review waiting
-longer than the threshold; changes requested; a run that failed and stayed failed for ten
-minutes; approved and green but not merged for a day; due soon and overdue. The rail's
-Board row carries the count of items with attention, in peach, and nothing else.
+**Review.** Enter opens the review session. Its menu holds `Open the review`, `Co-review in the background` and
+`Open on the forge`. A co-review opens the review session beside the selection, its agent
+briefed with the `co-review` skill, and keeps the panel. Enforced by
+`a_click_on_a_review_opens_it_and_ctrl_click_opens_it_in_the_background`,
+`review_s_menu_opens_the_review_co_reviews_it_in_the_background_or_opens_the_forge`,
+`an_approved_mr_or_one_a_session_reviews_leaves_review` and
+`a_co_review_opens_the_review_beside_on_the_co_review_skill`.
 
 No timeline, no activity heatmap, no *blocked by*: the task tools draw those better.
 
@@ -155,7 +171,7 @@ and from each other: the sessions' above, the feed's below. Nothing else stands 
 opens from its chord and the palette. Enforced by
 `the_rail_stands_as_two_opaque_windows_inside_its_place` and `the_rail_holds_no_settings_row`.
 The sessions' window is headed by its name and how many sessions are open, with a `+` that
-opens a new explorer; a rule sets the header and the Board row apart. Enforced by
+opens a new explorer. Enforced by
 `the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer`.
 A click on the header folds the window to it, as the feed folds to its own: the feed takes
 the column up to its header, nothing left to drag between them; a second click opens it as it was. `alt+r`
@@ -170,8 +186,7 @@ headed with its count: **active** and **paused**. A section with no session is n
 except while a row is carried. A new session lands on top of active. A row stays where the
 user put it: it never moves because its agent's state changes. The section and the rank
 persist. Enforced by `rows_keep_the_user_s_order_whatever_their_state_and_paused_ones_stand_below`
-and `a_new_session_lands_on_top_of_active`. The Board row above them carries the board's
-attention count when it is not zero. Up and down walk the rows in the order drawn. Enforced
+and `a_new_session_lands_on_top_of_active`. Up and down walk the rows in the order drawn. Enforced
 by `the_arrows_walk_the_rows_in_the_order_drawn`. A click on a section's heading folds the
 section to it, and a second click opens it. A folded section's rows are not walked. Enforced by
 `a_section_s_heading_folds_its_sessions_away_and_opens_them_again`.
@@ -206,8 +221,6 @@ Each row:
 
 ```
  SESSIONS · 5 · 1 ASK                      +
- ───────────────────────────────────────────
- ▤  Board                                   2
  ───────────────────────────────────────────
  ACTIVE · 3
  TSK #148 Improve native theme            now
@@ -557,7 +570,7 @@ own actions. No box in the window commits: the agent or a terminal
 does.
 
 **One deep ground, panels on it.** The deepest ground the theme has holds the session's
-middle, the terminal widget, the board and Settings. The panels that stand beside each other on
+middle, the terminal widget and Settings. The panels that stand beside each other on
 it — the rail's two windows, the sidebar, the terminals' drawer, Settings' sections — are
 opaque: the theme's base, edged by a hairline.
 Nothing passes under a panel, so glass would only show the same ground through it.
@@ -584,7 +597,9 @@ and a changed row says so by its ground alone, its numbers left quiet.
 menu, the cluster scope panel, the agent's prompt and what it asks, the language servers' popup,
 the pinned scopes and the notes: the work below shows through them, blurred
 under the theme's tint; nothing bends, magnifies or lights them. The completion
-list stays solid. A row on glass takes a rounded, see-through ground under the pointer and when selected; a row of the rail, a sidebar or a table takes its square, edge to edge. A button on
+list stays solid. A row on glass takes a rounded, see-through ground under the pointer and when selected; a row of the rail, a sidebar or a table takes its square, edge to edge. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
+between them, their ground rounded only where it meets the menu's corners. Enforced by
+`a_menu_s_rows_span_its_whole_width_and_a_click_at_its_side_edge_hits_one`. A button on
 glass is a pill of glass, lit whole under the pointer. Enforced by
 `the_rail_stands_as_two_opaque_windows_inside_its_place`,
 `a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one`,
@@ -660,7 +675,7 @@ click of something ordinary.
   column and a namespace column where those tell rows apart; a status and a ready count in
   the colour of how the object stands. A time cell, the age or a last schedule, counts up
   live; the age from the object's creation. A header sorts by its column, numbers and ages
-  by value, and a second click turns the order round; its edge drags the column's width,
+  by value, a second click turns the order round and a third lets it go; its edge drags the column's width,
   kept for the kind. `ctrl+f` opens a find bar over the rows: fuzzy name words —
   `bil-eu-st` keeps `billing-eu-staging` — and `label=value` words the server filters
   on. `alt+c` opens the context panel, `alt+n` the namespace panel, `alt+k` the kind palette. The table
@@ -849,7 +864,7 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 | Agent | auto-approve default · the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle · the routines — pause all, how many run at once, each routine and its triggers |
 | Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · UI font: Inter · mono font: IBM Plex Mono, JetBrains Mono, Lilex · three sizes: interface, editor, terminal · reduce motion |
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |
-| Preferences | attention thresholds — review waiting, due soon and approved unmerged in days, a failed run in minutes · the forge poll's interval and its stale threshold |
+| Preferences | the forge poll's interval and its stale threshold |
 | Keymap | every action with its chords; a chord is rebound by pressing it |
 
 Every change saves to the config file on the spot. No save button.

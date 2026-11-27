@@ -20,7 +20,6 @@ fn a_file_loads_with_defaults_for_everything_it_leaves_out() {
     assert_eq!(config.ui.theme, ThemeName::Latte);
     assert_eq!(config.ui.font_size, 15.0);
     assert_eq!(config.preferences.poll_interval_secs, 60);
-    assert_eq!(config.preferences.thresholds.review_waiting_days, 3);
     assert!(!config.preferences.auto_approve_default);
     assert!(config.github.is_none());
     let notion = config.notion.as_ref().expect("the source");
@@ -41,6 +40,19 @@ fn a_file_loads_with_defaults_for_everything_it_leaves_out() {
         let read = serde_json::from_str::<ThemeName>(&format!("\"{name}\""));
         assert!(read.is_ok(), "{name} reads as a theme");
     }
+}
+
+#[test]
+fn a_file_that_still_holds_the_attention_thresholds_loads() {
+    let old = r#"{
+  "git": { "worktree_root": "/home/me/worktrees" },
+  "preferences": {
+    "poll_interval_secs": 90,
+    "thresholds": { "review_waiting_days": 3, "due_soon_days": 2, "ci_failed_minutes": 10 }
+  }
+}"#;
+    let config: Config = serde_json::from_str(old).expect("an old file loads");
+    assert_eq!(config.preferences.poll_interval_secs, 90);
 }
 
 #[test]

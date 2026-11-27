@@ -2,7 +2,6 @@
 //! The order is kept between frames while the rows, the search and the sort stay the same.
 
 use std::cell::RefCell;
-use std::cmp::Ordering;
 use std::rc::Rc;
 
 use groove_controllers::AppState;
@@ -95,14 +94,7 @@ pub(super) fn sorted<'a>(
         .iter()
         .map(|one| groove_types::cell_value(one))
         .collect();
-    let mut places: Vec<usize> = (0..rows.len()).collect();
-    places.sort_by(|a, b| {
-        let order = match (values[*a], values[*b]) {
-            (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-            _ => texts[*a].cmp(texts[*b]),
-        };
-        if descending { order.reverse() } else { order }
-    });
+    let places = groove_ui_kit::widgets::ranked(&texts, &values, descending);
     places.into_iter().map(|at| rows[at]).collect()
 }
 

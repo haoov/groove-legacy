@@ -8,9 +8,7 @@ use super::{Row, Section, Value, grouped};
 
 pub(super) fn preferences(app: &AppState) -> Vec<Row> {
     let held = app.config.preferences();
-    let mut out = grouped("Attention thresholds", thresholds(&held));
-    out.extend(grouped("Forge poll", poll(&held)));
-    out
+    grouped("Forge poll", poll(&held))
 }
 
 /// A count stepped by `step`, never under `least`; `set` makes the preference of a value.
@@ -35,41 +33,6 @@ where
         more: set(at + step),
     };
     Row::new(Section::Preferences, label, words, value)
-}
-
-fn thresholds(held: &Preferences) -> Vec<Row> {
-    let t = held.thresholds;
-    let words = "attention threshold";
-    vec![
-        count(
-            "review waiting",
-            words,
-            (t.review_waiting_days, 1, 0),
-            "days",
-            Preference::ReviewWaitingDays,
-        ),
-        count(
-            "due soon",
-            words,
-            (t.due_soon_days, 1, 0),
-            "days",
-            Preference::DueSoonDays,
-        ),
-        count(
-            "approved unmerged",
-            words,
-            (t.approved_unmerged_days, 1, 0),
-            "days",
-            Preference::ApprovedUnmergedDays,
-        ),
-        count(
-            "failed run",
-            words,
-            (t.ci_failed_minutes, 5, 0),
-            "minutes",
-            Preference::CiFailedMinutes,
-        ),
-    ]
 }
 
 fn poll(held: &Preferences) -> Vec<Row> {

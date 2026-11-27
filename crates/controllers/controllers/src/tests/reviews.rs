@@ -172,3 +172,35 @@ fn a_review_opens_on_the_whole_change_and_a_task_on_what_is_uncommitted() {
         "every other session reads what is not committed"
     );
 }
+
+#[test]
+fn a_co_review_opens_the_review_beside_on_the_co_review_skill() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    pooled_clone(home.path());
+    dispatch(
+        Cmd::Session(session::Command::ListRepos),
+        &mut state,
+        &services,
+        &spawner,
+    );
+    until(&spawner, &services, &mut state, |s| {
+        !s.session.pool.is_empty()
+    });
+    state.delivery.reviews = vec![asked()];
+    let co_review = session::Command::CoReview {
+        project: "g/kiwi".into(),
+        iid: 7,
+    };
+    dispatch(Cmd::Session(co_review), &mut state, &services, &spawner);
+    let id = SessionId::new("review-g-kiwi-7");
+    until(&spawner, &services, &mut state, |s| {
+        s.agent.stream(&id).is_some()
+            && crate::tests::fixture::heard(home.path(), id.as_str()).is_some_and(|(_, said)| {
+                said.first().map(String::as_str) == Some(session::CO_REVIEW)
+            })
+    });
+    assert_eq!(
+        state.session.selected, None,
+        "the user stays where they were"
+    );
+}

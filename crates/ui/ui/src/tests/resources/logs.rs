@@ -121,10 +121,10 @@ fn a_range_picked_opens_the_stream_again_from_there_and_code_shrinks_while_logs_
     let texts: Vec<String> = runs(&app, &ui).into_iter().map(|one| one.text).collect();
     assert!(texts.iter().any(|one| one == "LAST 6H ▾"), "{texts:?}");
     let small = 13.0 * groove_ui_kit::base::tokens::SMALL;
-    assert_eq!(crate::code_size(&app, &ui, (13.0, 14.0)), small);
+    assert_eq!(crate::code_size(&ui, (13.0, 14.0)), small);
     hit(&app, &mut ui, Target::ResourceView(View::Yaml));
     assert_eq!(
-        crate::code_size(&app, &ui, (13.0, 14.0)),
+        crate::code_size(&ui, (13.0, 14.0)),
         14.0,
         "the yaml keeps its size"
     );

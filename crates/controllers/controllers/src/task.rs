@@ -1,7 +1,7 @@
 //! The `task` controller: one function per user action on the `task` service.
 
 mod adopt;
-pub mod attention;
+pub(crate) mod dates;
 mod finish;
 mod plan;
 mod status;
@@ -29,6 +29,8 @@ pub enum Command {
     Sync { key: TaskKey },
     /// `task.open`: the session that works this task, created or selected.
     Open { short_id: String },
+    /// `task.start`: the task's session opened, beside or selected, its agent sent the start-task skill.
+    Start { short_id: String, beside: bool },
     /// `task.log_hours`: what the clock measured and the source has not been told.
     LogHours { external_id: ExternalId },
     /// `task.finish`: the task done at its source, and its session taken away.
@@ -50,6 +52,7 @@ impl Command {
             Command::Load => "task.load",
             Command::Sync { .. } => "task.sync",
             Command::Open { .. } => "task.open",
+            Command::Start { .. } => "task.start",
             Command::LogHours { .. } => "task.log_hours",
             Command::Finish { .. } => "task.finish",
             Command::SetStatus { .. } => "task.set_status",
@@ -69,6 +72,7 @@ pub fn dispatch(
         Command::Load => load(state, services, spawner),
         Command::Sync { key } => sync(state, spawner, key),
         Command::Open { short_id } => open(state, services, spawner, &short_id),
+        Command::Start { short_id, beside } => start(state, services, spawner, (&short_id, beside)),
         Command::LogHours { external_id } => {
             time::log_hours(state, services, spawner, &external_id, Asker::Ui)
         }
@@ -100,6 +104,23 @@ pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, sh
     );
 }
 
+/// What a task's agent is first sent to orient on it.
+pub const START_TASK: &str = "/groove:start-task";
+
+/// The task's session opened, beside the selection or selected, its agent started on `START_TASK`.
+pub fn start(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    (short_id, beside): (&str, bool),
+) {
+    let start = session::Start {
+        prompt: Some(START_TASK.to_string()),
+        beside,
+    };
+    open_with(state, services, spawner, short_id, start);
+}
+
 /// The same, a new session started as `start` says.
 pub(crate) fn open_with(
     state: &mut AppState,
@@ -112,6 +133,9 @@ pub(crate) fn open_with(
         return;
     };
     if let Some(id) = working(state, &task) {
+        if start.beside {
+            return;
+        }
         return session::select(state, services, spawner, &id);
     }
     let now = Timestamp::now();
@@ -202,7 +226,7 @@ pub fn load(state: &mut AppState, services: &Services, spawner: &dyn Spawner) {
                     Ok(tasks) => state.task.loaded(tasks),
                     Err(e) => state.failed(e),
                 }
-                attention::reread(state, Timestamp::now());
+                dates::fill(state);
                 if std::mem::take(&mut state.task.again) {
                     load(state, services, spawner);
                 }
@@ -228,7 +252,7 @@ fn sync(state: &mut AppState, spawner: &dyn Spawner, key: TaskKey) {
                 Ok(read) => state.task.synced(read),
                 Err(e) => state.failed(e),
             }
-            attention::reread(state, Timestamp::now());
+            dates::fill(state);
         }) as Continuation
     }));
 }

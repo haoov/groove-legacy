@@ -314,7 +314,7 @@ fn a_chord_stands_as_its_keys_each_in_a_hairline_box() {
     let app = crate::tests::full_app();
     let mut ui = crate::Ui::default();
     crate::tests::press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    typed("board", &mut ui, &app);
+    typed("new explorer", &mut ui, &app);
     let (frame, _) = view(
         &app,
         &ui,
@@ -325,7 +325,7 @@ fn a_chord_stands_as_its_keys_each_in_a_hairline_box() {
     let key = |said: &str| layer.texts.iter().find(|run| run.text == said).cloned();
     let (alt, b) = (
         key("ALT").expect("the alt key"),
-        key("B").expect("the b key"),
+        key("N").expect("the n key"),
     );
     assert!(key("⇧").is_some(), "shift as its sign");
     let boxed = |run: &groove_gfx::TextRun| {

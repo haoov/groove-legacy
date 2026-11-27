@@ -33,10 +33,10 @@ use groove_ui_kit::widgets::ground_under;
 
 /// The session: its bar of title and tabs, the mode in the middle, its sidebar at the right.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
-    ground_under(ctx, ctx.app.layout.board, Ground::Deep);
-    groove_ui_kit::widgets::ground_lattice(ctx, ctx.app.layout.board);
-    if crate::render::fires(app, ui) {
-        groove_ui_kit::widgets::neurons(ctx, ctx.app.layout.board);
+    ground_under(ctx, ctx.app.layout.stage, Ground::Deep);
+    groove_ui_kit::widgets::ground_lattice(ctx, ctx.app.layout.stage);
+    if crate::render::fires(app) {
+        groove_ui_kit::widgets::neurons(ctx, ctx.app.layout.stage);
     }
     let Some(open) = app.session.selected() else {
         empty(ctx, app);

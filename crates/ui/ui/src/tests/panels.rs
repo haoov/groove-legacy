@@ -182,7 +182,7 @@ fn signals_fire_across_the_lattice_only_while_the_session_s_agent_works() {
         let (frame, _) = view(&app, &ui, metrics, &mut Fonts::embedded());
         let unders = frame.layers().iter().flat_map(|one| one.under.iter());
         let glows = unders.filter(|(_, _, shape)| shape.lattice > 0.0 && shape.blur > 0.0);
-        (glows.count() > 0, crate::fires(&app, &ui))
+        (glows.count() > 0, crate::fires(&app))
     };
     assert_eq!(lit(ThemeName::Defense, AgentStatus::Working), (true, true));
     assert_eq!(

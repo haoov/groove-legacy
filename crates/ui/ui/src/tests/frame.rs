@@ -8,7 +8,7 @@ use crate::{Ui, view};
 use groove_ui_kit::widgets::grid_of;
 
 #[test]
-fn with_nothing_open_the_board_is_the_window_and_says_how_to_start() {
+fn with_nothing_open_the_window_says_how_to_start() {
     let (frame, _) = view(
         &AppState::default(),
         &Ui::default(),
@@ -24,33 +24,33 @@ fn with_nothing_open_the_board_is_the_window_and_says_how_to_start() {
         "a pane floating in the rail's place"
     );
     let texts = all_texts(&frame);
-    assert!(texts.iter().any(|t| t == "Board"));
-    assert!(texts.iter().any(|t| t == "LIVE"), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("SESSIONS")), "{texts:?}");
     assert!(
-        texts.iter().any(|t| t.starts_with("nothing here")),
+        texts.iter().any(|t| t.starts_with("No session open")),
         "{texts:?}"
     );
 }
 
 #[test]
 fn hidpi_scales_the_layout() {
-    let (frame, _) = view(
-        &AppState::default(),
-        &Ui::default(),
-        metrics(2560, 1600, 2.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let rail = crate::tests::panes(&frame, &AppState::default())[0].1;
-    assert_eq!(rail.w, 408.0);
-    let board = frame.layers()[0]
-        .texts
-        .iter()
-        .find(|run| run.text == "Board");
-    assert_eq!(
-        board.expect("the Board row").style.size,
-        26.0,
-        "13 logical, doubled"
-    );
+    let size = |scale: f32| {
+        let (wide, tall) = (1280.0 * scale, 800.0 * scale);
+        let (frame, _) = view(
+            &AppState::default(),
+            &Ui::default(),
+            metrics(wide as u32, tall as u32, scale),
+            &mut groove_gfx::Fonts::embedded(),
+        );
+        let rail = crate::tests::panes(&frame, &AppState::default())[0].1;
+        let head = frame.layers()[0]
+            .texts
+            .iter()
+            .find(|run| run.text.starts_with("SESSIONS"));
+        (rail.w, head.expect("the sessions' header").style.size)
+    };
+    let ((one, small), (two, large)) = (size(1.0), size(2.0));
+    assert_eq!(two, one * 2.0);
+    assert_eq!(large, small * 2.0, "the text doubled");
 }
 
 #[test]

@@ -112,7 +112,6 @@ pub enum ReviewState {
 pub struct Reviewer {
     pub name: String,
     pub state: ReviewState,
-    pub at: Option<Timestamp>,
 }
 
 /// MR fields for the overview, the same shape on both forges.
@@ -142,30 +141,6 @@ impl MrDetails {
     pub fn review(&self) -> Option<ReviewState> {
         let approved = self.approval.as_ref().is_some_and(|one| one.approved);
         review_of(&self.reviewers, approved)
-    }
-
-    pub fn review_requested_at(&self) -> Option<Timestamp> {
-        self.at_of(ReviewState::Requested).min()
-    }
-
-    /// When a reviewer first asked for changes.
-    pub fn changes_requested_at(&self) -> Option<Timestamp> {
-        self.at_of(ReviewState::ChangesRequested).min()
-    }
-
-    /// When the last approval landed, and only while it stands approved.
-    pub fn approved_at(&self) -> Option<Timestamp> {
-        let approved = self.approval.as_ref().is_some_and(|one| one.approved);
-        approved
-            .then(|| self.at_of(ReviewState::Approved).max())
-            .flatten()
-    }
-
-    fn at_of(&self, state: ReviewState) -> impl Iterator<Item = Timestamp> + '_ {
-        self.reviewers
-            .iter()
-            .filter(move |one| one.state == state)
-            .filter_map(|one| one.at)
     }
 }
 

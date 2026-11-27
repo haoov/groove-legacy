@@ -121,6 +121,8 @@ fn a_header_orders_the_rows_by_its_column_and_again_the_other_way() {
         .expect("the status header");
     click(status, &mut ui, &app, &hits);
     assert_eq!(order(&app, &ui), ["api-0", "cnpg-1", "worker-0"]);
+    click(status, &mut ui, &app, &hits);
+    assert_eq!(ui.session.resources.sort, None, "a third click lets it go");
 }
 
 #[test]

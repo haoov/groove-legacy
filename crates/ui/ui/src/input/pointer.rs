@@ -23,8 +23,8 @@ pub(super) use surface::{at, middle};
 use groove_controllers::{AppState, Command, delivery, task, workspace};
 use groove_types::DiffView;
 
-use self::board::{carried, opened_session, takes};
-pub(super) use self::board::{opened_from_board, reads as board_reads};
+use self::board::opened_session;
+pub(super) use self::board::{toggled as board_toggled, went as board_went};
 pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
@@ -50,10 +50,12 @@ pub(super) fn press(
     ui.agent.bypassed = mods.shift;
     match hits.at(x, y) {
         Some(Target::Split(edge)) => grab(ui, edge, x, y, metrics),
-        Some(Target::Place(id)) => takes(ui, id),
         Some(Target::ResourceEdge(label)) => resources::held(ui, app, hits, (label, x)),
+        Some(Target::BoardEdge(at)) => board::held(ui, hits, (at, x)),
         Some(Target::ResourceCopy(_, Some(opens))) if mods.ctrl => resources::followed(ui, *opens),
-        Some(target) if mods.ctrl && board::opens(&target) => opened_from_board(target, ui, false),
+        Some(Target::BoardRow(at)) if ui.overlay.is_none() => {
+            board::pressed(at, (y, mods.ctrl), ui, app)
+        }
         Some(Target::Code) if mods.ctrl => defined(ui, app, hits, metrics, (x, y)),
         Some(Target::Chat) if mods.ctrl => followed::followed(ui, app, hits, (x, y)),
         Some(Target::Session(id)) => {
@@ -82,7 +84,7 @@ pub(super) fn moved(
 ) -> Vec<Command> {
     match &ui.held {
         Some(Held::Edge(_)) => drag_to(ui, x, y, metrics),
-        Some(Held::Task(_)) => carried(x, y, ui, app, metrics),
+        Some(Held::Task { .. }) => board::carried(y, ui, app, hits, metrics),
         Some(Held::Session { .. }) => rail::carried(y, ui, app, metrics),
         Some(Held::Lens) => lensed(y, ui, app, hits, metrics),
         Some(Held::Thumb(which)) => ui.thumbed(*which, y, hits, metrics.tokens().row),
@@ -90,7 +92,7 @@ pub(super) fn moved(
             return selection::carried(ui, app, (x, y), hits, metrics);
         }
         Some(Held::Text) => return extended((x, y), ui, app, hits, metrics),
-        Some(Held::Column(_)) => resources::dragged(ui, x, metrics),
+        Some(Held::Column(_)) => crate::columns::dragged(ui, x, metrics),
         Some(Held::Reading | Held::Prompt) => agent::dragged(ui, hits, (x, y), metrics),
         None => {}
     }
@@ -114,6 +116,10 @@ fn click(
     }
     if ui.menu().is_some() || matches!(ui.overlay, Some(Overlay::Scope(_))) {
         return chosen(target, ui, app);
+    }
+    if ui.board.open && ui.overlay.is_none() && !ui.settings.open && !board::inside(&target) {
+        ui.board.open = false;
+        return Vec::new();
     }
     focused(&target, ui);
     acted(target, (x, y), ui, app, hits, metrics)
@@ -155,7 +161,6 @@ fn acted(
         Some(Target::Blamed(sha)) => blamed(ui, sha),
         Some(Target::Working) => one(workspace::Command::LeaveCommit),
         Some(target @ (Target::Dir(_) | Target::Group(_))) => twisty(ui, target),
-        Some(target @ Target::Review(..)) => opened_from_board(target, ui, true),
         one => tasked(one, ui, app),
     }
 }

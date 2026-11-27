@@ -17,7 +17,7 @@ before each cut. A repo the pool lacks is cloned into it.
 source branch and measured against a target branch. Both pickers list `origin`'s heads.
 
 **Closing is not deleting.** A closed session keeps its worktrees, its repos and its row.
-It leaves the rail and stays in the board's Live column; picking it there puts it back
+It leaves the rail and stays in the board's Live list; picking it there puts it back
 on the rail with its agent. Only `session.delete` takes it away.
 
 **Taking a worktree away never loses work by itself.** Uncommitted changes refuse it, and so

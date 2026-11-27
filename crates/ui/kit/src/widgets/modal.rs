@@ -41,15 +41,20 @@ pub fn modal<A: App>(
     (border, panel): (Color, Material),
 ) -> Rect {
     let window = ctx.window;
-    ctx.layer();
-    match panel {
-        Material::Solid => ctx.quad(window, ctx.styles.scrim()),
-        Material::Glass => ctx.veil(ctx.styles.glass_dim()),
-    }
+    dimmed(ctx, panel);
     let w = width.min(window.w - ctx.tokens.xl);
     let rect = Rect::new((window.w - w) / 2.0, top, w, height);
     made(ctx, rect, border, panel);
     rect
+}
+
+/// The window darkened under what floats over it, on a layer of its own.
+pub fn dimmed<A: App>(ctx: &mut Ctx<'_, A>, panel: Material) {
+    ctx.layer();
+    match panel {
+        Material::Solid => ctx.quad(ctx.window, ctx.styles.scrim()),
+        Material::Glass => ctx.veil(ctx.styles.glass_dim()),
+    }
 }
 
 fn made<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, border: Color, panel: Material) {

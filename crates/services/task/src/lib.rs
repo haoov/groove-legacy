@@ -1,12 +1,12 @@
-//! The task capability: the tasks and their sources, the plan, the clock and hours, attention.
+//! The task capability: the tasks and their sources, the plan, the clock and hours.
 
 use std::sync::Arc;
 
 mod asked;
-mod attention;
 mod filing;
 mod order;
 mod service;
+mod started;
 mod timer;
 
 #[cfg(test)]
@@ -16,14 +16,12 @@ pub use groove_browser::browse;
 pub use groove_plan::Placed;
 pub use groove_provider::{Fetched, Github, Notion, Source, Token};
 use groove_types::{
-    Attention, Config, ExternalId, GithubConfig, NotionConfig, ProviderId, Session, Task,
-    TimeSummary,
+    Config, ExternalId, GithubConfig, NotionConfig, ProviderId, Session, Task, TimeSummary,
 };
 
 pub use asked::{
     connect_github, connect_notion, fetch, list, log_hours, schema, set_status, template,
 };
-pub use attention::folded;
 pub use filing::{Filing, filing};
 pub use order::{Planned, moved, ordered};
 pub use service::Service;
@@ -42,13 +40,11 @@ pub struct State {
     pub syncing: std::collections::BTreeSet<ExternalId>,
     /// The order the user gave them.
     pub plan: Vec<Placed>,
-    /// What needs the user, by task.
-    pub attention: std::collections::BTreeMap<ExternalId, Vec<Attention>>,
     /// What each task has measured, and the clock that measures it.
     pub time: std::collections::BTreeMap<ExternalId, TimeSummary>,
     pub timer: Timer,
-    /// The day the attention rules last read the tasks for.
-    pub attended: Option<groove_types::Day>,
+    /// The day the start dates were last filled for.
+    pub dated: Option<groove_types::Day>,
     built: Built,
 }
 
@@ -112,16 +108,6 @@ impl State {
 
     pub fn body(&self, short_id: &str) -> Option<&str> {
         self.bodies.get(short_id).map(String::as_str)
-    }
-
-    /// Why one task needs the user, if it does.
-    pub fn needs(&self, id: &ExternalId) -> &[Attention] {
-        self.attention.get(id).map_or(&[], Vec::as_slice)
-    }
-
-    /// Whether one task needs the user at all.
-    pub fn asks(&self, id: &ExternalId) -> bool {
-        !self.needs(id).is_empty()
     }
 
     /// The sources the config turns on, the same ones while the config stays the same.

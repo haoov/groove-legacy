@@ -22,7 +22,7 @@ impl App {
         if self.ui.motion.moving(tick) {
             return Some(Duration::from_millis(groove_ui::MOTION_MS));
         }
-        if groove_ui::fires(&self.state, &self.ui) {
+        if groove_ui::fires(&self.state) {
             return Some(Duration::from_millis(groove_ui::NEURON_MS));
         }
         if moving {

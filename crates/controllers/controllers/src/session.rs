@@ -19,8 +19,8 @@ use crate::asker::Asker;
 pub use children::set_maintenance;
 pub(crate) use children::{Child, spawn_child};
 pub use delete::{delete, delete_local, force_delete};
-pub(crate) use open::{Start, begun, begun_with};
-pub use open::{close, open, open_explorer, restore, select};
+pub(crate) use open::{Start, begun_with};
+pub use open::{close, open, open_beside, open_explorer, restore, select};
 pub use place::place;
 pub use rail::{list, refresh_status, rename_explorer};
 pub(crate) use rail::{listed, set_auto_approve};
@@ -29,7 +29,8 @@ pub use repos::{
     add_repo, add_repo_at, add_worktree, close_worktree, list_branches, list_repos, remove_repo,
     select_worktree,
 };
-pub use review::open_review;
+pub(crate) use review::open_review_with;
+pub use review::{CO_REVIEW, open_review};
 
 use crate::{AppState, Services, Spawner};
 
@@ -38,8 +39,8 @@ fn reviewed(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
-    project: &str,
-    iid: u64,
+    (project, iid): (&str, u64),
+    start: Start,
 ) {
     let found = state
         .delivery
@@ -48,7 +49,7 @@ fn reviewed(
         .find(|mr| mr.project == project && mr.iid == iid)
         .cloned();
     if let Some(at) = found {
-        open_review(state, services, spawner, &at);
+        open_review_with(state, services, spawner, &at, start);
     }
 }
 
@@ -63,6 +64,10 @@ pub enum Command {
     OpenExplorer { title: Option<String> },
     /// `session.open_review`: the session that reviews one of the queue's MRs.
     OpenReview { project: String, iid: u64 },
+    /// `session.co_review`: the review's session opened beside, its agent sent the co-review skill.
+    CoReview { project: String, iid: u64 },
+    /// `session.review_beside`: the review's session opened, the selection left where it is.
+    ReviewBeside { project: String, iid: u64 },
     /// `session.rename_explorer`
     RenameExplorer { session: SessionId, title: String },
     /// `session.delete`: the agent ended, the worktrees and branches removed with any work in them.
@@ -75,6 +80,8 @@ pub enum Command {
     Select { session: SessionId },
     /// `session.open`: a session picked anywhere, back on the rail if it had left.
     Open { session: SessionId },
+    /// `session.open_beside`: the same, back on the rail with the selection left where it is.
+    OpenBeside { session: SessionId },
     /// `session.list`: every session that lives on disk.
     List,
     /// `session.close`: end the agent, drop the row; the session stays on disk.
@@ -150,12 +157,15 @@ impl Command {
             Command::Restore => "session.restore",
             Command::OpenExplorer { .. } => "session.open_explorer",
             Command::OpenReview { .. } => "session.open_review",
+            Command::CoReview { .. } => "session.co_review",
+            Command::ReviewBeside { .. } => "session.review_beside",
             Command::RenameExplorer { .. } => "session.rename_explorer",
             Command::Delete { .. } => "session.delete",
             Command::DeleteLocal { .. } => "session.delete_local",
             Command::ForceDelete { .. } => "session.force_delete",
             Command::Select { .. } => "session.select",
             Command::Open { .. } => "session.open",
+            Command::OpenBeside { .. } => "session.open_beside",
             Command::List => "session.list",
             Command::Close { .. } => "session.close",
             Command::AddRepo { .. } => "session.add_repo",
@@ -187,7 +197,19 @@ pub fn dispatch(
         Command::OpenExplorer { title } => {
             open_explorer(state, services, spawner, title.as_deref())
         }
-        Command::OpenReview { project, iid } => reviewed(state, services, spawner, &project, iid),
+        Command::OpenReview { project, iid } => {
+            reviewed(state, services, spawner, (&project, iid), Start::default())
+        }
+        Command::CoReview { project, iid } => reviewed(
+            state,
+            services,
+            spawner,
+            (&project, iid),
+            beside(Some(CO_REVIEW)),
+        ),
+        Command::ReviewBeside { project, iid } => {
+            reviewed(state, services, spawner, (&project, iid), beside(None))
+        }
         Command::RenameExplorer { session, title } => {
             rename_explorer(state, services, spawner, &session, &title)
         }
@@ -196,6 +218,7 @@ pub fn dispatch(
         Command::ForceDelete { session } => force_delete(state, services, spawner, &session),
         Command::Select { session } => select(state, services, spawner, &session),
         Command::Open { session } => open(state, services, spawner, &session),
+        Command::OpenBeside { session } => open_beside(state, services, spawner, &session),
         Command::List => list(services, spawner),
         Command::Close { session } => close(state, services, spawner, &session),
         Command::AddRepo {
@@ -236,5 +259,13 @@ fn worktrees(command: Command, state: &mut AppState, services: &Services, spawne
             index,
         } => place(state, services, spawner, &session, section, index),
         other => children::dispatch(other, state, services, spawner),
+    }
+}
+
+/// A session started beside the selection, its agent sent `prompt` first.
+fn beside(prompt: Option<&str>) -> Start {
+    Start {
+        prompt: prompt.map(str::to_string),
+        beside: true,
     }
 }

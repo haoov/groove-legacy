@@ -2,12 +2,12 @@
 
 use groove_controllers::{AppState, Command, cluster, session, workspace};
 
+use crate::columns::{Columns, hold};
 use crate::hit::{Hits, Target};
 use crate::views::session::Mode;
-use crate::views::session::resources::{self, Columns, Dragged, How, Opens, ResourcesUi};
+use crate::views::session::resources::{self, How, Opens, ResourcesUi};
 use crate::{Corner, Menu, Of};
-use crate::{Held, Overlay, Ui};
-use groove_ui_kit::base::ctx::Metrics;
+use crate::{Overlay, Ui};
 
 pub(super) fn acted(
     target: &Target,
@@ -76,10 +76,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
                 Some(tab) => &mut tab.sort,
                 None => &mut held.sort,
             };
-            *sort = match sort.take() {
-                Some((at, descending)) if at == *label => Some((at, !descending)),
-                _ => Some((label.clone(), false)),
-            };
+            *sort = groove_ui_kit::widgets::sort_clicked(sort.take(), label.clone());
         }
         Target::ResourceCopy(text, _) => {
             if let Some(tab) = held.tab_mut() {
@@ -210,29 +207,4 @@ pub(super) fn held(
         hold(ui, table, label, (x, header.w));
     }
     Vec::new()
-}
-
-/// The column's edge held, at the width its header was drawn.
-pub(super) fn hold(ui: &mut Ui, table: Columns, label: String, (from, width): (f32, f32)) {
-    ui.held = Some(Held::Column(Dragged {
-        table,
-        label,
-        from,
-        width,
-    }));
-}
-
-/// The held column follows the pointer, never narrower than a mark.
-pub(super) fn dragged(ui: &mut Ui, x: f32, metrics: Metrics) {
-    let Some(Held::Column(drag)) = ui.held.clone() else {
-        return;
-    };
-    let least = metrics.tokens().icon * 2.0;
-    let width = (drag.width + x - drag.from).max(least);
-    let held = &mut ui.session.resources;
-    let widths = match drag.table {
-        Columns::Kind(kind) => held.widths.entry(kind).or_default(),
-        Columns::Tab => &mut held.tab_widths,
-    };
-    widths.insert(drag.label, width);
 }

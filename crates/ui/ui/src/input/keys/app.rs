@@ -9,7 +9,7 @@ use crate::keymap::Action;
 use crate::palette::{Action as FlowAction, Flow, Palette};
 use crate::views::session::Mode;
 use crate::views::session::resources::Scoping;
-use crate::{Focus, Overlay, Surface, Ui};
+use crate::{Focus, Overlay, Ui};
 
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let selected = app.session.selected.clone();
@@ -21,7 +21,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         Action::SelectWorktree | Action::SelectSession => return flowed(action, ui, app),
         Action::Settings if ui.settings.open => return ui.close_settings(),
         Action::Settings => return ui.open_settings(),
-        Action::Board => return board(ui),
+        Action::Board => return crate::input::pointer::board_toggled(ui),
         Action::NewExplorer => return new_explorer(),
         Action::CloseSession => {
             let close = selected.map(|session| session::Command::Close { session });
@@ -31,11 +31,6 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         Action::PreviousSession => return in_rail(Key::Up, ui, app),
         Action::FocusLeft | Action::FocusRight => {
             ui.focus = beside(ui, action == Action::FocusRight);
-        }
-        Action::FocusRail | Action::FocusAgent | Action::FocusWorkspace | Action::FocusSidebar
-            if ui.showing(app) == Surface::Board =>
-        {
-            on_board(action, ui);
         }
         Action::FocusRail => rail(ui),
         Action::FocusAgent => super::prompt::toggled(ui, app),
@@ -57,22 +52,6 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         _ => {}
     }
     Vec::new()
-}
-
-/// On the board, `alt+1` is the rail and the next three are its columns.
-fn on_board(action: Action, ui: &mut Ui) {
-    use crate::views::board::List;
-    let list = match action {
-        Action::FocusAgent => Some(List::Live),
-        Action::FocusWorkspace => Some(List::Next),
-        Action::FocusSidebar => Some(List::Review),
-        _ => None,
-    };
-    (ui.board.list, ui.rail.stowed) = (list, ui.rail.stowed && list.is_some());
-    ui.focus = match list {
-        Some(_) => Focus::Workspace,
-        None => Focus::Rail,
-    };
 }
 
 /// The palette, or closed when it stands open.
@@ -97,7 +76,6 @@ fn scope(ui: &mut Ui, app: &AppState, action: Action) -> Vec<Command> {
     if ui.close(same).is_some() {
         return Vec::new();
     }
-    ui.surface = Surface::Session;
     let (scoping, commands) = scoping.opened(open);
     ui.overlay = Some(Overlay::Scope(scoping));
     commands
@@ -108,7 +86,6 @@ pub(super) fn kinds(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let Some(open) = app.session.selected().filter(|one| one.holds_clusters()) else {
         return Vec::new();
     };
-    ui.surface = Surface::Session;
     let flow = Flow::new(FlowAction::PickKind, open.session.id.clone());
     ui.overlay = Some(Overlay::Palette(Palette {
         flow: Some(flow),
@@ -139,7 +116,6 @@ pub(crate) fn flowed(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command
             None => return Vec::new(),
         },
     };
-    ui.surface = Surface::Session;
     ui.overlay = Some(Overlay::Palette(Palette {
         flow: Some(flow),
         ..Palette::default()
@@ -150,18 +126,6 @@ pub(crate) fn flowed(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command
 fn new_explorer() -> Vec<Command> {
     let open = session::Command::OpenExplorer { title: None };
     vec![Command::Session(open)]
-}
-
-/// The board, or the session it was opened from.
-fn board(ui: &mut Ui) -> Vec<Command> {
-    ui.surface = match ui.surface {
-        Surface::Board => Surface::Session,
-        Surface::Session => Surface::Board,
-    };
-    match ui.surface {
-        Surface::Board => crate::input::pointer::board_reads(),
-        Surface::Session => Vec::new(),
-    }
 }
 
 /// What holds the keys in the middle: the code or the cluster's, else the agent.

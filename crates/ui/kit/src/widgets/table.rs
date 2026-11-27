@@ -5,11 +5,13 @@ mod cell;
 mod laid;
 mod painted;
 mod shown;
+mod sort;
 
 pub use act::Act;
 pub use cell::Cell;
 pub use laid::Laid;
 pub use shown::{Band, Line, Shown, Slot};
+pub use sort::{ranked, sort_clicked};
 
 use groove_gfx::Rect;
 

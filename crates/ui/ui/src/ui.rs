@@ -2,19 +2,13 @@
 
 use groove_controllers::{AppState, Command};
 
-use crate::{
-    BoardUi, Drag, Focus, Menu, RailUi, SessionUi, Split, Surface, Target, palette, views,
-};
+use crate::{BoardUi, Drag, Focus, Menu, RailUi, SessionUi, Split, Target, palette, views};
 
 pub use views::session::agent_pane::AgentUi;
 
 /// What is the ui's alone: each view's part, focus, the overlay, the pointer, the caches. Never in `AppState`.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Ui {
-    /// Which surface the window is showing.
-    pub surface: Surface,
-    /// The surface shown when last settled.
-    pub shown: Surface,
     pub focus: Focus,
     /// What stands over the surface and takes the next key or click.
     pub overlay: Option<Overlay>,
@@ -71,8 +65,11 @@ pub enum Held {
     Lens,
     /// A list's scrollbar thumb.
     Thumb(crate::hit::Scroller),
-    /// A task of the plan, carried to another line.
-    Task(groove_types::ExternalId),
+    /// A task of Up next, pressed at `from`, carried to another line.
+    Task {
+        id: groove_types::ExternalId,
+        from: f32,
+    },
     /// A session of the rail, pressed at `from`, `grip` below its row's top, the pointer now at `at`.
     Session {
         id: groove_types::SessionId,
@@ -84,8 +81,8 @@ pub enum Held {
     Selecting(Grid),
     /// A terminal's grid, its program sent the reports.
     Clicking(Grid),
-    /// A column of the Resources list being made wider or narrower.
-    Column(views::session::resources::Dragged),
+    /// A table's column being made wider or narrower.
+    Column(crate::columns::Dragged),
     /// Text of the agent's conversation, being selected.
     Reading,
     /// Text of Groove's own prompt, being selected.
@@ -129,14 +126,6 @@ pub struct Click {
 }
 
 impl Ui {
-    /// The surface the window shows. With no session open, the board is the window.
-    pub fn showing(&self, app: &AppState) -> Surface {
-        match app.session.open.is_empty() {
-            true => Surface::Board,
-            false => self.surface,
-        }
-    }
-
     pub fn dragging(&self) -> bool {
         matches!(self.held, Some(Held::Edge(_)))
     }
@@ -250,7 +239,7 @@ impl Ui {
     /// The task a drag of the plan carries.
     pub fn carried(&self) -> Option<&groove_types::ExternalId> {
         match &self.held {
-            Some(Held::Task(id)) => Some(id),
+            Some(Held::Task { id, .. }) => Some(id),
             _ => None,
         }
     }

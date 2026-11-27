@@ -24,12 +24,15 @@ pub enum Target {
     PaletteRow(usize),
     /// The palette's box; a click on it does nothing.
     Palette,
-    /// The rail's own first row, which opens the board.
-    Board,
-    /// A task on the board, which a click opens the session for.
-    Task(String),
-    /// A task's place in the plan, which a drag moves.
-    Place(groove_types::ExternalId),
+    /// The board's panel, under its parts; a click on it does nothing.
+    BoardPanel,
+    /// One list's tab on the board, a row of the list shown by its place, a column's header and its edge.
+    BoardList(crate::views::board::List),
+    BoardRow(usize),
+    BoardSort(usize),
+    BoardEdge(usize),
+    /// The board's find row, which a click types in.
+    BoardFind,
     /// What hands the source the hours the clock measured.
 
     /// Settings' own bar's back.
@@ -168,10 +171,6 @@ pub enum Target {
     Refuse(groove_types::ApprovalId),
     /// The feed narrowed to the session in hand, or widened to every session.
     FeedScope(bool),
-    /// One MR of the review column, by its project and its number.
-    Review(String, u64),
-    /// A column heading of the review table, which orders it.
-    SortReview(crate::views::board::review::By),
     /// An MR's number, a link to its page.
     MrPage(String),
     /// What opens the task's own page at its source.

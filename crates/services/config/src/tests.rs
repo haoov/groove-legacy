@@ -74,10 +74,8 @@ fn a_preference_changed_is_what_its_readers_answer_after() {
     let mut state = with(13.0, 12.5);
     assert!(state.set(Preference::PollIntervalSecs(120)).is_some());
     assert!(state.set(Preference::AutoApproveDefault(true)).is_some());
-    assert!(state.set(Preference::DueSoonDays(5)).is_some());
     assert_eq!(state.poll_interval(), 120);
     assert!(state.auto_approve_default());
-    assert_eq!(state.thresholds().due_soon_days, 5);
 }
 
 #[test]

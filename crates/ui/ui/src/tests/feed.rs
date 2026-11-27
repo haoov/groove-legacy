@@ -268,7 +268,6 @@ fn a_line_takes_the_user_to_the_session_it_belongs_to() {
     let target = Target::FeedLine(SessionId::new("b"));
     let line = hits.rect_of(&target).expect("the line");
     let acted = crate::tests::click(line, &mut ui, &app, &hits);
-    assert_eq!(ui.surface, crate::Surface::Session);
     assert!(
         acted.iter().any(|one| matches!(
             one,

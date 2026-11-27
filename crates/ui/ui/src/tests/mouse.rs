@@ -140,11 +140,7 @@ fn a_click_on_a_palette_row_runs_it() {
         .rect_of(&Target::PaletteRow(0))
         .expect("the palette lists its rows");
     click(rect, &mut ui, &app, &hits);
-    assert_eq!(
-        ui.surface,
-        crate::Surface::Board,
-        "the first row is Go › Board"
-    );
+    assert!(ui.board.open, "the first row is Go › Board");
     assert!(ui.palette().is_none());
 }
 

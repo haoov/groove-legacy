@@ -22,7 +22,7 @@ pub(super) fn toggled(ui: &mut Ui, app: &AppState) {
     if closed(ui) {
         return;
     }
-    if ui.showing(app) == crate::Surface::Session && app.session.selected.is_some() {
+    if app.session.selected.is_some() {
         ui.overlay = Some(Overlay::Prompt);
     }
 }

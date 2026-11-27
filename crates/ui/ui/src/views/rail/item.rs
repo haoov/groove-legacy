@@ -6,7 +6,6 @@ use groove_types::{AgentStatus, Ask, AttentionClass, SessionId};
 use super::kind;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::{Surface, Ui};
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
@@ -24,9 +23,9 @@ pub fn child_height(tokens: &Tokens) -> f32 {
 }
 
 /// Tag, number, title and age, then the agent's state under them.
-pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, open: &Open) {
+pub fn draw(ctx: &mut Ctx, app: &AppState, rect: Rect, open: &Open) {
     let id = &open.session.id;
-    let row = grounded(ctx, app, ui, rect, id);
+    let row = grounded(ctx, app, rect, id);
     let (xs, sm, md) = (ctx.tokens.xs, ctx.tokens.sm, ctx.tokens.md);
     let mut body = row;
     from_top(&mut body, 0.0, sm);
@@ -46,9 +45,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, open: &Open) {
 }
 
 /// A child on one line: branch, tag, title, then its state and age.
-pub fn draw_child(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, open: &Open, last: bool) {
+pub fn draw_child(ctx: &mut Ctx, app: &AppState, rect: Rect, open: &Open, last: bool) {
     let id = &open.session.id;
-    let row = grounded(ctx, app, ui, rect, id);
+    let row = grounded(ctx, app, rect, id);
     let md = ctx.tokens.md;
     let mut room = row.pad(Edges::across(md + tag_width(ctx), md));
     let (label, role) = match asked(app, id) {
@@ -65,11 +64,11 @@ pub fn draw_child(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, open: &Ope
 }
 
 /// The row's tint, then its held or hovered ground over it.
-fn grounded(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, id: &SessionId) -> Rect {
+fn grounded(ctx: &mut Ctx, app: &AppState, rect: Rect, id: &SessionId) -> Rect {
     if let Some(role) = tint_of(app, id) {
         ground(ctx, rect, Ground::RowTint(role));
     }
-    let up = ui.surface == Surface::Session && app.session.selected.as_ref() == Some(id);
+    let up = app.session.selected.as_ref() == Some(id);
     flat_row(ctx, rect, Target::Session(id.clone()), up)
 }
 

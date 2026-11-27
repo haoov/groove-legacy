@@ -78,7 +78,6 @@ terminals (agent and shells). An unset terminal size is the editor's.
 
 | Setting | Read by |
 |---|---|
-| attention thresholds — review waiting, due soon, approved unmerged, in days | the task capability's attention fold |
 | poll interval, no shorter than ten seconds | the forge poll |
 | stale threshold: an MR read longer ago reads as old, as a failed read does | the forge poll |
 

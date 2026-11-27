@@ -38,7 +38,6 @@ fn a_click_on_the_sessions_header_folds_the_window_to_it_and_the_feed_takes_the_
     );
 
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    assert!(hits.rect_of(&Target::Board).is_none(), "no Board row");
     let row = Target::Session(groove_types::SessionId::new("a"));
     assert!(hits.rect_of(&row).is_none(), "no session row");
     let edge = Target::Split(Edge::Feed);

@@ -3,12 +3,11 @@
 use groove_controllers::{AppState, Command};
 
 use super::Delta;
+use crate::Ui;
 use crate::hit::{Hits, Scroller, Target};
 use crate::layout::Layout;
 use crate::views::session::Mode;
 use crate::views::session::resources::View;
-use crate::{Surface, Ui};
-use groove_gfx::Rect;
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::Tokens;
 
@@ -37,19 +36,15 @@ pub(super) fn scroll(
         return Vec::new();
     }
     // The agent or the board first: with the rail folded, they run across the rail's column.
-    if ui.showing(app) == Surface::Session && layout.agent.contains(x, y) {
+    if layout.agent.contains(x, y) {
         agent(ui, delta, point, (hits, metrics));
-        return Vec::new();
-    }
-    if ui.showing(app) == Surface::Board && layout.lists.contains(x, y) {
-        column(x, pixels(tokens.row), ui, hits, layout.lists);
         return Vec::new();
     }
     if x <= layout.rail.right() {
         in_rail(y, pixels(tokens.line), pixels(tokens.row), ui, hits);
         return Vec::new();
     }
-    if ui.showing(app) == Surface::Session && layout.manual.contains(x, y) {
+    if layout.manual.contains(x, y) {
         return shelled(ui, app, delta, point, hits, metrics);
     }
     if !layout.sidebar.is_empty() && x >= layout.sidebar.x {
@@ -73,6 +68,10 @@ fn overlaid(
     }
     if ui.prompting() && hits.at(point.0, point.1) == Some(Target::Prompt) {
         agent(ui, delta, point, (hits, metrics));
+        return true;
+    }
+    if ui.board.open && ui.overlay.is_none() {
+        ui.wheeled(Scroller::Board, delta.down(metrics.tokens().row), hits);
         return true;
     }
     ui.overlay.is_some() && !ui.prompting()
@@ -208,11 +207,5 @@ fn in_rail(y: f32, lines: f32, rows: f32, ui: &mut Ui, hits: &Hits) {
     match on_feed {
         true => ui.wheeled(Scroller::Feed, lines, hits),
         false => ui.wheeled(Scroller::Rail, rows, hits),
-    }
-}
-
-fn column(x: f32, pixels: f32, ui: &mut Ui, hits: &Hits, lists: Rect) {
-    if let Some(list) = crate::views::board::list_at(lists, x) {
-        ui.wheeled(Scroller::Column(list as u8), pixels, hits);
     }
 }

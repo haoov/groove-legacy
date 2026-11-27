@@ -10,7 +10,7 @@ fn no_region_takes_a_negative_size_in_a_window_shorter_than_its_bands() {
             let mut ui = Ui::default();
             (ui.session.folded, ui.session.manual) = (folded, !folded);
             let held = Layout::of(crate::tests::metrics(w, h, 1.0), &ui);
-            let regions: [(&str, Rect); 9] = [
+            let regions: [(&str, Rect); 8] = [
                 ("rail", held.rail),
                 ("sessions", held.sessions),
                 ("agent", held.agent),
@@ -18,8 +18,7 @@ fn no_region_takes_a_negative_size_in_a_window_shorter_than_its_bands() {
                 ("sidebar", held.sidebar),
                 ("feed", held.feed),
                 ("manual", held.manual),
-                ("board", held.board),
-                ("lists", held.lists),
+                ("stage", held.stage),
             ];
             for (name, rect) in regions {
                 assert!(

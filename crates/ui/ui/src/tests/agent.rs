@@ -3,8 +3,8 @@
 use groove_controllers::agent_service::Agent;
 use groove_types::{AgentStatus, ApprovalId, Ask, SessionActivity, SessionId, Timestamp};
 
+use crate::Ui;
 use crate::tests::app;
-use crate::{Surface, Ui};
 
 /// The fixture's session, with the writes it waits on.
 pub(super) fn asking(asks: Vec<Ask>) -> groove_controllers::AppState {
@@ -51,10 +51,7 @@ pub(super) fn ask(id: &str, op: &str, subject: &str) -> Ask {
 }
 
 pub(super) fn session_ui() -> Ui {
-    Ui {
-        surface: Surface::Session,
-        ..Ui::default()
-    }
+    Ui::default()
 }
 
 /// The config of a machine whose task sources are set up.

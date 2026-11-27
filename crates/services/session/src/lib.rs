@@ -52,6 +52,8 @@ pub struct Living {
     pub session: Session,
     pub worktrees: Vec<Worktree>,
     pub repos: usize,
+    /// When the user last had it in hand: seen, else opened, else made.
+    pub opened: groove_types::Timestamp,
 }
 
 impl State {

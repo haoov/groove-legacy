@@ -25,7 +25,7 @@ use super::typed::Typed;
 use super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
 use crate::views::settings::Draft;
-use crate::{Focus, Surface, Ui};
+use crate::{Focus, Ui};
 
 pub use agent::encode;
 use agent::to_shell;
@@ -56,8 +56,10 @@ pub(super) fn key_input(
         ui.overlay = None;
         return Vec::new();
     }
-    let (key, mods) = moves::arrowed((key, mods), ui, app, &keymap);
-    if let Some(action) = keymap.app(key, mods) {
+    let (key, mods) = moves::arrowed((key, mods), ui, &keymap);
+    let panel = ui.board.open && ui.overlay.is_none() && !ui.settings.open;
+    let reached = |one: &Action| !panel || board::reaches(*one);
+    if let Some(action) = keymap.app(key, mods).filter(reached) {
         if let Some(nudge) = moves::nudge(action) {
             super::pointer::nudged(ui, nudge, seen.1);
             let keep = groove_controllers::config::Command::KeepPanes(ui.split.panes());
@@ -78,13 +80,11 @@ pub(super) fn key_input(
     if ui.prompting() && ui.focus == Focus::Agent {
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
     }
-    if ui.settings.open {
-        return in_settings(key, mods, ui, app);
+    match (ui.settings.open, panel) {
+        (true, _) => in_settings(key, mods, ui, app),
+        (false, true) => board::in_board((key, mods), ui, app, seen),
+        (false, false) => in_session((key, mods), ui, app, &keymap, seen),
     }
-    if ui.showing(app) != Surface::Session {
-        return in_pane((key, mods), ui, app, &keymap, seen);
-    }
-    in_session((key, mods), ui, app, &keymap, seen)
 }
 
 /// On the session: its name, note, bar, search or find field when one has the keys, else the pane.
@@ -121,9 +121,6 @@ fn in_pane(
     let raw = ui.focus == Focus::Terminal;
     if raw && keymap.is(Action::TerminalCopy, key, mods) {
         return copy::copied(ui.focus, app);
-    }
-    if ui.showing(app) == Surface::Board {
-        return board::on_board((key, mods), ui, app, seen);
     }
     if ui.focus == Focus::Workspace {
         if let Some(commands) = opened::chord((key, mods), ui, app, (keymap, seen)) {

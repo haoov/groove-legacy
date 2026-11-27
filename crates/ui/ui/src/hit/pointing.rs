@@ -14,8 +14,8 @@ impl Target {
             | Target::Palette
             | Target::Overview
             | Target::Listing => Cursor::Default,
-            Target::Map | Target::Place(_) => Cursor::RowResize,
-            Target::ResourceEdge(_) => Cursor::ColResize,
+            Target::Map => Cursor::RowResize,
+            Target::ResourceEdge(_) | Target::BoardEdge(_) => Cursor::ColResize,
             Target::Split(edge) => match edge.upright() {
                 true => Cursor::ColResize,
                 false => Cursor::RowResize,

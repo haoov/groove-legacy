@@ -1,37 +1,30 @@
 //! Keys that move rather than type: `ctrl+j` and `ctrl+k` down and up a list, a pane resized.
 
-use groove_controllers::AppState;
-
 use super::super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
 use crate::views::session::Mode;
-use crate::{Focus, Overlay, Surface, Ui};
+use crate::{Focus, Overlay, Ui};
 
 /// The key as an arrow when a list has the keys and the key is bound to a step down or up it.
-pub(super) fn arrowed(
-    (key, mods): (Key, Modifiers),
-    ui: &Ui,
-    app: &AppState,
-    keymap: &Keymap,
-) -> (Key, Modifiers) {
+pub(super) fn arrowed((key, mods): (Key, Modifiers), ui: &Ui, keymap: &Keymap) -> (Key, Modifiers) {
     let step = [(Action::ListDown, Key::Down), (Action::ListUp, Key::Up)]
         .into_iter()
         .find(|(action, _)| keymap.is(*action, key, mods));
     match step {
-        Some((_, arrow)) if listing(ui, app) => (arrow, Modifiers::default()),
+        Some((_, arrow)) if listing(ui) => (arrow, Modifiers::default()),
         _ => (key, mods),
     }
 }
 
 /// A palette, a scope panel, the rail, the sidebar, the board or the Kubernetes list.
-fn listing(ui: &Ui, app: &AppState) -> bool {
+fn listing(ui: &Ui) -> bool {
     if matches!(ui.overlay, Some(Overlay::Palette(_) | Overlay::Scope(_))) {
         return true;
     }
     if ui.settings.open || ui.overlay.is_some() {
         return false;
     }
-    if ui.showing(app) == Surface::Board {
+    if ui.board.open {
         return true;
     }
     match ui.focus {

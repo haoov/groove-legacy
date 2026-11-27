@@ -1,7 +1,7 @@
 # Tasks
 
-Pull your tasks from their providers and work them as sessions. Surface: the board, as
-[../design.md](../design.md#board--large-scope) draws it.
+Pull your tasks from their providers and work them as sessions. Surface: the board, a panel
+over the session, as [../design.md](../design.md#board--large-scope) draws it.
 
 ## Multi providers
 
@@ -36,25 +36,20 @@ refuse.
 
 ## Tasks management
 
-**Three lists**, one column each on the board: Live, every session on disk; Up next, the
+**Three lists**, one at a time on the board: Live, every session on disk; Up next, the
 tasks no session works; Review, the forge's queue.
 
-**The filter** holds bare words, matched against the title, and `field:value` tokens —
-status, priority, project, provider, kind, repo — matched with case and word breaks
-ignored. Every term must answer, in all three columns at once. A token naming a field an
-item has no value for takes that item out. A Live item answers for the task its session
-works.
+**The find row** holds words matched against the title, case ignored. Every word must
+answer, in the list shown.
 
 **The plan is Groove's own.** Up next stands in the order the user gave, and no provider
-is told. Dragging a row asks `task.plan` to put the task above the row it lands on. The
+is told. Dragging a row, or `alt+↑` and `alt+↓`, asks `task.plan` to put the task above the row it
+lands on. The
 shown order: the placed tasks, then the ones no order names.
 
-**Attention** is a reason and an age: a review waiting, changes requested, CI failed,
-approved and unmerged, due soon, overdue. The forge's facts and the dates are folded
-against the thresholds in Config › Preferences. Several worktrees of one task read as
-one: the earliest wait, the worst run, and an approval only where all of them have it.
-The fold runs again when the tasks are read and every time the clock is taken, so a date
-rule turns with the day.
+**`task.start`** opens a task's session beside the selection and sends its agent the
+`start-task` skill as its first message, as a maintenance task's child is sent its brief.
+`session.co_review` does the same for a review, with the `co-review` skill.
 
 **Time is two counters, never one.** `tracked_seconds` is what Groove measured,
 `logged_seconds` what the source has been told. The difference is what is left to log,

@@ -116,6 +116,28 @@ pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, id
     if state.session.get(id).is_some() {
         return select(state, services, spawner, id);
     }
+    brought(state, services, spawner, (id, false));
+}
+
+/// The same, the selection left where it is.
+pub fn open_beside(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    id: &SessionId,
+) {
+    if state.session.get(id).is_none() {
+        brought(state, services, spawner, (id, true));
+    }
+}
+
+/// A closed session back on the rail with its agent, selected unless `beside`.
+fn brought(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    (id, beside): (&SessionId, bool),
+) {
     let now = Timestamp::now();
     let Some(living) = state
         .session
@@ -126,11 +148,16 @@ pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, id
     else {
         return;
     };
-    state.session.open(living.session, now);
+    match beside {
+        true => state.session.open_beside(living.session, now),
+        false => state.session.open(living.session, now),
+    }
     super::feed::read(state, services, spawner);
     load_contents(services, spawner, id);
     agent::start(state, spawner, id.clone());
-    select(state, services, spawner, id);
+    if !beside {
+        select(state, services, spawner, id);
+    }
     let (service, at) = (services.session.clone(), id.clone());
     record(
         spawner,

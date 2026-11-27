@@ -278,3 +278,40 @@ fn a_task_with_no_start_of_its_own_starts_where_its_session_did() {
         "the day the work began here"
     );
 }
+
+#[test]
+fn starting_a_task_opens_its_session_beside_on_the_start_task_skill() {
+    let (_runtime, server) = answering();
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    let host = format!("http://{}", server.address());
+    state.config.config.as_mut().expect("a config").github =
+        Some(serde_json::from_value(source(&host)).expect("the source"));
+    dispatch(
+        Cmd::Task(task::Command::Load),
+        &mut state,
+        &services,
+        &spawner,
+    );
+    until(&spawner, &services, &mut state, |s| {
+        !s.task.tasks.is_empty()
+    });
+    let start = task::Command::Start {
+        short_id: "gh-haoov-groove-50".into(),
+        beside: true,
+    };
+    dispatch(Cmd::Task(start), &mut state, &services, &spawner);
+    let id = groove_types::SessionId::new("gh-haoov-groove-50");
+    until(&spawner, &services, &mut state, |s| {
+        s.agent.stream(&id).is_some()
+            && crate::tests::fixture::heard(home.path(), id.as_str())
+                .is_some_and(|(_, said)| said.first().map(String::as_str) == Some(task::START_TASK))
+    });
+    assert!(
+        state.session.get(&id).is_some(),
+        "its session is on the rail"
+    );
+    assert_eq!(
+        state.session.selected, None,
+        "the user stays where they were"
+    );
+}

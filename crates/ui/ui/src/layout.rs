@@ -30,10 +30,8 @@ pub struct Layout {
     pub feed: Rect,
     /// The terminals at the middle's foot: their bar alone while folded.
     pub manual: Rect,
-    /// Everything the board takes: the window but the rail.
-    pub board: Rect,
-    /// The board's columns: right of the rail, clear of the bar's room above and below.
-    pub lists: Rect,
+    /// The window but the rail: the session's ground.
+    pub stage: Rect,
     /// The session's bar: its title and its tabs.
     pub top: Rect,
 }
@@ -43,12 +41,12 @@ impl Layout {
         let window = size.rect();
         let mut boxes = Boxes::new();
         let rail = rail(&mut boxes, tokens, split);
-        let board = boxes.leaf(Spec::default().grow(1.0));
-        let root = boxes.row(Spec::default(), &[rail, board]);
+        let stage = boxes.leaf(Spec::default().grow(1.0));
+        let root = boxes.row(Spec::default(), &[rail, stage]);
         boxes.place(root, window);
         let place = boxes.rect(rail);
         let (sessions, feed) = rail_windows(place, tokens, (split.feed * tokens.scale).floor());
-        let board = boxes.rect(board);
+        let stage = boxes.rect(stage);
         let none = Rect::new(window.w, window.h, 0.0, 0.0);
         Self {
             window,
@@ -57,8 +55,7 @@ impl Layout {
             rail: place,
             agent: none,
             sidebar: none,
-            board,
-            lists: board.pad(Edges::xy(0.0, tokens.bar + tokens.sm)),
+            stage,
             manual: none,
             top: none,
         }
@@ -68,13 +65,7 @@ impl Layout {
     fn folded(metrics: Metrics, ui: &Ui, folds: Folds) -> Self {
         let tokens = metrics.tokens();
         let held = Self::new(metrics.size, &tokens, ui.split);
-        let mut held = held.rail_folds(&tokens, folds).moded(&tokens, ui, folds);
-        if folds.sessions && folds.feed {
-            let grow = (held.lists.x - held.window.x).max(0.0);
-            let lists = held.lists;
-            held.lists = Rect::new(held.window.x, lists.y, lists.w + grow, lists.h);
-        }
-        held
+        held.rail_folds(&tokens, folds).moded(&tokens, ui, folds)
     }
 
     /// The manual section's grids under its bar: `count` side by side, a hairline between.

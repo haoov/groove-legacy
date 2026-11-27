@@ -296,37 +296,6 @@ fn deleting_a_task_session_here_says_nothing_to_the_source() {
 }
 
 #[test]
-fn a_task_past_its_due_date_asks_for_the_user() {
-    let (_runtime, server) = answering();
-    let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    let host = format!("http://{}", server.address());
-    let mut config: groove_types::GithubConfig =
-        serde_json::from_value(source(&host)).expect("the source");
-    config.properties.due = Some("Due".into());
-    state.config.config.as_mut().expect("a config").github = Some(config);
-    dispatch(
-        Cmd::Task(task::Command::Load),
-        &mut state,
-        &services,
-        &spawner,
-    );
-    until(&spawner, &services, &mut state, |s| {
-        !s.task.tasks.is_empty()
-    });
-
-    let id = state.task.tasks[0].external_id.clone();
-    assert!(!state.task.asks(&id), "nothing is due yet");
-    let task = state.task.tasks.first_mut().expect("the task");
-    task.dates.due = Some(groove_types::Timestamp::now().day().plus_days(-2));
-    task::attention::reread(&mut state, groove_types::Timestamp::now());
-    assert_eq!(
-        state.task.needs(&id),
-        [groove_types::Attention::Overdue { by_days: 2 }],
-        "two days past it"
-    );
-}
-
-#[test]
 fn a_source_that_fails_to_finish_the_task_keeps_its_session_and_says_why() {
     let (runtime, server) = answering();
     let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();

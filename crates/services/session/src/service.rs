@@ -165,10 +165,12 @@ impl Service {
     /// Every session on disk, with its repos and worktrees.
     pub async fn living(&self) -> Result<Vec<Living>, Error> {
         let mut out = Vec::new();
-        for (session, _) in self.store.living().await? {
+        for (session, state) in self.store.living().await? {
             let worktrees = self.pool.worktrees_of(&session.id).await?;
             let repos = self.store.repos_of(&session.id).await?.len();
+            let opened = state.seen_at.or(state.opened_at);
             out.push(Living {
+                opened: opened.unwrap_or(session.created_at),
                 session,
                 worktrees,
                 repos,

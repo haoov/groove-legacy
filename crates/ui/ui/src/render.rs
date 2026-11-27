@@ -4,12 +4,12 @@ use groove_controllers::{AppState, Command};
 use groove_gfx::{Fonts, Frame};
 use groove_types::chat::Chat;
 
+use crate::Ui;
 use crate::ctx::{Ctx, Drawn};
 use crate::hit::Hits;
 use crate::layout::Layout;
 use crate::views::session::{Mode, resources};
-use crate::views::{board, focus, overlays, rail, session, settings, splitter};
-use crate::{Surface, Ui};
+use crate::views::{board, overlays, rail, session, settings, splitter};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::style::Styles;
 
@@ -30,18 +30,11 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
             settings::draw(&mut ctx, app, ui);
         } else {
             rail::draw(&mut ctx, app, ui);
-            match ui.showing(app) {
-                Surface::Session => session::draw(&mut ctx, app, ui),
-                Surface::Board => {
-                    board::draw(&mut ctx, app, ui);
-                    focus::draw(&mut ctx, app, ui);
-                }
-            }
-            splitter::draw(&mut ctx, ui.showing(app), (ui.rail.stowed, ui.rail.folded));
-            if ui.showing(app) == Surface::Session {
-                session::diff::popup::draw(&mut ctx, app, ui);
-                session::diff::completion::draw(&mut ctx, app, ui);
-            }
+            session::draw(&mut ctx, app, ui);
+            splitter::draw(&mut ctx, (ui.rail.stowed, ui.rail.folded));
+            session::diff::popup::draw(&mut ctx, app, ui);
+            session::diff::completion::draw(&mut ctx, app, ui);
+            board::draw(&mut ctx, app, ui);
         }
         // What opens over the window appears: its layers fade in as it drops into place.
         let open = ui.motion.opening(metrics.tick);
@@ -54,7 +47,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(palette) = ui.palette() {
             overlays::palette::draw(&mut ctx, app, (palette, open));
         }
-        if ui.prompting() && ui.showing(app) == Surface::Session {
+        if ui.prompting() {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
         if let Some(crate::Overlay::Scope(scoping)) = &ui.overlay {
@@ -72,7 +65,7 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
-    let up = ui.showing(app) == Surface::Session && ui.session.mode == Mode::Kubernetes;
+    let up = ui.session.mode == Mode::Kubernetes;
     out.extend(resources::wants(
         app,
         up,
@@ -100,8 +93,8 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
 }
 
 /// The size code is drawn at: the small text's while a pod's logs show, else the config's.
-pub fn code_size(app: &AppState, ui: &Ui, (text, code): (f32, f32)) -> f32 {
-    let resources = ui.showing(app) == Surface::Session && ui.session.mode == Mode::Kubernetes;
+pub fn code_size(ui: &Ui, (text, code): (f32, f32)) -> f32 {
+    let resources = ui.session.mode == Mode::Kubernetes;
     let tab = ui.session.resources.tab().filter(|_| resources);
     match tab.is_some_and(|one| one.view == resources::View::Logs) {
         true => text * groove_ui_kit::base::tokens::SMALL,
@@ -111,7 +104,7 @@ pub fn code_size(app: &AppState, ui: &Ui, (text, code): (f32, f32)) -> f32 {
 
 /// When the Resources panel next changes on its own: a time cell turns, a pod's usage is due.
 pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
-    let up = ui.showing(app) == Surface::Session && ui.session.mode == Mode::Kubernetes;
+    let up = ui.session.mode == Mode::Kubernetes;
     let held = &ui.session.resources;
     let listed = held.tab().is_none().then(|| app.cluster.store.due());
     let due = [listed.flatten(), resources::tab_due(app, held)];
@@ -125,10 +118,10 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
         .selected
         .as_ref()
         .and_then(|one| app.agent.chat(one));
-    if ui.showing(app) == Surface::Session && chat.is_some_and(Chat::sending) {
+    if chat.is_some_and(Chat::sending) {
         return true;
     }
-    let up = ui.showing(app) == Surface::Session && ui.session.mode == Mode::Kubernetes;
+    let up = ui.session.mode == Mode::Kubernetes;
     let read = ui
         .session
         .resources
@@ -139,12 +132,12 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
 }
 
 /// Whether signals fire across the lattice: a defense theme, on the session whose agent works.
-pub fn fires(app: &AppState, ui: &Ui) -> bool {
+pub fn fires(app: &AppState) -> bool {
     let working = app.session.selected().is_some_and(|open| {
         let activity = app.agent.activity(&open.session.id);
         activity.is_some_and(|one| one.class() == groove_types::AttentionClass::Moving)
     });
-    app.config.theme().defense() && ui.showing(app) == Surface::Session && working
+    app.config.theme().defense() && working
 }
 
 /// Each source's properties, read once while Providers shows its mapping.

@@ -33,10 +33,6 @@ pub enum Preference {
     FontSize(Font, f32),
     MonoFamily(FontFamily),
     AutoApproveDefault(bool),
-    ReviewWaitingDays(u32),
-    DueSoonDays(u32),
-    ApprovedUnmergedDays(u32),
-    CiFailedMinutes(u32),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
     AlertsPollSecs(u64),
@@ -118,11 +114,6 @@ impl State {
         held.unwrap_or_default()
     }
 
-    /// The days a rule waits before it asks for the user.
-    pub fn thresholds(&self) -> groove_types::Thresholds {
-        self.preferences().thresholds
-    }
-
     /// How long the poll waits between two passes over the open MRs, in seconds.
     pub fn poll_interval(&self) -> i64 {
         self.preferences().poll_interval_secs.max(POLL_MIN) as i64
@@ -172,10 +163,6 @@ impl State {
             }
             Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
             Preference::AutoApproveDefault(on) => held.auto_approve_default = on,
-            Preference::ReviewWaitingDays(days) => held.thresholds.review_waiting_days = days,
-            Preference::DueSoonDays(days) => held.thresholds.due_soon_days = days,
-            Preference::ApprovedUnmergedDays(days) => held.thresholds.approved_unmerged_days = days,
-            Preference::CiFailedMinutes(minutes) => held.thresholds.ci_failed_minutes = minutes,
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
             Preference::AlertsPollSecs(secs) => held.alerts_poll_secs = secs.max(POLL_MIN),

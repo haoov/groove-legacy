@@ -12,7 +12,6 @@ fn a_paste_that_lands_after_the_keys_moved_is_dropped() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, _services) = working(home.path(), &spawner);
     let mut ui = Ui {
-        surface: groove_ui::Surface::Session,
         focus: groove_ui::Focus::Agent,
         overlay: Some(groove_ui::Overlay::Palette(Default::default())),
         ..Ui::default()
@@ -42,7 +41,6 @@ fn a_paste_that_lands_after_another_session_is_selected_is_dropped() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, _services) = working(home.path(), &spawner);
     let ui = Ui {
-        surface: groove_ui::Surface::Session,
         focus: groove_ui::Focus::Agent,
         ..Ui::default()
     };

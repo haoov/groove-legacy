@@ -12,8 +12,6 @@ pub use sources::{FilterConfig, GithubConfig, GithubView, NotionConfig, NotionVi
 
 use std::collections::BTreeMap;
 
-use crate::Thresholds;
-
 /// The config file. `Config` is the on-disk shape; `ConfigView` is what the ui sees.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
@@ -204,8 +202,6 @@ pub struct GitConfig {
 pub struct Preferences {
     #[serde(default)]
     pub auto_approve_default: bool,
-    #[serde(default)]
-    pub thresholds: Thresholds,
     #[serde(default = "default_poll_interval")]
     pub poll_interval_secs: u64,
     #[serde(default = "default_stale_after")]
@@ -225,7 +221,6 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             auto_approve_default: false,
-            thresholds: Thresholds::default(),
             poll_interval_secs: default_poll_interval(),
             stale_after_secs: default_stale_after(),
             routine_cap: default_routine_cap(),

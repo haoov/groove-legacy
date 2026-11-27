@@ -7,7 +7,7 @@ use crate::hit::Hits;
 use crate::keymap::{Action, Keymap};
 use crate::views::session::Mode;
 use crate::views::session::resources::View;
-use crate::{Focus, Surface, Ui};
+use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The list's find bar; `None` for any other chord.
@@ -17,7 +17,7 @@ pub(super) fn chord(
     app: &AppState,
     keymap: &Keymap,
 ) -> Option<Vec<Command>> {
-    let shown = ui.focus == Focus::Workspace && ui.showing(app) == Surface::Session;
+    let shown = ui.focus == Focus::Workspace;
     let (open, true) = (app.session.selected()?, shown) else {
         return None;
     };

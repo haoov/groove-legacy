@@ -49,6 +49,11 @@ pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, me
         Some(target @ (Target::ResourceRow(_) | Target::ResourceOpen(_))) => {
             super::skilled::menu(ui, app, &target, (x, y))
         }
+        Some(Target::BoardRow(at)) => super::board::menu(ui, app, at).map(|of| Menu {
+            at: (x, y),
+            corner: Corner::TopLeft,
+            of,
+        }),
         _ => None,
     };
     ui.overlay = menu.map(Overlay::Menu);
@@ -143,6 +148,9 @@ pub(super) fn chosen(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec
         let act = crate::views::overlays::actions::TAB.get(at);
         ui.session.resources.closed(open, act.copied());
         return Vec::new();
+    }
+    if let Of::Board(rows) = menu.of {
+        return super::board::offered(ui, rows.get(at).cloned());
     }
     if menu.of == Of::LogRanges {
         super::resources::ranged(ui, at);

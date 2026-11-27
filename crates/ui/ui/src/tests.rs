@@ -354,6 +354,7 @@ fn with_repo(mut app: AppState) -> AppState {
             session: open.session.clone(),
             worktrees: open.worktrees.clone(),
             repos: open.repos.len(),
+            opened: open.session.created_at,
         })
         .collect();
     app

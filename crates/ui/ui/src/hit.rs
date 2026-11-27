@@ -67,8 +67,8 @@ pub enum Scroller {
     Chat,
     /// Groove's own prompt, from its first row.
     Prompt,
-    /// One of the board's columns.
-    Column(u8),
+    /// The board's list.
+    Board,
     /// The sidebar, on a mode whose body is not a list.
     Aside,
 }
@@ -89,13 +89,13 @@ impl Scroller {
             Scroller::Chat => 10,
             Scroller::Prompt => 11,
             Scroller::Aside => 12,
-            Scroller::Column(which) => OWN + which as usize,
+            Scroller::Board => 13,
         }
     }
 }
 
-/// The scrollers ahead of the board's columns.
-const OWN: usize = 13;
+/// How many scrollers there are.
+const SCROLLERS: usize = 14;
 
 /// Where everything was drawn this frame.
 #[derive(Debug, Default)]
@@ -105,7 +105,7 @@ pub struct Hits {
     shown: std::ops::Range<usize>,
     wrap: usize,
     /// How far each column can scroll, one per `Scroller`.
-    extents: [f32; OWN + crate::views::board::List::ALL.len()],
+    extents: [f32; SCROLLERS],
     chars: Chars,
     /// Under the caret, where the code surface drew it.
     caret: Option<(f32, f32)>,

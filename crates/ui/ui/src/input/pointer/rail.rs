@@ -87,14 +87,14 @@ pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<
             Some(vec![Command::Agent(run)])
         }
         Target::Session(session) => {
-            let opened = super::opened_session(ui, session.clone());
+            let opened = super::opened_session(session.clone());
             let ask = app.agent.activity(session).and_then(|one| one.asks.first());
             if let Some(ask) = ask {
                 ui.examine(ask.id.clone());
             }
             Some(opened)
         }
-        Target::FeedLine(session) => Some(super::opened_session(ui, session.clone())),
+        Target::FeedLine(session) => Some(super::opened_session(session.clone())),
         Target::Approve(id) => Some(answered(ui, agent::Command::Approve { id: id.clone() })),
         Target::Refuse(id) => Some(answered(ui, agent::Command::Refuse { id: id.clone() })),
         Target::Sheet => Some(Vec::new()),

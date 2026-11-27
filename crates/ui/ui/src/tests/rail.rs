@@ -231,10 +231,10 @@ fn the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_exp
     let head = frame.layers()[0].texts.iter().find(|run| run.text == named);
     let head = head.expect("the header");
     let sessions = crate::layout::Layout::of(window(), &ui).sessions;
-    let board = hits.rect_of(&Target::Board).expect("the Board row");
+    let fold = hits.rect_of(&Target::SessionsFold).expect("the header");
     assert!(
-        head.y >= sessions.y && head.y < board.y,
-        "above the Board row"
+        head.y >= sessions.y && fold.contains(head.x + 1.0, head.y + 1.0),
+        "on the header"
     );
     let plus = hits.rect_of(&Target::NewExplorer).expect("the plus");
     let acted = crate::tests::click(plus, &mut ui, &app, &hits);

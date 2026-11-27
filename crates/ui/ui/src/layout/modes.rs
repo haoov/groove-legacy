@@ -8,22 +8,22 @@ use crate::Ui;
 use groove_ui_kit::base::tokens::Tokens;
 
 impl Layout {
-    /// The board right of the rail cut into the bar, the middle, the drawer and the sidebar.
+    /// The stage right of the rail cut into the bar, the middle, the drawer and the sidebar.
     pub(super) fn moded(mut self, tokens: &Tokens, ui: &Ui, folds: Folds) -> Self {
         let (sm, bar) = (tokens.sm, tokens.bar);
-        let (board, window) = (self.board, self.window);
-        let side = (ui.split.sidebar * tokens.scale).floor().min(board.w);
+        let (stage, window) = (self.stage, self.window);
+        let side = (ui.split.sidebar * tokens.scale).floor().min(stage.w);
         // The sidebar's place at the window's right edge, its window inside as the rail's are.
-        let place = Rect::new(window.right() - side, board.y, side, board.h);
+        let place = Rect::new(window.right() - side, stage.y, side, stage.h);
         let column = place.pad(Edges::all(sm));
         let open = !ui.session.folded;
         let high = if open { column.h } else { bar.min(column.h) };
         self.sidebar = Rect::new(column.x, column.y, column.w, high);
         let left = match folds.sessions && folds.feed {
             true => self.sessions.x,
-            false => board.x,
+            false => stage.x,
         };
-        self.top = Rect::new(board.x, column.y, (column.x - sm - board.x).max(0.0), bar);
+        self.top = Rect::new(stage.x, column.y, (column.x - sm - stage.x).max(0.0), bar);
         let right = match open {
             true => column.x - sm,
             false => column.right(),
@@ -35,11 +35,11 @@ impl Layout {
             (false, false) => 0.0,
         };
         let drawer = drawer.min((floor - self.top.bottom() - sm * 2.0).max(0.0));
-        self.manual = Rect::new(board.x, floor - drawer, (right - board.x).max(0.0), drawer);
+        self.manual = Rect::new(stage.x, floor - drawer, (right - stage.x).max(0.0), drawer);
         let y = self.top.bottom() + sm;
         let gap = if drawer > 0.0 { sm } else { 0.0 };
         let mut foot = self.manual.y - gap;
-        if left < board.x {
+        if left < stage.x {
             foot = foot.min(self.feed.y - sm);
         }
         let tall = (foot - y).max(0.0);

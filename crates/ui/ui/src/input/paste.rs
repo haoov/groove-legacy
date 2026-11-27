@@ -5,7 +5,7 @@ use groove_controllers::{AppState, Command};
 use super::keys;
 use super::typed::{self, Typed};
 use crate::hit::Hits;
-use crate::{Focus, Overlay, Surface, Ui};
+use crate::{Focus, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 type Seen<'a> = (&'a Hits, Metrics);
@@ -16,6 +16,7 @@ enum Sink {
     Scope,
     Palette,
     Settings,
+    Board,
     Field(Typed),
     Find,
     Agent,
@@ -61,8 +62,8 @@ fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
     if ui.settings.open {
         return Some(Sink::Settings);
     }
-    if ui.showing(app) == Surface::Board {
-        return None;
+    if ui.board.open {
+        return Some(Sink::Board);
     }
     if let Some(typed) = typed::keyed(ui, app) {
         return Some(Sink::Field(typed));
@@ -97,6 +98,12 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
             }
         }
         Some(Sink::Settings) => return pasted_in_settings(text, ui, app),
+        Some(Sink::Board) => {
+            let find = ui.board.find.get_or_insert_with(Default::default);
+            find.query.paste(text);
+            find.typing = true;
+            (ui.board.selected, ui.board.scroll) = (None, 0.0);
+        }
         Some(Sink::Field(typed)) => return pasted_in_field(typed, text, ui),
         Some(Sink::Find) => return pasted_in_find(text, ui, app, seen),
         Some(Sink::Agent) => {

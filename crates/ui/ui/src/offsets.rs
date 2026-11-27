@@ -5,7 +5,6 @@ use groove_gfx::Rect;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller};
-use crate::views::board::List;
 
 impl Ui {
     pub(crate) fn offset(&self, which: Scroller) -> f32 {
@@ -22,7 +21,7 @@ impl Ui {
             Scroller::Kinds => self.session.resources.kinds,
             Scroller::Chat => self.agent.scroll,
             Scroller::Prompt => self.agent.prompt.scroll,
-            Scroller::Column(at) => self.board.scroll(List::ALL[at as usize]),
+            Scroller::Board => self.board.scroll,
         }
     }
 
@@ -40,7 +39,7 @@ impl Ui {
             Scroller::Kinds => self.session.resources.kinds = to,
             Scroller::Chat => self.agent.scroll = to,
             Scroller::Prompt => self.agent.prompt.scrolled(to),
-            Scroller::Column(at) => self.board.scrolled(List::ALL[at as usize], to),
+            Scroller::Board => self.board.scroll = to,
         }
     }
 

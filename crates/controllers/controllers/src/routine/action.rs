@@ -24,7 +24,7 @@ fn start_due(state: &mut AppState, services: &Services, spawner: &dyn Spawner) -
     let due = state.task.due_today(&worked, Timestamp::now().day(), cap);
     for short_id in &due {
         let start = Start {
-            prompt: Some("/groove:start-task".to_string()),
+            prompt: Some(crate::task::START_TASK.to_string()),
             beside: true,
         };
         crate::task::open_with(state, services, spawner, short_id, start);

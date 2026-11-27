@@ -113,7 +113,7 @@ mod menu {
     use groove_ui_kit::base::style::Role;
     use groove_ui_kit::shape::{band, from_top, kept_in};
     use groove_ui_kit::text::Label;
-    use groove_ui_kit::widgets::{glass_chosen, glass_hoverable, glass_pane, meter};
+    use groove_ui_kit::widgets::{menu_pane, menu_row, meter};
 
     use crate::ctx::Ctx;
     use crate::hit::Target;
@@ -124,7 +124,7 @@ mod menu {
     /// The menu with its corner at the menu's point, kept in the window.
     pub(crate) fn draw(ctx: &mut Ctx, open: &Menu, rows: &[Told]) {
         let row = ctx.tokens.row;
-        let tall = (1 + rows.len()) as f32 * row + ctx.tokens.sm * 2.0;
+        let tall = (1 + rows.len()) as f32 * row;
         let wide = ctx.tokens.aside_far;
         let at = match open.corner {
             Corner::BottomRight => (open.at.0 - wide, open.at.1 - tall),
@@ -134,14 +134,14 @@ mod menu {
         };
         let card = kept_in(at, (wide, tall), ctx.window);
         ctx.layer();
-        glass_pane(ctx, card);
-        let mut room = card.pad(Edges::xy(0.0, ctx.tokens.sm));
+        menu_pane(ctx, card);
+        let mut room = card;
         head(ctx, &mut room, "model");
+        let last = rows.len().saturating_sub(1);
         for (at, one) in rows.iter().enumerate() {
             let line = from_top(&mut room, row, 0.0);
-            if !glass_hoverable(ctx, line, Target::MenuRow(at)) && one.current {
-                glass_chosen(ctx, line);
-            }
+            let ends = (false, at == last);
+            menu_row(ctx, line, Target::MenuRow(at), (one.current, ends));
             let mut inner = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
             if one.current {
                 cap_right(ctx, &mut inner, "current", Role::Accent);

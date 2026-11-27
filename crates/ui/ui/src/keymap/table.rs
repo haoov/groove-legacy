@@ -76,9 +76,9 @@ pub const TABLE: [Spec; 52] = [
     ),
     spec(
         A::Board,
-        ("board.toggle", "board, or back", "General"),
+        ("board.toggle", "board", "General"),
         App,
-        &["alt+shift+b"],
+        &["alt+b"],
     ),
     spec(
         A::FindFile,

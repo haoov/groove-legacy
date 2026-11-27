@@ -51,9 +51,8 @@ fn state(value: &serde_json::Value) -> MrState {
     }
 }
 
-/// Every reviewer's verdict, timed by the MR's own last change: it has no time here.
+/// Every reviewer's verdict.
 fn reviewers(mr: &serde_json::Value) -> Vec<Reviewer> {
-    let when = at(&mr["updatedAt"]);
     nodes(&mr["reviewers"])
         .iter()
         .filter_map(|one| {
@@ -61,7 +60,6 @@ fn reviewers(mr: &serde_json::Value) -> Vec<Reviewer> {
             Some(Reviewer {
                 name: text(&one["username"]),
                 state,
-                at: when,
             })
         })
         .collect()
