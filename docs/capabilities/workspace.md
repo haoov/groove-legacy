@@ -183,6 +183,13 @@ it. A review that only commented stands in the threads. Enforced by
 `gitlab_s_system_notes_leave_the_threads_and_read_as_events_a_rebase_named` and
 `github_s_timeline_reads_as_events_its_pushes_joined_by_author`.
 
+**A pipeline reads as stages of jobs, and a job's log as plain text.** GitLab gives its stages;
+GitHub's workflows are the stages and their check runs the jobs. A log comes from GitLab's job
+trace or GitHub's Actions job logs. Enforced by
+`gitlab_reads_each_stage_with_its_jobs_in_the_pipeline_s_order`,
+`github_reads_each_workflow_as_a_stage_its_check_runs_as_jobs` and
+`a_job_s_log_is_read_as_text_from_each_forge_s_own_address`.
+
 **A note says whether the viewer wrote it, and only the viewer's own is edited or deleted.**
 GitHub writes again or takes away a review comment and a pull request comment each by its own
 mutation; GitLab updates or destroys a note by its id. Enforced by

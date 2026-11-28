@@ -35,6 +35,7 @@ pub(crate) fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
         state,
         url: String::new(),
         finished_at: None,
+        stages: Vec::new(),
     });
     read.threads = vec![thread("t1"), thread("t2")];
     read
@@ -252,6 +253,7 @@ fn read() -> Snapshot {
             state: CiState::Failed,
             url: "https://github.com/acme/groove/runs/2".into(),
             finished_at: None,
+            stages: Vec::new(),
         }),
         events: Vec::new(),
         threads: vec![MrThread {

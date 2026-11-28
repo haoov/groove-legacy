@@ -81,7 +81,7 @@ fn overlaid(
 fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
     let cards = match ui.session.mode {
         Mode::Overview => Scroller::Overview,
-        Mode::Mr => Scroller::Mr,
+        Mode::Mr if !ui.session.job => Scroller::Mr,
         _ => return None,
     };
     layout.agent.contains(x, y).then_some(cards)

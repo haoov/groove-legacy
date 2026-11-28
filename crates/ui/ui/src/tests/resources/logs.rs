@@ -113,19 +113,11 @@ fn lines_draw_by_level_follow_the_end_pause_under_the_wheel_and_find_through_the
 }
 
 #[test]
-fn a_range_picked_opens_the_stream_again_from_there_and_code_shrinks_while_logs_show() {
+fn a_range_picked_opens_the_stream_again_from_there() {
     let (app, mut ui) = on_logs();
     hit(&app, &mut ui, Target::LogRange);
     hit(&app, &mut ui, Target::MenuRow(3));
     assert!(asks(&app, &ui, worker(false, LogRange::Since(21_600))));
     let texts: Vec<String> = runs(&app, &ui).into_iter().map(|one| one.text).collect();
     assert!(texts.iter().any(|one| one == "LAST 6H ▾"), "{texts:?}");
-    let small = 13.0 * groove_ui_kit::base::tokens::SMALL;
-    assert_eq!(crate::code_size(&ui, (13.0, 14.0)), small);
-    hit(&app, &mut ui, Target::ResourceView(View::Yaml));
-    assert_eq!(
-        crate::code_size(&ui, (13.0, 14.0)),
-        14.0,
-        "the yaml keeps its size"
-    );
 }

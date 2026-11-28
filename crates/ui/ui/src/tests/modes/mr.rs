@@ -1,6 +1,7 @@
 //! The MR tab: shown while the selected worktree has an MR, its card and activity, its facts and pipeline.
 
 mod acts;
+mod pipeline;
 
 use groove_gfx::Fonts;
 use groove_types::{CiState, Happened, MrEvent, MrState, Pushed, ReviewState, Timestamp};

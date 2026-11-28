@@ -1474,6 +1474,7 @@ dependencies = [
  "groove-git",
  "groove-mrs",
  "groove-sessions",
+ "groove-text",
  "groove-types",
  "serde_json",
  "sqlx",

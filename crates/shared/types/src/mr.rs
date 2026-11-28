@@ -204,6 +204,25 @@ pub struct CiStatus {
     pub state: CiState,
     pub url: String,
     pub finished_at: Option<Timestamp>,
+    /// GitLab's stages, or GitHub's workflows, in the run's order.
+    #[serde(default)]
+    pub stages: Vec<CiStage>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CiStage {
+    pub name: String,
+    pub state: CiState,
+    pub jobs: Vec<CiJob>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CiJob {
+    /// What the forge's job reads address it by.
+    pub id: String,
+    pub name: String,
+    pub state: CiState,
+    pub url: String,
 }
 
 /// One discussion thread. `notes` is never empty.

@@ -1,4 +1,5 @@
 mod assign;
+mod ci;
 mod events;
 mod github;
 mod gitlab;

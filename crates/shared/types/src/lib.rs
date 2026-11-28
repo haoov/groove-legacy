@@ -87,8 +87,8 @@ pub use ids::{ApprovalId, ExternalId, MrId, RepoId, SessionId, WorktreeId};
 pub use logs::{Level, LogKey, LogLine, LogRange, LogSource, LogTime, level, log_time};
 pub use mapping::{Kind, Mapped, Mapping, Property};
 pub use mr::{
-    CiState, CiStatus, Forge, Mr, MrApproval, MrDetails, MrNote, MrState, MrThread, NotePosition,
-    ReviewState, ReviewVerdict, Reviewer,
+    CiJob, CiStage, CiState, CiStatus, Forge, Mr, MrApproval, MrDetails, MrNote, MrState, MrThread,
+    NotePosition, ReviewState, ReviewVerdict, Reviewer,
 };
 pub use naming::{explorer_branch, is_explorer_branch, names_session};
 pub use narrowing::{fuzzy, occurrences, score};

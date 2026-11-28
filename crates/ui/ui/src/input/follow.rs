@@ -53,7 +53,7 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
 }
 
 /// The surface's row the caret stands on, notes counted.
-fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Option<f32> {
+pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Option<f32> {
     let face = ui.session.face();
     let wrapped = crate::views::session::diff::wrapping::wrap_of(app, ui);
     let code = match (face, &wrapped) {

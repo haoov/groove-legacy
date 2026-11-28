@@ -343,6 +343,18 @@ someone else's MR offers no `FIX`. Enforced by
 `fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
 `someone_else_s_mr_offers_no_fix`.
 
+**The pipeline folds in the MR's sidebar.** Its row is tinted in its state, then each stage —
+GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while it failed or runs;
+a failed stage stands open at first. A job opens its log in the tab in place of the MR: a band
+names the job, its stage and its state, `FIX` while it failed on one's own MR, and `← MR` back;
+the lines stand in the editor, read-only, coloured by their levels as a pod's log is, from its
+last line, a scrollbar to drag up; opening it gives the middle the keys, and `ctrl+f` finds in it
+as in a pod's log. Enforced by
+`a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded`,
+`a_job_opens_its_log_in_the_tab_and_back_brings_the_mr`,
+`a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag`,
+`a_job_s_log_is_searched_as_a_pod_s_is` and `a_match_on_a_wrapped_log_line_lands_in_sight`.
+
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
 to its head in the bar's row, the middle then taking the width, and its left border drags as the
 rail's right one does. Every mode's sidebar scrolls under one scrollbar whose thumb drags, and
@@ -755,7 +767,8 @@ click of something ordinary.
   grid. Enforced by
   `a_section_stands_on_a_sunk_card_headed_by_its_band_and_its_conditions_a_line_each`. A copy under the pointer lights on a square glass
   ground, and a usage's tip floats on glass.
-- **Logs.** Its logs are the file editor's view too, read-only, at the small text size: a
+- **Logs.** Its logs are the file editor's view too, read-only, at the code size, with a
+  scrollbar whose thumb drags: a
   tab per container and one for all of them, the current run or the previous one, the last
   5 minutes to 24 hours or from the start, each line after its clock; a line naming an
   error is red, a warning yellow. The view follows the last line until the wheel moves it

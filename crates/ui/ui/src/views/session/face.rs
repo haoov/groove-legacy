@@ -23,6 +23,7 @@ impl SessionUi {
         match self.mode {
             Mode::Files => Face::File,
             Mode::Kubernetes if self.edits_object() => Face::File,
+            Mode::Mr if self.job => Face::File,
             _ => Face::Stream(self.view),
         }
     }
@@ -32,7 +33,8 @@ impl SessionUi {
         match self.mode {
             Mode::Diff | Mode::Files => true,
             Mode::Kubernetes => self.edits_object(),
-            Mode::Overview | Mode::Agent | Mode::Mr => false,
+            Mode::Mr => self.job,
+            Mode::Overview | Mode::Agent => false,
         }
     }
 

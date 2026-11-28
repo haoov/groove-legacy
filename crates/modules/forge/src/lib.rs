@@ -170,6 +170,14 @@ impl Remote {
         }
     }
 
+    /// One job's log as plain text.
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        match self {
+            Remote::Github(github) => github.job_log(repo, job).await,
+            Remote::Gitlab(gitlab) => gitlab.job_log(repo, job).await,
+        }
+    }
+
     /// One note written again.
     pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
         match self {

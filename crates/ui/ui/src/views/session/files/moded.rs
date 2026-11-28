@@ -187,4 +187,5 @@ pub(crate) fn kubing(ui: &Ui) -> bool {
 pub(crate) fn coding(ui: &Ui) -> bool {
     use crate::views::session::Mode;
     matches!(ui.session.mode, Mode::Diff | Mode::Files)
+        || (ui.session.mode == Mode::Mr && ui.session.job)
 }

@@ -26,7 +26,10 @@ const FIELDS: &str = concat!(
   approved
   approvedBy { nodes { username } }
   reviewers { nodes { username mergeRequestInteraction { reviewState } } }
-  headPipeline { status finishedAt path }
+  headPipeline {
+    status finishedAt path
+    stages { nodes { name status jobs { nodes { id name status webPath } } } }
+  }
   discussions(first: 100) { pageInfo { hasNextPage endCursor } nodes {",
     discussion!(),
     "} }"

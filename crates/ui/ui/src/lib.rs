@@ -31,7 +31,7 @@ pub use hit::{Cursor, Hits, Target};
 pub use layout::{Edge, Split};
 pub use menu::{Menu, Of, Offer, Shelled};
 pub use motion::{MOTION_MS, Motion};
-pub use render::{ages_due, code_size, fires, frame_commands, spins, view};
+pub use render::{ages_due, fires, frame_commands, spins, view};
 pub use ui::{AgentUi, Click, Grid, Held, Losing, Overlay, Ui};
 pub use views::board::BoardUi;
 pub use views::rail::RailUi;

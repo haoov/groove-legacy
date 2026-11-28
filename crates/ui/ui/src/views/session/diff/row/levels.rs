@@ -9,7 +9,7 @@ const CLOCK: usize = 13;
 pub(super) fn spans(text: &str, tagged: bool) -> Vec<Highlight> {
     let mut out = Vec::new();
     let mut at = 0;
-    if text.len() >= CLOCK {
+    if clocked(text) {
         out.push(Highlight {
             range: 0..CLOCK - 1,
             capture: Capture::Comment,
@@ -34,4 +34,14 @@ pub(super) fn spans(text: &str, tagged: bool) -> Vec<Highlight> {
         capture,
     }));
     out
+}
+
+/// Whether the line opens on a clock, `14:02:09.112 `.
+fn clocked(text: &str) -> bool {
+    let head = text.as_bytes();
+    head.len() >= CLOCK
+        && head[2] == b':'
+        && head[5] == b':'
+        && head[8] == b'.'
+        && head[CLOCK - 1] == b' '
 }

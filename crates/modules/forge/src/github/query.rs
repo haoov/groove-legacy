@@ -34,7 +34,10 @@ const FIELDS: &str = concat!(
           contexts(first: 100) {
             nodes {
               __typename
-              ... on CheckRun { status conclusion detailsUrl completedAt }
+              ... on CheckRun {
+                databaseId name status conclusion detailsUrl completedAt
+                checkSuite { workflowRun { workflow { name } } }
+              }
               ... on StatusContext { state targetUrl createdAt }
             }
           }

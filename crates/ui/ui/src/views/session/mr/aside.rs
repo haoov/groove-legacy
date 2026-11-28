@@ -1,18 +1,16 @@
-//! The MR's sidebar: its facts, then its pipeline's row, tinted in its state.
+//! The MR's sidebar: its facts, then its pipeline.
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::{CiState, ReviewState};
-use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_top, ground};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::cap;
+use groove_ui_kit::shape::from_top;
 
+use crate::Ui;
 use crate::ctx::Ctx;
 use crate::views::session::cards;
 
-pub fn body(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
+pub fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), room: &mut Rect) {
     let Some(read) = super::read(app) else {
         return;
     };
@@ -32,31 +30,7 @@ pub fn body(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
         cards::field(ctx, &mut side, one);
     }
     from_top(room, side.y - room.y, 0.0);
-    let Some(ci) = read.ci.as_ref() else {
-        return;
-    };
-    from_top(room, ctx.tokens.md, 0.0);
-    let line = from_top(room, ctx.tokens.row, 0.0);
-    let role = ci_role(ci.state);
-    if role != Role::Faint {
-        ground(ctx, line, Ground::RowTint(role));
-    }
-    let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    if ci.state == CiState::Failed && details.mine {
-        super::fix(ctx, &mut line, super::MrAct::FixCi);
-    }
-    Label::new(ci.state.label(), ctx.styles.log(role)).right(ctx, &mut line, ctx.tokens.sm);
-    let named = match numbered(&ci.url) {
-        Some(id) => format!("pipeline · #{id}"),
-        None => "pipeline".to_string(),
-    };
-    cap(ctx, &mut line, &named, Role::Ghost);
-}
-
-/// The pipeline's number, where its page ends on one.
-fn numbered(url: &str) -> Option<&str> {
-    let last = url.trim_end_matches('/').rsplit('/').next()?;
-    (!last.is_empty() && last.chars().all(|c| c.is_ascii_digit())).then_some(last)
+    super::pipeline::draw(ctx, (app, ui, read), room);
 }
 
 /// Where its review stands, in its colour.

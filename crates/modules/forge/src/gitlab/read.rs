@@ -1,8 +1,8 @@
 //! What one GitLab reply says, in the same shapes GitHub's reads answer with.
 
 use groove_types::{
-    CiState, CiStatus, Forge, MrApproval, MrDetails, MrNote, MrState, MrThread, NotePosition,
-    ReviewMr, ReviewState, Reviewer, review_for,
+    CiJob, CiStage, CiState, CiStatus, Forge, MrApproval, MrDetails, MrNote, MrState, MrThread,
+    NotePosition, ReviewMr, ReviewState, Reviewer, review_for,
 };
 
 use crate::Snapshot;
@@ -86,7 +86,24 @@ fn ci(mr: &serde_json::Value, host: &str) -> Option<CiStatus> {
         state: run(status),
         url: page(host, &text(&pipeline["path"])),
         finished_at: at(&pipeline["finishedAt"]),
+        stages: stages(pipeline, host),
     })
+}
+
+/// The pipeline's stages in its order, each with its jobs.
+fn stages(pipeline: &serde_json::Value, host: &str) -> Vec<CiStage> {
+    let job = |one: &serde_json::Value| CiJob {
+        id: text(&one["id"]),
+        name: text(&one["name"]),
+        state: run(&text(&one["status"]).to_ascii_uppercase()),
+        url: page(host, &text(&one["webPath"])),
+    };
+    let stage = |one: &serde_json::Value| CiStage {
+        name: text(&one["name"]),
+        state: run(&text(&one["status"]).to_ascii_uppercase()),
+        jobs: nodes(&one["jobs"]).iter().map(job).collect(),
+    };
+    nodes(&pipeline["stages"]).iter().map(stage).collect()
 }
 
 /// What one of GitLab's pipeline states means for a row.

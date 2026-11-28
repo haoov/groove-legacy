@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use groove_controllers::workspace_service::{Buffer, Opened};
-use groove_controllers::{AppState, Command, cluster, workspace};
+use groove_controllers::{AppState, Command, cluster, delivery, workspace};
 use groove_types::{Edit, FollowKey, LogKey, LogSource};
 
 use crate::Ui;
@@ -19,6 +19,8 @@ pub enum Editing {
     Object(FollowKey),
     /// A pod's log stream, read-only.
     Log(LogKey),
+    /// A pipeline job's log, read-only.
+    Job,
 }
 
 /// One buffer as the editor reads it, with the worktree's file behind it when there is one.
@@ -38,7 +40,15 @@ impl Editing {
     /// The buffer the keyboard edits: an object's YAML while its tab shows it, else the open file.
     /// None on the overview, which draws no buffer.
     pub fn keyed(app: &AppState, ui: &Ui) -> Option<Editing> {
-        if matches!(ui.session.mode, Mode::Overview | Mode::Agent | Mode::Mr) {
+        if ui.session.mode == Mode::Mr {
+            let read = app
+                .delivery
+                .job
+                .as_ref()
+                .and_then(|one| one.buffer.as_ref());
+            return read.filter(|_| ui.session.job).map(|_| Editing::Job);
+        }
+        if matches!(ui.session.mode, Mode::Overview | Mode::Agent) {
             return None;
         }
         if ui.session.mode == Mode::Kubernetes {
@@ -93,6 +103,7 @@ impl Editing {
                     levels: Some(tagged),
                 })
             }
+            Editing::Job => job(app),
         }
     }
 
@@ -108,6 +119,7 @@ impl Editing {
                 key: Box::new(key.clone()),
                 edit,
             }),
+            Editing::Job => Command::Delivery(delivery::Command::JobCaret { edit }),
         }
     }
 
@@ -122,13 +134,14 @@ impl Editing {
             (Editing::Log(key), _) => Command::Cluster(cluster::Command::LogCopy {
                 key: Box::new(key.clone()),
             }),
+            (Editing::Job, _) => Command::Delivery(delivery::Command::JobCopy),
         }
     }
 
     pub fn paste(&self) -> Option<Command> {
         match self {
             Editing::File => Some(Command::Workspace(workspace::Command::Paste)),
-            Editing::Object(_) | Editing::Log(_) => None,
+            Editing::Object(_) | Editing::Log(_) | Editing::Job => None,
         }
     }
 
@@ -136,14 +149,14 @@ impl Editing {
     pub fn pasted(&self, text: &str) -> Option<Command> {
         match self {
             Editing::File | Editing::Object(_) => Some(self.edit(Edit::Insert(text.to_string()))),
-            Editing::Log(_) => None,
+            Editing::Log(_) | Editing::Job => None,
         }
     }
 
     pub fn save(&self) -> Option<Command> {
         match self {
             Editing::File => Some(Command::Workspace(workspace::Command::SaveFile)),
-            Editing::Object(_) | Editing::Log(_) => None,
+            Editing::Object(_) | Editing::Log(_) | Editing::Job => None,
         }
     }
 
@@ -151,7 +164,19 @@ impl Editing {
     pub fn lands(&self, app: &AppState) -> bool {
         match self {
             Editing::File => !app.workspace.readonly(),
-            Editing::Object(_) | Editing::Log(_) => true,
+            Editing::Object(_) | Editing::Log(_) | Editing::Job => true,
         }
     }
+}
+
+/// A pipeline job's log as the editor reads it: read-only, coloured by its levels.
+fn job(app: &AppState) -> Option<Editor<'_>> {
+    let job = app.delivery.job.as_ref()?;
+    Some(Editor {
+        path: Cow::Owned(format!("jobs/{}.log", job.name)),
+        buffer: job.buffer.as_ref()?,
+        file: None,
+        stamp: 0,
+        levels: Some(false),
+    })
 }

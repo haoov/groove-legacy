@@ -1,5 +1,6 @@
 //! The `delivery` controller: one function per user action on the `delivery` service.
 
+mod job;
 pub(crate) mod mr;
 pub(crate) mod poll;
 mod queue;
@@ -31,6 +32,14 @@ pub enum Command {
     Thread(ThreadAct),
     /// What the commit box says on the merge request: a comment, or a verdict.
     Say(Say),
+    /// `delivery.read_job`: one pipeline job's log, read for the MR tab.
+    ReadJob { id: String, name: String },
+    /// `delivery.job_caret`: the caret moved in the job's log.
+    JobCaret { edit: groove_types::Edit },
+    /// `delivery.job_copy`: what the caret holds in the job's log, copied.
+    JobCopy,
+    /// `delivery.close_job`: the MR again in place of the job's log.
+    CloseJob,
 }
 
 impl Command {
@@ -44,6 +53,10 @@ impl Command {
             Command::CloseMr => "delivery.close_mr",
             Command::Thread(act) => act.id(),
             Command::Say(say) => say.id(),
+            Command::ReadJob { .. } => "delivery.read_job",
+            Command::JobCaret { .. } => "delivery.job_caret",
+            Command::JobCopy => "delivery.job_copy",
+            Command::CloseJob => "delivery.close_job",
         }
     }
 
@@ -68,6 +81,10 @@ pub fn dispatch(
             groove_delivery_service::browse(&url).await
         }),
         Command::ReviewQueue => queue::read(state, services, spawner),
+        Command::ReadJob { id, name } => job::read(state, services, spawner, (id, name)),
+        Command::JobCaret { edit } => job::caret(state, &edit),
+        Command::JobCopy => job::copy(state, services, spawner),
+        Command::CloseJob => state.delivery.job = None,
         Command::CreateMr => mr::here(state, services, spawner, MrAct::Open),
         Command::UpdateMr => mr::here(state, services, spawner, MrAct::Edit),
         Command::CloseMr => mr::here(state, services, spawner, MrAct::Close),

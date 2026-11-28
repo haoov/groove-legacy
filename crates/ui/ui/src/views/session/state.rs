@@ -72,6 +72,10 @@ pub struct SessionUi {
     pub overview: f32,
     /// How far the MR tab is scrolled, in pixels.
     pub mr: f32,
+    /// The pipeline's stages the user folded or opened against their default.
+    pub stages: std::collections::BTreeSet<String>,
+    /// A pipeline job's log stands in the MR tab in place of the MR.
+    pub job: bool,
     /// What the MR's activity shows.
     pub activity: crate::views::session::mr::Shown,
     /// The Overview's and the MR's cards the user folded, by key.

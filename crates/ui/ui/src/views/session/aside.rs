@@ -49,7 +49,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
         Mode::Agent => flow(ctx, ui, (room, room), |ctx, at| {
             agent_pane::aside::body(ctx, app, at);
         }),
-        Mode::Mr => flow(ctx, ui, (room, room), |ctx, at| mr::body(ctx, app, at)),
+        Mode::Mr => flow(ctx, ui, (room, room), |ctx, at| {
+            mr::body(ctx, (app, ui), at)
+        }),
         _ => {
             let side = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
             flow(ctx, ui, (room, side), |ctx, at| {

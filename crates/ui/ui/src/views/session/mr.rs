@@ -19,6 +19,8 @@ use crate::views::session::Noting;
 mod act;
 mod activity;
 pub mod aside;
+mod job;
+mod pipeline;
 
 pub use act::MrAct;
 pub use activity::Shown;
@@ -57,6 +59,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
         Label::new("Reading the MR…", ctx.styles.body(Role::Faint)).draw(ctx, line);
         return;
     };
+    let job = app.delivery.job.as_ref();
+    if ui.session.job && job.is_some_and(|one| job::holds(read, &one.id)) {
+        return job::draw(ctx, (app, ui), read, area);
+    }
     let wide = cards::room(ctx, area).w;
     let (card, listed) = (cards::shown(ui, MR), cards::shown(ui, ACTIVITY));
     let body = task::body_height(ctx, &read.details.description, wide + ctx.tokens.md * 2.0);

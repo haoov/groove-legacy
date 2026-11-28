@@ -11,4 +11,7 @@ pub enum MrAct {
     Delete(String),
     FixNotes,
     FixCi,
+    /// A pipeline job's log opened in the tab, by its id and its name.
+    OpenJob(String, String),
+    CloseJob,
 }

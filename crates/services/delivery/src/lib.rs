@@ -6,6 +6,7 @@ pub use facts::Clock;
 /// The decoration on what the agent posts.
 pub const BY_AGENT: &str = "agent";
 mod held;
+mod job;
 mod notes;
 mod poll;
 mod propose;
@@ -18,6 +19,7 @@ mod tests;
 pub use groove_browser::browse;
 pub use groove_forge::{Github, Remote, Snapshot, Token};
 pub use held::Held;
+pub use job::JobLog;
 pub use notes::listed;
 pub use poll::Polling;
 pub use propose::{Text, text_of};

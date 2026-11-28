@@ -12,6 +12,7 @@ groove-forge = { path = "../../modules/forge" }
 groove-git = { path = "../../modules/git" }
 groove-mrs = { path = "../../modules/mrs" }
 groove-sessions = { path = "../../modules/sessions" }
+groove-text = { path = "../../modules/text" }
 groove-types = { path = "../../shared/types" }
 
 [dev-dependencies]

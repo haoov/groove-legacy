@@ -1,0 +1,204 @@
+//! The pipeline in the MR's sidebar: its stages fold over their jobs, a failed one open at first.
+
+use groove_gfx::Fonts;
+use groove_types::{CiJob, CiStage, CiState, MrState};
+
+use super::super::moded;
+use crate::hit::Target;
+use crate::tests::overview::delivery::{showing, snapshot};
+use crate::tests::{all_texts, click, window};
+use crate::views::session::Mode;
+use crate::views::session::mr::MrAct;
+use groove_controllers::delivery_service::JobLog;
+
+fn job(name: &str, state: CiState) -> CiJob {
+    CiJob {
+        id: name.into(),
+        name: name.into(),
+        state,
+        url: String::new(),
+    }
+}
+
+fn staged() -> groove_controllers::AppState {
+    let mut read = snapshot(MrState::Open, Some(CiState::Failed));
+    if let Some(ci) = read.ci.as_mut() {
+        ci.stages = vec![
+            CiStage {
+                name: "check".into(),
+                state: CiState::Success,
+                jobs: vec![job("fmt", CiState::Success)],
+            },
+            CiStage {
+                name: "test".into(),
+                state: CiState::Failed,
+                jobs: vec![
+                    job("test linux", CiState::Success),
+                    job("test macos", CiState::Failed),
+                ],
+            },
+        ];
+    }
+    showing(MrState::Open, read)
+}
+
+#[test]
+fn a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded() {
+    let app = staged();
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let shown = |ui: &crate::Ui| {
+        let (frame, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
+        (all_texts(&frame), hits)
+    };
+    let (texts, hits) = shown(&ui);
+    for said in ["check", "test", "test linux", "test macos"] {
+        assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
+    }
+    assert!(!texts.iter().any(|one| one == "fmt"), "check is folded");
+
+    let check = Target::StageFold("check".into());
+    click(hits.rect_of(&check).expect("its row"), &mut ui, &app, &hits);
+    let (texts, hits) = shown(&ui);
+    assert!(texts.iter().any(|one| one == "fmt"), "opened on its job");
+    let test = Target::StageFold("test".into());
+    click(hits.rect_of(&test).expect("its row"), &mut ui, &app, &hits);
+    let (texts, _) = shown(&ui);
+    assert!(
+        !texts.iter().any(|one| one == "test macos"),
+        "the failed one folds too"
+    );
+}
+
+#[test]
+fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
+    let mut app = staged();
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    let sent = click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
+    let read = groove_controllers::delivery::Command::ReadJob {
+        id: "test macos".into(),
+        name: "test macos".into(),
+    };
+    assert_eq!(sent, [groove_controllers::Command::Delivery(read)]);
+    assert!(ui.session.job);
+
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read("$ cargo test\nerror: the band moved\n");
+    app.delivery.job = Some(log);
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    assert!(texts.iter().any(|one| one == "$ cargo test"), "{texts:?}");
+    assert!(
+        texts.iter().any(|one| one == "test macos"),
+        "the band names it"
+    );
+
+    let back = Target::MrAct(MrAct::CloseJob);
+    let sent = click(hits.rect_of(&back).expect("← MR"), &mut ui, &app, &hits);
+    let close = groove_controllers::delivery::Command::CloseJob;
+    assert_eq!(sent, [groove_controllers::Command::Delivery(close)]);
+    assert!(!ui.session.job, "the MR again");
+}
+
+#[test]
+fn a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag() {
+    let mut app = staged();
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    let lines: Vec<String> = (1..=300).map(|at| format!("line {at}")).collect();
+    log.read(&lines.join("\n"));
+    app.delivery.job = Some(log);
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    assert!(texts.iter().any(|one| one == "line 300"), "the end shows");
+    assert!(
+        !texts.iter().any(|one| one == "line 1"),
+        "the start is above"
+    );
+    let thumb = Target::Thumb(crate::hit::Scroller::Code);
+    assert!(hits.rect_of(&thumb).is_some(), "its scrollbar");
+}
+
+#[test]
+fn a_job_s_log_is_searched_as_a_pod_s_is() {
+    let mut app = staged();
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read("$ cargo test\nerror: unreachable branch\nok");
+    app.delivery.job = Some(log);
+    ui.settle(&app);
+    let ctrl = crate::input::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    crate::tests::press(crate::input::Key::Char('f'), ctrl, &mut ui, &app);
+    let asked = crate::tests::typed("unreachable", &mut ui, &app);
+    let found = ui.session.find.as_ref().map_or(0, |find| find.hits.len());
+    assert_eq!(found, 1);
+    let caret = |one: &groove_controllers::Command| {
+        matches!(
+            one,
+            groove_controllers::Command::Delivery(
+                groove_controllers::delivery::Command::JobCaret { .. }
+            )
+        )
+    };
+    assert!(asked.iter().any(caret), "{asked:?}");
+    let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    assert!(
+        all_texts(&frame).iter().any(|one| one == "unreachable"),
+        "the bar holds it"
+    );
+}
+
+#[test]
+fn a_match_on_a_wrapped_log_line_lands_in_sight() {
+    let mut app = staged();
+    let config = r#"{ "git": { "worktree_root": "~/code" }, "ui": { "wrap_code": true } }"#;
+    app.config.config = Some(serde_json::from_str(config).expect("a config"));
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
+    let long = "word ".repeat(80);
+    let mut lines: Vec<String> = (0..160).map(|at| format!("{at} {long}")).collect();
+    lines[120] = format!("120 needle {long}");
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read(&lines.join("\n"));
+    app.delivery.job = Some(log);
+    ui.settle(&app);
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let ctrl = crate::input::Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    let keys = std::iter::once((crate::input::Key::Char('f'), ctrl)).chain(
+        "needle"
+            .chars()
+            .map(|c| (crate::input::Key::Char(c), Default::default())),
+    );
+    for (key, mods) in keys {
+        let input = crate::input::Input::Key { key, mods };
+        crate::input::handle(input, &mut ui, &app, &hits, window());
+    }
+    let cols = ui.wrapping.cols();
+    assert!(cols > 0 && cols < 400, "the lines wrap at {cols}");
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let rows = hits.rect_of(&Target::Code).expect("the rows");
+    let runs = frame.layers().iter().flat_map(|layer| layer.texts.iter());
+    let mut lines = runs.filter(|run| run.text.contains("needle") && run.y >= rows.y);
+    let seen = lines.any(|run| run.y < rows.bottom());
+    assert!(seen, "the matched line stands inside the rows {rows:?}");
+}

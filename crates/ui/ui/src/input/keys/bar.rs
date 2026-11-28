@@ -108,7 +108,12 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
     };
     let holds =
         crate::views::session::diff::edited(app, ui).is_some_and(|one| one.path == hit.path);
-    let row = Inline::of(app, ui, find.view, hits.wrap()).shifted(hit.row);
+    let caret = hit.line.map(|line| Caret::new(line, hit.range.start));
+    let wrapped = caret.filter(|_| holds && find.view == Face::File);
+    let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, hits, one)) {
+        Some(row) => row as usize,
+        None => Inline::of(app, ui, find.view, hits.wrap()).shifted(hit.row),
+    };
     let same = holds || find.view != Face::File;
     *ui.session.scroll_mut() = centred(row, metrics.tokens().code_line, hits, same);
     let Some(at) = hit.line.map(|line| Caret::new(line, hit.range.start)) else {

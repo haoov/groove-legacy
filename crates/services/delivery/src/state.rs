@@ -21,6 +21,8 @@ pub struct State {
     pub reviews_read: bool,
     /// Moves on with every answer taken for a worktree.
     taken: BTreeMap<WorktreeId, u64>,
+    /// The pipeline job whose log the MR tab shows.
+    pub job: Option<crate::JobLog>,
 }
 
 /// What an MR write does.

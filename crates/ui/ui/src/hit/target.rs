@@ -226,6 +226,8 @@ pub enum Target {
     CardFold(String),
     /// A chip over the MR's activity, which filters it.
     ActivityShown(crate::views::session::mr::Shown),
+    /// A stage of the MR's pipeline, which folds its jobs.
+    StageFold(String),
     /// A button of the MR tab.
     MrAct(crate::views::session::mr::MrAct),
     /// The Resume card's button, which asks the session's agent for a resume.

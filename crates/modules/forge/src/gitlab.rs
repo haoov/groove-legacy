@@ -109,6 +109,17 @@ impl Gitlab {
     }
 }
 
+impl Gitlab {
+    /// One job's trace, by the number its global id ends on.
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        let number = job.rsplit('/').next().unwrap_or(job);
+        let project = urlencoding(&path(repo));
+        let root = groove_types::Forge::root(&self.host);
+        let url = format!("{root}/api/v4/projects/{project}/jobs/{number}/trace");
+        Ok(self.api.beside().text(&url).await?)
+    }
+}
+
 /// One merge request's REST address.
 fn mr_url(host: &str, repo: &Repo, number: &str) -> String {
     let project = urlencoding(&path(repo));

@@ -40,6 +40,15 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
             Vec::new()
         }
         MrAct::Delete(note) => thread(ThreadAct::Delete { note }),
+        MrAct::OpenJob(id, name) => {
+            (ui.session.job, ui.focus) = (true, crate::Focus::Workspace);
+            *ui.session.scroll_mut() = f32::MAX;
+            vec![Command::Delivery(delivery::Command::ReadJob { id, name })]
+        }
+        MrAct::CloseJob => {
+            ui.session.job = false;
+            vec![Command::Delivery(delivery::Command::CloseJob)]
+        }
         MrAct::FixNotes => fixed(app, "groove:fix-notes", |read| read.details.web_url.clone()),
         MrAct::FixCi => fixed(app, "groove:fix-ci", |read| {
             read.ci

@@ -52,6 +52,12 @@ pub(crate) fn editor(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
     ctx.app.hits.wraps(cols);
     let inline = Inline::of(app, ui, ui.session.face(), cols);
     rows(ctx, body, app, ui, &inline);
+    let code = crate::hit::Scroller::Code;
+    let extent = ctx.app.hits.extent(code);
+    let offset = ui.session.scroll().min(extent);
+    if let Some(track) = groove_ui_kit::widgets::scrollbar(ctx, body, (offset, extent)) {
+        ctx.hit(track, crate::hit::Target::Thumb(code));
+    }
 }
 
 /// What the file view has to say instead of rows: nothing open, or too long to show.

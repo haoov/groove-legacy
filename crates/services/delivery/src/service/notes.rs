@@ -80,6 +80,10 @@ impl Service {
         Ok(self.remote(repo)?.edit_note(note, body).await?)
     }
 
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        Ok(self.remote(repo)?.job_log(repo, job).await?)
+    }
+
     pub async fn delete_note(&self, repo: &Repo, note: &str) -> Result<()> {
         Ok(self.remote(repo)?.delete_note(note).await?)
     }
