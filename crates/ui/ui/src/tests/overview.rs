@@ -1,7 +1,7 @@
 //! The overview tab: what it names, what it counts, and what it offers.
 
 mod children;
-mod delivery;
+pub(crate) mod delivery;
 mod header;
 mod markdown;
 

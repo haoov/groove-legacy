@@ -1,4 +1,4 @@
-//! The sidebar's three lists: the strip that picks one, and what the notes list shows.
+//! The sidebar's two lists: the strip that picks one, and what the notes list shows.
 
 use groove_types::{Anchor, Note, Said, Timestamp};
 
@@ -44,18 +44,13 @@ fn in_sidebar(app: &AppState, ui: &Ui) -> Vec<String> {
 }
 
 #[test]
-fn the_strip_names_the_three_lists_and_counts_them() {
+fn the_strip_names_the_two_lists_and_counts_them() {
     let (app, ui) = noting(vec![note("src/lib.rs", 11, "issue: this leaks")]);
     let said = |pane| tab_said(&app, &ui, pane);
     assert_eq!(
         said(Pane::Files).as_deref(),
         Some("FILES · 1"),
         "the changed file"
-    );
-    assert_eq!(
-        said(Pane::Commits).as_deref(),
-        Some("COMMITS"),
-        "a name alone"
     );
     assert_eq!(
         said(Pane::Notes).as_deref(),
@@ -129,5 +124,28 @@ fn the_strip_is_the_same_widget_the_workspace_tabs_are() {
         quiet,
         Some(styles.color(groove_ui_kit::base::style::Role::Faint)),
         "the others are faint"
+    );
+}
+
+#[test]
+fn no_mode_stands_while_a_commit_is_shown() {
+    let one = groove_types::CommitEntry {
+        sha: "abc12340000000000000000000000000000000".into(),
+        short_sha: "abc1234".into(),
+        message: "feat: one".into(),
+        author: "T".into(),
+        at: Timestamp::new(0),
+        is_base: false,
+    };
+    let mut app = with_files(&["src/lib.rs"]);
+    app.workspace.commit = Some(one);
+    let mut ui = sidebar_ui();
+    ui.settle(&app);
+    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
+    let gone = Target::Mode(groove_types::DiffMode::Working);
+    assert!(hits.rect_of(&gone).is_none(), "{gone:?} is not offered");
+    assert!(
+        hits.rect_of(&Target::File("src/lib.rs".into())).is_some(),
+        "the files it changed"
     );
 }

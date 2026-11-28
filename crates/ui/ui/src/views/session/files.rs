@@ -1,6 +1,5 @@
-//! The Diff and Files sidebars' lists: the change's files, the commits, the threads, the worktree's tree.
+//! The Diff and Files sidebars' lists: the change's files, the threads, the worktree's tree.
 
-mod commits;
 pub(crate) mod explorer;
 pub(crate) mod moded;
 mod notes;
@@ -25,7 +24,6 @@ use crate::hit::Target;
 fn counted(app: &AppState, pane: Pane) -> usize {
     match pane {
         Pane::Files => changed(app).len(),
-        Pane::Commits => app.workspace.log.iter().filter(|one| !one.is_base).count(),
         Pane::Notes => app
             .delivery
             .shown
@@ -38,15 +36,6 @@ fn counted(app: &AppState, pane: Pane) -> usize {
 /// Whether the list is the whole worktree, which a query flattens back to matches.
 pub(crate) fn browsing(ui: &Ui) -> bool {
     ui.session.mode == super::Mode::Files
-}
-
-/// Whether the commits list still needs this worktree's commits read.
-pub(crate) fn needs_commits(app: &AppState, ui: &Ui) -> bool {
-    let selected = app
-        .session
-        .selected_worktree()
-        .map(|worktree| worktree.id.clone());
-    ui.session.pane == Pane::Commits && selected.is_some() && app.workspace.logged != selected
 }
 
 /// Whether the explorer still needs the worktree walked before it can draw a tree.

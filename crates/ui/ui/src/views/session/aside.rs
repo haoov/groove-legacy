@@ -7,6 +7,7 @@ use groove_gfx::{Edges, Rect};
 use groove_ui_kit::shape::from_top;
 use groove_ui_kit::widgets::{Heading, flat_row, flowed, panel_head, scrollbar, solid_pane};
 
+use super::mr::aside as mr;
 use super::{Mode, agent_pane, files, overview, resources};
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -24,6 +25,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
         Mode::Files => files::moded::browsed::head(ctx, app, row, shown),
         Mode::Kubernetes => resources::moded::aside::head(ctx, app, row, shown),
         Mode::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
+        Mode::Mr => Heading::new("mr").fold(shown).draw(ctx, row),
         _ => Heading::new(crate::about::about(app, open).name())
             .fold(shown)
             .draw(ctx, row),
@@ -47,6 +49,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
         Mode::Agent => flow(ctx, ui, (room, room), |ctx, at| {
             agent_pane::aside::body(ctx, app, at);
         }),
+        Mode::Mr => flow(ctx, ui, (room, room), |ctx, at| mr::body(ctx, app, at)),
         _ => {
             let side = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
             flow(ctx, ui, (room, side), |ctx, at| {

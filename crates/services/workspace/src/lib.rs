@@ -78,10 +78,6 @@ pub struct State {
     pub walking: bool,
     /// Bumped whenever a document is read again, for a cache to know.
     pub stamp: u64,
-    /// The branch's own commits, newest first.
-    pub log: Vec<CommitEntry>,
-    /// The worktree whose commits it holds, or has a read out for.
-    pub logged: Option<WorktreeId>,
     /// The commit the surface shows instead of the working tree.
     pub commit: Option<CommitEntry>,
     /// The Argo CD drift the surface shows instead of the working tree.
@@ -193,8 +189,6 @@ impl State {
         self.moved();
         self.clear_paths();
         self.walking = false;
-        self.log.clear();
-        self.logged = None;
         self.commit = None;
         self.worktree = None;
         self.files.clear();

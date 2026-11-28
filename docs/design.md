@@ -297,14 +297,32 @@ The rail at the left, then the session: a bar of its title and its tabs, the
 **The bar picks the mode.** Its title stands at the left, then the worktree every mode
 follows, `repo · branch`, which a click opens the worktree picker on, as `alt+w` does; a long
 title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `AGENT`, `DIFF`,
-`FILES`, and `KUBERNETES` while the session holds a cluster. `alt+1` to `alt+5` pick them,
-`alt+]` and `alt+[` step through them. The bar stands on nothing of its own. Enforced by
+`FILES`, `MR` while the selected worktree has an MR, and `KUBERNETES` while the session holds
+a cluster. `alt+1` to `alt+6` pick them and refuse a tab not offered; `alt+]` and `alt+[`
+step through them. The bar stands on nothing of its own. Enforced by
 `the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
 `the_bar_names_the_worktree_after_the_title_and_a_click_picks_another`,
 `a_long_title_is_cut_so_the_worktree_stays_inside_the_header`,
-`alt_brackets_step_through_the_modes_elsewhere` and
-`alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags`.
+`alt_brackets_step_through_the_modes_elsewhere`,
+`alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
+`alt_6_opens_the_resources_tab_while_the_session_holds_a_cluster`.
+
+**The MR tab follows the selected worktree.** It shows that worktree's MR, whoever opened it:
+a card with its state, title, author, branches and description, then its activity. Its sidebar
+holds the MR's facts and its pipeline's row, tinted in its state. Another worktree picked, the
+tab follows it; one with no MR takes the tab away and the session goes back to `AGENT`.
+Enforced by `the_mr_tab_stands_only_while_the_selected_worktree_has_an_mr` and
+`the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline`.
+
+**The activity draws every item one way.** Threads, pushes, rebases, reviews asked and given
+and state changes stand oldest first, each a mark on one line in its colour, then who did what
+on what and when, then its body, replies or commits; what people and forges write is Markdown.
+A resolved thread dims; a pushed commit opens its change on `DIFF`. The pipeline stays in the
+sidebar. `ALL`, `THREADS` with the open count,
+and `COMMITS` filter it. Enforced by `the_activity_runs_oldest_first_whatever_each_item_is` and
+`a_chip_keeps_the_threads_or_the_commits_and_all_brings_everything_back` and
+`a_pushed_commit_opens_its_change_on_diff`.
 
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
 to its head in the bar's row, the middle then taking the width, and its left border drags as the
@@ -331,8 +349,8 @@ terminals' head and the feed's; scrolled to either end, no row stands under them
 
 **The agent at work shows on every mode.** While the agent works, one bar stands at the middle's
 foot on every mode, `AGENT` included: the running row the conversation drew, `RUNNING` or
-`WORKING` in the accent, the step it runs and how long it has run. The transcript and an ask rest
-above it. A click on it brings `AGENT` up. Enforced by
+`WORKING` in the accent, the step it runs and how long it has run. Every mode's middle, the
+transcript and an ask rest above it. A click on it brings `AGENT` up. Enforced by
 `while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every_tab`.
 
 **`AGENT` shows the conversation** with no line at its foot. Its sidebar holds the model, a
@@ -370,8 +388,8 @@ line says what the button does; while the agent writes, the last resume stays an
 picks another. One band over its rows holds the file's name, folder and counts, then the views,
 the modes and its read box. A thin map of that file stands beside the rows, all on the ground. A
 commit shown says so in a band over the file, with what puts the working tree back. Its sidebar
-heads on the whole change, its files and what it added and removed, then the strip of files,
-commits and the MR's threads; the files stand as a tree whose directories fold, or as a list, a
+heads on the whole change, its files and what it added and removed, then the strip of files
+and the MR's threads; the files stand as a tree whose directories fold, or as a list, a
 right click switching the two. An edit's link in the conversation opens `DIFF` on that file at
 its hunk, and a thread of the list opens it at its line. A cluster write takes the session to
 `DIFF` until it is answered, then back. Enforced by

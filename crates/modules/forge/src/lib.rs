@@ -39,6 +39,8 @@ pub struct Snapshot {
     pub details: MrDetails,
     pub ci: Option<CiStatus>,
     pub threads: Vec<MrThread>,
+    /// Oldest first.
+    pub events: Vec<groove_types::MrEvent>,
 }
 
 /// What a new merge request says and where it goes.

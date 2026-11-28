@@ -85,7 +85,7 @@ when Settings knows the cluster. Enforced by
 
 ## Overview
 
-One overview for every session: the task, or the MR under review, on a
+One overview for every session: the task on a
 card with its body, then the repos with their worktree rows; its sidebar holds the task's
 properties and the clusters it holds. An explorer has neither properties nor body.
 

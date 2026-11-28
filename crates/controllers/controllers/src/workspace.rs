@@ -76,8 +76,6 @@ pub enum Command {
     ListPaths,
     /// `workspace.path`: one file or directory made, moved, copied or taken away.
     Path(groove_workspace_service::PathOp),
-    /// `workspace.get_commits`: the newest commits of the worktree's branch.
-    GetCommits,
     /// `workspace.open_commit`: one commit shown as the change it made.
     OpenCommit { sha: String },
     /// `workspace.leave_commit`: the working tree shown again.
@@ -129,7 +127,6 @@ impl Command {
             Command::Pull => "workspace.pull",
             Command::ListPaths => "workspace.list_paths",
             Command::Path(_) => "workspace.path",
-            Command::GetCommits => "workspace.get_commits",
             Command::OpenCommit { .. } => "workspace.open_commit",
             Command::LeaveCommit => "workspace.leave_commit",
             Command::ShowRepo { .. } => "workspace.show_repo",
@@ -183,7 +180,6 @@ pub fn dispatch(
         Command::Pull => on_remote(state, services, spawner, Remote::Pull),
         Command::ListPaths => list_paths(state, spawner),
         Command::Path(op) => paths::act(state, spawner, op),
-        Command::GetCommits => commits::list(state, spawner),
         Command::OpenCommit { sha } => commits::open(state, spawner, sha),
         Command::LeaveCommit => commits::leave(state, spawner),
         Command::ShowRepo { repo, target, sha } => {

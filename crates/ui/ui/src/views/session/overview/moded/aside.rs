@@ -1,25 +1,17 @@
-//! The Overview's sidebar: the task's fields, or the review's threads and pipeline; then the
-//! clusters the session holds and the children it spawned.
+//! The Overview's sidebar: the task's fields, the clusters the session holds, the children it spawned.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
-use groove_types::MrThread;
+use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::from_top;
-use groove_ui_kit::text::{Label, ago};
-use groove_ui_kit::widgets::{cap, cap_right};
 
 use super::super::{children, clusters, task};
 use crate::ctx::Ctx;
+use crate::views::session::cards;
 
-/// The sidebar's body from the top of `room`: the task's fields or the review's threads, then
-/// the clusters and the children.
 pub fn body(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
-    match crate::about::about(app, open) {
-        crate::about::About::Review(_) => reviewed(ctx, app, open, room),
-        _ => fields(ctx, app, open, room),
-    }
+    fields(ctx, app, open, room);
     held(ctx, app, open, room);
 }
 
@@ -31,65 +23,15 @@ fn fields(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
     let mut said = vec![("source", one.short_id.clone(), Role::Text)];
     said.extend(task::said(one, open.state.maintenance));
     for (name, value, role) in said {
-        let mut line = from_top(room, ctx.tokens.row, 0.0);
-        let mut first = groove_ui_kit::shape::from_left(&mut line, ctx.tokens.aside_near, 0.0);
-        cap(ctx, &mut first, name, Role::Ghost);
-        Label::new(&value, ctx.styles.body(role)).draw(ctx, line);
+        cards::field(ctx, room, (name, &value, role));
     }
-}
-
-/// The review's MR threads, open ones first, then its pipeline.
-fn reviewed(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
-    let read = open
-        .worktrees
-        .iter()
-        .find_map(|one| app.delivery.held(&one.id)?.read.as_ref());
-    let Some(read) = read else {
-        return;
-    };
-    let mut threads: Vec<&MrThread> = read.threads.iter().collect();
-    threads.sort_by_key(|one| resolved(one));
-    heading(ctx, room, &format!("mr threads · {}", threads.len()));
-    for one in threads {
-        thread(ctx, room, one);
-    }
-    if let Some(ci) = read.ci.as_ref() {
-        heading(ctx, room, "pipeline");
-        let mut line = from_top(room, ctx.tokens.row, 0.0);
-        if let Some(at) = ci.finished_at {
-            let said = ago(at.age_at(ctx.now));
-            Label::new(&said, ctx.styles.log(Role::Ghost)).right(ctx, &mut line, ctx.tokens.sm);
-        }
-        let role = super::repo::ci_role(ci.state);
-        Label::new(ci.state.label(), ctx.styles.body(role)).draw(ctx, line);
-    }
-}
-
-fn resolved(thread: &MrThread) -> bool {
-    thread.notes.first().is_some_and(|one| one.resolved)
-}
-
-/// One thread: who opened it and its first line, open in the ask's colour.
-fn thread(ctx: &mut Ctx, room: &mut Rect, one: &MrThread) {
-    let Some(first) = one.notes.first() else {
-        return;
-    };
-    let mut line = from_top(room, ctx.tokens.row, 0.0);
-    let (word, role) = match resolved(one) {
-        true => ("resolved", Role::Ghost),
-        false => ("open", Role::Attention),
-    };
-    cap_right(ctx, &mut line, word, role);
-    let opening = first.body.lines().next().unwrap_or_default();
-    let said = format!("{} · {opening}", first.author);
-    Label::new(&said, ctx.styles.small(Role::Muted)).draw(ctx, line);
 }
 
 /// The clusters the session holds, each context in its hue, then the children it spawned.
 fn held(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
     let contexts = crate::views::session::resources::contexts(open);
     if !contexts.is_empty() {
-        heading(ctx, room, &format!("clusters · {}", contexts.len()));
+        cards::heading(ctx, room, &format!("clusters · {}", contexts.len()));
     }
     for context in contexts {
         let hue = app.config.cluster(context).map(|one| one.hue);
@@ -99,19 +41,10 @@ fn held(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
         clusters::draw(ctx, line, (context, hue), &names);
     }
     if !open.children.is_empty() {
-        heading(ctx, room, &format!("children · {}", open.children.len()));
+        cards::heading(ctx, room, &format!("children · {}", open.children.len()));
     }
     for one in &open.children {
         let line = from_top(room, ctx.tokens.row, 0.0);
         children::child(ctx, app, line, one);
     }
-}
-
-fn heading(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-    let line = from_top(room, ctx.tokens.row + ctx.tokens.sm, ctx.tokens.xs);
-    let mut line = line.pad(Edges {
-        top: ctx.tokens.sm,
-        ..Edges::all(0.0)
-    });
-    cap(ctx, &mut line, word, Role::Ghost);
 }

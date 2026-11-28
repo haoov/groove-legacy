@@ -13,13 +13,10 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
         Action::AgentTab => Mode::Agent,
         Action::Diff => Mode::Diff,
         Action::Files => Mode::Files,
+        Action::MrTab => Mode::Mr,
         _ => Mode::Kubernetes,
     };
-    let clusters = app
-        .session
-        .selected()
-        .is_some_and(|one| one.holds_clusters());
-    if mode == Mode::Kubernetes && !clusters {
+    if !Mode::offered(app).contains(&mode) {
         return;
     }
     (ui.session.mode, ui.aside) = (mode, 0.0);

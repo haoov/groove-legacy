@@ -7,7 +7,7 @@ macro_rules! discussion {
   id resolved
   notes {
     nodes {
-      body createdAt resolvable resolved
+      body createdAt resolvable resolved system
       author { username }
       position { newPath newLine oldPath oldLine }
     }

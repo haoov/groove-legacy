@@ -176,7 +176,12 @@ from `gh auth token` and `glab auth status`, held for the run, never stored.
 **One MR a worktree at most.** It is created from the worktree's branch to its base
 branch or the repo's default, with a footer linking the task. It takes the task's title.
 
-**One read brings the MR, its CI and its threads.**
+**One read brings the MR, its CI, its threads and its events.** GitLab's system notes are
+events, never threads; GitHub's events come from its timeline. A push is one event per run of
+commits by one author; a GitLab push that brings the target branch's commits is a rebase on
+it. A review that only commented stands in the threads. Enforced by
+`gitlab_s_system_notes_leave_the_threads_and_read_as_events_a_rebase_named` and
+`github_s_timeline_reads_as_events_its_pushes_joined_by_author`.
 
 **The poll runs only while the window has focus.** It asks about the selected worktree
 until its forge has answered once, then about every worktree whose MR is open. A read

@@ -2,6 +2,7 @@
 
 pub mod agent_pane;
 mod aside;
+pub(crate) mod cards;
 pub mod diff;
 mod face;
 pub(crate) mod files;
@@ -10,6 +11,7 @@ pub mod header;
 mod manual;
 mod mode;
 mod moded;
+pub(crate) mod mr;
 pub mod overview;
 pub mod resources;
 mod review;

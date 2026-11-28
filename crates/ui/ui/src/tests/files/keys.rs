@@ -1,7 +1,6 @@
 //! The sidebar from the keyboard: the arrows, Enter, the folds, the lists, the box.
 
 use groove_controllers::Command;
-use groove_types::{CommitEntry, Timestamp};
 
 use super::*;
 use crate::Focus;
@@ -57,23 +56,11 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
 }
 
 #[test]
-fn the_commits_and_the_lists_are_walked_too() {
-    let mut app = with_files(&["a.rs"]);
-    app.workspace.log = vec![CommitEntry {
-        sha: "abc".into(),
-        short_sha: "abc".into(),
-        message: "feat: one".into(),
-        author: "T".into(),
-        at: Timestamp::new(0),
-        is_base: false,
-    }];
+fn the_lists_are_stepped_through_by_their_brackets() {
+    let app = with_files(&["a.rs"]);
     let mut ui = sidebar_ui();
     key(Key::Char(']'), &mut ui, &app);
-    assert_eq!(ui.session.pane, Pane::Commits);
-    key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::Commit("abc".into())));
-    let shown = key(Key::Enter, &mut ui, &app);
-    assert_eq!(shown[0].id(), "workspace.open_commit");
+    assert_eq!(ui.session.pane, Pane::Notes);
     key(Key::Char('['), &mut ui, &app);
     assert_eq!(ui.session.pane, Pane::Files);
 }

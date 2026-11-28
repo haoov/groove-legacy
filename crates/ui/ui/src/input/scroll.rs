@@ -27,8 +27,8 @@ pub(super) fn scroll(
     if overlaid(ui, delta, point, (hits, metrics)) {
         return Vec::new();
     }
-    if overviewed(ui, &layout, point) {
-        ui.wheeled(Scroller::Overview, pixels(tokens.row), hits);
+    if let Some(cards) = carded(ui, &layout, point) {
+        ui.wheeled(cards, pixels(tokens.row), hits);
         return Vec::new();
     }
     if middled(ui) && layout.agent.contains(x, y) {
@@ -77,10 +77,14 @@ fn overlaid(
     ui.overlay.is_some() && !ui.prompting()
 }
 
-/// Whether the wheel stands over the Overview.
-fn overviewed(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> bool {
-    let up = ui.session.mode == crate::views::session::Mode::Overview;
-    up && layout.agent.contains(x, y)
+/// The column of cards the wheel stands over: the Overview's or the MR's.
+fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
+    let cards = match ui.session.mode {
+        Mode::Overview => Scroller::Overview,
+        Mode::Mr => Scroller::Mr,
+        _ => return None,
+    };
+    layout.agent.contains(x, y).then_some(cards)
 }
 
 /// The middle's own column: the cluster's list, or the code.

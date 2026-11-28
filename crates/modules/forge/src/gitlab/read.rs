@@ -17,6 +17,7 @@ pub(super) fn snapshot(mr: &serde_json::Value, me: &str, host: &str) -> Option<S
         details: details(mr, me),
         ci: ci(mr, host),
         threads: threads(mr),
+        events: super::events::all(mr),
     })
 }
 
@@ -110,6 +111,7 @@ fn run(status: &str) -> CiState {
 fn threads(mr: &serde_json::Value) -> Vec<MrThread> {
     nodes(&mr["discussions"])
         .iter()
+        .filter(|one| !super::events::is_system(one))
         .map(|one| MrThread {
             id: text(&one["id"]),
             notes: notes(one),

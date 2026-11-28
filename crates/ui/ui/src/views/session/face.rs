@@ -32,7 +32,7 @@ impl SessionUi {
         match self.mode {
             Mode::Diff | Mode::Files => true,
             Mode::Kubernetes => self.edits_object(),
-            Mode::Overview | Mode::Agent => false,
+            Mode::Overview | Mode::Agent | Mode::Mr => false,
         }
     }
 

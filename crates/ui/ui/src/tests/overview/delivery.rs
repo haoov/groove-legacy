@@ -26,7 +26,7 @@ fn mr(worktree: &WorktreeId, state: MrState) -> Mr {
 }
 
 /// A read of the MR in this state: its run, no reviewer yet, two threads nobody resolved.
-fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
+pub(crate) fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
     let mut read = read();
     read.details.state = state;
     read.details.approval = None;
@@ -55,7 +55,7 @@ fn thread(id: &str) -> MrThread {
 }
 
 /// The fixture's worktree, its MR read as the poll leaves it.
-fn showing(state: MrState, read: Snapshot) -> AppState {
+pub(crate) fn showing(state: MrState, read: Snapshot) -> AppState {
     let mut app = full_app();
     let worktree = app
         .session
@@ -251,6 +251,7 @@ fn read() -> Snapshot {
             url: "https://github.com/acme/groove/runs/2".into(),
             finished_at: None,
         }),
+        events: Vec::new(),
         threads: vec![MrThread {
             id: "THREAD_1".into(),
             notes: vec![MrNote {
@@ -339,19 +340,4 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
         .filter(|i| i.rect.right() > workspace.right())
         .count();
     assert_eq!(icons, 0, "so does every mark");
-}
-
-#[test]
-fn a_review_s_overview_reads_the_mr_s_description() {
-    let mut read = snapshot(MrState::Open, None);
-    read.details.description = "Reads the checks off the head commit.".into();
-    read.details.mine = false;
-    let app = showing(MrState::Open, read);
-    let (texts, _) = drawn(&app);
-    assert!(
-        texts
-            .iter()
-            .any(|t| t == "Reads the checks off the head commit."),
-        "{texts:?}"
-    );
 }

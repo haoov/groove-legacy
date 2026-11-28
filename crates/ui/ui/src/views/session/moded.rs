@@ -13,16 +13,24 @@ use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
+    let middle = match super::working::works(app, open) {
+        true => ctx.app.layout.agent.pad(Edges {
+            bottom: super::working::tall(ctx),
+            ..Edges::all(0.0)
+        }),
+        false => ctx.app.layout.agent,
+    };
     match ui.session.mode {
         Mode::Agent => agent_pane::draw(ctx, app, ui),
-        Mode::Overview => super::overview::moded::draw(ctx, app, ui, ctx.app.layout.agent),
+        Mode::Overview => super::overview::moded::draw(ctx, app, ui, middle),
         Mode::Diff if ui.session.reviewing => {
             let gutter = Edges::xy(ctx.tokens.xl, ctx.tokens.sm);
-            super::review::draw(ctx, app, ui, ctx.app.layout.agent.pad(gutter))
+            super::review::draw(ctx, app, ui, middle.pad(gutter))
         }
-        Mode::Diff => super::diff::moded::draw(ctx, app, ui, ctx.app.layout.agent),
-        Mode::Files => super::diff::moded::file(ctx, app, ui, ctx.app.layout.agent),
-        Mode::Kubernetes => super::resources::moded::draw(ctx, app, ui, ctx.app.layout.agent),
+        Mode::Diff => super::diff::moded::draw(ctx, app, ui, middle),
+        Mode::Files => super::diff::moded::file(ctx, app, ui, middle),
+        Mode::Mr => super::mr::draw(ctx, app, ui, middle),
+        Mode::Kubernetes => super::resources::moded::draw(ctx, app, ui, middle),
     }
     super::working::draw(ctx, app, open);
     ctx.layer();
@@ -40,10 +48,8 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
 fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let line = ctx.app.layout.top;
     let mut room = line;
-    let shown = Mode::ALL
+    let tabs: Vec<Tab<'static, Target>> = Mode::offered(app)
         .into_iter()
-        .filter(|one| *one != Mode::Kubernetes || open.holds_clusters());
-    let tabs: Vec<Tab<'static, Target>> = shown
         .map(|one| {
             Tab::new(one.label(), Target::ModeTab(one), one == ui.session.mode)
                 .text(groove_ui_kit::widgets::Text::Body)

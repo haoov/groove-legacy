@@ -80,6 +80,7 @@ fn snapshot() -> groove_delivery_service::Snapshot {
         number: "7".into(),
         details: details(),
         ci: None,
+        events: Vec::new(),
         threads: vec![MrThread {
             id: "t1".into(),
             notes: vec![MrNote {

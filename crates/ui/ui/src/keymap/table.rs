@@ -61,7 +61,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 52] = [
+pub const TABLE: [Spec; 53] = [
     spec(
         A::Palette,
         ("palette.open", "palette", "General"),
@@ -169,10 +169,11 @@ pub const TABLE: [Spec; 52] = [
     pane(A::AgentTab, ("tab.agent", "agent tab"), &["alt+2"]),
     pane(A::Diff, ("tab.diff", "diff tab"), &["alt+3"]),
     pane(A::Files, ("tab.files", "files tab"), &["alt+4"]),
+    pane(A::MrTab, ("tab.mr", "mr tab"), &["alt+5"]),
     pane(
         A::Resources,
         ("tab.resources", "kubernetes tab"),
-        &["alt+5"],
+        &["alt+6"],
     ),
     pane(
         A::SelectNamespace,

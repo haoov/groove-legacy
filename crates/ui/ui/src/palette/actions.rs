@@ -66,7 +66,7 @@ pub(super) fn actions(app: &AppState) -> Vec<Entry> {
         out.extend(themes(app));
         return out;
     };
-    out.extend(going(open));
+    out.extend(going(app, open));
     out.extend(diffing(app));
     out.extend(landing(app, open));
     out.extend(agent(app, open));
@@ -79,12 +79,15 @@ pub(super) fn actions(app: &AppState) -> Vec<Entry> {
 }
 
 /// The session's tabs, its sidebar and terminals, the worktree read again.
-fn going(open: &Open) -> Vec<Entry> {
+fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     let mut out = vec![
         act("Go", "Overview", Act::Key(Action::Overview)),
         act("Go", "Diff", Act::Key(Action::Diff)),
         act("Go", "Files", Act::Key(Action::Files)),
     ];
+    if crate::views::session::mr::held(app).is_some() {
+        out.push(act("Go", "MR", Act::Key(Action::MrTab)));
+    }
     if open.holds_clusters() {
         out.push(act("Go", "Kubernetes", Act::Key(Action::Resources)));
     }

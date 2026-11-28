@@ -13,6 +13,7 @@ use crate::views::session::Mode;
 mod diff;
 mod files;
 mod kubernetes;
+mod mr;
 mod overview;
 
 fn moded() -> crate::Ui {

@@ -84,7 +84,7 @@ pub(super) fn lensed(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: 
     *ui.session.scroll_mut() = (at - rect.h / 2.0).clamp(0.0, far);
 }
 
-/// The commit a blame names, shown as the change it made.
+/// The commit a blame or a list names, shown on DIFF as the change it made.
 pub(super) fn blamed(ui: &mut Ui, sha: String) -> Vec<Command> {
     ui.session.bring(Mode::Diff);
     vec![Command::Workspace(workspace::Command::OpenCommit { sha })]

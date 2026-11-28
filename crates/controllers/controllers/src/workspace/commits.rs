@@ -1,51 +1,21 @@
-//! The branch's history: the commits it holds, and one of them shown as a change.
+//! One commit shown as the change it made, and the working tree again.
 
 use groove_types::CommitEntry;
-use groove_workspace_service::{
-    COMMITS_MAX, Revision, Step, at_commit, commits, revision as revision_at,
-};
+use groove_workspace_service::{Revision, Step, at_commit, revision as revision_at};
 
 use crate::{AppState, Continuation, Services, Spawner};
 
-/// The newest commits of the selected worktree's branch.
-pub(super) fn list(state: &mut AppState, spawner: &dyn Spawner) {
-    let Some(asked) = super::Asked::now(state) else {
-        state.workspace.logged = None;
-        return state.workspace.log.clear();
-    };
-    state.workspace.logged = Some(asked.worktree.clone());
-    let job = state.begin("reading the commits");
-    spawner.spawn(Box::pin(async move {
-        let read = commits(&asked.dir, asked.base.as_deref(), COMMITS_MAX).await;
-        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
-            state.end(job);
-            if !asked.holds(state) {
-                return;
-            }
-            match read {
-                Err(e) => state.failed(e),
-                Ok(log) => state.workspace.log = log,
-            }
-        }) as Continuation
-    }));
-}
-
-/// One commit of the list or of a blame shown as the change it made, which nothing may write.
+/// One commit, by any sha git knows, shown as the change it made, which nothing may write.
 pub(super) fn open(state: &mut AppState, spawner: &dyn Spawner, sha: String) {
-    let Some(entry) = known(state, &sha) else {
-        return;
-    };
-    read(state, spawner, Some(entry), (sha, false));
+    read(state, spawner, known(state, &sha), (sha, false));
 }
 
+/// What a blame already read of `sha`; git reads the rest.
 fn known(state: &AppState, sha: &str) -> Option<CommitEntry> {
-    let listed = state.workspace.log.iter().find(|one| one.sha == sha);
-    listed
-        .cloned()
-        .or_else(|| state.workspace.blames.entry(sha))
+    state.workspace.blames.entry(sha)
 }
 
-/// `sha` read from git when the list does not hold it; the last one asked wins, and a revision's read ends it.
+/// `sha` read from git when no blame holds it; the last one asked wins, and a revision's read ends it.
 fn read(
     state: &mut AppState,
     spawner: &dyn Spawner,

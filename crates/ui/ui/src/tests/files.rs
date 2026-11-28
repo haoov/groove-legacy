@@ -2,7 +2,6 @@ use groove_controllers::AppState;
 use groove_gfx::Fonts;
 use groove_types::{FileDiff, FileStatus};
 
-mod commits;
 mod explorer;
 mod keys;
 mod panes;

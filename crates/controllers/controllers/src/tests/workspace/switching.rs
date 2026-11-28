@@ -4,7 +4,7 @@ use groove_types::{Edit, WorktreeSpec};
 
 use super::*;
 
-/// A worktree with its commits read, and a second one on `other` beside it, the first selected.
+/// A worktree, and a second one on `other` beside it, the first selected.
 fn two() -> (
     tempfile::TempDir,
     SyncSpawner,
@@ -29,12 +29,6 @@ fn two() -> (
         spec,
     };
     send(&mut state, &services, &spawner, Cmd::Session(add));
-    send(
-        &mut state,
-        &services,
-        &spawner,
-        Cmd::Workspace(workspace::Command::GetCommits),
-    );
     let open = state.session.selected().expect("the session");
     let other = open.worktrees.iter().find(|one| one.branch == "other");
     let other = other.expect("the second worktree").path.clone();
@@ -56,7 +50,9 @@ fn select(state: &mut crate::AppState, branch: &str) -> Cmd {
 #[test]
 fn a_commit_shown_goes_when_another_worktree_is_selected_and_stays_through_a_reload() {
     let (_home, spawner, mut state, services, other) = two();
-    let sha = state.workspace.log[0].sha.clone();
+    let first = state.session.selected_worktree().expect("a worktree");
+    let head = sh(std::path::Path::new(&first.path), &["rev-parse", "HEAD"]);
+    let sha = head.trim().to_string();
     let open = Cmd::Workspace(workspace::Command::OpenCommit { sha });
     send(&mut state, &services, &spawner, open);
     let first = state

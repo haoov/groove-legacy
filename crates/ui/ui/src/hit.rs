@@ -56,6 +56,8 @@ pub enum Scroller {
     /// The code surface's text, sideways.
     Across,
     Overview,
+    /// The MR tab's cards.
+    Mr,
     /// The rail's own log.
     Feed,
     Settings,
@@ -86,6 +88,7 @@ impl Scroller {
             Scroller::Across => 6,
             Scroller::Resources => 7,
             Scroller::Kinds => 8,
+            Scroller::Mr => 9,
             Scroller::Chat => 10,
             Scroller::Prompt => 11,
             Scroller::Aside => 12,

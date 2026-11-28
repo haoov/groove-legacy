@@ -47,7 +47,29 @@ const FIELDS: &str = concat!(
     "} }
   comments(first: 100) { pageInfo { hasNextPage endCursor } nodes {",
     comment!(),
-    "} }"
+    "} }
+  timelineItems(last: 100, itemTypes: [
+    PULL_REQUEST_COMMIT, PULL_REQUEST_REVIEW, REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT,
+    CONVERT_TO_DRAFT_EVENT, HEAD_REF_FORCE_PUSHED_EVENT, MERGED_EVENT, CLOSED_EVENT, REOPENED_EVENT
+  ]) {
+    nodes {
+      __typename
+      ... on PullRequestCommit {
+        commit { abbreviatedOid messageHeadline committedDate author { name user { login } } }
+      }
+      ... on PullRequestReview { state submittedAt author { login } }
+      ... on ReviewRequestedEvent {
+        createdAt actor { login }
+        requestedReviewer { ... on User { login } ... on Team { name } }
+      }
+      ... on ReadyForReviewEvent { createdAt actor { login } }
+      ... on ConvertToDraftEvent { createdAt actor { login } }
+      ... on HeadRefForcePushedEvent { createdAt actor { login } }
+      ... on MergedEvent { createdAt actor { login } }
+      ... on ClosedEvent { createdAt actor { login } }
+      ... on ReopenedEvent { createdAt actor { login } }
+    }
+  }"
 );
 
 const THREAD: &str = thread!();

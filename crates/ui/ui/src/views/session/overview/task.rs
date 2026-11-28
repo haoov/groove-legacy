@@ -45,13 +45,13 @@ fn intended(intent: Option<StatusIntent>) -> Role {
 }
 
 /// How tall the body stands as Markdown `wide` across.
-pub(super) fn body_height(ctx: &mut Ctx, text: &str, wide: f32) -> f32 {
+pub(crate) fn body_height(ctx: &mut Ctx, text: &str, wide: f32) -> f32 {
     let inner = wide - ctx.tokens.xl * 2.0;
     laid(ctx, &blocks(text), inner, Role::Muted).height
 }
 
 /// The body as Markdown, a padding all around.
-pub(super) fn body(ctx: &mut Ctx, area: Rect, card: Rect, text: &str) {
+pub(crate) fn body(ctx: &mut Ctx, area: Rect, card: Rect, text: &str) {
     let at = card.pad(Edges::all(ctx.tokens.md));
     let link = |url: &str| Target::Link(url.to_string());
     prose(ctx, (at, area), text, Role::Muted, link);

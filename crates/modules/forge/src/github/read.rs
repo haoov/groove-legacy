@@ -1,6 +1,7 @@
 //! What one reply says: the MR itself, and the parts each file below reads.
 
 mod ci;
+mod events;
 pub(super) mod queue;
 mod reviews;
 mod threads;
@@ -19,6 +20,7 @@ pub(super) fn snapshot(pr: &serde_json::Value, me: &str) -> Option<Snapshot> {
         details: details(pr, me),
         ci: ci::status(pr),
         threads: threads::all(pr),
+        events: events::all(pr),
     })
 }
 

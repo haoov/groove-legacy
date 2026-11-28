@@ -224,6 +224,8 @@ pub enum Target {
     Thumb(super::Scroller),
     /// The head of a card on the modes Overview, which folds it, by key.
     CardFold(String),
+    /// A chip over the MR's activity, which filters it.
+    ActivityShown(crate::views::session::mr::Shown),
     /// The Resume card's button, which asks the session's agent for a resume.
     Resume(SessionId),
     /// The modes Diff's list of changed files, under its rows.

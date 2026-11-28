@@ -21,11 +21,7 @@ impl Ui {
         self.kept_resources(app);
         self.moved(app);
         self.session.arrive(app);
-        let held = app
-            .session
-            .selected()
-            .is_some_and(|open| open.holds_clusters());
-        if self.session.mode == Mode::Kubernetes && !held {
+        if app.session.selected().is_some() && !Mode::offered(app).contains(&self.session.mode) {
             self.session.mode = Mode::Agent;
         }
         if self.session.folded && self.focus == crate::Focus::Sidebar {

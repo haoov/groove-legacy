@@ -45,19 +45,17 @@ pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> (Rect, f32) {
     panes(ctx, strip, app, ui);
     match ui.session.pane {
         Pane::Notes => super::notes::draw(ctx, body, app, ui),
-        Pane::Commits => (body, super::commits::draw(ctx, body, app, ui)),
         Pane::Files => (body, listed(ctx, body, app, ui)),
     }
 }
 
-/// Files, commits, threads: each counted, the one up lit.
+/// Files and threads: each counted, the one up lit.
 fn panes(ctx: &mut Ctx, rect: Rect, app: &AppState, ui: &Ui) {
     let labels: Vec<String> = Pane::ALL
         .iter()
         .map(|pane| {
             let name = match pane {
                 Pane::Files => "files",
-                Pane::Commits => "commits",
                 Pane::Notes => "threads",
             };
             match super::counted(app, *pane) {

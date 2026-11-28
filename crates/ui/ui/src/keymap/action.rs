@@ -31,6 +31,7 @@ pub enum Action {
     AgentTab,
     Diff,
     Files,
+    MrTab,
     Resources,
     SelectNamespace,
     SelectContext,

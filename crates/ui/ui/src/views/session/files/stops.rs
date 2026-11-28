@@ -36,11 +36,6 @@ pub(crate) fn stops(app: &AppState, ui: &Ui, tokens: &Tokens) -> Vec<Stop> {
         return Vec::new();
     }
     match ui.session.pane {
-        Pane::Commits => {
-            for one in &app.workspace.log {
-                rows.push(Some(Target::Commit(one.sha.clone())), row);
-            }
-        }
         Pane::Notes => {
             for item in items(app, ui.session.showing) {
                 match item {

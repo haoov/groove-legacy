@@ -17,6 +17,7 @@ mod diff;
 mod editing;
 mod environment;
 mod error;
+mod events;
 pub mod front_matter;
 mod health;
 mod ids;
@@ -80,6 +81,7 @@ pub use diff::{
 pub use editing::{Caret, Edit, Indent, Motion, Selection};
 pub use environment::{Found, Tool};
 pub use error::{Error, ErrorKind, Result};
+pub use events::{Happened, MrEvent, Pushed, grouped};
 pub use health::{Health, count_health, ready_health, status_health};
 pub use ids::{ApprovalId, ExternalId, MrId, RepoId, SessionId, WorktreeId};
 pub use logs::{Level, LogKey, LogLine, LogRange, LogSource, LogTime, level, log_time};

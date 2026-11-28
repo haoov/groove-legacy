@@ -41,11 +41,14 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
             if ui.focus == Focus::Terminal {
                 return terminal_tab(app, forward);
             }
-            ui.session.mode = stepped(ui.session.mode, forward, holds_clusters(app));
+            ui.session.mode = stepped(ui.session.mode, forward, &Mode::offered(app));
         }
-        Action::Overview | Action::AgentTab | Action::Diff | Action::Files | Action::Resources => {
-            super::tabbed::tabbed(action, ui, app)
-        }
+        Action::Overview
+        | Action::AgentTab
+        | Action::Diff
+        | Action::Files
+        | Action::MrTab
+        | Action::Resources => super::tabbed::tabbed(action, ui, app),
         Action::Terminals => terminals(ui),
         Action::NewTerminal => return new_terminal(ui, selected),
         Action::Reload => return vec![Command::Workspace(workspace::Command::Load)],
@@ -194,18 +197,8 @@ fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<C
     })]
 }
 
-fn holds_clusters(app: &AppState) -> bool {
-    app.session
-        .selected()
-        .is_some_and(|open| open.holds_clusters())
-}
-
-/// The mode beside `mode`, from the last back to the first.
-fn stepped(mode: Mode, forward: bool, clusters: bool) -> Mode {
-    let up: Vec<Mode> = Mode::ALL
-        .into_iter()
-        .filter(|one| *one != Mode::Kubernetes || clusters)
-        .collect();
+/// The mode beside `mode` among those `up`, from the last back to the first.
+fn stepped(mode: Mode, forward: bool, up: &[Mode]) -> Mode {
     let at = up.iter().position(|one| *one == mode).unwrap_or(0);
     let len = up.len();
     match forward {

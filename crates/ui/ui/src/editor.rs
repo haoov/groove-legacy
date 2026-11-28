@@ -38,7 +38,7 @@ impl Editing {
     /// The buffer the keyboard edits: an object's YAML while its tab shows it, else the open file.
     /// None on the overview, which draws no buffer.
     pub fn keyed(app: &AppState, ui: &Ui) -> Option<Editing> {
-        if matches!(ui.session.mode, Mode::Overview | Mode::Agent) {
+        if matches!(ui.session.mode, Mode::Overview | Mode::Agent | Mode::Mr) {
             return None;
         }
         if ui.session.mode == Mode::Kubernetes {

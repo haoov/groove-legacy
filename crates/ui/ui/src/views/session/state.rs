@@ -70,7 +70,11 @@ pub struct SessionUi {
     pub folds: std::collections::BTreeMap<String, crate::views::session::diff::blocks::Folds>,
     /// How far the overview is scrolled, in pixels.
     pub overview: f32,
-    /// The modes Overview's cards the user folded, by key.
+    /// How far the MR tab is scrolled, in pixels.
+    pub mr: f32,
+    /// What the MR's activity shows.
+    pub activity: crate::views::session::mr::Shown,
+    /// The Overview's and the MR's cards the user folded, by key.
     pub cards: std::collections::BTreeSet<String>,
     /// Which of the two views the stream is drawn in.
     pub view: DiffView,
@@ -136,18 +140,17 @@ pub enum Asked {
     Copy,
 }
 
-/// Which of the Diff sidebar's three lists is up.
+/// Which of the Diff sidebar's two lists is up.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Pane {
     #[default]
     Files,
-    Commits,
     Notes,
 }
 
 impl Pane {
     /// Every list, in the order the Diff's sidebar offers them.
-    pub const ALL: [Pane; 3] = [Pane::Files, Pane::Commits, Pane::Notes];
+    pub const ALL: [Pane; 2] = [Pane::Files, Pane::Notes];
 }
 
 /// Which of the session's notes the sidebar lists.
