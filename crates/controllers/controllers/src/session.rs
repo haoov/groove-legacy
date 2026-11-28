@@ -47,15 +47,24 @@ fn reviewed(
     (project, iid): (&str, u64),
     start: Start,
 ) {
-    let found = state
-        .delivery
-        .reviews
-        .iter()
-        .find(|mr| mr.project == project && mr.iid == iid)
-        .cloned();
-    if let Some(at) = found {
+    if let Some(at) = queued(state, (project, iid)) {
         open_review_with(state, services, spawner, &at, start);
     }
+}
+
+/// The queue's MR checked out in the selected session.
+fn joined(state: &mut AppState, services: &Services, spawner: &dyn Spawner, at: (&str, u64)) {
+    if let Some(at) = queued(state, at) {
+        review::join_review(state, services, spawner, &at);
+    }
+}
+
+/// The queue's row of the MR `project` numbers `iid`.
+fn queued(state: &AppState, (project, iid): (&str, u64)) -> Option<groove_types::ReviewMr> {
+    let mut queue = state.delivery.reviews.iter();
+    queue
+        .find(|mr| mr.project == project && mr.iid == iid)
+        .cloned()
 }
 
 /// The grid a terminal starts on; its pane resizes it on its first frame.
@@ -73,6 +82,8 @@ pub enum Command {
     CoReview { project: String, iid: u64 },
     /// `session.review_beside`: the review's session opened, the selection left where it is.
     ReviewBeside { project: String, iid: u64 },
+    /// `session.join_review`: one of the queue's MRs checked out in the selected session.
+    JoinReview { project: String, iid: u64 },
     /// `session.rename_explorer`
     RenameExplorer { session: SessionId, title: String },
     /// `session.delete`: the agent ended, the worktrees and branches removed with any work in them.
@@ -166,6 +177,7 @@ impl Command {
             Command::OpenReview { .. } => "session.open_review",
             Command::CoReview { .. } => "session.co_review",
             Command::ReviewBeside { .. } => "session.review_beside",
+            Command::JoinReview { .. } => "session.join_review",
             Command::RenameExplorer { .. } => "session.rename_explorer",
             Command::Delete { .. } => "session.delete",
             Command::DeleteLocal { .. } => "session.delete_local",
@@ -218,6 +230,7 @@ pub fn dispatch(
         Command::ReviewBeside { project, iid } => {
             reviewed(state, services, spawner, (&project, iid), beside(None))
         }
+        Command::JoinReview { project, iid } => joined(state, services, spawner, (&project, iid)),
         Command::RenameExplorer { session, title } => {
             rename_explorer(state, services, spawner, &session, &title)
         }

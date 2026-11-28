@@ -33,7 +33,8 @@ or not. *Force close worktree* takes it away whatever it holds.
 
 **A review tracks the MR's own branch** rather than cutting one. Its id comes from the
 project and the MR number, so opening the same MR again finds the session it already has.
-Someone else's MR, as its forge reads it, makes a worktree foreign: the rail tags the session
+Someone else's MR, as its forge reads it or as the review queue names its branch, makes a
+worktree foreign: the rail tags the session
 `MR` or `PR`, the Diff opens on the whole change, and the palette offers the verdict.
 
 ## Clusters management

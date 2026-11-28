@@ -41,12 +41,7 @@ pub(crate) fn open_review_with(
     let now = Timestamp::now();
     let session = review_session(at, now);
     let auto = session::begun_with(state, spawner, session.clone(), now, start);
-    let spec = WorktreeSpec {
-        branch: Some(at.source_branch.clone()),
-        target: Some(at.target_branch.clone()),
-        track_remote: Some(at.source_branch.clone()),
-        mr_head: Some(at.head_ref()),
-    };
+    let spec = checkout(at);
     let (service, pending) = (
         services.session.clone(),
         state.begin(format!("checking out {}", at.project)),
@@ -57,4 +52,36 @@ pub(crate) fn open_review_with(
         service.set_auto_approve(&session.id, auto).await?;
         Ok(added)
     });
+}
+
+/// The worktree an MR is reviewed on: its own branch, tracking origin's, against its target.
+fn checkout(at: &ReviewMr) -> WorktreeSpec {
+    WorktreeSpec {
+        branch: Some(at.source_branch.clone()),
+        target: Some(at.target_branch.clone()),
+        track_remote: Some(at.source_branch.clone()),
+        mr_head: Some(at.head_ref()),
+    }
+}
+
+/// The MR checked out in the selected session: a worktree of a repo it holds, else its repo added.
+pub(crate) fn join_review(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    at: &ReviewMr,
+) {
+    let Some(open) = state.session.selected() else {
+        return;
+    };
+    let (id, spec) = (open.session.id.clone(), checkout(at));
+    let slug = at.slug().unwrap_or_default();
+    let held = open.repos.iter().find(|one| one.id.as_str() == slug);
+    if let Some(repo) = held.map(|one| one.id.clone()) {
+        return session::add_worktree(state, services, spawner, &id, &repo, spec, Asker::Ui);
+    }
+    let Some(name) = at.clone_url() else {
+        return state.failed(groove_session_service::unsourced(at));
+    };
+    session::add_repo(state, services, spawner, &id, &name, spec, Asker::Ui);
 }

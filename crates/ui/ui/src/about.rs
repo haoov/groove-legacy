@@ -16,10 +16,7 @@ pub(crate) fn about(app: &AppState, open: &Open) -> About {
     if open.session.task.is_some() {
         return About::Task;
     }
-    let foreign = open
-        .worktrees
-        .iter()
-        .find(|one| app.delivery.foreign(&one.id));
+    let foreign = open.worktrees.iter().find(|one| app.delivery.foreign(one));
     let held = foreign.and_then(|one| app.delivery.held(&one.id)?.mr.as_ref());
     if let Some(mr) = held {
         return About::Review(Some((mr.forge, mr.remote_id.clone())));

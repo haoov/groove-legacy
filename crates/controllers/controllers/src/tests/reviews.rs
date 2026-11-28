@@ -198,3 +198,40 @@ fn a_co_review_opens_the_review_beside_on_the_co_review_skill() {
         "the user stays where they were"
     );
 }
+
+#[test]
+fn an_mr_joins_the_selected_session_as_a_worktree_of_its_repo() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    pooled_clone(home.path());
+    crate::tests::fixture::worktree(&mut state, &services, &spawner);
+    let id = state.session.selected.clone().expect("the session");
+    state.delivery.reviews = vec![asked()];
+
+    let join = session::Command::JoinReview {
+        project: "g/kiwi".into(),
+        iid: 7,
+    };
+    dispatch(Cmd::Session(join), &mut state, &services, &spawner);
+    until(&spawner, &services, &mut state, |s| {
+        s.session
+            .get(&id)
+            .is_some_and(|open| open.worktrees.len() == 2)
+            || !s.errors.is_empty()
+    });
+    assert!(state.errors.is_empty(), "{:?}", state.errors);
+    let open = state.session.get(&id).expect("the same session");
+    assert_eq!(open.repos.len(), 1, "the repo it already held");
+    let joined = open
+        .worktrees
+        .iter()
+        .find(|one| one.branch == "release/1.0");
+    let joined = joined.expect("the mr's branch beside the session's own");
+    assert_eq!(joined.base_ref.as_deref(), Some("main"));
+    assert!(
+        state
+            .session
+            .get(&SessionId::new("review-g-kiwi-7"))
+            .is_none(),
+        "no review session of its own"
+    );
+}

@@ -70,7 +70,7 @@ fn up_next_s_menu_starts_the_task_in_the_background_or_opens_it_in_the_browser()
 }
 
 #[test]
-fn review_s_menu_opens_the_review_co_reviews_it_in_the_background_or_opens_the_forge() {
+fn review_s_menu_opens_the_review_co_reviews_it_adds_it_here_or_opens_the_forge() {
     let app = filled();
     let (mut ui, lines) = menu_of(&app, List::Review);
     assert_eq!(
@@ -78,6 +78,7 @@ fn review_s_menu_opens_the_review_co_reviews_it_in_the_background_or_opens_the_f
         [
             "Open the review",
             "Co-review in the background",
+            "Add to this session",
             "Open on the forge"
         ]
     );
@@ -91,7 +92,14 @@ fn review_s_menu_opens_the_review_co_reviews_it_in_the_background_or_opens_the_f
     let (mut ui, _) = menu_of(&app, List::Review);
     let url = "https://github.com/acme/groove/pull/7".to_string();
     let forge = delivery::Command::BrowseMr { url };
-    assert_eq!(picked(&app, &mut ui, 2), [Command::Delivery(forge)]);
+    assert_eq!(picked(&app, &mut ui, 3), [Command::Delivery(forge)]);
+    let (mut ui, _) = menu_of(&app, List::Review);
+    let join = session::Command::JoinReview {
+        project: "acme/groove".into(),
+        iid: 7,
+    };
+    assert_eq!(picked(&app, &mut ui, 2), [Command::Session(join)]);
+    assert!(!ui.board.open, "the panel goes, the session stays in front");
 }
 
 #[test]

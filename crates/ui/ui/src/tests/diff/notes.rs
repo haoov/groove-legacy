@@ -52,7 +52,7 @@ fn a_note_draws_under_the_line_it_was_left_on() {
 }
 
 #[test]
-fn a_read_note_floats_over_its_rows_as_one_pane_of_glass() {
+fn a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint() {
     let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
     let mut ui = on_diff();
     ui.session.mode = crate::views::session::Mode::Files;
@@ -63,13 +63,15 @@ fn a_read_note_floats_over_its_rows_as_one_pane_of_glass() {
     let code = hits.rect_of(&crate::hit::Target::Code).expect("the rows");
     let layers = frame.layers();
     let (under, over) = layers.split_at(1);
-    let panes: Vec<&groove_gfx::Glass> = over
+    let tint = styles.row_tint(groove_ui_kit::base::style::Role::Attention);
+    let cards: Vec<groove_gfx::Rect> = over
         .iter()
-        .flat_map(|layer| layer.glass.iter())
-        .filter(|one| code.contains(one.rect.x, one.rect.y))
+        .flat_map(|layer| layer.quads.iter())
+        .filter(|one| one.color == tint && code.contains(one.rect.x, one.rect.y))
+        .map(|one| one.rect)
         .collect();
-    assert_eq!(panes.len(), 1, "one pane for the note, over the rows");
-    let card = panes[0].rect;
+    assert_eq!(cards.len(), 1, "one card for the note, over the rows");
+    let card = cards[0];
     let half = line / 2.0;
     assert_eq!(
         card.h,

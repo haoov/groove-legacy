@@ -19,7 +19,7 @@ pub(super) fn entries(app: &AppState, open: &Open, worktree: &Worktree) -> Vec<E
         mr("Read the MR again", Mr::RefreshMr),
         mr("Comment on the MR", review(ReviewVerdict::Comment)),
     ];
-    match app.delivery.foreign(&worktree.id) {
+    match app.delivery.foreign(worktree) {
         true => out.extend([
             mr("Approve the MR", review(ReviewVerdict::Approve)),
             mr("Request changes", review(ReviewVerdict::RequestChanges)),

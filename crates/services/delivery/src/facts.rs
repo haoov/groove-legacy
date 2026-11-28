@@ -36,9 +36,16 @@ impl State {
     }
 
     /// Whether the worktree holds an MR someone else opened.
-    pub fn foreign(&self, worktree: &WorktreeId) -> bool {
-        let read = self.held(worktree).and_then(|held| held.read.as_ref());
-        read.is_some_and(|one| !one.details.mine)
+    pub fn foreign(&self, worktree: &groove_types::Worktree) -> bool {
+        let read = self.held(&worktree.id).and_then(|held| held.read.as_ref());
+        if let Some(read) = read {
+            return !read.details.mine;
+        }
+        let asked = |mr: &&groove_types::ReviewMr| {
+            mr.source_branch == worktree.branch
+                && mr.slug().as_deref() == Some(worktree.repo.as_str())
+        };
+        self.reviews.iter().any(|mr| asked(&mr))
     }
 
     /// The state of each worktree's run, where its MR reported one.

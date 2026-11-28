@@ -1,6 +1,7 @@
 //! What a row does: on Enter or a click, and from each line of its menu.
 
 use groove_controllers::{AppState, Command, delivery, session, task};
+use groove_types::ReviewMr;
 
 use super::rows::Item;
 
@@ -73,22 +74,38 @@ pub fn menu(app: &AppState, item: Item<'_>) -> Vec<Offered> {
             }
             out
         }
-        Item::Review(mr) => {
-            let (project, iid) = (mr.project.clone(), mr.iid);
-            let open = session::Command::OpenReview {
-                project: project.clone(),
-                iid,
-            };
-            let co = session::Command::CoReview { project, iid };
-            let url = mr.web_url.clone();
-            let forge = Command::Delivery(delivery::Command::BrowseMr { url });
-            vec![
-                offered("Open the review", Command::Session(open), false),
-                offered("Co-review in the background", Command::Session(co), true),
-                offered("Open on the forge", forge, true),
-            ]
-        }
+        Item::Review(mr) => reviewing(app, mr),
     }
+}
+
+/// A review's menu: open, co-review beside, add to the selected session, open on the forge.
+fn reviewing(app: &AppState, mr: &ReviewMr) -> Vec<Offered> {
+    let (project, iid) = (mr.project.clone(), mr.iid);
+    let open = session::Command::OpenReview {
+        project: project.clone(),
+        iid,
+    };
+    let co = session::Command::CoReview {
+        project: project.clone(),
+        iid,
+    };
+    let url = mr.web_url.clone();
+    let forge = Command::Delivery(delivery::Command::BrowseMr { url });
+    let mut out = vec![
+        offered("Open the review", Command::Session(open), false),
+        offered("Co-review in the background", Command::Session(co), true),
+    ];
+    let elsewhere = app.session.selected().map(|one| one.session.id.as_str());
+    if elsewhere.is_some_and(|id| id != mr.session_id()) {
+        let join = session::Command::JoinReview { project, iid };
+        out.push(offered(
+            "Add to this session",
+            Command::Session(join),
+            false,
+        ));
+    }
+    out.push(offered("Open on the forge", forge, true));
+    out
 }
 
 fn started(short_id: String, beside: bool) -> Command {

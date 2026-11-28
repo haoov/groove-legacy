@@ -154,11 +154,14 @@ background, beside the selection, the panel kept; the session joins Live and the
 `a_task_with_a_session_of_its_own_is_live_and_not_up_next` and
 `starting_a_task_opens_its_session_beside_on_the_start_task_skill`.
 
-**Review.** Enter opens the review session. Its menu holds `Open the review`, `Co-review in the background` and
-`Open on the forge`. A co-review opens the review session beside the selection, its agent
-briefed with the `co-review` skill, and keeps the panel. Enforced by
+**Review.** Enter opens the review session. Its menu holds `Open the review`, `Co-review in the background`,
+`Add to this session` while another session is selected, and `Open on the forge`. A co-review
+opens the review session beside the selection, its agent briefed with the `co-review` skill,
+and keeps the panel. `Add to this session` checks the MR out in the selected session, a
+worktree of the repo it holds or its repo added, and closes the panel. Enforced by
 `a_click_on_a_review_opens_it_and_ctrl_click_opens_it_in_the_background`,
-`review_s_menu_opens_the_review_co_reviews_it_in_the_background_or_opens_the_forge`,
+`review_s_menu_opens_the_review_co_reviews_it_adds_it_here_or_opens_the_forge`,
+`an_mr_joins_the_selected_session_as_a_worktree_of_its_repo`,
 `an_approved_mr_or_one_a_session_reviews_leaves_review` and
 `a_co_review_opens_the_review_beside_on_the_co_review_skill`.
 
@@ -633,10 +636,10 @@ crossed glowing behind it and fading. When the agent stops, so do they. Enforced
 Each panel is headed by its band — a step from its base toward the theme's first surface —
 ruled off under it by a hairline; a panel folded to its header is that band alone, laid before
 what stands on it. Enforced by `every_open_panel_is_headed_by_its_band_ruled_off_under_it`. A
-note floats over the rows it takes as one pane of glass, its replies and its buttons ruled off
-on it; a reply being written stands in that pane, its field a rounded field. Enforced by
-`a_read_note_floats_over_its_rows_as_one_pane_of_glass` and
-`a_reply_being_written_stands_on_glass_as_a_read_note_does`.
+note floats over the rows it takes as one card in the forge's tint, its replies and its buttons
+ruled off on it; a reply being written stands in that card, its field a rounded field. Enforced
+by `a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint` and
+`a_reply_being_written_stands_in_its_thread_s_card_as_a_read_note_does`.
 The sidebar's rows are lit and held across it whole, and the ring goes around its window when
 it has the keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.

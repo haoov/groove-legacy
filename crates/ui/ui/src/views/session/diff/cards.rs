@@ -1,4 +1,4 @@
-//! Read notes' cards: one pane of glass each over the rows it takes, its words drawn on it.
+//! Read notes' cards: one card each in the forge's tint over the rows it takes, its words on it.
 
 use groove_gfx::Rect;
 
@@ -6,7 +6,8 @@ use super::notes::{Slot, floats};
 use super::row::Side;
 use crate::components::{Block, Gutters, Line, Room, Rows, card_across, code};
 use crate::ctx::Ctx;
-use groove_ui_kit::widgets::glass_pane;
+use groove_ui_kit::base::style::Role;
+use groove_ui_kit::shape::Panel;
 
 /// The rows drawn, then the read notes' cards over them on the new side.
 pub(super) fn painted(
@@ -74,7 +75,10 @@ fn pane(ctx: &mut Ctx, (first, last): (Rect, Rect), (opens, closes): (Slot, Slot
         _ => last.bottom() + line,
     };
     let card = groove_ui_kit::shape::band(across, top, bottom - first.y - top);
-    glass_pane(ctx, card);
+    Panel::default()
+        .ground(ctx.styles.row_tint(Role::Attention))
+        .border(ctx.styles.band_edge(Role::Attention))
+        .draw(ctx, card);
 }
 
 /// Each card's first and last row in the window, a card ending at the room under it.

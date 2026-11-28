@@ -34,7 +34,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
     let listed = commands::height(ctx, (&offers, own), ui.agent.offered);
     let typed_h = shown as f32 * line + md * 2.0;
     let tall = listed + typed_h + ctx.tokens.bar;
-    let above = ctx.tokens.row + ctx.tokens.lg;
+    let above = ctx.tokens.row + ctx.tokens.lg + crate::views::session::working::tall(ctx);
     let top = ctx.window.h - tall - above + ctx.tokens.sm * (1.0 - open);
     let column = ctx
         .window

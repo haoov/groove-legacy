@@ -190,7 +190,11 @@ pub fn follow(state: &mut AppState, spawner: &dyn Spawner) {
     if stale(state) {
         state.workspace.commit = None;
         state.workspace.undrift();
-        state.workspace.mode = opens_in(state.delivery.foreign(&worktree));
+        let foreign = state
+            .session
+            .selected_worktree()
+            .is_some_and(|one| state.delivery.foreign(one));
+        state.workspace.mode = opens_in(foreign);
         if !super::review::show(state, spawner) {
             load(state, spawner);
         }
