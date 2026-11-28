@@ -13,13 +13,10 @@ use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
-    let middle = match super::working::works(app, open) {
-        true => ctx.app.layout.agent.pad(Edges {
-            bottom: super::working::tall(ctx),
-            ..Edges::all(0.0)
-        }),
-        false => ctx.app.layout.agent,
-    };
+    let middle = ctx.app.layout.agent;
+    if super::working::works(app, open) {
+        ctx.app.cushion = super::working::tall(ctx);
+    }
     match ui.session.mode {
         Mode::Agent => agent_pane::draw(ctx, app, ui),
         Mode::Overview => super::overview::moded::draw(ctx, app, ui, middle),
@@ -32,6 +29,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         Mode::Mr => super::mr::draw(ctx, app, ui, middle),
         Mode::Kubernetes => super::resources::moded::draw(ctx, app, ui, middle),
     }
+    ctx.app.cushion = 0.0;
     super::working::draw(ctx, app, open);
     ctx.layer();
     bar(ctx, app, ui, open);

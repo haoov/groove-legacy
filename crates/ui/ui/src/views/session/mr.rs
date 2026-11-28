@@ -7,17 +7,20 @@ use groove_types::Worktree;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Side, Tab, cap, cap_right, tab_group};
+use groove_ui_kit::widgets::{Button, Side, Tab, cap, cap_right, tab_group};
 
 use super::cards::{self, carded, headed, titled};
 use super::overview::task;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
+use crate::views::session::Noting;
 
+mod act;
 mod activity;
 pub mod aside;
 
+pub use act::MrAct;
 pub use activity::Shown;
 
 const MR: &str = "mr";
@@ -28,6 +31,19 @@ pub(crate) fn held(app: &AppState) -> Option<&Worktree> {
     let worktree = app.session.selected_worktree()?;
     app.delivery.held(&worktree.id)?.mr.as_ref()?;
     Some(worktree)
+}
+
+/// Whether a reply is typed under one of the MR's threads.
+pub(crate) fn replying(app: &AppState, ui: &Ui) -> bool {
+    let Some(draft) = ui
+        .session
+        .noting
+        .as_ref()
+        .filter(|one| one.anchor.is_none())
+    else {
+        return false;
+    };
+    read(app).is_some_and(|read| read.threads.iter().any(|one| one.id == draft.thread))
 }
 
 /// The selected worktree's MR as its forge last read it.
@@ -54,30 +70,42 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let inner = wide - ctx.tokens.md * 2.0;
     let each: Vec<f32> = items
         .iter()
-        .map(|one| activity::height(ctx, one, inner))
+        .map(|one| activity::height(ctx, (one, ui.session.noting.as_ref()), inner))
         .collect();
-    let (bar, row, md) = (ctx.tokens.bar, ctx.tokens.row, ctx.tokens.md);
-    let listing = match (listed, each.is_empty()) {
-        (false, _) => 0.0,
-        (true, true) => row + md * 2.0,
-        (true, false) => each.iter().sum::<f32>() + md * 2.0,
-    };
-    let tall = [
-        match card {
-            true => bar + row * 2.0 + body + md * 2.0 + md,
-            false => bar + row + md * 2.0,
-        },
-        bar + listing,
-    ];
+    let tall = heights(ctx, (card, body), (listed, &each));
     cards::column(
         ctx,
         (ui, area, Scroller::Mr),
         &tall,
         |ctx, at, rect| match at {
             0 => detailed(ctx, (area, rect), read, card),
-            _ => listed_in(ctx, (area, rect), (&items, &each), (listed, shown, waiting)),
+            _ => listed_in(
+                ctx,
+                (area, rect),
+                Listing {
+                    items: &items,
+                    each: &each,
+                    noting: ui.session.noting.as_ref(),
+                },
+                (listed, shown, waiting, read.details.mine),
+            ),
         },
     );
+}
+
+/// The two cards' heights: the MR's with its body while open, the activity's with its items.
+fn heights(ctx: &Ctx, (card, body): (bool, f32), (listed, each): (bool, &[f32])) -> [f32; 2] {
+    let (bar, row, md) = (ctx.tokens.bar, ctx.tokens.row, ctx.tokens.md);
+    let listing = match (listed, each.is_empty()) {
+        (false, _) => 0.0,
+        (true, true) => row + md * 2.0,
+        (true, false) => each.iter().sum::<f32>() + md * 2.0,
+    };
+    let mr = match card {
+        true => bar + row * 2.0 + body + md * 2.0 + md,
+        false => bar + row + md * 2.0,
+    };
+    [mr, bar + listing]
 }
 
 /// The MR on its card: its state and title, then who opened it, its branches, its description.
@@ -101,15 +129,26 @@ fn detailed(ctx: &mut Ctx, (area, rect): (Rect, Rect), read: &Snapshot, shown: b
     task::body(ctx, area, room, &details.description);
 }
 
-/// The activity on its card: its filter's chips, then each item kept, in time order.
+/// What the activity card lists: its items kept, each one's height, the reply being typed.
+struct Listing<'a> {
+    items: &'a [activity::Item<'a>],
+    each: &'a [f32],
+    noting: Option<&'a Noting>,
+}
+
+/// The activity on its card: FIX on one's own MR while threads wait, its filter's chips, then
+/// each item kept, in time order.
 fn listed_in(
     ctx: &mut Ctx,
     (area, rect): (Rect, Rect),
-    (items, each): (&[activity::Item], &[f32]),
-    (shown, filter, waiting): (bool, Shown, usize),
+    listing: Listing,
+    (shown, filter, waiting, mine): (bool, Shown, usize, bool),
 ) {
     let mut room = carded(ctx, rect);
     let mut top = headed(ctx, &mut room, (ACTIVITY, shown));
+    if mine && waiting > 0 {
+        fix(ctx, &mut top, MrAct::FixNotes);
+    }
     let threads = match waiting {
         0 => "THREADS".to_string(),
         count => format!("THREADS · {count}"),
@@ -129,12 +168,22 @@ fn listed_in(
         return;
     }
     let mut room = room.pad(Edges::all(ctx.tokens.md));
-    if items.is_empty() {
+    if listing.items.is_empty() {
         let line = from_top(&mut room, ctx.tokens.row, 0.0);
         Label::new("Nothing yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
     }
-    for (one, tall) in items.iter().zip(each) {
+    for (one, tall) in listing.items.iter().zip(listing.each) {
         let at = from_top(&mut room, *tall, 0.0);
-        activity::draw(ctx, (at, area), one);
+        activity::draw(ctx, (at, area), (one, listing.noting));
     }
+}
+
+/// `FIX` at the right of `room`, as the Resume card's button stands, sending its skill.
+pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
+    let (tint, edge) = (
+        ctx.styles.band_tint(Role::Accent),
+        ctx.styles.band_edge(Role::Accent),
+    );
+    let button = Button::new("FIX", Target::MrAct(act), Role::Accent, tint).edged(edge);
+    button.right(ctx, room, ctx.tokens.sm);
 }

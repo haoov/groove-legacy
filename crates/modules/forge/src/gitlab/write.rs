@@ -108,6 +108,18 @@ impl Gitlab {
             .await
     }
 
+    /// One note written again, by its global id.
+    pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
+        let sent = serde_json::json!({ "note": note, "body": body });
+        self.sent(&query::edit_note(), sent, "updateNote").await
+    }
+
+    /// One note taken away, by its global id.
+    pub async fn delete_note(&self, note: &str) -> Result<()> {
+        let sent = serde_json::json!({ "note": note });
+        self.sent(&query::delete_note(), sent, "destroyNote").await
+    }
+
     /// A comment on the merge request itself, under no discussion.
     pub async fn comment(&self, repo: &Repo, number: &str, body: &str) -> Result<()> {
         let mr = self.read_mr(repo, number).await?;

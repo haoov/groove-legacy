@@ -30,6 +30,9 @@ pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
             Some(Typed::Naming)
         }
         _ if noting && code && noting_drawn(app, ui) => Some(Typed::Noting),
+        _ if noting && mode == Mode::Mr && crate::views::session::mr::replying(app, ui) => {
+            Some(Typed::Noting)
+        }
         _ if resources && session.resources.typing && session.resources.tab().is_none() => {
             Some(Typed::Search)
         }

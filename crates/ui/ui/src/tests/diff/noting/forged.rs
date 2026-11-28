@@ -87,7 +87,7 @@ fn a_reply_is_typed_under_the_thread_it_answers() {
     let commands = on(&app, &mut ui, "t1", crate::hit::NoteButton::Reply);
     assert!(commands.is_empty(), "nothing is asked of the forge yet");
     let noting = ui.session.noting.as_ref().expect("the row opens");
-    assert_eq!(noting.anchor, Anchor::line("src/lib.rs", 1));
+    assert_eq!(noting.anchor, Some(Anchor::line("src/lib.rs", 1)));
     assert!(noting.said().is_empty(), "with nothing in it");
 
     typed("fixed", &mut ui, &app);

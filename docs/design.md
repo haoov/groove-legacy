@@ -324,6 +324,22 @@ and `COMMITS` filter it. Enforced by `the_activity_runs_oldest_first_whatever_ea
 `a_chip_keeps_the_threads_or_the_commits_and_all_brings_everything_back` and
 `a_pushed_commit_opens_its_change_on_diff`.
 
+**A thread acts from where it stands.** `SHOW` opens its line on `DIFF`; `REPLY` opens a box
+under it whose `enter` sends; `RESOLVE` or `REOPEN` asks the forge. The user's own note, first or
+reply, carries a pencil and a red cross right after its head's words; the pencil puts its words
+in that box in its place, the cross deletes it.
+`SHOW` sets the diff against the base, where a thread's line stands whether or not the work is
+local. On the user's own MR, `FIX` on the activity sends `fix-notes` aimed at this MR
+while a thread waits, and `FIX` on a failed pipeline sends `fix-ci` aimed at that pipeline;
+someone else's MR offers no `FIX`. Enforced by
+`a_thread_offers_show_reply_resolve_and_delete_on_one_s_own`,
+`show_opens_the_thread_s_line_on_diff_against_its_base`,
+`a_reply_is_typed_under_its_thread_and_sent_on_enter`,
+`one_s_own_reply_is_written_again_in_its_place`,
+`resolve_and_delete_ask_the_forge`,
+`fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
+`someone_else_s_mr_offers_no_fix`.
+
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
 to its head in the bar's row, the middle then taking the width, and its left border drags as the
 rail's right one does. Every mode's sidebar scrolls under one scrollbar whose thumb drags, and
@@ -349,9 +365,11 @@ terminals' head and the feed's; scrolled to either end, no row stands under them
 
 **The agent at work shows on every mode.** While the agent works, one bar stands at the middle's
 foot on every mode, `AGENT` included: the running row the conversation drew, `RUNNING` or
-`WORKING` in the accent, the step it runs and how long it has run. Every mode's middle, the
-transcript and an ask rest above it. A click on it brings `AGENT` up. Enforced by
-`while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every_tab`.
+`WORKING` in the accent, the step it runs and how long it has run. Every mode's middle runs
+under it and scrolls its bar's height past its end, so its last rows rise above it, as the
+transcript does. A click on it brings `AGENT` up. Enforced by
+`while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every_tab` and
+`every_mode_scrolls_its_last_rows_above_the_agent_s_bar`.
 
 **`AGENT` shows the conversation** with no line at its foot. Its sidebar holds the model, a
 click on it opening the models alone, the usage gauges, and the agents it sent, each a click

@@ -352,3 +352,20 @@ fn while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every
     ui.session.mode = Mode::Overview;
     assert!(!shown(&app, &ui).0, "no bar once it rests");
 }
+
+#[test]
+fn every_mode_scrolls_its_last_rows_above_the_agent_s_bar() {
+    let mut app = talking(vec![Heard::Look("src/dock.rs".into())]);
+    let mut ui = moded();
+    ui.session.mode = Mode::Overview;
+    let short = crate::tests::metrics(1280, 220, 1.0);
+    let far = |app: &groove_controllers::AppState| {
+        let (_, hits) = crate::view(app, &ui, short, &mut Fonts::embedded());
+        hits.extent(crate::hit::Scroller::Overview)
+    };
+    let idle = far(&app);
+    assert!(idle > 0.0, "the cards overflow the short window");
+    app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Working;
+    let tall = short.tokens().row + short.tokens().sm * 2.0;
+    assert_eq!(far(&app), idle + tall, "the bar's room past the end");
+}

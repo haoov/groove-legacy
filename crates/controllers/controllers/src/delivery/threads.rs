@@ -23,6 +23,15 @@ pub enum ThreadAct {
         thread: String,
         resolve: bool,
     },
+    /// One of the user's own notes written again.
+    Edit {
+        note: String,
+        body: String,
+    },
+    /// One of the user's own notes taken away.
+    Delete {
+        note: String,
+    },
 }
 
 impl ThreadAct {
@@ -31,6 +40,8 @@ impl ThreadAct {
             ThreadAct::Comment { .. } => "delivery.comment_lines",
             ThreadAct::Reply { .. } => "delivery.reply_thread",
             ThreadAct::Resolve { .. } => "delivery.resolve_thread",
+            ThreadAct::Edit { .. } => "delivery.edit_note",
+            ThreadAct::Delete { .. } => "delivery.delete_note",
         }
     }
 
@@ -41,6 +52,8 @@ impl ThreadAct {
             ThreadAct::Reply { .. } => "answered the thread",
             ThreadAct::Resolve { resolve: true, .. } => "resolved the thread",
             ThreadAct::Resolve { resolve: false, .. } => "opened the thread again",
+            ThreadAct::Edit { .. } => "edited the note",
+            ThreadAct::Delete { .. } => "deleted the note",
         }
     }
 
@@ -49,6 +62,8 @@ impl ThreadAct {
             ThreadAct::Comment { .. } => "opening a thread",
             ThreadAct::Reply { .. } => "replying to the thread",
             ThreadAct::Resolve { .. } => "resolving the thread",
+            ThreadAct::Edit { .. } => "editing the note",
+            ThreadAct::Delete { .. } => "deleting the note",
         }
     }
 
@@ -125,6 +140,8 @@ pub(crate) fn thread(
             ThreadAct::Resolve { thread, resolve } => {
                 service.resolve_thread(repo, &thread, resolve).await
             }
+            ThreadAct::Edit { note, body } => service.edit_note(repo, &note, &body).await,
+            ThreadAct::Delete { note } => service.delete_note(repo, &note).await,
         };
         Box::new(
             move |state: &mut AppState, services: &Services, spawner: &dyn Spawner| {

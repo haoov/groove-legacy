@@ -12,6 +12,9 @@ pub(super) struct Head {
     pub verb: String,
     pub target: Option<String>,
     pub dim: bool,
+    /// The thread and the note, where the user wrote the first one.
+    pub own: Option<(String, String)>,
+    pub thread: bool,
 }
 
 pub(super) fn head(item: &Item) -> Head {
@@ -47,6 +50,8 @@ pub(super) fn head(item: &Item) -> Head {
         verb,
         target,
         dim: false,
+        own: None,
+        thread: false,
     }
 }
 
@@ -69,6 +74,10 @@ fn threaded(one: &MrThread) -> Head {
         verb: verb.to_string(),
         target,
         dim,
+        own: first
+            .filter(|note| note.mine)
+            .map(|note| (one.id.clone(), note.id.clone())),
+        thread: true,
     }
 }
 

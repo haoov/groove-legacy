@@ -215,7 +215,13 @@ pub struct MrThread {
 
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MrNote {
+    /// What the forge's writes address it by.
+    #[serde(default)]
+    pub id: String,
     pub author: String,
+    /// The forge's viewer wrote it.
+    #[serde(default)]
+    pub mine: bool,
     pub body: String,
     pub created_at: Timestamp,
     pub resolved: bool,

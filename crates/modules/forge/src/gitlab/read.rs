@@ -16,7 +16,7 @@ pub(super) fn snapshot(mr: &serde_json::Value, me: &str, host: &str) -> Option<S
         number: iid.to_string(),
         details: details(mr, me),
         ci: ci(mr, host),
-        threads: threads(mr),
+        threads: threads(mr, me),
         events: super::events::all(mr),
     })
 }
@@ -108,22 +108,24 @@ fn run(status: &str) -> CiState {
 }
 
 /// Every discussion as a thread. One with no note is not one.
-fn threads(mr: &serde_json::Value) -> Vec<MrThread> {
+fn threads(mr: &serde_json::Value, me: &str) -> Vec<MrThread> {
     nodes(&mr["discussions"])
         .iter()
         .filter(|one| !super::events::is_system(one))
         .map(|one| MrThread {
             id: text(&one["id"]),
-            notes: notes(one),
+            notes: notes(one, me),
         })
         .filter(|thread| !thread.notes.is_empty())
         .collect()
 }
 
-fn notes(discussion: &serde_json::Value) -> Vec<MrNote> {
+fn notes(discussion: &serde_json::Value, me: &str) -> Vec<MrNote> {
     nodes(&discussion["notes"])
         .iter()
         .map(|note| MrNote {
+            id: text(&note["id"]),
+            mine: !me.is_empty() && text(&note["author"]["username"]) == me,
             author: text(&note["author"]["username"]),
             body: text(&note["body"]),
             created_at: at(&note["createdAt"]).unwrap_or_default(),

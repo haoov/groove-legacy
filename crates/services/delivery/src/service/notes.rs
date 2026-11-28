@@ -75,4 +75,12 @@ impl Service {
     pub async fn resolve_thread(&self, repo: &Repo, thread: &str, resolve: bool) -> Result<()> {
         Ok(self.remote(repo)?.resolve_thread(thread, resolve).await?)
     }
+
+    pub async fn edit_note(&self, repo: &Repo, note: &str, body: &str) -> Result<()> {
+        Ok(self.remote(repo)?.edit_note(note, body).await?)
+    }
+
+    pub async fn delete_note(&self, repo: &Repo, note: &str) -> Result<()> {
+        Ok(self.remote(repo)?.delete_note(note).await?)
+    }
 }

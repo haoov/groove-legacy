@@ -170,6 +170,22 @@ impl Remote {
         }
     }
 
+    /// One note written again.
+    pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
+        match self {
+            Remote::Github(github) => github.edit_note(note, body).await,
+            Remote::Gitlab(gitlab) => gitlab.edit_note(note, body).await,
+        }
+    }
+
+    /// One note taken away, its thread with it when it was the only one.
+    pub async fn delete_note(&self, note: &str) -> Result<()> {
+        match self {
+            Remote::Github(github) => github.delete_note(note).await,
+            Remote::Gitlab(gitlab) => gitlab.delete_note(note).await,
+        }
+    }
+
     /// A thread resolved, or opened again.
     pub async fn resolve_thread(&self, thread: &str, resolve: bool) -> Result<()> {
         match self {

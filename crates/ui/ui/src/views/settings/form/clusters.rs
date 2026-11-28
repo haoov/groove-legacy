@@ -88,6 +88,7 @@ fn table<'a>(columns: &'a [Column<'a, Target>], count: usize, line: f32) -> Tabl
         offset: 0.0,
         selected: None,
         sorted: Some(Sorted::NONE),
+        cushion: 0.0,
     }
 }
 

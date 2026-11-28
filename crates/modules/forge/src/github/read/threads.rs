@@ -6,13 +6,13 @@ use super::reviews::nodes;
 use super::{at, text};
 
 /// Every thread the MR carries. A thread with no note is not one.
-pub(super) fn all(pr: &serde_json::Value) -> Vec<MrThread> {
+pub(super) fn all(pr: &serde_json::Value, me: &str) -> Vec<MrThread> {
     let anchored = nodes(&pr["reviewThreads"])
         .into_iter()
-        .map(|thread| anchored(&thread));
+        .map(|thread| anchored(&thread, me));
     let loose = nodes(&pr["comments"])
         .into_iter()
-        .filter_map(|comment| loose(&comment));
+        .filter_map(|comment| loose(&comment, me));
     anchored
         .chain(loose)
         .filter(|thread| !thread.notes.is_empty())
@@ -20,7 +20,7 @@ pub(super) fn all(pr: &serde_json::Value) -> Vec<MrThread> {
 }
 
 /// A review thread: every note in it shares the thread's file and side.
-fn anchored(thread: &serde_json::Value) -> MrThread {
+fn anchored(thread: &serde_json::Value, me: &str) -> MrThread {
     let resolved = thread["isResolved"].as_bool().unwrap_or_default();
     let path = text(&thread["path"]);
     let on_new_side = thread["diffSide"].as_str().unwrap_or("RIGHT") == "RIGHT";
@@ -33,6 +33,8 @@ fn anchored(thread: &serde_json::Value) -> MrThread {
         notes: nodes(&thread["comments"])
             .iter()
             .map(|note| MrNote {
+                id: text(&note["id"]),
+                mine: is_me(&note["author"]["login"], me),
                 author: text(&note["author"]["login"]),
                 body: text(&note["body"]),
                 created_at: at(&note["createdAt"]).unwrap_or_default(),
@@ -53,7 +55,7 @@ fn anchored(thread: &serde_json::Value) -> MrThread {
 }
 
 /// A comment on the MR itself: one note, anchored nowhere, resolvable never.
-fn loose(comment: &serde_json::Value) -> Option<MrThread> {
+fn loose(comment: &serde_json::Value, me: &str) -> Option<MrThread> {
     let body = text(&comment["body"]);
     if body.is_empty() {
         return None;
@@ -61,6 +63,8 @@ fn loose(comment: &serde_json::Value) -> Option<MrThread> {
     Some(MrThread {
         id: text(&comment["id"]),
         notes: vec![MrNote {
+            id: text(&comment["id"]),
+            mine: is_me(&comment["author"]["login"], me),
             author: text(&comment["author"]["login"]),
             body,
             created_at: at(&comment["createdAt"]).unwrap_or_default(),
@@ -77,4 +81,8 @@ fn line(note: &serde_json::Value) -> Option<u32> {
         .as_u64()
         .or_else(|| note["originalLine"].as_u64())?;
     u32::try_from(line).ok()
+}
+
+fn is_me(login: &serde_json::Value, me: &str) -> bool {
+    !me.is_empty() && text(login) == me
 }

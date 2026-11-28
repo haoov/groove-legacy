@@ -35,6 +35,7 @@ fn fitted(width: Width<'_>) -> f32 {
         offset: 0.0,
         selected: None,
         sorted: None,
+        cushion: 0.0,
     };
     let wide = Rect { w: 1000.0, ..ROOM };
     drawn(|ctx| table.spans(ctx, wide)[0].1).0
@@ -100,6 +101,7 @@ fn a_fitted_cell_counts_its_size_and_its_bar() {
         offset: 0.0,
         selected: None,
         sorted: None,
+        cushion: 0.0,
     };
     let wide = Rect { w: 1000.0, ..ROOM };
     let (((x, w), bad, text), frame) = drawn(|ctx| {
@@ -158,6 +160,7 @@ fn a_cell_in_a_column_fitted_to_it_is_never_cut() {
                     offset: 0.0,
                     selected: None,
                     sorted: None,
+                    cushion: 0.0,
                 };
                 let room = Rect::new(0.0, 0.0, 1000.0 * scale, 24.0 * scale);
                 let row = Shown::row(vec![kind(sample)]);
@@ -187,6 +190,7 @@ fn a_selected_band_stands_on_a_square_held_ground_edge_to_edge_with_no_rules() {
         offset: 0.0,
         selected: Some(0),
         sorted: None,
+        cushion: 0.0,
     };
     let band = Shown::band(vec![Cell::small("pods", Role::Text)]);
     let ((held, chosen), frame) = drawn(|ctx| {
@@ -218,6 +222,7 @@ fn a_folding_band_leads_with_the_kit_caret() {
         offset: 0.0,
         selected: None,
         sorted: None,
+        cushion: 0.0,
     };
     let band = |open| Shown::band(vec![Cell::small("pods", Role::Text)]).fold(open);
     let (_, frame) = drawn(|ctx| table.one(ctx, ROOM, band(false)));
@@ -259,6 +264,7 @@ fn laid_stands_where_draw_puts_the_rows() {
         offset: 0.0,
         selected: None,
         sorted: Some(super::Sorted::NONE),
+        cushion: 0.0,
     };
     let (laid, drawn) = drawn(|ctx| {
         let laid = table.laid(ctx, ROOM);
@@ -296,6 +302,7 @@ fn a_body_cell_in_a_column_fitted_to_its_sample_is_never_cut() {
                 offset: 0.0,
                 selected: None,
                 sorted: None,
+                cushion: 0.0,
             };
             let room = Rect::new(0.0, 0.0, 1000.0 * scale, 26.0 * scale);
             let row = Shown::row(vec![Cell::body(sample, Role::Text)]);
@@ -327,6 +334,7 @@ fn a_gridded_table_bands_its_header_and_rules_each_column_and_row() {
         offset: 0.0,
         selected: Some(0),
         sorted: Some(super::Sorted::NONE),
+        cushion: 0.0,
     };
     let room = Rect::new(0.0, 0.0, 400.0, 200.0);
     let ((laid, (band, line)), frame) = drawn(|ctx| {

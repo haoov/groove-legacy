@@ -57,6 +57,7 @@ pub(super) fn draw<'a>(
         offset: tab.scroll,
         selected: None,
         sorted: Some(sorted.unwrap_or(Sorted::NONE)),
+        cushion: ctx.app.cushion,
     };
     let body = body.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
     let laid = table.draw(ctx, body, shown);
@@ -101,5 +102,6 @@ pub(super) fn single<'a>(
         offset: 0.0,
         selected: None,
         sorted: header.then_some(Sorted::NONE),
+        cushion: 0.0,
     }
 }

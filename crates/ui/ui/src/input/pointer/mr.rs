@@ -1,0 +1,84 @@
+//! What the MR tab's buttons do: a thread shown on `DIFF`, a reply started, the forge asked,
+//! a fix sent to the agent aimed at this MR or its pipeline.
+
+use groove_controllers::delivery::{self, ThreadAct};
+use groove_controllers::{AppState, Command, agent, workspace};
+use groove_types::{Anchor, MrThread};
+
+use crate::Ui;
+use crate::views::session::Noting;
+use crate::views::session::mr::{MrAct, read};
+
+pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
+    let thread = |act: ThreadAct| vec![Command::Delivery(delivery::Command::Thread(act))];
+    match act {
+        MrAct::Show(id) => match anchored(app, &id) {
+            Some((anchor, resolved)) => {
+                let base = workspace::Command::SetMode {
+                    mode: groove_types::DiffMode::Base,
+                };
+                let shown = super::sidebar::revealed(ui, (&id, resolved), anchor);
+                std::iter::once(Command::Workspace(base))
+                    .chain(shown)
+                    .collect()
+            }
+            None => Vec::new(),
+        },
+        MrAct::Reply(id) => {
+            ui.session.noting = Some(Noting::under(id));
+            ui.focus = crate::Focus::Workspace;
+            Vec::new()
+        }
+        MrAct::Resolve(id, resolve) => thread(ThreadAct::Resolve {
+            thread: id,
+            resolve,
+        }),
+        MrAct::Edit(id, note) => {
+            let body = said(app, &id, &note).unwrap_or_default();
+            ui.session.noting = Some(Noting::edit(id, note, &body));
+            ui.focus = crate::Focus::Workspace;
+            Vec::new()
+        }
+        MrAct::Delete(note) => thread(ThreadAct::Delete { note }),
+        MrAct::FixNotes => fixed(app, "groove:fix-notes", |read| read.details.web_url.clone()),
+        MrAct::FixCi => fixed(app, "groove:fix-ci", |read| {
+            read.ci
+                .as_ref()
+                .map(|ci| ci.url.clone())
+                .unwrap_or_default()
+        }),
+    }
+}
+
+/// What the note says now.
+fn said(app: &AppState, thread: &str, note: &str) -> Option<String> {
+    let thread = read(app)?.threads.iter().find(|one| one.id == thread)?;
+    Some(thread.notes.iter().find(|one| one.id == note)?.body.clone())
+}
+
+/// Where the thread's first note stands in the diff, and whether it is resolved.
+fn anchored(app: &AppState, id: &str) -> Option<(Anchor, bool)> {
+    let thread: &MrThread = read(app)?.threads.iter().find(|one| one.id == id)?;
+    let first = thread.notes.first()?;
+    let at = first.position.as_ref()?;
+    let path = at.new_path.clone().or_else(|| at.old_path.clone())?;
+    let line = at.new_line.or(at.old_line).unwrap_or(1);
+    Some((Anchor::line(path, line), first.resolved))
+}
+
+/// The skill sent to the session's agent, aimed at what `aimed` names.
+fn fixed(
+    app: &AppState,
+    skill: &str,
+    aimed: impl Fn(&groove_controllers::delivery_service::Snapshot) -> String,
+) -> Vec<Command> {
+    let (Some(open), Some(read)) = (app.session.selected(), read(app)) else {
+        return Vec::new();
+    };
+    let send = agent::Command::SendSkill {
+        session: open.session.id.clone(),
+        id: skill.to_string(),
+        args: Some(aimed(read)).filter(|one| !one.is_empty()),
+    };
+    vec![Command::Agent(send)]
+}

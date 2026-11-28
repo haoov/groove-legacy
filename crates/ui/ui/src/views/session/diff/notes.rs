@@ -201,6 +201,9 @@ pub(crate) fn noting_drawn(app: &AppState, ui: &Ui) -> bool {
     let Some(noting) = ui.session.noting.as_ref() else {
         return false;
     };
+    let Some(anchor) = noting.anchor.as_ref() else {
+        return false;
+    };
     if !app
         .delivery
         .shown
@@ -214,7 +217,7 @@ pub(crate) fn noting_drawn(app: &AppState, ui: &Ui) -> bool {
         && anchored(
             app,
             (ui.session.face(), wrapped.as_deref().map(Vec::as_slice)),
-            &noting.anchor,
+            anchor,
         )
         .is_some()
 }

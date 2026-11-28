@@ -7,7 +7,7 @@ macro_rules! discussion {
   id resolved
   notes {
     nodes {
-      body createdAt resolvable resolved system
+      id body createdAt resolvable resolved system
       author { username }
       position { newPath newLine oldPath oldLine }
     }
@@ -175,6 +175,22 @@ pub fn resolve() -> String {
     r"mutation($thread: DiscussionID!, $resolve: Boolean!) {
   discussionToggleResolve(input: { id: $thread, resolve: $resolve })
     { errors discussion { resolved } }
+}"
+    .to_string()
+}
+
+/// One note written again.
+pub fn edit_note() -> String {
+    r"mutation($note: NoteID!, $body: String!) {
+  updateNote(input: { id: $note, body: $body }) { errors }
+}"
+    .to_string()
+}
+
+/// One note taken away.
+pub fn delete_note() -> String {
+    r"mutation($note: NoteID!) {
+  destroyNote(input: { id: $note }) { errors }
 }"
     .to_string()
 }

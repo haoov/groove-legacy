@@ -23,8 +23,17 @@ pub(super) fn note_at(ui: &mut Ui, app: &AppState, at: usize) -> Vec<Command> {
     let Some(anchor) = note.anchor.clone() else {
         return Vec::new();
     };
-    if note.resolved && !ui.session.unfolded.contains(&note.thread) {
-        ui.session.unfolded.push(note.thread.clone());
+    revealed(ui, (&note.thread, note.resolved), anchor)
+}
+
+/// `DIFF` on the thread's file at its line, a resolved thread unfolded.
+pub(super) fn revealed(
+    ui: &mut Ui,
+    (thread, resolved): (&str, bool),
+    anchor: groove_types::Anchor,
+) -> Vec<Command> {
+    if resolved && !ui.session.unfolded.iter().any(|one| one == thread) {
+        ui.session.unfolded.push(thread.to_string());
     }
     ui.focus = crate::Focus::Workspace;
     ui.session.mode = crate::views::session::Mode::Diff;

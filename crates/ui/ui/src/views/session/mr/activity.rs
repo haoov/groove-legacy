@@ -12,8 +12,13 @@ use groove_ui_kit::widgets::flat_row;
 
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::session::Noting;
 
+mod acts;
 mod head;
+mod thread;
+
+use thread::Answer;
 
 use head::{Head, head, resolved};
 
@@ -34,8 +39,12 @@ pub(super) enum Item<'a> {
 /// What stands under an item's head; the texts are Markdown.
 enum Part {
     Text(String),
-    Reply(String, Timestamp, String),
+    Reply(Answer),
+    /// The user's own first note, being written again.
+    Editing,
     Commit(String, String),
+    Acts(Vec<(&'static str, super::MrAct)>),
+    Typing,
 }
 
 /// Every thread and event, oldest first.
@@ -73,15 +82,9 @@ fn at(item: &Item) -> Timestamp {
     }
 }
 
-fn parts(item: &Item) -> Vec<Part> {
+fn parts(item: &Item, noting: Option<&Noting>) -> Vec<Part> {
     match item {
-        Item::Thread(one) => {
-            let mut notes = one.notes.iter();
-            let first = notes.next().map(|note| Part::Text(note.body.clone()));
-            let replies =
-                notes.map(|n| Part::Reply(n.author.clone(), n.created_at, n.body.clone()));
-            first.into_iter().chain(replies).collect()
-        }
+        Item::Thread(one) => thread::threaded(one, noting),
         Item::Event(MrEvent {
             what: Happened::Pushed(commits),
             ..
@@ -94,7 +97,7 @@ fn parts(item: &Item) -> Vec<Part> {
 }
 
 /// How tall the item stands `wide` across.
-pub(super) fn height(ctx: &mut Ctx, item: &Item, wide: f32) -> f32 {
+pub(super) fn height(ctx: &mut Ctx, (item, noting): (&Item, Option<&Noting>), wide: f32) -> f32 {
     let (row, line, sm, md) = (
         ctx.tokens.row,
         ctx.tokens.line,
@@ -103,14 +106,22 @@ pub(super) fn height(ctx: &mut Ctx, item: &Item, wide: f32) -> f32 {
     );
     let inner = wide - gutter(ctx);
     let mut tall = headed_height(ctx, item, inner) + sm * 2.0;
-    for part in parts(item) {
+    for part in parts(item, noting) {
         tall += match part {
+            Part::Acts(_) => sm + line,
+            Part::Typing | Part::Editing => sm + typed(ctx, noting),
             Part::Text(text) => prose_height(ctx, &text, inner, Role::Muted),
-            Part::Reply(_, _, text) => sm + row + prose_height(ctx, &text, inner - md, Role::Muted),
+            Part::Reply(one) if one.editing => sm + row + sm + typed(ctx, noting),
+            Part::Reply(one) => sm + row + prose_height(ctx, &one.body, inner - md, Role::Muted),
             Part::Commit(..) => line,
         };
     }
     tall
+}
+
+/// How tall the box being typed stands.
+fn typed(ctx: &Ctx, noting: Option<&Noting>) -> f32 {
+    noting.map_or(0.0, |one| acts::typing_height(ctx, one))
 }
 
 /// The head's height: a row, or more where its words wrap.
@@ -127,9 +138,8 @@ fn headed_height(ctx: &mut Ctx, item: &Item, inner: f32) -> f32 {
 
 /// The head as one Markdown line, where it names no target: `**who** what happened`.
 fn worded(head: &Head) -> Option<String> {
-    head.target
-        .is_none()
-        .then(|| format!("**{}** {}", head.who, head.verb))
+    let plain = head.target.is_none() && head.own.is_none() && !head.thread;
+    plain.then(|| format!("**{}** {}", head.who, head.verb))
 }
 
 /// How wide the time at the head's right stands, its gap included.
@@ -144,7 +154,11 @@ fn gutter(ctx: &Ctx) -> f32 {
 }
 
 /// The item in `rect`; `visible` is what of the card shows, for its prose.
-pub(super) fn draw(ctx: &mut Ctx, (rect, visible): (Rect, Rect), item: &Item) {
+pub(super) fn draw(
+    ctx: &mut Ctx,
+    (rect, visible): (Rect, Rect),
+    (item, noting): (&Item, Option<&Noting>),
+) {
     let sm = ctx.tokens.sm;
     rule(ctx, strip(rect, sm, ctx.tokens.hairline));
     let head = head(item);
@@ -162,7 +176,12 @@ pub(super) fn draw(ctx: &mut Ctx, (rect, visible): (Rect, Rect), item: &Item) {
     };
     headed(ctx, (line.pad(left), visible), item, &head);
     let role = if head.dim { Role::Ghost } else { Role::Muted };
-    bodied(ctx, (room.pad(left), visible), parts(item), role);
+    bodied(
+        ctx,
+        (room.pad(left), visible),
+        (parts(item, noting), noting),
+        role,
+    );
 }
 
 /// `who verb target`, the time at the right; without a target, Markdown that wraps, as a
@@ -181,29 +200,42 @@ fn headed(ctx: &mut Ctx, (line, visible): (Rect, Rect), item: &Item, head: &Head
         prose(ctx, (room, visible), &text, fade(Role::Faint), link);
         return;
     }
-    let mut line = first;
-    Label::new(&head.who, ctx.styles.label(fade(Role::Text))).left(ctx, &mut line, ctx.tokens.sm);
+    let (mut line, sm) = (first, ctx.tokens.sm);
+    Label::new(&head.who, ctx.styles.label(fade(Role::Text))).left(ctx, &mut line, sm);
+    Label::new(&head.verb, ctx.styles.body(fade(Role::Faint))).left(ctx, &mut line, sm);
     if let Some(target) = &head.target {
-        Label::new(&head.verb, ctx.styles.body(fade(Role::Faint))).left(
-            ctx,
-            &mut line,
-            ctx.tokens.sm,
-        );
-        Label::new(target, ctx.styles.log(fade(Role::Working))).draw(ctx, line);
+        Label::new(target, ctx.styles.log(fade(Role::Working))).left(ctx, &mut line, sm);
+    }
+    if let Some((thread, note)) = &head.own {
+        acts::owned(ctx, &mut line, (thread, note));
     }
 }
 
-fn bodied(ctx: &mut Ctx, (mut room, visible): (Rect, Rect), parts: Vec<Part>, role: Role) {
+fn bodied(
+    ctx: &mut Ctx,
+    (mut room, visible): (Rect, Rect),
+    (parts, noting): (Vec<Part>, Option<&Noting>),
+    role: Role,
+) {
     let link = |url: &str| Target::Link(url.to_string());
     for part in parts {
         match part {
+            Part::Acts(acts) => {
+                from_top(&mut room, ctx.tokens.sm, 0.0);
+                let line = from_top(&mut room, ctx.tokens.line, 0.0);
+                acts::buttons(ctx, line, &acts);
+            }
+            Part::Typing | Part::Editing => {
+                let Some(draft) = noting else { continue };
+                from_top(&mut room, ctx.tokens.sm, 0.0);
+                let tall = acts::typing_height(ctx, draft);
+                acts::typing(ctx, from_top(&mut room, tall, 0.0), draft);
+            }
             Part::Text(text) => {
                 let tall = prose(ctx, (room, visible), &text, role, link);
                 from_top(&mut room, tall, 0.0);
             }
-            Part::Reply(who, at, text) => {
-                replied(ctx, (&mut room, visible), (&who, at, &text), role)
-            }
+            Part::Reply(one) => thread::replied(ctx, (&mut room, visible), (&one, noting), role),
             Part::Commit(sha, subject) => {
                 let line = from_top(&mut room, ctx.tokens.line, 0.0);
                 let mut line = flat_row(ctx, line, Target::Commit(sha.clone()), false);
@@ -213,30 +245,6 @@ fn bodied(ctx: &mut Ctx, (mut room, visible): (Rect, Rect), parts: Vec<Part>, ro
             }
         }
     }
-}
-
-/// A reply indented on its own rule: who and when, then what it says.
-fn replied(
-    ctx: &mut Ctx,
-    (room, visible): (&mut Rect, Rect),
-    (who, at, text): (&str, Timestamp, &str),
-    role: Role,
-) {
-    let (row, md) = (ctx.tokens.row, ctx.tokens.md);
-    let tall = prose_height(ctx, text, room.w - md, Role::Muted);
-    from_top(room, ctx.tokens.sm, 0.0);
-    let block = from_top(room, row + tall, 0.0);
-    rule(ctx, strip(block, 0.0, ctx.tokens.hairline));
-    let mut reply = block.pad(Edges {
-        left: md,
-        ..Edges::all(0.0)
-    });
-    let mut top = from_top(&mut reply, row, 0.0);
-    let when = format!("replied · {}", ago(at.age_at(ctx.now)));
-    Label::new(who, ctx.styles.label(Role::Text)).left(ctx, &mut top, ctx.tokens.sm);
-    Label::new(&when, ctx.styles.log(Role::Ghost)).draw(ctx, top);
-    let link = |url: &str| Target::Link(url.to_string());
-    prose(ctx, (reply, visible), text, role, link);
 }
 
 /// A hairline as tall as `strip`.

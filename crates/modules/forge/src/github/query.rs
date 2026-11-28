@@ -6,7 +6,7 @@ macro_rules! thread {
         r"
   id isResolved path line startLine originalStartLine diffSide
   comments(first: 100) {
-    nodes { body createdAt line originalLine author { login } }
+    nodes { id body createdAt line originalLine author { login } }
   }
 "
     };
@@ -241,6 +241,39 @@ pub fn review() -> String {
 pub fn comment() -> String {
     r"mutation($mr: ID!, $body: String!) {
   addComment(input: { subjectId: $mr, body: $body }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A review comment taken away; its thread goes when it held only that one.
+pub fn delete_review_comment() -> String {
+    r"mutation($note: ID!) {
+  deletePullRequestReviewComment(input: { id: $note }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A comment on the pull request itself taken away.
+pub fn delete_comment() -> String {
+    r"mutation($note: ID!) {
+  deleteIssueComment(input: { id: $note }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A review comment written again.
+pub fn edit_review_comment() -> String {
+    r"mutation($note: ID!, $body: String!) {
+  updatePullRequestReviewComment(input: { pullRequestReviewCommentId: $note, body: $body })
+    { pullRequestReviewComment { id } }
+}"
+    .to_string()
+}
+
+/// A comment on the pull request itself written again.
+pub fn edit_comment() -> String {
+    r"mutation($note: ID!, $body: String!) {
+  updateIssueComment(input: { id: $note, body: $body }) { issueComment { id } }
 }"
     .to_string()
 }

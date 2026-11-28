@@ -155,22 +155,7 @@ fn listed(
 ) {
     let plan = plan(app, keys, &rows);
     let sorted = order::mark(&plan, held.sort.as_ref());
-    let named = usize::from(plan.clusters) + usize::from(plan.namespaces);
-    let dragged = held.widths.get(kind);
-    let columns: Vec<Column<'_, Target>> = plan
-        .labels
-        .iter()
-        .zip(&plan.samples)
-        .enumerate()
-        .map(|(at, (label, sample))| {
-            let width = match (dragged.and_then(|one| one.get(label)), at == named) {
-                (Some(wide), _) => Width::Fixed(*wide),
-                (None, true) => Width::Fill,
-                (None, false) => Width::FitBody(sample),
-            };
-            column(label, width)
-        })
-        .collect();
+    let columns = columns_of(&plan, held.widths.get(kind));
     let rows = rows.as_slice();
     let table = Table {
         columns: &columns,
@@ -186,6 +171,7 @@ fn listed(
         offset: held.scroll,
         selected: None,
         sorted: Some(sorted.unwrap_or(Sorted::NONE)),
+        cushion: ctx.app.cushion,
     };
     let (_, names) = scope::search(held);
     let body = body.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
@@ -195,6 +181,24 @@ fn listed(
     });
     asking(ctx, &laid, at.zip(asked));
     ctx.app.hits.scrolls(Scroller::Resources, laid.extent);
+}
+
+/// The list's columns: a width the user dragged, else the name filling, the rest fitted.
+fn columns_of<'a>(
+    plan: &'a plan::Plan,
+    dragged: Option<&std::collections::BTreeMap<String, f32>>,
+) -> Vec<Column<'a, Target>> {
+    let named = usize::from(plan.clusters) + usize::from(plan.namespaces);
+    let each = plan.labels.iter().zip(&plan.samples).enumerate();
+    each.map(|(at, (label, sample))| {
+        let width = match (dragged.and_then(|one| one.get(label)), at == named) {
+            (Some(wide), _) => Width::Fixed(*wide),
+            (None, true) => Width::Fill,
+            (None, false) => Width::FitBody(sample),
+        };
+        column(label, width)
+    })
+    .collect()
 }
 
 /// The row's cells, or none while a question stands in its place.

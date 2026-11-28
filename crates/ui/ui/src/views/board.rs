@@ -124,6 +124,7 @@ fn table(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect, items: &[Item<'_>])
         offset: board.scroll,
         selected: board.selected,
         sorted: Some(sorted),
+        cushion: 0.0,
     };
     let now = ctx.now;
     let laid = table.draw(ctx, body, |at| columns::shown(app, items[at], at, now));

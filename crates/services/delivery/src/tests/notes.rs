@@ -4,6 +4,8 @@ use crate::listed;
 
 fn note(author: &str, resolved: bool, position: Option<NotePosition>) -> MrNote {
     MrNote {
+        id: "n1".into(),
+        mine: false,
         author: author.to_string(),
         body: format!("{author} said so"),
         created_at: Timestamp::new(10),
@@ -106,6 +108,8 @@ fn a_range_the_forge_gives_end_first_covers_both_ends_and_a_line_zero_hangs_nowh
 #[test]
 fn a_comment_on_the_mr_or_an_event_the_forge_logs_is_no_note() {
     let loose = MrNote {
+        id: "n1".into(),
+        mine: false,
         resolvable: false,
         ..note("bot", false, None)
     };
@@ -115,6 +119,8 @@ fn a_comment_on_the_mr_or_an_event_the_forge_logs_is_no_note() {
         thread(
             "e1",
             vec![MrNote {
+                id: "n1".into(),
+                mine: false,
                 body: "added 1 commit".into(),
                 ..loose
             }],

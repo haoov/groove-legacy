@@ -258,7 +258,7 @@ async fn closing_answers_with_the_mr_closed() {
 }
 
 /// One MR as a read by its number answers, and the mutations after it.
-fn by_iid(one: serde_json::Value) -> serde_json::Value {
+pub(super) fn by_iid(one: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "data": {
         "currentUser": { "username": "alice" },
         "project": { "mergeRequest": one },

@@ -44,6 +44,8 @@ fn thread(id: &str) -> MrThread {
     MrThread {
         id: id.into(),
         notes: vec![MrNote {
+            id: "n1".into(),
+            mine: false,
             author: "reviewer".into(),
             body: "issue: this drops the error".into(),
             created_at: Timestamp::new(0),
@@ -255,6 +257,8 @@ fn read() -> Snapshot {
         threads: vec![MrThread {
             id: "THREAD_1".into(),
             notes: vec![MrNote {
+                id: "n1".into(),
+                mine: false,
                 author: "reviewer".into(),
                 body: "issue: this drops the error".into(),
                 created_at: Timestamp::new(0),

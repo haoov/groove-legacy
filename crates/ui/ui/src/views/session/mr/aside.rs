@@ -42,6 +42,9 @@ pub fn body(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
         ground(ctx, line, Ground::RowTint(role));
     }
     let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+    if ci.state == CiState::Failed && details.mine {
+        super::fix(ctx, &mut line, super::MrAct::FixCi);
+    }
     Label::new(ci.state.label(), ctx.styles.log(role)).right(ctx, &mut line, ctx.tokens.sm);
     let named = match numbered(&ci.url) {
         Some(id) => format!("pipeline · #{id}"),

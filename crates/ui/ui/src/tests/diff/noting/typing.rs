@@ -149,7 +149,7 @@ fn a_reply_on_a_tab_not_shown_takes_no_keys_and_keeps_its_words() {
 fn a_reply_on_another_file_than_the_open_one_takes_no_keys() {
     let (app, mut ui) = replying("");
     if let Some(noting) = ui.session.noting.as_mut() {
-        noting.anchor = Anchor::line("src/other.rs", 0);
+        noting.anchor = Some(Anchor::line("src/other.rs", 0));
     }
     typed("x", &mut ui, &app);
     let posted = chord(Key::Enter, Modifiers::default(), &mut ui, &app);

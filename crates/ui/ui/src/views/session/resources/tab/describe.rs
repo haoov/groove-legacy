@@ -89,6 +89,8 @@ pub(super) fn draw(
             tip = drawn.or(tip.take());
         },
     );
+    let whole: f32 = heights.iter().sum::<f32>() + ctx.app.cushion;
+    let extent = extent.max(whole - body.h);
     ctx.app.hits.scrolls(Scroller::Resources, extent);
     if let Some(tip) = &tip {
         containers::tip(ctx, tip);

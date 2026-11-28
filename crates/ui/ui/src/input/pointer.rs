@@ -7,6 +7,7 @@ mod drag;
 mod focus;
 mod followed;
 mod menu;
+mod mr;
 mod rail;
 mod resources;
 mod settings;
@@ -158,6 +159,7 @@ fn acted(
         Some(target @ (Target::Pane(_) | Target::Showing(_))) => paned(ui, target),
         Some(Target::NoteAt(at)) => note_at(ui, app, at),
         Some(Target::Commit(sha) | Target::Blamed(sha)) => blamed(ui, sha),
+        Some(Target::MrAct(act)) => mr::acted(ui, app, act),
         Some(Target::Working) => one(workspace::Command::LeaveCommit),
         Some(target @ (Target::Dir(_) | Target::Group(_))) => twisty(ui, target),
         one => tasked(one, ui, app),

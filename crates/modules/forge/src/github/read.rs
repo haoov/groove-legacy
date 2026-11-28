@@ -19,7 +19,7 @@ pub(super) fn snapshot(pr: &serde_json::Value, me: &str) -> Option<Snapshot> {
         number: number.to_string(),
         details: details(pr, me),
         ci: ci::status(pr),
-        threads: threads::all(pr),
+        threads: threads::all(pr, me),
         events: events::all(pr),
     })
 }

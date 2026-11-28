@@ -84,6 +84,8 @@ fn snapshot() -> groove_delivery_service::Snapshot {
         threads: vec![MrThread {
             id: "t1".into(),
             notes: vec![MrNote {
+                id: "n1".into(),
+                mine: false,
                 author: "reviewer".into(),
                 body: "reviewer said so".into(),
                 created_at: Timestamp::new(10),

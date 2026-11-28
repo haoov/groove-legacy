@@ -70,6 +70,8 @@ pub enum Mark {
     People,
     /// What runs a routine now.
     Play,
+    /// What writes a thing again.
+    Edit,
     /// What a language server found wrong in a file, and what it warns of.
     Errors,
     Warnings,
@@ -119,6 +121,7 @@ impl Mark {
             Mark::Sidebar => Icon::Sidebar,
             Mark::Note => Icon::Chat,
             Mark::Close | Mark::Errors => Icon::Cross,
+            Mark::Edit => Icon::Pencil,
             Mark::Github => Icon::Github,
             Mark::Gitlab => Icon::Gitlab,
             Mark::Notion => Icon::Notion,

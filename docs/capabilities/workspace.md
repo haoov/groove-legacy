@@ -183,6 +183,13 @@ it. A review that only commented stands in the threads. Enforced by
 `gitlab_s_system_notes_leave_the_threads_and_read_as_events_a_rebase_named` and
 `github_s_timeline_reads_as_events_its_pushes_joined_by_author`.
 
+**A note says whether the viewer wrote it, and only the viewer's own is edited or deleted.**
+GitHub writes again or takes away a review comment and a pull request comment each by its own
+mutation; GitLab updates or destroys a note by its id. Enforced by
+`a_note_is_written_again_on_either_forge`,
+`github_takes_a_review_comment_and_a_pull_request_comment_away_each_its_own_way`,
+`gitlab_destroys_a_note_by_its_id` and `a_note_says_whether_the_viewer_wrote_it`.
+
 **The poll runs only while the window has focus.** It asks about the selected worktree
 until its forge has answered once, then about every worktree whose MR is open. A read
 that fails marks the row *stale* and keeps what it showed. A focus gain asks about

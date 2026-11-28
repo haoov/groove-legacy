@@ -7,8 +7,11 @@ groove-hint: Read the failing job and fix it.
 
 # Fix the pipeline
 
+An argument, when given, is the URL of one failed pipeline: fix that one.
+
 1. `get_active_task`, then `get_mr_state` per worktree — the MR whose pipeline is
-   red. Say so and stop when no worktree has one.
+   red, or the one whose pipeline the argument names. Say so and stop when no
+   worktree has one.
 2. `get_mr_ci` for that MR — the status and the run's URL.
 3. Read the failing job's log with the forge's own CLI: `glab ci` on GitLab,
    `gh run` on GitHub. The log names the failure; the status does not.

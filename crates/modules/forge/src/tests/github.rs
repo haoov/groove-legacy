@@ -243,7 +243,7 @@ async fn what_the_host_says_is_wrong_with_the_query_becomes_the_error() {
 }
 
 /// One PR as a read by its number answers, and the mutations after it.
-fn by_number(one: serde_json::Value) -> serde_json::Value {
+pub(super) fn by_number(one: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "data": {
         "viewer": { "login": "haoov" },
         "repository": { "pullRequest": one },

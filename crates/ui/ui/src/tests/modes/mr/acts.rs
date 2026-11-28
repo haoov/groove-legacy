@@ -1,0 +1,154 @@
+//! The MR tab's buttons: a thread shown, answered, resolved or deleted, a fix sent aimed at
+//! this MR or its pipeline.
+
+use groove_controllers::Command;
+use groove_controllers::delivery::{self, ThreadAct};
+use groove_gfx::Fonts;
+use groove_types::{CiState, MrState, NotePosition};
+
+use super::super::moded;
+use crate::hit::Target;
+use crate::tests::overview::delivery::{showing, snapshot};
+use crate::tests::{click, press, typed, window};
+use crate::views::session::Mode;
+use crate::views::session::mr::MrAct;
+
+/// The user's own MR, its pipeline failed, its first thread theirs and on a line.
+fn owned() -> groove_controllers::AppState {
+    let mut read = snapshot(MrState::Open, Some(CiState::Failed));
+    read.details.mine = true;
+    if let Some(ci) = read.ci.as_mut() {
+        ci.url = "https://ci.example.com/pipelines/8812".into();
+    }
+    let first = &mut read.threads[0].notes[0];
+    first.mine = true;
+    first.position = Some(NotePosition {
+        new_path: Some("src/lib.rs".into()),
+        new_line: Some(12),
+        ..NotePosition::default()
+    });
+    let mut reply = first.clone();
+    (reply.id, reply.body) = ("n2".into(), "fixed in the last push".into());
+    read.threads[0].notes.push(reply);
+    showing(MrState::Open, read)
+}
+
+fn on_mr() -> crate::Ui {
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    ui
+}
+
+/// The click on `act`'s button, and what it asked.
+fn pressed(app: &groove_controllers::AppState, ui: &mut crate::Ui, act: MrAct) -> Vec<Command> {
+    let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
+    let target = Target::MrAct(act.clone());
+    let at = hits
+        .rect_of(&target)
+        .unwrap_or_else(|| panic!("{act:?} is offered"));
+    click(at, ui, app, &hits)
+}
+
+#[test]
+fn a_thread_offers_show_reply_resolve_and_delete_on_one_s_own() {
+    let (app, ui) = (owned(), on_mr());
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let offered = |act: MrAct| hits.rect_of(&Target::MrAct(act)).is_some();
+    assert!(offered(MrAct::Show("t1".into())));
+    assert!(offered(MrAct::Reply("t1".into())));
+    assert!(offered(MrAct::Resolve("t1".into(), true)));
+    assert!(offered(MrAct::Delete("n1".into())));
+    assert!(
+        offered(MrAct::Edit("t1".into(), "n1".into())),
+        "the first note"
+    );
+    assert!(offered(MrAct::Edit("t1".into(), "n2".into())), "the reply");
+    assert!(offered(MrAct::Delete("n2".into())));
+    assert!(!offered(MrAct::Show("t2".into())), "t2 stands on no line");
+}
+
+#[test]
+fn show_opens_the_thread_s_line_on_diff_against_its_base() {
+    let (app, mut ui) = (owned(), on_mr());
+    let sent = pressed(&app, &mut ui, MrAct::Show("t1".into()));
+    let base = groove_controllers::workspace::Command::SetMode {
+        mode: groove_types::DiffMode::Base,
+    };
+    assert_eq!(sent.first(), Some(&Command::Workspace(base)), "{sent:?}");
+    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.revealing, Some(("src/lib.rs".into(), 12)));
+}
+
+#[test]
+fn a_reply_is_typed_under_its_thread_and_sent_on_enter() {
+    let (app, mut ui) = (owned(), on_mr());
+    pressed(&app, &mut ui, MrAct::Reply("t1".into()));
+    typed("done", &mut ui, &app);
+    let sent = press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
+    let reply = ThreadAct::Reply {
+        thread: "t1".into(),
+        body: "done".into(),
+    };
+    assert_eq!(sent, [Command::Delivery(delivery::Command::Thread(reply))]);
+    assert!(ui.session.noting.is_none(), "the box closes");
+}
+
+#[test]
+fn resolve_and_delete_ask_the_forge() {
+    let (app, mut ui) = (owned(), on_mr());
+    let resolve = ThreadAct::Resolve {
+        thread: "t1".into(),
+        resolve: true,
+    };
+    let sent = pressed(&app, &mut ui, MrAct::Resolve("t1".into(), true));
+    assert_eq!(
+        sent,
+        [Command::Delivery(delivery::Command::Thread(resolve))]
+    );
+    let delete = ThreadAct::Delete { note: "n1".into() };
+    let sent = pressed(&app, &mut ui, MrAct::Delete("n1".into()));
+    assert_eq!(sent, [Command::Delivery(delivery::Command::Thread(delete))]);
+}
+
+#[test]
+fn fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline() {
+    let (app, mut ui) = (owned(), on_mr());
+    let skill = |sent: &[Command]| match sent {
+        [Command::Agent(groove_controllers::agent::Command::SendSkill { id, args, .. })] => {
+            (id.clone(), args.clone())
+        }
+        other => panic!("{other:?}"),
+    };
+    let notes = pressed(&app, &mut ui, MrAct::FixNotes);
+    let url = "https://github.com/acme/groove/pull/7".to_string();
+    assert_eq!(skill(&notes), ("groove:fix-notes".into(), Some(url)));
+    let ci = pressed(&app, &mut ui, MrAct::FixCi);
+    let url = "https://ci.example.com/pipelines/8812".to_string();
+    assert_eq!(skill(&ci), ("groove:fix-ci".into(), Some(url)));
+}
+
+#[test]
+fn someone_else_s_mr_offers_no_fix() {
+    let mut read = snapshot(MrState::Open, Some(CiState::Failed));
+    read.details.mine = false;
+    let (app, ui) = (showing(MrState::Open, read), on_mr());
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    for act in [MrAct::FixNotes, MrAct::FixCi] {
+        assert!(hits.rect_of(&Target::MrAct(act)).is_none());
+    }
+}
+
+#[test]
+fn one_s_own_reply_is_written_again_in_its_place() {
+    let (app, mut ui) = (owned(), on_mr());
+    pressed(&app, &mut ui, MrAct::Edit("t1".into(), "n2".into()));
+    let draft = ui.session.noting.as_ref().expect("the box");
+    assert_eq!(draft.buffer.text(), "fixed in the last push");
+    typed(" today", &mut ui, &app);
+    let sent = press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
+    let edit = ThreadAct::Edit {
+        note: "n2".into(),
+        body: "fixed in the last push today".into(),
+    };
+    assert_eq!(sent, [Command::Delivery(delivery::Command::Thread(edit))]);
+}
