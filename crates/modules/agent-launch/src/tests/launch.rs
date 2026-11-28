@@ -115,7 +115,7 @@ async fn the_prompt_file_is_private_and_names_the_session() {
     assert_eq!(mode, 0o600);
     let text = std::fs::read_to_string(prompt).unwrap();
     assert!(text.starts_with(
-        "You are the Groove agent for session explorer-ab12cd34 (explorer): \"try the new grid\"."
+        "You are the Groove agent for session explorer-ab12cd34 (no task bound): \"try the new grid\"."
     ));
     assert_eq!(flag_value(&launch.args, "--plugin-dir"), Some("/p/groove"));
     assert!(launch.args.iter().all(|a| a != "--mcp-config"));
