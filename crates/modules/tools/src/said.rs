@@ -21,7 +21,7 @@ pub fn said(tool: &str, arguments: &Value) -> String {
         "add_task_repo" => joined(&said("repo"), &said("branch")),
         "add_task_worktree" => said("branch"),
         "log_task_hours" => joined("the hours the clock measured", &said("task")),
-        "adopt_task" => said("task"),
+        "bind_task" => said("task"),
         "spawn_session" => joined(&said("title"), &said("brief")),
         "git_push" => joined(&said("branch"), &listed(&arguments["commits"])),
         "kube_exec" => joined(&said("target"), &said("shown")),

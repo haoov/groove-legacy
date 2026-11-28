@@ -1,7 +1,6 @@
 ---
 name: new-skill
 description: Write or edit one of the user's own agent skills. Use when the user asks for a new skill, action or button, wants one of theirs changed or renamed, or says to turn something into a skill.
-groove-kinds: task, review, explorer
 groove-label: new skill
 groove-hint: Draft a skill the user asks for.
 ---

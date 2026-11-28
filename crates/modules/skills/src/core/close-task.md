@@ -1,7 +1,7 @@
 ---
 name: close-task
 description: End a task - check nothing is unlanded, write it up, then mark it done and tear the workspace down. Use when the user says the task is finished, done, or asks to close it, wrap it up for good, or clear it away.
-groove-kinds: task
+groove-task: bound
 groove-label: close task
 groove-hint: Check it is landed, then close it.
 ---

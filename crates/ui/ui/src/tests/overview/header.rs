@@ -50,29 +50,14 @@ fn deleted_here(app: &groove_controllers::AppState) -> Option<groove_controllers
 }
 
 #[test]
-fn a_task_or_a_review_is_deleted_here_from_the_palette_and_an_explorer_is_not() {
+fn a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not() {
     let session = SessionId::new("a");
     let away =
         groove_controllers::Command::Session(groove_controllers::session::Command::DeleteLocal {
             session,
         });
-    assert_eq!(deleted_here(&working_a_task()), Some(away.clone()));
-    assert_eq!(deleted_here(&reviewing()), Some(away));
+    assert_eq!(deleted_here(&working_a_task()), Some(away));
     assert_eq!(deleted_here(&crate::tests::full_app()), None);
-}
-
-/// The fixture's session, reviewing someone else's merge request.
-fn reviewing() -> groove_controllers::AppState {
-    let mut app = crate::tests::full_app();
-    app.session
-        .get_mut(&SessionId::new("a"))
-        .expect("the fixture's session")
-        .session
-        .kind = groove_types::SessionKind::Review {
-        project: "g/kiwi".into(),
-        iid: 7,
-    };
-    app
 }
 
 #[test]

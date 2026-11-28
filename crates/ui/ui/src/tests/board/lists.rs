@@ -1,7 +1,7 @@
 //! What each list holds and in what order: Live's sessions, the user's plan, the review queue.
 
 use groove_controllers::task_service::Placed;
-use groove_types::{ExternalId, SessionKind};
+use groove_types::ExternalId;
 
 use super::*;
 use crate::tests::{drag_at, pressed, release};
@@ -30,11 +30,9 @@ fn live_holds_every_session_on_disk_with_its_agent_s_state_or_closed() {
 #[test]
 fn a_task_with_a_session_of_its_own_is_live_and_not_up_next() {
     let mut app = filled();
-    let kind = SessionKind::Task {
-        external_id: ExternalId::new("github.com/a/b#1"),
-    };
-    app.session.open[0].session.kind = kind.clone();
-    app.session.living[0].session.kind = kind;
+    let task = Some(ExternalId::new("github.com/a/b#1"));
+    app.session.open[0].session.task = task.clone();
+    app.session.living[0].session.task = task;
     let next = titles(&app, &on(List::Next));
     assert_eq!(next, ["waiting two", "waiting three"]);
 }

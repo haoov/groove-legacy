@@ -119,15 +119,11 @@ impl Ui {
         }
         (self.session.naming, self.session.noting) = (None, None);
         let session_left = was.0 != now.0;
-        let promoted = match (&was.0, &now.0) {
-            (Some(from), Some(to)) => app.session.promoted.contains(&(from.clone(), to.clone())),
-            _ => false,
-        };
         if session_left {
             (self.session.going, self.session.revealing) = (None, None);
             (self.agent.reading, self.agent.scroll) = (None, 0.0);
         }
-        if session_left && !promoted {
+        if session_left {
             self.swap_resources(was.0, now.0.clone());
         }
         let ends = |one: &Overlay| match one {
@@ -140,14 +136,9 @@ impl Ui {
         }
     }
 
-    /// Each open session's Kubernetes tab under its id, a promoted explorer's under its task's.
+    /// Each open session's Kubernetes tab under its id.
     fn kept_resources(&mut self, app: &AppState) {
         let resources_of = &mut self.session.resources_of;
-        for (from, to) in &app.session.promoted {
-            if let Some(kept) = resources_of.remove(from) {
-                resources_of.entry(to.clone()).or_insert(kept);
-            }
-        }
         resources_of.retain(|id, _| app.session.get(id).is_some());
     }
 

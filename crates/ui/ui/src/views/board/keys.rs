@@ -24,7 +24,7 @@ fn age(at: Timestamp, now: Timestamp) -> Key {
 /// Row `item`'s cell under column `at`.
 pub fn key(app: &AppState, item: &Item<'_>, at: usize, now: Timestamp) -> Key {
     match (item, at) {
-        (Item::Live(one), 0) => text(kind(one)),
+        (Item::Live(one), 0) => text(kind(app, one)),
         (Item::Live(one), 1) => text(&one.session.title),
         (Item::Live(one), 2) => value(one.repos as f64),
         (Item::Live(one), 3) => value(one.worktrees.len() as f64),

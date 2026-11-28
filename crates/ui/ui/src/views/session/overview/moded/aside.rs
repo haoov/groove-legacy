@@ -4,7 +4,7 @@
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_types::{MrThread, SessionKind};
+use groove_types::MrThread;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::{Label, ago};
@@ -16,8 +16,8 @@ use crate::ctx::Ctx;
 /// The sidebar's body from the top of `room`: the task's fields or the review's threads, then
 /// the clusters and the children.
 pub fn body(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
-    match open.session.kind {
-        SessionKind::Review { .. } => reviewed(ctx, app, open, room),
+    match crate::about::about(app, open) {
+        crate::about::About::Review(_) => reviewed(ctx, app, open, room),
         _ => fields(ctx, app, open, room),
     }
     held(ctx, app, open, room);

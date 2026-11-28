@@ -23,12 +23,6 @@ pub async fn thread_of(launch_dir: &Path, session_id: &str) -> String {
     }
 }
 
-/// Hands `from`'s conversation to `to`, for `to`'s next launch to resume.
-pub async fn hand_over(launch_dir: &Path, from: &str, to: &str) -> groove_types::Result<()> {
-    let uuid = thread_of(launch_dir, from).await;
-    threaded(launch_dir, to, &uuid).await
-}
-
 /// A new conversation for the session's next launch, in place of the one it carried.
 pub async fn fresh(launch_dir: &Path, session_id: &str) -> groove_types::Result<()> {
     threaded(launch_dir, session_id, &uuid::Uuid::new_v4().to_string()).await

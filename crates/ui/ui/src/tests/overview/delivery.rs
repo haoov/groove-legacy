@@ -225,6 +225,7 @@ fn read() -> Snapshot {
         node: "PR_node".into(),
         number: "7".into(),
         details: MrDetails {
+            mine: true,
             title: "fix(forge): read the checks".into(),
             description: String::new(),
             author: "haoov".into(),
@@ -344,13 +345,8 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
 fn a_review_s_overview_reads_the_mr_s_description() {
     let mut read = snapshot(MrState::Open, None);
     read.details.description = "Reads the checks off the head commit.".into();
-    let mut app = showing(MrState::Open, read);
-    if let Some(open) = app.session.get_mut(&SessionId::new("a")) {
-        open.session.kind = groove_types::SessionKind::Review {
-            project: "acme/groove".into(),
-            iid: 7,
-        };
-    }
+    read.details.mine = false;
+    let app = showing(MrState::Open, read);
     let (texts, _) = drawn(&app);
     assert!(
         texts

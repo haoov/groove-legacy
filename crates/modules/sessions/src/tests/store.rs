@@ -1,5 +1,5 @@
 use crate::Stored as _;
-use groove_types::{RepoId, Session, SessionId, SessionKind, Timestamp};
+use groove_types::{RepoId, Session, SessionId, Timestamp};
 
 use crate::{Error, Store};
 
@@ -7,7 +7,7 @@ pub(super) fn explorer(id: &str, at: i64) -> Session {
     Session {
         id: SessionId::new(id),
         title: format!("explorer {id}"),
-        kind: SessionKind::Explorer,
+        task: None,
         created_at: Timestamp::new(at),
     }
 }
@@ -41,9 +41,7 @@ async fn an_explorer_round_trips_and_renames() {
 async fn only_an_explorer_goes_through_create_explorer() {
     let store = Store::in_memory().await.unwrap();
     let task = Session {
-        kind: SessionKind::Task {
-            external_id: groove_types::ExternalId::new("page"),
-        },
+        task: Some(groove_types::ExternalId::new("page")),
         ..explorer("t-1", 0)
     };
     assert!(matches!(
@@ -138,104 +136,44 @@ pub(super) fn task() -> groove_types::Task {
     }
 }
 
-pub(super) fn promoted() -> Session {
+pub(super) fn tasked() -> Session {
     Session {
         id: SessionId::new("gh-haoov-groove-50"),
         title: "Harden Groove".into(),
-        kind: SessionKind::Task {
-            external_id: groove_types::ExternalId::new("github.com/haoov/groove#50"),
-        },
+        task: Some(groove_types::ExternalId::new("github.com/haoov/groove#50")),
         created_at: Timestamp::new(20),
     }
 }
 
 #[tokio::test]
-async fn an_explorer_promoted_hands_what_it_held_to_the_task_and_is_gone() {
+async fn an_explorer_bound_to_a_task_keeps_its_id_and_what_it_held() {
     let store = Store::in_memory().await.unwrap();
     let explorer = explorer("explorer-1", 10);
     store.create_explorer(&explorer).await.unwrap();
     store.set_auto_approve(&explorer.id, true).await.unwrap();
 
-    let session = promoted();
-    store
-        .promote(&explorer.id, &session, &task(), &[])
+    store.bind(&explorer.id, &task(), &[]).await.unwrap();
+    let bound = store
+        .get(&explorer.id)
         .await
-        .unwrap();
-    assert!(
-        store.get(&explorer.id).await.unwrap().is_none(),
-        "the explorer is gone"
-    );
-    assert_eq!(store.get(&session.id).await.unwrap(), Some(session.clone()));
-    assert!(
-        store.state(&session.id).await.unwrap().auto_approve,
-        "what the explorer held is the task's now"
-    );
+        .unwrap()
+        .expect("the same row");
+    assert_eq!(bound.task, Some(task().external_id));
+    assert_eq!(bound.title, "Harden Groove", "titled after its task");
+    assert!(store.state(&explorer.id).await.unwrap().auto_approve);
 }
 
 #[tokio::test]
-async fn an_explorer_promoted_hands_its_clusters_to_the_task() {
+async fn only_a_session_with_no_task_is_bound() {
     let store = Store::in_memory().await.unwrap();
+    let refused = store.bind(&SessionId::new("nope"), &task(), &[]).await;
+    assert!(matches!(refused, Err(Error::WrongKind { .. })));
+
     let explorer = explorer("explorer-1", 10);
     store.create_explorer(&explorer).await.unwrap();
-    let held = groove_types::Attached {
-        context: "hub".into(),
-        namespace: Some("api".into()),
-    };
-    store
-        .attach_cluster(&explorer.id, &held, Timestamp::new(11))
-        .await
-        .unwrap();
-    let session = promoted();
-    store
-        .promote(&explorer.id, &session, &task(), &[])
-        .await
-        .unwrap();
-    assert_eq!(store.clusters_of(&session.id).await.unwrap(), [held]);
-}
-
-#[tokio::test]
-async fn every_table_that_names_a_session_is_moved_on_a_promotion() {
-    let store = Store::in_memory().await.unwrap();
-    let pool = store.db().pool();
-    let tables: Vec<String> =
-        sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table'")
-            .fetch_all(pool)
-            .await
-            .unwrap();
-    let mut naming = Vec::new();
-    for table in tables {
-        let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info(?)")
-            .bind(&table)
-            .fetch_all(pool)
-            .await
-            .unwrap();
-        if columns.iter().any(|one| one == "session_id") {
-            naming.push(table);
-        }
-    }
-    for table in &naming {
-        let moved = format!("UPDATE {table} SET session_id = ?");
-        assert!(
-            crate::promote::MOVES
-                .iter()
-                .any(|one| one.starts_with(&moved)),
-            "{table} names a session and is not moved"
-        );
-    }
-}
-
-#[tokio::test]
-async fn only_an_explorer_is_promoted_and_a_refusal_leaves_nothing_behind() {
-    let store = Store::in_memory().await.unwrap();
-    let session = promoted();
-    let refused = store
-        .promote(&SessionId::new("nope"), &session, &task(), &[])
-        .await;
-    assert!(matches!(refused, Err(Error::WrongKind { .. })));
-    assert!(
-        store.get(&session.id).await.unwrap().is_none(),
-        "no row was left"
-    );
+    store.bind(&explorer.id, &task(), &[]).await.unwrap();
+    let again = store.bind(&explorer.id, &task(), &[]).await;
+    assert!(matches!(again, Err(Error::WrongKind { .. })), "bound once");
 }
 
 #[tokio::test]

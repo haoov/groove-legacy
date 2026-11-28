@@ -9,12 +9,11 @@ const KNOWLEDGE: &str = include_str!("knowledge.md");
 
 /// The system prompt appended at every launch: identity, and the team's facts when there are some.
 pub fn core_prompt(session: &Session, knowledge: Option<&Path>) -> String {
-    let who = format!(
-        "session {} ({}): \"{}\"",
-        session.id,
-        session.kind.name(),
-        session.title
-    );
+    let bound = match &session.task {
+        Some(task) => format!("bound to {task}"),
+        None => "no task bound".to_string(),
+    };
+    let who = format!("session {} ({bound}): \"{}\"", session.id, session.title);
     let mut out = CORE_PROMPT.replace("{{session}}", &who);
     if let Some(dir) = knowledge {
         out.push('\n');

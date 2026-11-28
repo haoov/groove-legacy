@@ -98,7 +98,7 @@ pub(super) fn skill(name: &str) -> groove_types::Skill {
         description: "What it does.".into(),
         hint: String::new(),
         label: name.into(),
-        kinds: Vec::new(),
+        bound: None,
         resources: Vec::new(),
         editable: false,
         enabled: true,

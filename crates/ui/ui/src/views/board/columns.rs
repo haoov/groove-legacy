@@ -2,7 +2,7 @@
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Living;
-use groove_types::{Priority, ReviewMr, SessionKind, Task, TaskKey, Timestamp};
+use groove_types::{Priority, ReviewMr, Task, TaskKey, Timestamp};
 
 use super::List;
 use super::rows::Item;
@@ -85,11 +85,11 @@ pub fn shown<'a>(app: &AppState, item: Item<'a>, at: usize, now: Timestamp) -> S
 }
 
 /// `TASK`, `EXPLORER` or `REVIEW`.
-pub(super) fn kind(living: &Living) -> &'static str {
-    match living.session.kind {
-        SessionKind::Task { .. } => "TASK",
-        SessionKind::Explorer => "EXPLORER",
-        SessionKind::Review { .. } => "REVIEW",
+pub(super) fn kind(app: &AppState, living: &Living) -> &'static str {
+    match crate::about::of(app, &living.session) {
+        crate::about::About::Task => "TASK",
+        crate::about::About::Explorer => "EXPLORER",
+        crate::about::About::Review(_) => "REVIEW",
     }
 }
 
@@ -127,7 +127,7 @@ pub(super) fn said(mr: &ReviewMr) -> (&'static str, Role) {
 fn live<'a>(app: &AppState, living: &'a Living, now: Timestamp) -> Vec<Cell<'a>> {
     let (state, role) = state(app, living);
     vec![
-        Cell::tab(kind(living), Role::Ghost),
+        Cell::tab(kind(app, living), Role::Ghost),
         Cell::label(living.session.title.as_str(), Role::Text),
         Cell::small(living.repos.to_string(), Role::Faint),
         Cell::small(living.worktrees.len().to_string(), Role::Faint),

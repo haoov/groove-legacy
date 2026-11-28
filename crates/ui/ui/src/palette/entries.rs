@@ -2,7 +2,7 @@
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, session};
-use groove_types::{Section, SessionKind};
+use groove_types::Section;
 
 use super::{Action, Entry};
 
@@ -104,9 +104,9 @@ fn worktrees(open: &Open) -> Vec<Entry> {
     out
 }
 
-/// What only an explorer offers: its name, and throwing it away.
+/// What only a session with no task offers: its name, and throwing it away.
 fn explorer(open: &Open) -> Vec<Entry> {
-    if !matches!(open.session.kind, SessionKind::Explorer) {
+    if open.session.task.is_some() {
         return Vec::new();
     }
     vec![

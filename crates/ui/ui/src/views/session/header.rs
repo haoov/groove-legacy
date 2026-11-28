@@ -12,15 +12,15 @@ use groove_ui_kit::text::{elide, row};
 use groove_ui_kit::widgets::{Button, lead};
 
 /// The session's kind and its title, then what opens its page; returns the room left after it.
-pub(super) fn titled_rest(ctx: &mut Ctx, line: Rect, open: &Open, page: Option<&str>) -> Rect {
+pub(super) fn titled_rest(
+    ctx: &mut Ctx,
+    line: Rect,
+    (open, mark): (&Open, Mark),
+    page: Option<&str>,
+) -> Rect {
     let (md, size) = (ctx.tokens.md, ctx.tokens.icon);
     let mut room = line.pad(Edges::across(md, md));
-    lead(
-        ctx,
-        &mut room,
-        Mark::of_kind(&open.session.kind),
-        Role::Faint,
-    );
+    lead(ctx, &mut room, mark, Role::Faint);
     let style = ctx.styles.session_title(Role::Text);
     let wide = match page {
         Some(_) => size + ctx.tokens.sm * 2.0 + ctx.tokens.sm,

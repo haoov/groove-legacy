@@ -352,7 +352,7 @@ fn skill(id: &str, enabled: bool) -> groove_types::Skill {
         description: format!("{name} things"),
         hint: String::new(),
         label: name.into(),
-        kinds: Vec::new(),
+        bound: None,
         resources: Vec::new(),
         editable: plugin == "user",
         enabled,

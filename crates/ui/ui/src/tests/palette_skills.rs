@@ -13,7 +13,7 @@ fn offering(skills: Vec<groove_types::Skill>) -> groove_controllers::AppState {
     app
 }
 
-fn skill(name: &str, label: &str, kinds: &[&str]) -> groove_types::Skill {
+fn skill(name: &str, label: &str, bound: Option<bool>) -> groove_types::Skill {
     groove_types::Skill {
         id: format!("groove:{name}"),
         plugin: "groove".into(),
@@ -21,7 +21,7 @@ fn skill(name: &str, label: &str, kinds: &[&str]) -> groove_types::Skill {
         description: "What it does.".into(),
         hint: String::new(),
         label: label.into(),
-        kinds: kinds.iter().map(|one| one.to_string()).collect(),
+        bound,
         resources: Vec::new(),
         editable: false,
         enabled: true,
@@ -36,16 +36,16 @@ fn offered(app: &AppState) -> Vec<String> {
 }
 
 #[test]
-fn a_conversion_files_in_each_source_that_is_set_up() {
+fn binding_files_in_each_source_that_is_set_up() {
     let app = sourced(
-        offering(vec![skill("convert-explorer", "convert to task", &[])]),
+        offering(vec![skill("bind-task", "bind a task", None)]),
         true,
         true,
     );
     let offered = offered(&app);
     assert_eq!(
         offered,
-        ["convert to task in GitHub", "convert to task in Notion"],
+        ["bind a task in GitHub", "bind a task in Notion"],
         "{offered:?}"
     );
 }
@@ -54,9 +54,9 @@ fn a_conversion_files_in_each_source_that_is_set_up() {
 fn filing_a_task_and_sharing_a_fact_stay_off_the_palette() {
     let app = sourced(
         offering(vec![
-            skill("create-task", "create task", &[]),
-            skill("promote-fact", "share a fact", &[]),
-            skill("convert-explorer", "convert to task", &[]),
+            skill("create-task", "create task", None),
+            skill("promote-fact", "share a fact", None),
+            skill("bind-task", "bind a task", None),
         ]),
         true,
         true,
@@ -64,9 +64,7 @@ fn filing_a_task_and_sharing_a_fact_stay_off_the_palette() {
     let offered = offered(&app);
     assert_eq!(offered.len(), 2, "two sources, one skill: {offered:?}");
     assert!(
-        offered
-            .iter()
-            .all(|one| one.starts_with("convert to task in ")),
+        offered.iter().all(|one| one.starts_with("bind a task in ")),
         "{offered:?}"
     );
 }
@@ -74,22 +72,18 @@ fn filing_a_task_and_sharing_a_fact_stay_off_the_palette() {
 #[test]
 fn one_source_files_without_naming_it() {
     let app = sourced(
-        offering(vec![skill("convert-explorer", "convert to task", &[])]),
+        offering(vec![skill("bind-task", "bind a task", None)]),
         false,
         true,
     );
-    assert_eq!(offered(&app), ["convert to task"]);
+    assert_eq!(offered(&app), ["bind a task"]);
 }
 
 #[test]
-fn a_session_is_offered_its_own_kind_s_skills() {
+fn a_session_with_no_task_is_offered_the_unbound_skills() {
     let app = offering(vec![
-        skill("save-task", "save task", &["task"]),
-        skill("convert-explorer", "convert to task", &["explorer"]),
+        skill("save-task", "save task", Some(true)),
+        skill("bind-task", "bind a task", Some(false)),
     ]);
-    assert_eq!(
-        offered(&app),
-        ["convert to task"],
-        "an explorer is offered the explorer's own"
-    );
+    assert_eq!(offered(&app), ["bind a task"], "no task to save");
 }

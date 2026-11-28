@@ -1,4 +1,4 @@
-use groove_types::{AgentStatus, SessionKind};
+use groove_types::AgentStatus;
 
 use crate::session::Command;
 use crate::tests::fixture::{self, until};
@@ -18,7 +18,7 @@ fn opening_an_explorer_adds_a_row_selects_it_and_starts_its_agent() {
     assert_eq!(state.session.open.len(), 1);
     let open = state.session.selected().unwrap();
     assert_eq!(open.session.title, "my idea");
-    assert_eq!(open.session.kind, SessionKind::Explorer);
+    assert_eq!(open.session.task, None);
     assert!(open.session.id.as_str().starts_with("explorer-"));
     assert!(open.state.opened_at.is_some());
     let id = open.session.id.clone();

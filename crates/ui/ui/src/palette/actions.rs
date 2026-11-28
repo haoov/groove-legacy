@@ -4,7 +4,7 @@
 use groove_controllers::config_service::Preference;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, agent, config, task, workspace};
-use groove_types::{ApprovalId, DiffMode, DiffView, SessionKind, ThemeName};
+use groove_types::{ApprovalId, DiffMode, DiffView, ThemeName};
 
 use super::{Entry, Run};
 use crate::keymap::Action;
@@ -184,20 +184,17 @@ fn noting() -> Vec<Entry> {
 
 /// The session deleted here alone; a task finished, or opened where it is filed.
 fn tasked(app: &AppState, open: &Open) -> Vec<Entry> {
-    let mut out = Vec::new();
-    if !matches!(open.session.kind, SessionKind::Explorer) {
-        let away = groove_controllers::session::Command::DeleteLocal {
-            session: open.session.id.clone(),
-        };
-        out.push(command(
-            "Session",
-            "Delete the session locally",
-            Command::Session(away),
-        ));
+    if open.session.task.is_none() {
+        return Vec::new();
     }
-    if !matches!(open.session.kind, SessionKind::Task { .. }) {
-        return out;
-    }
+    let away = groove_controllers::session::Command::DeleteLocal {
+        session: open.session.id.clone(),
+    };
+    let mut out = vec![command(
+        "Session",
+        "Delete the session locally",
+        Command::Session(away),
+    )];
     let finish = task::Command::Finish {
         session: open.session.id.clone(),
     };

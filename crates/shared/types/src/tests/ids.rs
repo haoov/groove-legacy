@@ -1,6 +1,6 @@
 //! Ids, and the names that parse both ways.
 
-use crate::{ErrorKind, Forge, ProviderId, SessionId, SessionKind, WorktreeId};
+use crate::{ErrorKind, Forge, ProviderId, SessionId, WorktreeId};
 
 #[test]
 fn ids_are_transparent_strings_with_a_named_debug() {
@@ -20,12 +20,4 @@ fn names_parse_both_ways() {
         ErrorKind::Invalid
     );
     assert_eq!(Forge::parse("gitlab").unwrap().as_str(), "gitlab");
-    assert_eq!(SessionKind::Explorer.name(), "explorer");
-    let json = serde_json::to_value(SessionKind::Review {
-        project: "g/p".into(),
-        iid: 7,
-    })
-    .unwrap();
-    assert_eq!(json["kind"], "review");
-    assert_eq!(json["iid"], 7);
 }

@@ -1,4 +1,4 @@
-use groove_types::{ExternalId, Session, SessionId, SessionKind, Timestamp};
+use groove_types::{ExternalId, Session, SessionId, Timestamp};
 
 use crate::tests::fixture::{Fixture, sh};
 use crate::{Error, WorktreeSpec};
@@ -105,9 +105,7 @@ async fn an_existing_branch_of_the_session_s_own_is_adopted() {
     let task = Session {
         id: SessionId::new("gh-groove-50"),
         title: "Fix the parser".into(),
-        kind: SessionKind::Task {
-            external_id: ExternalId::new("page"),
-        },
+        task: Some(ExternalId::new("page")),
         created_at: Timestamp::new(0),
     };
     sqlx::query("INSERT INTO sessions (id, kind, title, external_id, created_at) VALUES ('gh-groove-50', 'task', 'Fix the parser', 'page', 0)")

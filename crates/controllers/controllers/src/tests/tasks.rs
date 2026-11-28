@@ -164,10 +164,11 @@ fn opening_a_task_starts_a_session_that_works_it() {
     let open = state.session.open.first().expect("a session on the rail");
     assert_eq!(open.session.title, "Harden Groove");
     assert!(
-        matches!(&open.session.kind, groove_types::SessionKind::Task { external_id }
-            if external_id.as_str().ends_with("/haoov/groove#50")),
+        open.session
+            .task()
+            .is_some_and(|one| one.as_str().ends_with("/haoov/groove#50")),
         "it works that task: {:?}",
-        open.session.kind
+        open.session.task
     );
     assert_eq!(state.session.selected.as_ref(), Some(&open.session.id));
     assert!(state.errors.is_empty(), "{:?}", state.errors);

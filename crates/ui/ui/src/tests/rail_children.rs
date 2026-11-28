@@ -1,6 +1,6 @@
 //! The rail keeps each child right under its parent, whatever the child's agent does.
 
-use groove_types::{AgentStatus, ExternalId, SessionActivity, SessionId, SessionKind, Timestamp};
+use groove_types::{AgentStatus, ExternalId, SessionActivity, SessionId, Timestamp};
 
 use groove_controllers::agent_service::Agent;
 
@@ -10,9 +10,7 @@ use crate::tests::{app, open};
 fn a_working_child_stands_under_its_idle_parent() {
     let mut app = app();
     let mut parent = open("parent", "Maintenance 2026 week 47");
-    parent.session.kind = SessionKind::Task {
-        external_id: ExternalId::new("notion:MAINT-47"),
-    };
+    parent.session.task = Some(ExternalId::new("notion:MAINT-47"));
     parent.state.maintenance = true;
     let mut child = open("child", "VeleroBackupFailed");
     child.state.parent = Some(SessionId::new("parent"));

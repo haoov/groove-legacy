@@ -100,6 +100,7 @@ fn snapshot() -> groove_delivery_service::Snapshot {
 
 fn details() -> groove_types::MrDetails {
     groove_types::MrDetails {
+        mine: true,
         title: "fix: one".into(),
         description: String::new(),
         author: "haoov".into(),

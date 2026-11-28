@@ -7,7 +7,7 @@ pub mod shared;
 #[cfg(test)]
 mod tests;
 
-use groove_types::{Error, SessionKind, Skill, Timestamp};
+use groove_types::{Error, Session, Skill, Timestamp};
 
 pub use groove_skills as skills;
 pub use offers::SkillOffer;
@@ -38,11 +38,11 @@ pub struct State {
 }
 
 impl State {
-    /// The skills a session of this kind offers, in the order they are listed.
-    pub fn skills_for(&self, kind: &SessionKind) -> Vec<&Skill> {
+    /// The skills this session offers, in the order they are listed.
+    pub fn skills_for(&self, session: &Session) -> Vec<&Skill> {
         self.skills
             .iter()
-            .filter(|one| one.enabled && one.offered_to(kind))
+            .filter(|one| one.enabled && one.offered_to(session))
             .collect()
     }
 

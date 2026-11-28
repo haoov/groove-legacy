@@ -16,6 +16,7 @@ fn the_worst_check_of_a_run_is_the_one_it_reports() {
 fn details(reviewers: Vec<crate::Reviewer>) -> crate::MrDetails {
     crate::MrDetails {
         title: String::new(),
+        mine: false,
         description: String::new(),
         author: "haoov".into(),
         source_branch: "one".into(),

@@ -120,6 +120,9 @@ pub struct MrDetails {
     pub title: String,
     pub description: String,
     pub author: String,
+    /// The forge's viewer opened it.
+    #[serde(default)]
+    pub mine: bool,
     pub source_branch: String,
     pub target_branch: String,
     pub state: MrState,

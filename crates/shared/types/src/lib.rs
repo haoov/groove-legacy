@@ -99,7 +99,7 @@ pub use resume::Resume;
 pub use review::{ReviewMr, review_for, review_of};
 pub use routine::{Action, Routine, RoutineKind, Trigger};
 pub use secret::Secret;
-pub use session::{Section, Session, SessionKind, SessionState, Skill};
+pub use session::{Section, Session, SessionState, Skill};
 pub use sought::{Sought, ranked, runs, sought, spans};
 pub use starts::starts_today;
 pub use syntax::{Capture, Highlight, spans_within};

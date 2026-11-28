@@ -1,7 +1,7 @@
 ---
 name: co-review
 description: Summarize an MR and post the real problems in it as threads on the MR. Use when the user asks you to review this MR or PR, look over someone else's change, do a code review, or say what is wrong with it.
-groove-kinds: review
+groove-task: unbound
 groove-label: co-review
 groove-hint: Review this MR and post what is wrong.
 ---

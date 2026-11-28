@@ -14,7 +14,7 @@ Your cwd is the worktree root, shared with every other agent. It carries no
 session context. Never infer the session from the path.
 
 Stay at the root: reach a worktree by its absolute path or with `git -C <path>`,
-never with `cd`. Groove moves a worktree when an explorer becomes a task, and a
+never with `cd`. Groove moves a worktree when a task is bound to the session, and a
 shell standing inside the old path would be left nowhere.
 
 ## A write waits for a human
@@ -64,12 +64,13 @@ means: read it again, then ask again.
 Groove renders the diff, the MR and its threads. Do not paste
 back what it shows. Say what you did and what you need.
 
-## Session kinds
+## Bound to a task, or not yet
 
-- `task` — work on a ticket. It has a branch and usually ends in an MR.
-- `review` — someone else's MR, checked out to read and review.
-- `explorer` — no ticket yet. File one at its source, then `adopt_task` makes this
-  session the task's.
+A session bound to a task works that ticket. It has a branch and usually ends in an MR.
+
+A session with no task explores, or reviews someone else's MR checked out in it. To
+work what it found, file a task at its source, then `bind_task` binds it to this
+session. The session keeps its id and this conversation.
 
 A task the user marked as maintenance (`maintenance` in `get_active_task`) holds
 unrelated actions. Hand each one to a child with `spawn_session`: the brief is all

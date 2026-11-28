@@ -1,7 +1,7 @@
 //! What a mark means. The shape it becomes is the renderer's.
 
 use groove_gfx::Icon;
-use groove_types::{Forge, ProviderId, SessionKind};
+use groove_types::{Forge, ProviderId};
 
 /// An icon by meaning. A view never names a shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,15 +80,6 @@ impl Mark {
     pub const UPWARDS: u8 = Icon::TURNS / 2;
     /// The turn that points it to the right.
     pub const RIGHTWARDS: u8 = Icon::TURNS * 3 / 4;
-
-    /// The mark a session wears for its kind.
-    pub fn of_kind(kind: &SessionKind) -> Self {
-        match kind {
-            SessionKind::Task { .. } => Mark::Task,
-            SessionKind::Explorer => Mark::Explorer,
-            SessionKind::Review { .. } => Mark::Review,
-        }
-    }
 
     /// The mark of the source a task is read from.
     pub fn of_source(source: ProviderId) -> Self {

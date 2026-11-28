@@ -1,9 +1,9 @@
 //! What the session capability asks of the store and the pool.
 
+mod bind;
 mod children;
 mod clusters;
 mod log;
-mod promote;
 mod repos;
 mod resume;
 
@@ -100,7 +100,7 @@ impl Service {
         let name = at
             .repo_in(&self.pool.list().await?)
             .ok_or_else(|| unsourced(at))?;
-        self.store.create_review(session).await?;
+        self.store.create_explorer(session).await?;
         self.on_rail(&session.id, now).await?;
         self.add_repo(session, &name, spec, None).await
     }

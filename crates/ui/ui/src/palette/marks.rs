@@ -78,7 +78,7 @@ fn commanded(command: &Command, app: &AppState) -> Option<Mark> {
                 .open
                 .iter()
                 .find(|one| one.session.id == *session)?;
-            Mark::of_kind(&open.session.kind)
+            crate::about::about(app, open).mark()
         }
         Command::Workspace(workspace::Command::RestartServers) => Mark::Reload,
         Command::Workspace(workspace::Command::Push) => Mark::Ahead,

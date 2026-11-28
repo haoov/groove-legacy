@@ -27,6 +27,7 @@ fn details(pr: &serde_json::Value, me: &str) -> MrDetails {
         title: text(&pr["title"]),
         description: text(&pr["body"]),
         author: text(&pr["author"]["login"]),
+        mine: !me.is_empty() && text(&pr["author"]["login"]) == me,
         source_branch: text(&pr["headRefName"]),
         target_branch: text(&pr["baseRefName"]),
         state: state(&pr["state"]),

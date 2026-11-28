@@ -5,7 +5,7 @@ mod delivery;
 mod header;
 mod markdown;
 
-use groove_types::{Day, ExternalId, SessionId, SessionKind};
+use groove_types::{Day, ExternalId, SessionId};
 
 use crate::input::{Delta, Input, handle};
 use crate::tests::{app, full_app, metrics, render, task, texts_of};
@@ -34,9 +34,7 @@ fn working_a_task() -> groove_controllers::AppState {
         .get_mut(&SessionId::new("a"))
         .expect("the fixture's session")
         .session
-        .kind = SessionKind::Task {
-        external_id: external,
-    };
+        .task = Some(external);
     app
 }
 

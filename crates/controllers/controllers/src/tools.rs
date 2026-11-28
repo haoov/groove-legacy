@@ -64,7 +64,7 @@ pub(crate) fn about<'a>(state: &'a AppState, call: &Call) -> Option<&'a Open> {
 /// The task a read is about: the one its `task_id` names, or the session's own.
 pub(crate) fn task_of(state: &AppState, call: &Call) -> Option<ExternalId> {
     let Some(named) = call.text("task_id") else {
-        return about(state, call).and_then(|open| open.session.kind.task().cloned());
+        return about(state, call).and_then(|open| open.session.task().cloned());
     };
     Some(state.task.resolve(named))
 }

@@ -46,7 +46,7 @@ pub(super) fn skills(state: &AppState, call: Call) {
     let Some(open) = state.session.get(&super::session(&call)) else {
         return call.reply.failed(super::NO_SESSION);
     };
-    let offered = state.skill.skills_for(&open.session.kind);
+    let offered = state.skill.skills_for(&open.session);
     let each = offered.iter().map(|one| answers::skill(one)).collect();
     call.reply.json(&answers::counted("skills", each));
 }

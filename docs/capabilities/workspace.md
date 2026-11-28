@@ -184,5 +184,5 @@ that fails marks the row *stale* and keeps what it showed. A focus gain asks abo
 everything again; a push forgets what was asked of that worktree. A host Groove cannot
 read is skipped, not reported.
 
-**A verdict — approve or request changes — is given in a review session only**, with no comment of its own. GitLab gives a verdict no time of its own, so the MR's
+**A verdict — approve or request changes — is given on someone else's MR only**, with no comment of its own. GitLab gives a verdict no time of its own, so the MR's
 `updatedAt` stands for it.

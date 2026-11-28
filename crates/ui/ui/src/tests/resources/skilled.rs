@@ -14,7 +14,7 @@ fn skill(name: &str, resources: &[&str]) -> groove_types::Skill {
         description: "What it does.".into(),
         hint: String::new(),
         label: name.into(),
-        kinds: Vec::new(),
+        bound: None,
         resources: resources.iter().map(|one| one.to_string()).collect(),
         editable: false,
         enabled: true,

@@ -2,12 +2,11 @@
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{Command, session};
-use groove_types::SessionKind;
 
 use super::Entry;
 
 pub(super) fn entries(open: &Open) -> Vec<Entry> {
-    if !matches!(open.session.kind, SessionKind::Task { .. }) {
+    if open.session.task.is_none() {
         return Vec::new();
     }
     let id = open.session.id.clone();

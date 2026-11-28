@@ -1,7 +1,6 @@
 ---
 name: fix-ci
 description: Find why this branch's pipeline failed and fix it. Use when the user says CI is red, the pipeline or the build is failing, the checks are broken, or asks you to fix CI.
-groove-kinds: task
 groove-label: fix CI
 groove-hint: Read the failing job and fix it.
 ---

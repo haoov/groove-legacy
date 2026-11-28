@@ -139,7 +139,7 @@ fn a_session_posts_its_hooks_to_its_own_url() {
     let session = groove_types::Session {
         id: SessionId::new("gh-groove-50"),
         title: "Harden Groove".into(),
-        kind: groove_types::SessionKind::Explorer,
+        task: None,
         created_at: Timestamp::new(0),
     };
     let paths = crate::LaunchPaths {

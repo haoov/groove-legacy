@@ -3,8 +3,15 @@
 Keep a task's repos, worktrees and agent together. Surface: the session's `OVERVIEW` and
 `AGENT` modes, as [../design.md](../design.md#session--small-scope) draws them.
 
-Three kinds — [task](../glossary.md#task), [explorer](../glossary.md#explorer) and
-[review](../glossary.md#review) — on one provisioning path.
+One kind of session on one provisioning path: a [task](../glossary.md#task) is bound to it,
+or none yet. [Explorer](../glossary.md#explorer) and [review](../glossary.md#review) name
+what a session with no task holds.
+
+**A task is bound in place.** `bind_task` binds a task to a session that has none: its row
+takes the task and its title, and an `explorer/` branch takes the task's name. The id, the
+conversation and the running agent stay. A failed move puts every worktree back. Enforced by
+`an_explorer_bound_keeps_its_id_and_its_agent_and_renames_its_branch` and
+`a_move_that_fails_leaves_the_explorer_and_its_branch_as_they_were`.
 
 ## Repos management
 
@@ -24,9 +31,10 @@ on the rail with its agent. Only `session.delete` takes it away.
 do commits origin lacks, unless the worktree's MR merged: the forge holds them then, squashed
 or not. *Force close worktree* takes it away whatever it holds.
 
-**A review session tracks the MR's own branch** rather than cutting one. Its id comes
-from the project and the MR number, so opening the same MR again finds the session it
-already has.
+**A review tracks the MR's own branch** rather than cutting one. Its id comes from the
+project and the MR number, so opening the same MR again finds the session it already has.
+Someone else's MR, as its forge reads it, makes a worktree foreign: the rail tags the session
+`MR` or `PR`, the Diff opens on the whole change, and the palette offers the verdict.
 
 ## Clusters management
 
@@ -54,8 +62,8 @@ the parent's brief, and the brief is all it gets. The agent spawns with `spawn_s
 user from the palette. Enforced by `a_task_not_marked_as_maintenance_spawns_no_child` and
 `a_maintenance_task_spawns_a_child_beside_it_and_remembers_it`.
 
-**A child keeps its parent**, adopted as a task or not; a parent deleted leaves it without
-one. Enforced by `a_child_adopted_as_a_task_keeps_its_parent` and
+**A child keeps its parent**, a task bound or not; a parent deleted leaves it without
+one. Enforced by `a_child_bound_to_a_task_keeps_its_parent` and
 `a_deleted_parent_leaves_its_children_without_one`.
 
 **A maintenance task reads the Platform team's firing alerts** from incident.io's API, at the
@@ -77,19 +85,18 @@ when Settings knows the cluster. Enforced by
 
 ## Overview
 
-One overview for task, explorer and review sessions: the task, or the MR under review, on a
+One overview for every session: the task, or the MR under review, on a
 card with its body, then the repos with their worktree rows; its sidebar holds the task's
 properties and the clusters it holds. An explorer has neither properties nor body.
 
 **The agent writes the session's resume.** `session.resume` sends `/groove:resume` over the
 agent's stream, as the prompt does, so it waits behind a turn at work. The skill calls
 `write_resume` once: a summary, then what is done, what needs the user, what comes next. The
-session keeps the last one, and a promotion hands it to the task. The wait ends when the resume
+session keeps the last one. The wait ends when the resume
 lands, on an interrupt, or when the agent ends. Enforced by
 `resume_sends_the_skill_to_the_agent_and_waits_until_an_interrupt`,
 `resume_with_no_agent_running_says_so_and_waits_on_nothing`,
-`a_session_keeps_the_last_resume_written_and_lets_it_go_with_itself` and
-`an_explorer_promoted_hands_its_resume_to_the_task`.
+and `a_session_keeps_the_last_resume_written_and_lets_it_go_with_itself`.
 
 A worktree row joins its git status to its MR. Its skill button sends the skill that
 fits the row's state, with `agent.send_skill`. Finish is a palette row.

@@ -54,7 +54,6 @@ pub fn menu(app: &AppState, item: Item<'_>) -> Vec<Offered> {
             let mut out = vec![offered("Open", Command::Session(open), false)];
             let task = living
                 .session
-                .kind
                 .task()
                 .and_then(|one| app.task.by_external(one));
             if let Some(url) = task.and_then(|one| one.url.clone()) {

@@ -1,28 +1,23 @@
 //! A new session of each kind, as it is first written down.
 
-use groove_types::{Session, SessionId, SessionKind, Task, Timestamp};
+use groove_types::{Session, SessionId, Task, Timestamp};
 
 /// The session that works a task: its short id is the session's own.
 pub fn task_session(task: &Task, now: Timestamp) -> Session {
     Session {
         id: SessionId::new(task.short_id.clone()),
         title: task.title.clone(),
-        kind: SessionKind::Task {
-            external_id: task.external_id.clone(),
-        },
+        task: Some(task.external_id.clone()),
         created_at: now,
     }
 }
 
-/// The session that reviews an MR: the same id every time, its own title.
+/// The explorer that reviews an MR: the same id every time, its title.
 pub fn review_session(mr: &groove_types::ReviewMr, now: Timestamp) -> Session {
     Session {
         id: SessionId::new(mr.session_id()),
         title: mr.title.clone(),
-        kind: SessionKind::Review {
-            project: mr.project.clone(),
-            iid: mr.iid,
-        },
+        task: None,
         created_at: now,
     }
 }
@@ -38,7 +33,7 @@ pub fn explorer(title: Option<&str>, now: Timestamp) -> Session {
     Session {
         id: SessionId::new(format!("explorer-{}", &short[..8])),
         title,
-        kind: SessionKind::Explorer,
+        task: None,
         created_at: now,
     }
 }

@@ -1,7 +1,7 @@
 ---
 name: start-task
 description: Orient on a task before writing code: read it, attach the repos it needs, survey what the branches already hold, propose a plan. Use when the user asks where to start, what the plan is, to set the task up, or to look at the task before touching anything.
-groove-kinds: task
+groove-task: bound
 groove-label: start task
 groove-hint: Read the task and propose a plan.
 ---

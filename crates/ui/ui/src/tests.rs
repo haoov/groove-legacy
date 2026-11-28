@@ -59,8 +59,8 @@ use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
 use groove_gfx::{CellSize, Rect, Size};
 use groove_types::{
-    FileDiff, FileStatus, PoolEntry, Repo, RepoId, Session, SessionId, SessionKind, SessionState,
-    Timestamp, Worktree, WorktreeId,
+    FileDiff, FileStatus, PoolEntry, Repo, RepoId, Session, SessionId, SessionState, Timestamp,
+    Worktree, WorktreeId,
 };
 
 use crate::hit::Hits;
@@ -295,7 +295,7 @@ fn open(id: &str, title: &str) -> Open {
         session: Session {
             id: SessionId::new(id),
             title: title.into(),
-            kind: SessionKind::Explorer,
+            task: None,
             created_at: Timestamp::new(0),
         },
         state: SessionState::default(),

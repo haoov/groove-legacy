@@ -1,12 +1,12 @@
 //! The `task` controller: one function per user action on the `task` service.
 
-mod adopt;
+mod bind;
 pub(crate) mod dates;
 mod finish;
 mod plan;
 mod status;
 
-pub use adopt::adopt;
+pub use bind::bind;
 pub(crate) use finish::finish;
 pub use plan::Landing;
 pub(crate) use time::log_hours;
@@ -15,7 +15,7 @@ pub mod time;
 use crate::asker::Asker;
 use groove_session_service::task_session;
 use groove_task_service::{fetch, list};
-use groove_types::{ExternalId, SessionId, SessionKind, StatusIntent, Task, TaskKey, Timestamp};
+use groove_types::{ExternalId, SessionId, StatusIntent, Task, TaskKey, Timestamp};
 
 use crate::{AppState, Continuation, Services, Spawner, session};
 
@@ -158,7 +158,7 @@ pub fn follow(state: &mut AppState, spawner: &dyn Spawner) {
     let Some(open) = state.session.selected() else {
         return;
     };
-    let SessionKind::Task { external_id } = &open.session.kind else {
+    let Some(external_id) = &open.session.task else {
         return;
     };
     let external_id = external_id.clone();

@@ -1,4 +1,4 @@
-use crate::{Session, SessionId, SessionKind};
+use crate::{Session, SessionId};
 
 /// The branch an explorer works on: `explorer/` and its id's own part.
 pub fn explorer_branch(id: &SessionId) -> String {
@@ -10,10 +10,13 @@ pub fn is_explorer_branch(branch: &str) -> bool {
     branch.starts_with("explorer/")
 }
 
-/// Whether `branch` names this session: an explorer's own, or one that carries its id or its tag.
+/// Whether `branch` names this session: its explorer branch, or its id or tag once a task is bound.
 pub fn names_session(branch: &str, session: &Session, tag: Option<&str>) -> bool {
-    if session.kind == SessionKind::Explorer {
-        return branch == explorer_branch(&session.id);
+    if branch == explorer_branch(&session.id) {
+        return true;
+    }
+    if session.task.is_none() {
+        return false;
     }
     let hay = branch.to_lowercase();
     if holds(&hay, &session.id.as_str().to_lowercase()) {

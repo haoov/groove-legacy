@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use groove_types::{CommitEntry, DiffMode, FileDiff, FileStatus, Result, SessionKind};
+use groove_types::{CommitEntry, DiffMode, FileDiff, FileStatus, Result};
 
 use crate::{Changes, Derived, Document, Opened, Painted};
 
@@ -45,11 +45,11 @@ pub async fn against(dir: &Path, mode: DiffMode, base: Option<&str>) -> String {
     }
 }
 
-/// A review opens on the whole change; every other session on what is not committed.
-pub fn opens_in(kind: Option<&SessionKind>) -> DiffMode {
-    match kind {
-        Some(SessionKind::Review { .. }) => DiffMode::Base,
-        _ => DiffMode::Working,
+/// Someone else's MR opens on the whole change; every other worktree on what is not committed.
+pub fn opens_in(foreign: bool) -> DiffMode {
+    match foreign {
+        true => DiffMode::Base,
+        false => DiffMode::Working,
     }
 }
 

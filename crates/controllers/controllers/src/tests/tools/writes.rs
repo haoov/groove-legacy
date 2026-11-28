@@ -173,7 +173,7 @@ fn every_tool_groove_lists_is_one_it_answers_and_a_write_with_nothing_to_act_on_
     let session = groove_types::Session {
         id: nothing.clone(),
         title: "nothing".into(),
-        kind: groove_types::SessionKind::Explorer,
+        task: None,
         created_at: groove_types::Timestamp::now(),
     };
     state.session.open(session, groove_types::Timestamp::now());

@@ -39,8 +39,6 @@ pub struct State {
     pub feed: Vec<groove_types::TimelineEvent>,
     /// The rail is back as the last run left it.
     pub restored: bool,
-    /// Each explorer made a task's session, with that session, oldest first.
-    pub promoted: Vec<(SessionId, SessionId)>,
 }
 
 /// How many lines the feed holds, over every session it reads.
@@ -75,7 +73,7 @@ impl State {
     pub fn worked(&self) -> Vec<groove_types::ExternalId> {
         self.living
             .iter()
-            .filter_map(|living| living.session.kind.task().cloned())
+            .filter_map(|living| living.session.task().cloned())
             .collect()
     }
 
@@ -110,7 +108,7 @@ impl State {
 
     /// The session on the rail that works this task.
     pub fn working(&self, task: &groove_types::ExternalId) -> Option<&Open> {
-        self.open.iter().find(|open| open.session.kind.works(task))
+        self.open.iter().find(|open| open.session.works(task))
     }
 
     /// Every worktree of the sessions on the rail.
@@ -151,22 +149,12 @@ impl State {
         }
     }
 
-    /// The explorer's row become the task's session: its lines, its worktrees and the selection follow.
-    pub fn promoted(&mut self, explorer: &SessionId, session: Session, worktrees: Vec<Worktree>) {
-        let id = session.id.clone();
-        let lines = self
-            .feed
-            .iter_mut()
-            .filter(|line| &line.session == explorer);
-        lines.for_each(|line| line.session = id.clone());
-        if let Some(open) = self.get_mut(explorer) {
+    /// The explorer bound to its task: its row and its worktrees as the bind left them.
+    pub fn bound(&mut self, session: Session, worktrees: Vec<Worktree>) {
+        if let Some(open) = self.get_mut(&session.id) {
             open.session = session;
             open.worktrees = worktrees;
         }
-        if self.selected.as_ref() == Some(explorer) {
-            self.selected = Some(id.clone());
-        }
-        self.promoted.push((explorer.clone(), id));
     }
 
     /// On the rail, the selection left where it was.

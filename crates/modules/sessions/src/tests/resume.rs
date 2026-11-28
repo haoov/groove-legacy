@@ -2,7 +2,7 @@
 
 use groove_types::{Resume, Timestamp};
 
-use super::store::{explorer, promoted, task};
+use super::store::explorer;
 use crate::{Store, Stored as _};
 
 fn resume(summary: &str, at: i64) -> Resume {
@@ -37,20 +37,4 @@ async fn a_session_keeps_the_last_resume_written_and_lets_it_go_with_itself() {
 
     store.remove(&session.id).await.unwrap();
     assert_eq!(store.resume_of(&session.id).await.unwrap(), None);
-}
-
-#[tokio::test]
-async fn an_explorer_promoted_hands_its_resume_to_the_task() {
-    let store = Store::in_memory().await.unwrap();
-    let explorer = explorer("explorer-1", 10);
-    store.create_explorer(&explorer).await.unwrap();
-    let written = resume("Found the leak.", 20);
-    store.write_resume(&explorer.id, &written).await.unwrap();
-
-    let session = promoted();
-    store
-        .promote(&explorer.id, &session, &task(), &[])
-        .await
-        .unwrap();
-    assert_eq!(store.resume_of(&session.id).await.unwrap(), Some(written));
 }

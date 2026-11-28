@@ -35,6 +35,12 @@ impl State {
         wanted
     }
 
+    /// Whether the worktree holds an MR someone else opened.
+    pub fn foreign(&self, worktree: &WorktreeId) -> bool {
+        let read = self.held(worktree).and_then(|held| held.read.as_ref());
+        read.is_some_and(|one| !one.details.mine)
+    }
+
     /// The state of each worktree's run, where its MR reported one.
     pub fn ci_of(&self, worktrees: &[WorktreeId]) -> BTreeMap<WorktreeId, CiState> {
         let ci = |one: &WorktreeId| Some((one.clone(), self.held(one)?.ci()?));

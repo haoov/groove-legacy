@@ -1,12 +1,12 @@
 use crate::Stored as _;
 
-use super::store::{explorer, promoted, task};
+use super::store::{explorer, task, tasked};
 use crate::Store;
 
 #[tokio::test]
 async fn a_task_marked_as_maintenance_lists_the_children_it_spawned() {
     let store = Store::in_memory().await.unwrap();
-    let parent = promoted();
+    let parent = tasked();
     store.create_task(&parent, &task()).await.unwrap();
     store.set_maintenance(&parent.id, true).await.unwrap();
     for (id, at) in [("explorer-b", 2), ("explorer-a", 1), ("explorer-c", 3)] {
@@ -34,7 +34,7 @@ async fn a_task_marked_as_maintenance_lists_the_children_it_spawned() {
 }
 
 #[tokio::test]
-async fn a_child_adopted_as_a_task_keeps_its_parent() {
+async fn a_child_bound_to_a_task_keeps_its_parent() {
     let store = Store::in_memory().await.unwrap();
     let parent = explorer("explorer-parent", 1);
     store.create_explorer(&parent).await.unwrap();
@@ -42,12 +42,8 @@ async fn a_child_adopted_as_a_task_keeps_its_parent() {
     store.create_explorer(&child).await.unwrap();
     store.set_parent(&child.id, &parent.id).await.unwrap();
 
-    let adopted = promoted();
-    store
-        .promote(&child.id, &adopted, &task(), &[])
-        .await
-        .unwrap();
-    let state = store.state(&adopted.id).await.unwrap();
+    store.bind(&child.id, &task(), &[]).await.unwrap();
+    let state = store.state(&child.id).await.unwrap();
     assert_eq!(state.parent, Some(parent.id.clone()));
 }
 
@@ -68,7 +64,7 @@ async fn a_deleted_parent_leaves_its_children_without_one() {
 #[tokio::test]
 async fn a_task_remembers_one_child_per_alert() {
     let store = Store::in_memory().await.unwrap();
-    let parent = promoted();
+    let parent = tasked();
     store.create_task(&parent, &task()).await.unwrap();
     let child = explorer("explorer-child", 2);
     store.create_explorer(&child).await.unwrap();

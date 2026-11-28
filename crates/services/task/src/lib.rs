@@ -103,7 +103,7 @@ impl State {
 
     /// The task a session works, as the slice holds it.
     pub fn worked(&self, session: &Session) -> Option<&Task> {
-        self.by_external(session.kind.task()?)
+        self.by_external(session.task()?)
     }
 
     pub fn body(&self, short_id: &str) -> Option<&str> {

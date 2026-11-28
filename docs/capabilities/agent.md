@@ -107,6 +107,9 @@ Core skills (`groove`), the user's own (`user`), and the team's (see
 a save asks like any write. A worktree row's state names the skill that fits it, and its
 button sends that skill.
 
+**A skill says whether a bound task offers it.** Its `groove-task` is `bound` or `unbound`;
+with none, every session offers it. Enforced by `a_skill_says_whether_a_bound_task_offers_it`.
+
 **A skill can act on a Kubernetes resource.** Its `groove-resources` lists the kinds it acts
 on, `*` for every one. It then leaves the session's menus and stands on the right-click of a
 resource's row of those kinds, in the list or in an Application, sent with the resource's

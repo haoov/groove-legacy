@@ -1,6 +1,6 @@
 //! Reviewing someone else's MR: the session it opens and the branch it checks out.
 
-use groove_types::{Forge, ReviewMr, SessionId, SessionKind, Timestamp};
+use groove_types::{Forge, ReviewMr, SessionId, Timestamp};
 
 use crate::tests::fixture::{pooled_clone, sh, until};
 use crate::{Command as Cmd, SyncSpawner, dispatch, session};
@@ -62,13 +62,7 @@ fn a_review_opens_a_session_of_its_own_on_the_mrs_branch() {
     assert!(state.errors.is_empty(), "{:?}", state.errors);
 
     let open = state.session.get(&id).expect("the review's session");
-    assert_eq!(
-        open.session.kind,
-        SessionKind::Review {
-            project: "g/kiwi".into(),
-            iid: 7
-        }
-    );
+    assert_eq!(open.session.task, None, "a review binds no task");
     assert_eq!(open.session.title, "fix: the parser");
     let worktree = open.worktrees.first().expect("its worktree");
     assert_eq!(worktree.branch, "release/1.0", "the mr's own branch");

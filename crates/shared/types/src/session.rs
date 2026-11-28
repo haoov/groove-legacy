@@ -1,46 +1,24 @@
 use crate::{ExternalId, SessionId, Timestamp, WorktreeId};
 
-/// What a session is about. The variant carries the identity that kind needs.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum SessionKind {
-    Task { external_id: ExternalId },
-    Explorer,
-    Review { project: String, iid: u64 },
+pub struct Session {
+    pub id: SessionId,
+    pub title: String,
+    /// The task it is bound to; none until one is bound.
+    pub task: Option<ExternalId>,
+    pub created_at: Timestamp,
 }
 
-impl SessionKind {
-    /// The task this session works, if it works one.
+impl Session {
+    /// The task this session works, if one is bound.
     pub fn task(&self) -> Option<&ExternalId> {
-        match self {
-            SessionKind::Task { external_id } => Some(external_id),
-            _ => None,
-        }
+        self.task.as_ref()
     }
 
     /// Whether this session works that task.
     pub fn works(&self, task: &ExternalId) -> bool {
         self.task() == Some(task)
     }
-
-    /// Every kind's name, in the order the board offers them.
-    pub const NAMES: [&'static str; 3] = ["task", "explorer", "review"];
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            SessionKind::Task { .. } => "task",
-            SessionKind::Explorer => "explorer",
-            SessionKind::Review { .. } => "review",
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Session {
-    pub id: SessionId,
-    pub title: String,
-    pub kind: SessionKind,
-    pub created_at: Timestamp,
 }
 
 /// The volatile part of a session, one leaf row per session.
@@ -115,8 +93,9 @@ pub struct Skill {
     /// The one line the ui shows under the label; never the description.
     pub hint: String,
     pub label: String,
-    /// The kinds of session that offer it, by name; empty offers it to every kind.
-    pub kinds: Vec<String>,
+    /// Offered only where a task is bound (true), only where none is (false), or everywhere.
+    #[serde(default)]
+    pub bound: Option<bool>,
     /// The Kubernetes kinds it acts on, lower case, `*` for every one; empty for none.
     #[serde(default)]
     pub resources: Vec<String>,
@@ -129,10 +108,10 @@ pub struct Skill {
 }
 
 impl Skill {
-    /// Whether a session of this kind offers it; a skill of resources is offered on them only.
-    pub fn offered_to(&self, kind: &SessionKind) -> bool {
-        let session = self.kinds.is_empty() || self.kinds.iter().any(|one| one == kind.name());
-        session && self.resources.is_empty()
+    /// Whether this session offers it; a skill of resources is offered on them only.
+    pub fn offered_to(&self, session: &Session) -> bool {
+        let bound = self.bound.is_none_or(|one| one == session.task.is_some());
+        bound && self.resources.is_empty()
     }
 
     /// Whether it acts on a resource of this Kubernetes kind.

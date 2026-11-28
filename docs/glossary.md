@@ -5,22 +5,22 @@ One line a term. The other docs link here at a term's first use.
 ## The work
 
 ### Session
-One unit of work in the window: its repos, worktrees, agent and terminals. Its kind is task, explorer or review.
+One unit of work in the window: its repos, worktrees, agent and terminals. A task is bound to it, or none yet.
 
 ### Task
-A session that works a ticket from a provider. It has a branch and usually ends in an MR.
+A session bound to a ticket from a provider. It has a branch and usually ends in an MR.
 
 ### Explorer
-A session with no ticket yet. Filing a ticket and adopting it turns it into a task.
+A session with no task bound yet. Binding one makes it that task's session, in place.
 
 ### Review
-A session on someone else's MR, checked out to read and review.
+An explorer holding someone else's MR, checked out to read and review.
 
 ### Maintenance task
 A task the user marked as maintenance in Groove. It spawns children.
 
 ### Child session
-An explorer a maintenance task spawned, which starts from a brief. It keeps its parent when it becomes a task.
+An explorer a maintenance task spawned, which starts from a brief. It keeps its parent once a task is bound.
 
 ### Worktree
 A git worktree cut from a repo's clone for one session, at `<root>/worktrees/<session>/<project>/<branch>`.

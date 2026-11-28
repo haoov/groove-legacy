@@ -169,10 +169,10 @@ fn rows() -> Vec<Tool> {
             takes(&[], vec![task()]),
         ),
         write(
-            does("adopt_task", "become a task", &["task"]),
-            "Make this explorer the session of a task you have filed at its source: a \
-             Notion page or a GitHub issue you created. The session keeps its repos and \
-             its worktrees. Groove never files the task itself.",
+            does("bind_task", "bind a task", &["task"]),
+            "Bind a task to this session, which has none: a Notion page or a GitHub \
+             issue. The session keeps its id, its repos, its worktrees and this \
+             conversation. Groove never files the task itself.",
             takes(
                 &["task"],
                 vec![(

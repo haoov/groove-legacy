@@ -1,6 +1,6 @@
 //! Finishing a task: the source hears it first, then the session is torn down.
 
-use groove_types::{SessionId, SessionKind, StatusIntent, TaskKey};
+use groove_types::{SessionId, StatusIntent, TaskKey};
 
 use crate::asker::Asker;
 use crate::{AppState, Continuation, Services, Spawner, session};
@@ -20,7 +20,7 @@ pub(crate) fn finish(
     let Some(open) = state.session.get(id) else {
         return asker.refused(state, crate::tools::NO_SESSION);
     };
-    let SessionKind::Task { external_id } = &open.session.kind else {
+    let Some(external_id) = &open.session.task else {
         return asker.refused(state, super::NOT_A_TASK);
     };
     let key = match TaskKey::parse(external_id) {

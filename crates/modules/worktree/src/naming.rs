@@ -1,18 +1,18 @@
 //! Branch names: a session's own, and what git would refuse.
 
-use groove_types::{Session, SessionKind};
+use groove_types::Session;
 
 use crate::{Error, Result};
 
 const SLUG_MAX_CHARS: usize = 32;
 const FORBIDDEN_CHARS: [char; 8] = [' ', '~', '^', ':', '?', '*', '[', '\\'];
 
-/// `<type>/<slug>-<id>` for a task, `explorer/<id>` for an explorer; `tag` replaces the id.
+/// `<type>/<slug>-<id>` once a task is bound, `explorer/<id>` before; `tag` replaces the id.
 pub fn session_branch(session: &Session, tag: Option<&str>) -> String {
     let slug = slug(&session.title);
-    match session.kind {
-        SessionKind::Explorer => groove_types::explorer_branch(&session.id),
-        _ => {
+    match session.task {
+        None => groove_types::explorer_branch(&session.id),
+        Some(_) => {
             let id = tag
                 .filter(|t| !t.is_empty())
                 .unwrap_or(session.id.as_str())

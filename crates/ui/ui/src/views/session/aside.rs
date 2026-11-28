@@ -4,7 +4,6 @@
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_types::SessionKind;
 use groove_ui_kit::shape::from_top;
 use groove_ui_kit::widgets::{Heading, flat_row, flowed, panel_head, scrollbar, solid_pane};
 
@@ -25,7 +24,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
         Mode::Files => files::moded::browsed::head(ctx, app, row, shown),
         Mode::Kubernetes => resources::moded::aside::head(ctx, app, row, shown),
         Mode::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
-        _ => Heading::new(kind(open)).fold(shown).draw(ctx, row),
+        _ => Heading::new(crate::about::about(app, open).name())
+            .fold(shown)
+            .draw(ctx, row),
     }
     if !shown {
         return;
@@ -68,13 +69,4 @@ fn flow<'c>(
     let extent = flowed(ctx, inside, ui.offset(Scroller::Aside), draw);
     ctx.app.hits.scrolls(Scroller::Aside, extent);
     (Scroller::Aside, room, extent)
-}
-
-/// What the session is, as the head names it.
-fn kind(open: &Open) -> &'static str {
-    match open.session.kind {
-        SessionKind::Review { .. } => "review",
-        SessionKind::Explorer => "explorer",
-        _ => "task",
-    }
 }

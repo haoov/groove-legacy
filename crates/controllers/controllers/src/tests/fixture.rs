@@ -91,7 +91,7 @@ pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
         session: groove_types::Session {
             id: groove_types::SessionId::new("explorer-1"),
             title: "try".into(),
-            kind: groove_types::SessionKind::Explorer,
+            task: None,
             created_at: groove_types::Timestamp::new(0),
         },
         state: groove_types::SessionState::default(),

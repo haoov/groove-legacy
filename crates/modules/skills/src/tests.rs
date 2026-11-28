@@ -1,4 +1,4 @@
-use groove_types::{ExternalId, SessionKind};
+use groove_types::ExternalId;
 
 use crate::disk::{delete, list, plugin_dirs, read, save, sync};
 use crate::{Dirs, is_name};
@@ -6,6 +6,16 @@ use crate::{Dirs, is_name};
 /// Both plugin directories under a temporary home.
 fn dirs(home: &std::path::Path) -> Dirs {
     Dirs::new(&home.join("data"), &home.join("config"))
+}
+
+/// A session bound to `task`, or to none.
+fn session(task: Option<&str>) -> groove_types::Session {
+    groove_types::Session {
+        id: groove_types::SessionId::new("s"),
+        title: "s".into(),
+        task: task.map(ExternalId::new),
+        created_at: groove_types::Timestamp::new(0),
+    }
 }
 
 fn named(skills: &[groove_types::Skill]) -> Vec<&str> {
@@ -29,7 +39,7 @@ fn the_core_plugin_is_written_from_the_ones_compiled_in() {
     let investigate = investigate.expect("the resource skill");
     assert_eq!(investigate.resources, ["*"]);
     assert!(investigate.acts_on("Pod") && investigate.acts_on("Application"));
-    assert!(!investigate.offered_to(&groove_types::SessionKind::Explorer));
+    assert!(!investigate.offered_to(&session(None)));
 
     let one = skills
         .iter()
@@ -37,7 +47,7 @@ fn the_core_plugin_is_written_from_the_ones_compiled_in() {
         .expect("the skill");
     assert_eq!(one.label, "save task");
     assert_eq!(one.hint, "Commit, push, MR, and update the task.");
-    assert_eq!(one.kinds, ["task"]);
+    assert_eq!(one.bound, Some(true));
     assert!(!one.editable, "a core skill is not the user's to write");
     assert!(one.changed_at.seconds() > 0, "it knows when it was written");
 }
@@ -108,25 +118,21 @@ fn a_name_that_is_not_a_path_segment_is_refused() {
 }
 
 #[test]
-fn a_skill_says_which_kinds_offer_it() {
+fn a_skill_says_whether_a_bound_task_offers_it() {
     let home = tempfile::tempdir().unwrap();
     let dirs = dirs(home.path());
     sync(&dirs).expect("both plugins");
     let skills = list(&dirs);
-    let review = SessionKind::Review {
-        project: "g/kiwi".into(),
-        iid: 7,
-    };
-    let task = SessionKind::Task {
-        external_id: ExternalId::new("gh#1"),
-    };
+    let (free, task) = (session(None), session(Some("gh#1")));
 
     let save = skills.iter().find(|one| one.name == "save-task").unwrap();
     assert!(save.offered_to(&task));
-    assert!(!save.offered_to(&review), "a review has no task to land");
+    assert!(!save.offered_to(&free), "no task to land");
 
     let co = skills.iter().find(|one| one.name == "co-review").unwrap();
-    assert!(co.offered_to(&review));
+    assert!(co.offered_to(&free));
+    let fix = skills.iter().find(|one| one.name == "fix-notes").unwrap();
+    assert!(fix.offered_to(&free) && fix.offered_to(&task), "everywhere");
 }
 
 #[test]
@@ -171,23 +177,21 @@ fn a_skill_of_the_users_switched_off_is_listed_off_and_not_given() {
 }
 
 #[test]
-fn filing_a_task_is_offered_everywhere_and_converting_only_to_an_explorer() {
+fn filing_a_task_is_offered_everywhere_and_binding_only_where_none_is() {
     let home = tempfile::tempdir().unwrap();
     let dirs = dirs(home.path());
     sync(&dirs).expect("both plugins");
     let skills = list(&dirs);
     let skill = |id: &str| skills.iter().find(|one| one.id == id).expect(id);
-    let task = SessionKind::Task {
-        external_id: ExternalId::new("gh/haoov/groove#50"),
-    };
+    let task = session(Some("gh/haoov/groove#50"));
 
     let create = skill("groove:create-task");
     assert!(create.offered_to(&task), "a task files a follow-up");
-    assert!(create.offered_to(&SessionKind::Explorer));
+    assert!(create.offered_to(&session(None)));
 
-    let convert = skill("groove:convert-explorer");
-    assert!(convert.offered_to(&SessionKind::Explorer));
-    assert!(!convert.offered_to(&task), "a task is one already");
+    let bind = skill("groove:bind-task");
+    assert!(bind.offered_to(&session(None)));
+    assert!(!bind.offered_to(&task), "a task is bound already");
 }
 
 /// A marketplace listing `entries`, each plugin's own manifest naming it `own`.

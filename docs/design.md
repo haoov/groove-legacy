@@ -506,7 +506,7 @@ and nothing else. Enforced by `a_press_on_a_boundary_takes_hold_of_it`,
 
 **Actions are palette rows.** Finishing the task and deleting the session here are palette
 rows. A button that is one icon alone is a circle. Enforced by
-`a_task_or_a_review_is_deleted_here_from_the_palette_and_an_explorer_is_not` and
+`a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not` and
 `an_icon_alone_is_a_circle_under_the_pointer`.
 
 **The scope only tells.** `alt+c` opens the context panel and `alt+n` the namespace panel,

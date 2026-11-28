@@ -42,7 +42,7 @@ pub fn tick(state: &mut AppState, services: &Services, spawner: &dyn Spawner, no
 /// The task the window is working: the selected session's, while the user is there.
 fn worked(state: &AppState, now: Timestamp) -> Option<ExternalId> {
     let open = state.session.selected()?;
-    let task = open.session.kind.task()?;
+    let task = open.session.task()?;
     let busy = state
         .agent
         .activity(&open.session.id)

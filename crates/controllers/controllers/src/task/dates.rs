@@ -14,11 +14,6 @@ pub(crate) fn fill(state: &mut AppState) {
 fn started(state: &AppState) -> Vec<(ExternalId, Day)> {
     let living = state.session.living.iter();
     living
-        .filter_map(|one| {
-            Some((
-                one.session.kind.task()?.clone(),
-                one.session.created_at.day(),
-            ))
-        })
+        .filter_map(|one| Some((one.session.task()?.clone(), one.session.created_at.day())))
         .collect()
 }

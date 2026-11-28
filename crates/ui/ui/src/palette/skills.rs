@@ -7,7 +7,7 @@ use super::Entry;
 
 pub(super) fn entries(app: &AppState, open: &Open) -> Vec<Entry> {
     let sources = groove_controllers::task_service::source_ids(app.config.config.as_ref());
-    let offers = app.skill.offers(&open.session.kind, &sources).into_iter();
+    let offers = app.skill.offers(&open.session, &sources).into_iter();
     offers
         .map(|one| {
             let send = agent::Command::SendSkill {

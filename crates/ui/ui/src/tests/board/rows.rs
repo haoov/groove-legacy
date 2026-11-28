@@ -33,10 +33,7 @@ fn live_s_menu_opens_the_session_its_task_or_deletes_it_locally() {
     let mut app = filled();
     let (_, lines) = menu_of(&app, List::Live);
     assert_eq!(lines, ["Open", "Delete locally"], "an explorer has no task");
-    let kind = groove_types::SessionKind::Task {
-        external_id: ExternalId::new("github.com/a/b#1"),
-    };
-    app.session.living[0].session.kind = kind;
+    app.session.living[0].session.task = Some(ExternalId::new("github.com/a/b#1"));
     app.task.tasks[0].url = Some("https://github.com/a/b/issues/1".into());
     let (mut ui, lines) = menu_of(&app, List::Live);
     assert_eq!(

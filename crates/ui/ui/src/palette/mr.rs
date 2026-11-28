@@ -3,7 +3,7 @@
 use groove_controllers::delivery::{Command as Mr, Say};
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
-use groove_types::{ReviewVerdict, SessionKind, Worktree};
+use groove_types::{ReviewVerdict, Worktree};
 
 use super::Entry;
 
@@ -19,12 +19,12 @@ pub(super) fn entries(app: &AppState, open: &Open, worktree: &Worktree) -> Vec<E
         mr("Read the MR again", Mr::RefreshMr),
         mr("Comment on the MR", review(ReviewVerdict::Comment)),
     ];
-    match open.session.kind {
-        SessionKind::Review { .. } => out.extend([
+    match app.delivery.foreign(&worktree.id) {
+        true => out.extend([
             mr("Approve the MR", review(ReviewVerdict::Approve)),
             mr("Request changes", review(ReviewVerdict::RequestChanges)),
         ]),
-        _ => out.push(mr("Update the MR", Mr::UpdateMr)),
+        false => out.push(mr("Update the MR", Mr::UpdateMr)),
     }
     out.push(mr("Close the MR", Mr::CloseMr));
     out

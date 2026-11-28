@@ -26,6 +26,7 @@ fn details(mr: &serde_json::Value, me: &str) -> MrDetails {
         title: text(&mr["title"]),
         description: text(&mr["description"]),
         author: text(&mr["author"]["username"]),
+        mine: !me.is_empty() && text(&mr["author"]["username"]) == me,
         source_branch: text(&mr["sourceBranch"]),
         target_branch: text(&mr["targetBranch"]),
         state: state(&mr["state"]),

@@ -1,7 +1,7 @@
 ---
 name: save-task
 description: Land the work on a task — commit, push, open or update the MR on every worktree that has work, and bring the task itself up to date. Use when the user says to save the work, ship it, or to commit and push and update the ticket.
-groove-kinds: task
+groove-task: bound
 groove-label: save task
 groove-hint: Commit, push, MR, and update the task.
 ---

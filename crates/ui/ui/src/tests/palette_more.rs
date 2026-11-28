@@ -22,7 +22,7 @@ fn the_mr_and_the_skills_have_their_groups() {
     let sources = groove_controllers::task_service::source_ids(app.config.config.as_ref());
     let offered: Vec<String> = app
         .skill
-        .offers(&open.session.kind, &sources)
+        .offers(&open.session, &sources)
         .into_iter()
         .map(|one| one.label)
         .collect();

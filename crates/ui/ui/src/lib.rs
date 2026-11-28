@@ -1,5 +1,6 @@
 //! The surfaces: `view` draws the state into a `Frame`, `input` turns keys and clicks into commands.
 
+mod about;
 mod columns;
 mod components;
 mod ctx;

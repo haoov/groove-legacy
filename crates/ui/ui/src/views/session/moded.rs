@@ -57,7 +57,12 @@ fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let kept = header::worktree_wide(ctx, open).min(room.w / 2.0);
     let fixed = |width: f32| Spec::default().width(width);
     let [title, _] = row_in(room, [Spec::fill(), fixed(kept)]);
-    let rest = header::titled_rest(ctx, title, open, page);
+    let rest = header::titled_rest(
+        ctx,
+        title,
+        (open, crate::about::about(app, open).mark()),
+        page,
+    );
     let [_, tail] = row_in(room, [fixed(rest.x - room.x), Spec::fill()]);
     header::worktree_of(ctx, tail, open);
 }

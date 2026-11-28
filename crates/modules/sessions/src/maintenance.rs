@@ -9,8 +9,7 @@ impl Store {
     /// The sessions this one spawned, the oldest first.
     pub async fn children(&self, parent: &SessionId) -> Result<Vec<Session>> {
         let rows: Vec<SessionRow> = sqlx::query_as(
-            "SELECT s.id, s.kind, s.title, s.external_id, s.review_project, s.review_iid,
-                    s.created_at
+            "SELECT s.id, s.title, s.external_id, s.created_at
              FROM sessions s JOIN session_state st ON st.session_id = s.id
              WHERE st.parent_id = ? ORDER BY s.created_at, s.id",
         )

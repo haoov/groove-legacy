@@ -4,7 +4,7 @@
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_types::{MrDetails, Repo, SessionKind, Task, Worktree};
+use groove_types::{MrDetails, Repo, Task, Worktree};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, from_top, mid_rule};
 use groove_ui_kit::text::Label;
@@ -75,8 +75,10 @@ fn blocks<'a>(
         let tall = body.map_or(0.0, |text| task::body_height(ctx, text, inner(ctx, wide)));
         out.push(Block::Task(one, body, tall, shown(TASK)));
     }
-    if matches!(open.session.kind, SessionKind::Review { .. })
-        && let Some((details, repo)) = reviewed(app, open)
+    if matches!(
+        crate::about::about(app, open),
+        crate::about::About::Review(_)
+    ) && let Some((details, repo)) = reviewed(app, open)
     {
         let tall = task::body_height(ctx, &details.description, inner(ctx, wide));
         out.push(Block::Review(details, repo, tall, shown(REVIEW)));

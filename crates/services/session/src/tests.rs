@@ -1,6 +1,6 @@
 //! The feed as the rail holds it: a new line on top, a closed session's lines gone.
 
-use groove_types::{Session, SessionId, SessionKind, TimelineEvent, TimelineKind, Timestamp};
+use groove_types::{Session, SessionId, TimelineEvent, TimelineKind, Timestamp};
 
 use crate::{FEED_MAX, State};
 
@@ -8,7 +8,7 @@ fn session(id: &str) -> Session {
     Session {
         id: SessionId::new(id),
         title: id.into(),
-        kind: SessionKind::Explorer,
+        task: None,
         created_at: Timestamp::new(0),
     }
 }

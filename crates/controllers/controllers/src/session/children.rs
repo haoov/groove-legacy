@@ -1,7 +1,7 @@
 //! A maintenance task: marked by the user, spawning children.
 
 use groove_session_service::ClusterWrite;
-use groove_types::{Alert, AlertChild, Attached, SessionId, SessionKind, Timestamp};
+use groove_types::{Alert, AlertChild, Attached, SessionId, Timestamp};
 
 use super::Command;
 use super::open::{Start, begun_with};
@@ -54,7 +54,7 @@ pub fn set_maintenance(
     let Some(open) = state.session.get_mut(id) else {
         return;
     };
-    if !matches!(open.session.kind, SessionKind::Task { .. }) {
+    if open.session.task.is_none() {
         return state.failed(groove_types::Error::invalid(
             "only a task is marked as maintenance",
         ));

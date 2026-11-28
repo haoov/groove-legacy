@@ -1,7 +1,6 @@
 ---
 name: fix-notes
 description: Fix the open notes on this session — the MR's discussion threads. Use when the user asks you to address the notes, the comments or the review feedback on this session, or to fix what a reviewer flagged.
-groove-kinds: task, review
 groove-label: fix notes
 groove-hint: Fix the open notes on this session.
 ---
