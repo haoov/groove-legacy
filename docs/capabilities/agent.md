@@ -33,6 +33,11 @@ Settings › Agent.
 **A tool is a controller function.** A read answers from the state; a write goes through
 the approvals queue, and the call blocks until the user decides.
 
+**`write_resume` is the one write that does not wait.** It writes only Groove's own state,
+the session's resume, so it runs at once, with no ask. Enforced by
+`the_resume_takes_its_four_parts_and_no_human_decides_on_it` and
+`write_resume_stores_the_resume_on_the_session_and_a_second_replaces_it`.
+
 **Scoped to the session.** The tool server's URL carries the session id, and every tool
 takes that session as its default.
 

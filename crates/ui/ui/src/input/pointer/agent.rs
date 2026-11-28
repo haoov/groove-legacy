@@ -1,6 +1,6 @@
 //! What a press on the agent's pane does: its screen, its face, its conversation and its prompt.
 
-use groove_controllers::{AppState, Command, workspace};
+use groove_controllers::{AppState, Command, session, workspace};
 use groove_types::{Caret, Edit, Selection};
 
 use crate::hit::{Hits, Target, read};
@@ -39,6 +39,10 @@ pub(super) fn acted(
         Target::ModelButton => {
             menu_over(ui, app, (hits, metrics), target);
             Some(Vec::new())
+        }
+        Target::Resume(id) => {
+            let session = id.clone();
+            Some(vec![Command::Session(session::Command::Resume { session })])
         }
         Target::Answer(button) => Some(crate::input::answer::answered(ui, app, button.clone())),
         Target::Edited { path, line } => Some(crate::input::reveal::opened(ui, app, path, *line)),

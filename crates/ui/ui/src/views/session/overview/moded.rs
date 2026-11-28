@@ -1,4 +1,4 @@
-//! The Overview mode: the task or the MR on a card, then each repo apart
+//! The Overview mode: the task or the MR on a card, the agent's resume, then each repo apart
 //! with its worktrees in rows, each card folding on its head, scrolled on the ground.
 
 use groove_controllers::AppState;
@@ -17,6 +17,7 @@ use crate::hit::{Scroller, Target};
 
 pub mod aside;
 mod repo;
+mod resume;
 
 /// One block of the Overview, top to bottom; a card's last field says it stands open.
 enum Block<'a> {
@@ -24,6 +25,8 @@ enum Block<'a> {
     Task(&'a Task, Option<&'a str>, f32, bool),
     /// The MR under review, its description as tall as it lays out.
     Review(&'a MrDetails, String, f32, bool),
+    /// Where the session stands, as its agent wrote it, as tall as it lays out.
+    Resume(f32, bool),
     /// The rule over the repos, with how many.
     Repos(usize),
     Repo(&'a Repo, Vec<&'a Worktree>, bool),
@@ -78,6 +81,11 @@ fn blocks<'a>(
         let tall = task::body_height(ctx, &details.description, inner(ctx, wide));
         out.push(Block::Review(details, repo, tall, shown(REVIEW)));
     }
+    let resumed = shown(resume::KEY);
+    out.push(Block::Resume(
+        resume::height(ctx, open, wide, resumed),
+        resumed,
+    ));
     out.push(Block::Repos(open.repos.len()));
     for one in &open.repos {
         let held = open.worktrees.iter().filter(|w| w.repo == one.id).collect();
@@ -108,6 +116,7 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
         }
         Block::Task(_, Some(_), body, true) => bar + row + body + md * 2.0 + md,
         Block::Review(_, _, body, true) => bar + row * 2.0 + body + md * 2.0 + md,
+        Block::Resume(tall, _) => *tall,
         Block::Repos(_) => row,
         Block::Repo(.., false) => bar,
         Block::Repo(_, held, true) => bar + held.len().max(1) as f32 * row,
@@ -122,6 +131,7 @@ fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect),
         Block::Review(details, repo, _, shown) => {
             reviewing(ctx, (area, rect), (details, repo), *shown)
         }
+        Block::Resume(_, shown) => resume::draw(ctx, open, rect, *shown),
         Block::Repos(count) => {
             let mut line = rect;
             cap(ctx, &mut line, &format!("repos · {count}"), Role::Faint);

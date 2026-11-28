@@ -5,6 +5,7 @@ mod error;
 mod maintenance;
 mod pins;
 mod promote;
+mod resume;
 mod rows;
 mod state;
 

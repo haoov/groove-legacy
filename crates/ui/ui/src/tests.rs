@@ -307,6 +307,8 @@ fn open(id: &str, title: &str) -> Open {
         children: vec![],
         alerted: vec![],
         pins: vec![],
+        resume: None,
+        resuming: false,
     }
 }
 

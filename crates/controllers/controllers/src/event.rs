@@ -27,6 +27,7 @@ pub fn apply(event: Event, state: &mut AppState) {
         Event::Workspace(e) => groove_workspace_service::apply(&mut state.workspace, e),
         Event::Agent(e) => {
             groove_agent_service::apply(&mut state.agent, e);
+            crate::session::resumes_unanswered(state);
             looked(state);
         }
         Event::Shell(e) => groove_shell_service::apply(&mut state.shell, e),

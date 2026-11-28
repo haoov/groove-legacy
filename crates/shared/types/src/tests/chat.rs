@@ -315,3 +315,18 @@ fn each_step_lasts_until_the_next_and_each_row_keeps_when_it_was_said() {
     assert_eq!(glance.steps[1].kind, Kind::Searched);
     assert_eq!(chat.stamp(0), Some(Timestamp::new(100)));
 }
+
+#[test]
+fn a_turn_is_one_run_of_the_user_s_rows_or_of_the_agent_s() {
+    let chat = heard([
+        Heard::You("look".into()),
+        Heard::Said("reading".into()),
+        look("a.rs"),
+        Heard::Said("done".into()),
+        Heard::You("now fix it".into()),
+        Heard::You("and test it".into()),
+        Heard::Said("fixed".into()),
+    ]);
+    assert_eq!(chat.turns(), 4);
+    assert_eq!(Chat::default().turns(), 0);
+}

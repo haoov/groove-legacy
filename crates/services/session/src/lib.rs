@@ -142,6 +142,7 @@ impl State {
         open.children = contents.children;
         open.alerted = contents.alerted;
         open.pins = contents.pins;
+        open.resume = contents.resume;
         for (worktree, path) in contents.read {
             open.mark(&worktree, &path, true);
         }
@@ -205,6 +206,8 @@ impl State {
             children: Vec::new(),
             alerted: Vec::new(),
             pins: Vec::new(),
+            resume: None,
+            resuming: false,
         });
     }
 

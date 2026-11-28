@@ -81,6 +81,16 @@ One overview for task, explorer and review sessions: the task, or the MR under r
 card with its body, then the repos with their worktree rows; its sidebar holds the task's
 properties and the clusters it holds. An explorer has neither properties nor body.
 
+**The agent writes the session's resume.** `session.resume` sends `/groove:resume` over the
+agent's stream, as the prompt does, so it waits behind a turn at work. The skill calls
+`write_resume` once: a summary, then what is done, what needs the user, what comes next. The
+session keeps the last one, and a promotion hands it to the task. The wait ends when the resume
+lands, on an interrupt, or when the agent ends. Enforced by
+`resume_sends_the_skill_to_the_agent_and_waits_until_an_interrupt`,
+`resume_with_no_agent_running_says_so_and_waits_on_nothing`,
+`a_session_keeps_the_last_resume_written_and_lets_it_go_with_itself` and
+`an_explorer_promoted_hands_its_resume_to_the_task`.
+
 A worktree row joins its git status to its MR. Its skill button sends the skill that
 fits the row's state, with `agent.send_skill`. Finish is a palette row.
 

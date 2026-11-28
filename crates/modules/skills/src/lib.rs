@@ -28,6 +28,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("investigate", include_str!("core/investigate.md")),
     ("new-skill", include_str!("core/new-skill.md")),
     ("promote-fact", include_str!("core/promote-fact.md")),
+    ("resume", include_str!("core/resume.md")),
     ("save-task", include_str!("core/save-task.md")),
     ("start-task", include_str!("core/start-task.md")),
 ];

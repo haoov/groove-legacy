@@ -133,3 +133,14 @@ fn a_write_says_what_it_acts_on() {
     );
     assert_eq!(said("git_push", serde_json::json!({})), "");
 }
+
+#[test]
+fn the_resume_takes_its_four_parts_and_no_human_decides_on_it() {
+    let resume = named("write_resume").expect("the resume tool");
+    assert!(!resume.writes, "it writes only Groove's own state");
+    let required = resume.schema["required"].as_array().expect("its parts");
+    for part in ["summary", "done", "needs_you", "next"] {
+        assert!(required.iter().any(|one| one == part), "{part}");
+    }
+    assert_eq!(resume.schema["properties"]["done"]["type"], "array");
+}

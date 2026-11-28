@@ -10,6 +10,7 @@ mod open;
 mod place;
 mod rail;
 mod repos;
+mod resume;
 mod review;
 
 use groove_types::{Attached, RepoId, Section, SessionId, WorktreeId, WorktreeSpec};
@@ -28,6 +29,10 @@ pub(crate) use repos::added;
 pub use repos::{
     add_repo, add_repo_at, add_worktree, close_worktree, list_branches, list_repos, remove_repo,
     select_worktree,
+};
+pub use resume::{RESUME, ask as resume};
+pub(crate) use resume::{
+    dropped as resume_dropped, unanswered as resumes_unanswered, written as resume_written,
 };
 pub(crate) use review::open_review_with;
 pub use review::{CO_REVIEW, open_review};
@@ -139,6 +144,8 @@ pub enum Command {
         session: SessionId,
         pin: groove_types::Pin,
     },
+    /// `session.resume`: the agent asked to write where the session stands, on its Overview.
+    Resume { session: SessionId },
     /// `session.set_maintenance`: a task marked as maintenance, or no longer.
     SetMaintenance { session: SessionId, on: bool },
     /// `session.spawn_child`: an explorer spawned from a maintenance task, selected.
@@ -179,6 +186,7 @@ impl Command {
             Command::DetachCluster { .. } => "session.detach_cluster",
             Command::Pin { .. } => "session.pin",
             Command::Unpin { .. } => "session.unpin",
+            Command::Resume { .. } => "session.resume",
             Command::SetMaintenance { .. } => "session.set_maintenance",
             Command::SpawnChild { .. } => "session.spawn_child",
             Command::Place { .. } => "session.place",
@@ -221,6 +229,7 @@ pub fn dispatch(
         Command::OpenBeside { session } => open_beside(state, services, spawner, &session),
         Command::List => list(services, spawner),
         Command::Close { session } => close(state, services, spawner, &session),
+        Command::Resume { session } => resume(state, &session),
         Command::AddRepo {
             session,
             name,

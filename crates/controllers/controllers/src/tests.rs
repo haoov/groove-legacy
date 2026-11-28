@@ -17,6 +17,7 @@ mod loop_;
 mod objects;
 mod perf;
 mod placing;
+mod resume;
 mod reviews;
 mod routines;
 mod runs;

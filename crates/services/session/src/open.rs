@@ -22,6 +22,10 @@ pub struct Open {
     pub alerted: Vec<groove_types::AlertChild>,
     /// The lists it pins, in the order pinned.
     pub pins: Vec<groove_types::Pin>,
+    /// What its agent last wrote of where it stands.
+    pub resume: Option<groove_types::Resume>,
+    /// Its agent was asked for a resume that has not landed yet.
+    pub resuming: bool,
 }
 
 impl Open {
@@ -71,6 +75,12 @@ impl Open {
         let held = self.pins.len();
         self.pins.retain(|one| one != pin);
         self.pins.len() != held
+    }
+
+    /// The resume its agent wrote, in place of the last; no longer waited on.
+    pub fn resumed(&mut self, resume: groove_types::Resume) {
+        self.resume = Some(resume);
+        self.resuming = false;
     }
 
     /// One file marked read, or the mark taken off it.

@@ -47,7 +47,7 @@ fn follow(state: &mut AppState, spawner: &dyn Spawner, session: SessionId, path:
 }
 
 /// Words typed in Groove's own prompt, sent to the agent and shown waiting.
-pub(super) fn say(state: &mut AppState, session: &SessionId, text: &str) {
+pub(crate) fn say(state: &mut AppState, session: &SessionId, text: &str) {
     let text = text.trim();
     if text.is_empty() {
         return;
@@ -74,6 +74,7 @@ pub(super) fn model(state: &mut AppState, session: &SessionId, model: String) {
 
 /// The turn stopped where it stands.
 pub(super) fn interrupt(state: &mut AppState, session: &SessionId) {
+    crate::session::resume_dropped(state, session);
     if let Some(stream) = state.agent.stream(session) {
         let _ = stream.interrupt();
     }

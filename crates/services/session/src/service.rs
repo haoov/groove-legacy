@@ -5,6 +5,7 @@ mod clusters;
 mod log;
 mod promote;
 mod repos;
+mod resume;
 
 use std::path::Path;
 
@@ -32,6 +33,7 @@ pub struct Contents {
     pub children: Vec<Session>,
     pub alerted: Vec<groove_types::AlertChild>,
     pub pins: Vec<groove_types::Pin>,
+    pub resume: Option<groove_types::Resume>,
 }
 
 /// A worktree just made, with what the user should hear about it.
@@ -212,6 +214,7 @@ impl Service {
             children: self.store.children(id).await?,
             alerted: self.store.alert_children(id).await?,
             pins: self.store.pins_of(id).await?,
+            resume: self.store.resume_of(id).await?,
             repos,
             worktrees,
             status,

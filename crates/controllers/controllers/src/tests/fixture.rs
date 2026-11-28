@@ -103,6 +103,8 @@ pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
         children: vec![],
         alerted: vec![],
         pins: vec![],
+        resume: None,
+        resuming: false,
     });
     (home, spawner, services, state)
 }

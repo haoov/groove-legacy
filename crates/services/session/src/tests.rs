@@ -93,3 +93,30 @@ fn a_list_is_pinned_once_and_let_go_once() {
     assert!(!open.unpin(&pin));
     assert!(open.pins.is_empty());
 }
+
+#[test]
+fn a_resume_stored_fills_the_row_and_a_new_one_replaces_it_and_ends_the_wait() {
+    use groove_types::Resume;
+    let resume = |summary: &str| Resume {
+        summary: summary.into(),
+        done: vec!["the dock".into()],
+        needs_you: Vec::new(),
+        next: vec!["the tests".into()],
+        written_at: Timestamp::new(5),
+        turns: Some(3),
+    };
+    let mut state = State::default();
+    state.open(session("a"), Timestamp::new(0));
+    let id = SessionId::new("a");
+    let contents = crate::service::Contents {
+        resume: Some(resume("first")),
+        ..Default::default()
+    };
+    state.filled(&id, contents);
+    let open = state.get_mut(&id).expect("open");
+    assert_eq!(open.resume, Some(resume("first")));
+    open.resuming = true;
+    open.resumed(resume("second"));
+    assert_eq!(open.resume, Some(resume("second")));
+    assert!(!open.resuming);
+}

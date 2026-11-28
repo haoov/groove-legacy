@@ -39,6 +39,7 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
         Some(Target::Code) | Some(Target::View(_)) | Some(Target::Mode(_)) => Focus::Workspace,
         Some(
             Target::Overview
+            | Target::Resume(_)
             | Target::Worktree(_)
             | Target::Link(_)
             | Target::ResourceRow(_)

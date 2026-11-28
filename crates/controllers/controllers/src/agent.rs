@@ -9,6 +9,7 @@ use groove_types::{ApprovalId, SessionId};
 use crate::{AppState, Services, Spawner};
 
 pub use chat::hooked;
+pub(crate) use chat::say;
 pub use start::start;
 pub(crate) use start::{asking, launch_dir, rewrite};
 
@@ -157,6 +158,7 @@ pub(crate) fn forget(state: &mut AppState, spawner: &dyn Spawner, session: &Sess
 }
 
 pub fn end(state: &mut AppState, session: &SessionId) {
+    crate::session::resume_dropped(state, session);
     crate::tools::drop_asks(state, session);
     if let Some(stream) = state.agent.end(session).and_then(|one| one.stream) {
         let _ = stream.terminate();

@@ -224,6 +224,8 @@ pub enum Target {
     Thumb(super::Scroller),
     /// The head of a card on the modes Overview, which folds it, by key.
     CardFold(String),
+    /// The Resume card's button, which asks the session's agent for a resume.
+    Resume(SessionId),
     /// The modes Diff's list of changed files, under its rows.
     Listing,
     /// The conversation's column, the file an edit wrote at its hunk's first line, and the prompt.

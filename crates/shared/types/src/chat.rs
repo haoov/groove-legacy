@@ -64,6 +64,13 @@ impl Chat {
         self.now
     }
 
+    /// Each run of the user's rows, and of the agent's, is one turn.
+    pub fn turns(&self) -> usize {
+        let yours = self.entries.iter().map(|one| matches!(one, Entry::You(_)));
+        let mut last = None;
+        yours.filter(|now| last.replace(*now) != Some(*now)).count()
+    }
+
     /// One record's say: a new row, a step folded into the glance before it, or a result on its call.
     pub fn hear(&mut self, heard: Heard) {
         let entry = match heard {

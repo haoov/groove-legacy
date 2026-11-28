@@ -354,6 +354,18 @@ namespaces, and a maintenance task's children. Enforced by
 `a_property_the_task_lacks_is_left_out` and
 `the_overview_names_each_context_once_with_its_namespaces_under_it`.
 
+**The Resume card stands under the task or the MR card**, on the accent's tint and ring as an
+ask stands on its own colour. Its head holds `RESUME`, then `written by the agent`, how long ago
+and from how many turns, then its one button, `RESUME`, which asks the agent again. Its body holds
+the summary, then `DONE`, `NEEDS YOU` and `NEXT` side by side, a long item wrapping in its
+column. With no resume yet, one faint
+line says what the button does; while the agent writes, the last resume stays and the head says
+`writing…`. It folds on its head as the other cards do. Enforced by
+`the_resume_card_stands_with_no_resume_and_its_button_asks_the_agent`,
+`the_resume_card_shows_the_summary_and_each_section_and_a_new_one_replaces_it` and
+`a_long_item_wraps_in_its_column_and_every_word_shows`,
+`the_resume_card_folds_on_its_head_and_keeps_its_button`.
+
 **`DIFF` shows one changed file at a time**, the first in the sidebar's order until a click
 picks another. One band over its rows holds the file's name, folder and counts, then the views,
 the modes and its read box. A thin map of that file stands beside the rows, all on the ground. A
