@@ -169,21 +169,18 @@ No timeline, no activity heatmap, no *blocked by*: the task tools draw those bet
 
 ## Rail — mid scope
 
-The rail is two glass windows inside its place, a small gap from the window's edges
-and from each other: the sessions' above, the feed's below. Nothing else stands in it; Settings
-opens from its chord and the palette. Enforced by
-`the_rail_stands_as_two_glass_windows_inside_its_place` and `the_rail_holds_no_settings_row`.
-The sessions' window is headed by its name and how many sessions are open, with a `+` that
-opens a new explorer. Enforced by
-`the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer`.
-A click on the header folds the window to it, as the feed folds to its own: the feed takes
-the column up to its header, nothing left to drag between them; a second click opens it as it was. `alt+r`
-opens it and hands it the keys; pressed while it has them, it folds it and hands them to the
-agent, as the sidebar's chord does. Enforced by
-`a_click_on_the_sessions_header_folds_the_window_to_it_and_the_feed_takes_the_column`,
-`both_folded_the_rail_is_its_two_headers`,
-`the_rail_s_chord_opens_the_folded_sessions_and_hands_them_the_keys` and
-`the_rail_s_chord_on_the_rail_folds_the_sessions_and_hands_the_keys_to_the_agent`.
+The rail is one glass panel inside its place, a small gap from the window's edges. Nothing else
+stands in it; Settings opens from its chord and the palette. Enforced by
+`the_rail_stands_as_one_glass_panel_inside_its_place` and `the_rail_holds_no_settings_row`.
+Its head holds two tabs, `SESSIONS · 4` and `FEED`, the one up underlined in the accent, then
+how many rows ask and a `+` that opens a new explorer. Enforced by
+`the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer` and
+`the_feed_tab_shows_the_feed_in_the_panel_and_the_sessions_tab_brings_them_back`.
+A click on the head, or on the tab that is up, folds the panel to its head; a second click
+opens it as it was. `alt+r` opens it and hands it the keys, on the tab it had; pressed while
+it has them, it folds it and hands them to the agent. Enforced by
+`a_click_on_the_rail_s_head_folds_the_panel_to_it_and_a_second_opens_it` and
+`the_rail_s_chord_opens_the_rail_with_the_keys_then_folds_it_whatever_its_tab`.
 It holds only the sessions actually open, in two sections the user sorts by hand, each
 headed with its count: **active** and **paused**. A section with no session is not drawn,
 except while a row is carried. A new session lands on top of active. A row stays where the
@@ -213,30 +210,28 @@ The sessions' header carries how many rows ask, `· 2 ask`, in the attention col
 
 Each row:
 
-1. **Kind tag** — three mono capitals in a fixed column: `TSK`, `EXP`, `MR` or `PR` by the
-   review's forge. In the state's colour: peach while it asks, green while done and not seen,
-   red on an error, blue while working, grey otherwise.
-2. **Number, then title** — the number in the sub colour: `#148` for a GitHub issue or PR,
-   `!88` for a GitLab MR, a Notion task's own id. An explorer has none.
-3. **Agent status** — `working`, `asks to commit`, `done`, `idle`, `exited`, `error`. One
-   line, truncated, never wrapped.
+1. **Title** — alone on the first line, so a long one reads.
+2. **Number** — on the second line, faint: `#148` for a GitHub issue or PR, `!88` for a GitLab
+   MR, a Notion task's own id, `explore` for an explorer.
+3. **Agent status** — after the number, in the state's colour: `working`, `asks to commit`,
+   `done`, `idle`, `exited`, `error`. Truncated, never wrapped.
 4. **Relative time, right-aligned** — how long the agent has waited, or since it finished.
 
 ```
- SESSIONS · 5 · 1 ASK                      +
- ───────────────────────────────────────────
+ SESSIONS · 5   FEED                1 ask  +
+ ═══════════
  ACTIVE · 3
- TSK #148 Improve native theme            now
-     working
-     ├ TSK #150 Agent conversation   idle · 1h
-     └ EXP flaky ci on macos         asks · 3m
- MR  !88 shop-deploy argo sync             2m
-     asks to approve a push
- EXP kube scope picker                    40m
-     idle
+ ▾ Improve native theme
+   #148 working                          now
+     Agent conversation
+     #150 idle                            1h
+     flaky ci on macos
+     explore asks to approve a push       3m
+ shop-deploy argo sync
+ !88 asks to approve a push               2m
  PAUSED · 1
- TSK #141 Cluster writes                   2d
-     idle
+ Cluster writes
+ #141 idle                                2d
 ```
 
 Nothing else: no CI, no MR state, no worktree count, no state dot. Rows run edge to edge
@@ -254,32 +249,31 @@ session, nothing asks but a cluster write. A working status is blue and its glyp
 Opening a session starts its agent. Closing a row ends the agent and removes the row; the
 session stays as it is on disk.
 
-**Children.** A [child session](glossary.md#child-session) stands right under its parent on one
-line, `├` and `└` as the feed's runs, its state and age inline. It has no section of its own:
-it moves with its parent, is never dragged alone, and only the parent counts under a heading.
-Enforced by `a_working_child_stands_under_its_idle_parent`.
+**Children.** A [child session](glossary.md#child-session) stands right under its parent on the
+same two lines, set in. It has no section of its own: it moves with its parent, is never dragged
+alone, and only the parent counts under a heading. A parent's caret folds its children into its
+row, which then says what they do: `2 children · 1 working`. Enforced by
+`a_working_child_stands_under_its_idle_parent` and
+`a_parent_s_fold_hides_its_children_and_its_row_says_what_they_do`.
 
-**Feed.** In its own window under the sessions', the event log of the opened sessions, newest first, filterable to
-the selected session: commits, pushes, MR events, notes, routines, cluster reads and Groove's own
-errors and notes. Asks are never in the feed; they live on the row.
+**Feed.** The rail's FEED tab: what Groove did and heard for every opened session, newest
+first: commits, pushes, MR events, notes, routines, cluster reads and Groove's own errors and
+notes. The agent's turns and asks are never in the feed; asks live on the row. Enforced by
+`the_agent_s_turns_stay_out_of_the_feed`.
 It reads as a log: one mono line an event, in three columns — how long ago, a short code for its
 kind (`git`, `mr`, `note`, `rtn`, `kube`, `err`, `job`), then what happened, cut with `…` when
-the window is narrow; across every session the text leads with the session's title. Colour marks
+the panel is narrow; the text leads with the session's number, `#150` or `!88`, else its id. Colour marks
 state only: a running job is blue and stands first, its age `··`; an error is red on its colour's
 tint; every other code is faint. Back-to-back events of one kind from one session fold into one
 line, `commit ×3 ▸`; a click opens it, held, its events hanging under it by `│` and `└`. A line
-takes the user to its session.
-Its top is the line the user drags; folded, it is its header alone, a bar tall, and the
-sessions' window takes the column down to its header, nothing left to drag. Enforced by
-`a_folded_feed_is_its_heading_alone_and_the_sessions_take_the_column`. Two tabs at its
-heading's end, `this` and `all`, pick the session in hand or every session; they stand however
-many sessions are open. Enforced by `the_scope_tabs_stand_whatever_number_of_sessions_is_open`.
-Its header lights under the pointer as the sessions' does, square and edge to edge. Enforced by
-`both_rail_headers_light_edge_to_edge_under_the_pointer`.
+takes the user to its session. Under the pointer, a line floats its whole entry beside the rail, a small gap away; the pointer
+crosses to it without losing it, and a copy button that puts the entry on the clipboard. Enforced by
+`a_line_under_the_pointer_floats_its_entry_the_pointer_reaches_it_and_its_copy_copies_it`.
+The rail's head lights under the pointer, square and edge to edge. Enforced by
+`the_rail_s_head_lights_edge_to_edge_under_the_pointer`.
 Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 `back_to_back_events_of_one_kind_fold_into_one_row`,
 `a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session`,
-`the_scope_tabs_pick_the_session_in_hand_or_every_session`,
 `an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it`,
 `the_feed_is_monochrome_but_for_its_errors` and
 `an_error_lies_on_its_colour_s_tint`.
@@ -372,21 +366,20 @@ as in a pod's log; its sections, GitLab's or GitHub's step groups, are tabs over
 to its head in the bar's row, the middle then taking the width, and its left border drags as the
 rail's right one does. Every mode's sidebar scrolls under one scrollbar whose thumb drags, and
 the arrows walk its rows as it draws them. `alt+o` hands the keys to the middle and `alt+e` to
-the sidebar, opening it when folded; a second `alt+e` folds it. With both the rail's windows
-folded the middle runs left across the rail's column, their heads standing over it as the
-sidebar's does. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
+the sidebar, opening it when folded; a second `alt+e` folds it. With the rail folded the
+middle runs left across the rail's column, its head standing over it as the sidebar's does. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
 `every_tab_s_sidebar_scrolls_under_one_scrollbar`,
 `the_arrows_walk_the_sidebar_s_rows_as_it_draws_them`,
 `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it`,
-`with_both_rail_windows_folded_the_middle_takes_the_rail_s_column`,
-`with_both_rail_windows_folded_the_agent_takes_the_whole_width` and
-`the_rail_s_folded_heads_stand_over_the_middle_as_the_sidebar_s_does`.
+`with_the_rail_folded_the_middle_takes_the_rail_s_column`,
+`with_the_rail_folded_the_agent_takes_the_whole_width` and
+`the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does`.
 
 **The terminals rise from the middle's foot.** Their drawer is nothing while the session has no
 terminal; folded, it is its head across the middle's width as a rail window's is: `TERMINALS`
 and their count, the fold, the tabs and the actions. Open, it rises to the height the user
 dragged. The transcript stops at the middle's top; at its foot it scrolls on under the
-terminals' head and the feed's; scrolled to either end, no row stands under them. Enforced by
+terminals' head; scrolled to either end, no row stands under them. Enforced by
 `the_terminals_bar_shows_only_with_a_terminal_and_then_runs_the_middle_s_width`,
 `plus_opens_the_section_with_a_terminal_its_grid_holds` and
 `the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one`.
@@ -679,7 +672,7 @@ threads. Nothing bends, magnifies or lights a pane. The completion list stays so
 between them, their ground rounded only where it meets the menu's corners. Enforced by
 `a_menu_s_rows_span_its_whole_width_and_a_click_at_its_side_edge_hits_one`. A button on
 glass is a pill of glass, lit whole under the pointer. Enforced by
-`the_rail_stands_as_two_glass_windows_inside_its_place`,
+`the_rail_stands_as_one_glass_panel_inside_its_place`,
 `a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one`,
 `the_palette_is_glass`,
 `a_menu_is_glass`,

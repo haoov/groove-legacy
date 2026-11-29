@@ -6,6 +6,7 @@ mod order;
 
 pub use drag::Slot;
 pub(crate) use drag::{landing, slot_at, top_of};
+pub(crate) use feed::tip::{Tip, draw as tip};
 pub(crate) use item::{asks_to, state_of};
 pub use order::Shut;
 pub(crate) use order::shown;
@@ -27,21 +28,22 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::widgets::{Button, Pane, flat_row, ground_under};
+use groove_ui_kit::text::Label;
+use groove_ui_kit::widgets::{Button, Pane, flat_row, ground_under, underlined_tabs};
 
 /// What the rail remembers between frames.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct RailUi {
     /// How far the rows are scrolled, in pixels.
     pub scroll: f32,
     /// How far the feed is scrolled, in pixels.
     pub feed: f32,
-    /// The feed is folded to its own heading.
-    pub folded: bool,
-    /// The sessions' window is folded to its own header.
+    /// The panel is folded to its head.
     pub stowed: bool,
-    /// The feed shows the selected session alone.
-    pub mine: bool,
+    /// The FEED tab is up, not SESSIONS.
+    pub feeding: bool,
+    /// The parents folded over their children.
+    pub parents: Vec<SessionId>,
     /// Where a carried session would land.
     pub drop: Option<Slot>,
     pub shut: Shut,
@@ -65,7 +67,7 @@ pub enum Fold {
     Event(groove_types::TimelineKind),
 }
 
-/// Two glass windows in the rail's place: the sessions by state, then the feed under them.
+/// The rail's panel in its place: the sessions by state, or the feed.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     ground_under(ctx, layout.rail, Ground::Deep);
@@ -75,32 +77,32 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     }
 }
 
-/// Both windows folded: the session's middle runs across the column, and
-/// their heads stand over it, drawn after it as the sidebar's is.
+/// The panel folded: the session's middle runs across the column, and its head stands over
+/// it, drawn after it as the sidebar's is.
 pub fn over(app: &AppState, ui: &Ui) -> bool {
-    let session = app.session.selected().is_some();
-    session && ui.rail.stowed && ui.rail.folded
+    app.session.selected().is_some() && ui.rail.stowed
 }
 
-/// The two windows on the rail's ground.
+/// The panel on the rail's ground: its head, then the tab that is up.
 pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     Pane::new()
         .headed(!ui.rail.stowed)
         .draw(ctx, layout.sessions);
-    Pane::new().headed(!ui.rail.folded).draw(ctx, layout.feed);
     let [head, rows] = parts_of(&ctx.tokens, layout.sessions);
     header(ctx, app, ui, head);
-    feed::draw(ctx, layout.feed, app, ui);
     if ui.rail.stowed {
         return;
+    }
+    if ui.rail.feeding {
+        return feed::draw(ctx, rows, app, ui);
     }
     let rows = rows_in(&ctx.tokens, rows);
     items(ctx, app, ui, rows);
     ctx.clipped(rows, |ctx| drag::draw(ctx, app, ui, rows));
 }
 
-/// The sessions' window cut in its header and its list.
+/// The panel cut in its header and its list.
 fn parts_of(tokens: &Tokens, sessions: Rect) -> [Rect; 2] {
     column_in(sessions, [Spec::default().height(tokens.bar), Spec::fill()])
 }
@@ -115,21 +117,26 @@ pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
     rows_in(tokens, rows)
 }
 
-/// The window's name and how many sessions are open, a click on it folding the window to it,
-/// and the `+` that opens a new explorer.
+/// The two tabs, how many sessions ask, and the `+` that opens a new explorer; a click
+/// elsewhere on it folds the panel to it.
 fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
-    let md = ctx.tokens.md;
-    let row = flat_row(ctx, line, Target::SessionsFold, false);
-    let mut room = row.pad(Edges::across(md, ctx.tokens.sm));
+    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
+    let row = flat_row(ctx, line, Target::RailFold, false);
+    let mut room = row.pad(Edges::across(sm, md));
     let plus = Button::icon(Mark::Add, 0, Target::NewExplorer, Role::Faint);
     plus.right(ctx, &mut room, 0.0);
     let asking = ask_count(app);
-    let asks = format!("{asking} ask");
-    groove_ui_kit::widgets::Heading::new("sessions")
-        .count(app.session.open.len())
-        .also((asking > 0).then_some((asks.as_str(), Role::Attention)))
-        .fold(!ui.rail.stowed)
-        .within(ctx, row, room);
+    if asking > 0 {
+        let asks = format!("{asking} ask");
+        Label::new(&asks, ctx.styles.tab(Role::Attention)).right(ctx, &mut room, sm);
+    }
+    let sessions = format!("SESSIONS \u{b7} {}", app.session.open.len());
+    let feeding = ui.rail.feeding;
+    let tabs = vec![
+        (sessions, Target::RailTab(false), !feeding),
+        ("FEED".to_string(), Target::RailTab(true), feeding),
+    ];
+    underlined_tabs(ctx, &mut room, tabs);
 }
 
 /// How many of the rail's sessions ask the user.
@@ -145,7 +152,7 @@ fn ask_count(app: &AppState) -> usize {
 fn items(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let tokens = ctx.tokens;
     let dragging = ui.rail.drop.is_some();
-    let items: Vec<_> = order::entries(app, dragging, ui.rail.shut)
+    let items: Vec<_> = order::entries(app, dragging, &ui.rail)
         .into_iter()
         .map(|entry| {
             let tall = drag::height_of(&tokens, &entry);
@@ -187,8 +194,11 @@ fn ghosted(entry: &Entry, carried: Option<&SessionId>) -> bool {
 
 fn line(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, entry: &Entry) {
     match entry {
-        Entry::Session(open) => item::draw(ctx, app, rect, open),
-        Entry::Child { open, last } => item::draw_child(ctx, app, rect, open, *last),
+        Entry::Session(open) => {
+            let kids = item::kids_of(app, &ui.rail.parents, open);
+            item::draw(ctx, app, rect, (open, kids));
+        }
+        Entry::Child { open, .. } => item::draw_child(ctx, app, rect, open),
         Entry::Heading(section, count) => {
             let named = groove_ui_kit::widgets::Heading::new(label_of(*section))
                 .count(*count)

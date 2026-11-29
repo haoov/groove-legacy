@@ -106,7 +106,7 @@ fn a_section_s_heading_folds_its_sessions_away_and_opens_them_again() {
         hits.rect_of(&Target::Session(SessionId::new("d")))
             .is_none()
     );
-    assert!(crate::views::rail::shown(&app, ui.rail.shut).is_empty());
+    assert!(crate::views::rail::shown(&app, &ui.rail).is_empty());
 
     crate::tests::hit(&active, &mut ui, &app);
     let (_, hits) = drawn(&app, &ui);

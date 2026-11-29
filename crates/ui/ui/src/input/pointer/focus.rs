@@ -33,7 +33,7 @@ fn listed(target: &Option<Target>) -> bool {
 /// The pane a click lands in. What it lands on says which.
 fn pane(target: &Option<Target>, focus: Focus) -> Focus {
     match target {
-        Some(Target::Session(_) | Target::FeedLine(_)) => Focus::Rail,
+        Some(Target::Session(_) | Target::FeedLine(..)) => Focus::Rail,
         Some(Target::Agent | Target::Chat | Target::Prompt) => Focus::Agent,
         Some(Target::Shell(_)) => Focus::Terminal,
         Some(Target::Code) | Some(Target::View(_)) | Some(Target::Mode(_)) => Focus::Workspace,

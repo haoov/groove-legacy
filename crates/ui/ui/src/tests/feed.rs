@@ -1,4 +1,4 @@
-//! The rail's own log: what it says, what folds it, and what narrows it.
+//! The rail's FEED tab: what it says and where a line leads.
 
 use groove_gfx::Fonts;
 use groove_types::{SessionId, TimelineEvent, TimelineKind, Timestamp};
@@ -29,6 +29,13 @@ pub(super) fn fed() -> groove_controllers::AppState {
     app
 }
 
+/// The rail on its FEED tab.
+pub(super) fn on_feed() -> Ui {
+    let mut ui = Ui::default();
+    ui.rail.feeding = true;
+    ui
+}
+
 /// The rail wide enough for a whole line of the log; at its default width long lines are cut.
 fn wide(ui: &Ui) -> Ui {
     let mut ui = ui.clone();
@@ -51,146 +58,26 @@ fn in_rail(app: &groove_controllers::AppState, ui: &Ui) -> Vec<String> {
 
 #[test]
 fn the_feed_says_what_each_session_did() {
-    let drawn = in_rail(&fed(), &Ui::default());
+    let drawn = in_rail(&fed(), &on_feed());
     assert!(drawn.iter().any(|one| one == "FEED"), "{drawn:?}");
-    for one in [
-        "Alpha \u{b7} commit fix: one",
-        "Beta \u{b7} push fix/two",
-        "git",
-    ] {
+    for one in ["a \u{b7} commit fix: one", "b \u{b7} push fix/two", "git"] {
         assert!(drawn.iter().any(|drawn| drawn == one), "{one}: {drawn:?}");
     }
 }
 
 #[test]
 fn a_feed_with_nothing_in_it_says_so() {
-    let drawn = in_rail(&app(), &Ui::default());
+    let drawn = in_rail(&app(), &on_feed());
     assert!(drawn.iter().any(|one| one == "nothing yet"), "{drawn:?}");
-}
-
-#[test]
-fn the_heading_folds_the_feed_away() {
-    let app = fed();
-    let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let head = hits.rect_of(&Target::Feed).expect("the heading");
-    click(head, &mut ui, &app, &hits);
-    assert!(ui.rail.folded);
-    let drawn = in_rail(&app, &ui);
-    assert!(drawn.iter().any(|one| one == "FEED"), "its own row stays");
-    assert!(
-        !drawn
-            .iter()
-            .any(|one| one == "Alpha \u{b7} commit fix: one"),
-        "and the lines go: {drawn:?}"
-    );
-}
-
-#[test]
-fn the_feed_narrows_to_the_session_in_hand() {
-    let app = fed();
-    let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let scope = hits.rect_of(&Target::FeedScope(true)).expect("the scope");
-    click(scope, &mut ui, &app, &hits);
-    assert!(ui.rail.mine);
-    let drawn = in_rail(&app, &ui);
-    assert!(
-        drawn.iter().any(|one| one == "commit fix: one"),
-        "the selected session's own: {drawn:?}"
-    );
-    assert!(
-        !drawn.iter().any(|one| one.contains("fix/two")),
-        "and no other's: {drawn:?}"
-    );
-}
-
-#[test]
-fn the_rows_lose_the_room_the_feed_takes() {
-    let app = fed();
-    let open = Ui::default();
-    let mut folded = Ui::default();
-    folded.rail.folded = true;
-    let room = |ui: &Ui| {
-        let (_, hits) = view(&app, ui, window(), &mut Fonts::embedded());
-        hits.rect_of(&Target::Feed).expect("the heading").y
-    };
-    assert!(
-        room(&folded) > room(&open),
-        "folded, the rows have the rail to themselves"
-    );
-}
-
-#[test]
-fn the_feed_is_dragged_taller_and_the_rows_give_way() {
-    let app = fed();
-    let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let edge = hits
-        .rect_of(&Target::Split(crate::layout::Edge::Feed))
-        .expect("the feed's own edge");
-    let before = crate::layout::Layout::of(window(), &ui).feed;
-
-    crate::tests::pressed(edge.x + 4.0, edge.y + 2.0, &mut ui, &app, &hits);
-    crate::tests::drag_at(edge.x + 4.0, edge.y - 120.0, &mut ui, &app, &hits);
-    crate::tests::release(&mut ui, &app, &hits);
-
-    let after = crate::layout::Layout::of(window(), &ui).feed;
-    assert!(after.h > before.h, "{} against {}", after.h, before.h);
-    assert!(after.y < before.y, "it grows upwards into the rows");
-}
-
-#[test]
-fn the_feed_keeps_its_own_minimum() {
-    let app = fed();
-    let mut ui = Ui::default();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let edge = hits
-        .rect_of(&Target::Split(crate::layout::Edge::Feed))
-        .expect("the feed's own edge");
-
-    crate::tests::pressed(edge.x + 4.0, edge.y + 2.0, &mut ui, &app, &hits);
-    crate::tests::drag_at(
-        edge.x + 4.0,
-        window().size.height as f32,
-        &mut ui,
-        &app,
-        &hits,
-    );
-    crate::tests::release(&mut ui, &app, &hits);
-    assert_eq!(ui.split.feed, groove_ui_kit::base::tokens::FEED_MIN);
-}
-
-#[test]
-fn a_folded_feed_is_its_heading_alone_and_the_sessions_take_the_column() {
-    let mut ui = Ui::default();
-    let open = crate::layout::Layout::of(window(), &ui);
-    ui.rail.folded = true;
-    let layout = crate::layout::Layout::of(window(), &ui);
-    let tokens = crate::Tokens::new(1.0);
-    assert_eq!(layout.feed.h, tokens.bar, "the header alone");
-    assert_eq!(layout.feed.bottom(), open.feed.bottom(), "at the foot");
-    assert_eq!(layout.sessions.y, open.sessions.y, "from where they stood");
-    assert_eq!(
-        layout.sessions.bottom() + tokens.sm,
-        layout.feed.y,
-        "down to the feed's header"
-    );
-    let app = crate::tests::full_app();
-    let (_, hits) = crate::view(&app, &ui, window(), &mut groove_gfx::Fonts::embedded());
-    let edge = crate::hit::Target::Split(crate::layout::Edge::Feed);
-    assert!(hits.rect_of(&edge).is_none(), "nothing to drag between");
 }
 
 #[test]
 fn a_job_in_flight_stands_at_the_top_of_the_feed() {
     let mut app = fed();
     app.begin("committing");
-    let drawn = in_rail(&app, &Ui::default());
+    let drawn = in_rail(&app, &on_feed());
     let job = drawn.iter().position(|one| one == "committing");
-    let done = drawn
-        .iter()
-        .position(|one| one == "Beta \u{b7} push fix/two");
+    let done = drawn.iter().position(|one| one == "b \u{b7} push fix/two");
     assert!(job.is_some(), "{drawn:?}");
     assert!(drawn.iter().any(|one| one == "job"), "its code: {drawn:?}");
     assert!(job < done, "what runs stands above what is over: {drawn:?}");
@@ -200,11 +87,9 @@ fn a_job_in_flight_stands_at_the_top_of_the_feed() {
 fn an_error_is_a_line_of_the_feed() {
     let mut app = fed();
     app.failed(groove_types::Error::internal("no such branch"));
-    let drawn = in_rail(&app, &Ui::default());
+    let drawn = in_rail(&app, &on_feed());
     let bad = drawn.iter().position(|one| one == "no such branch");
-    let old = drawn
-        .iter()
-        .position(|one| one == "Beta \u{b7} push fix/two");
+    let old = drawn.iter().position(|one| one == "b \u{b7} push fix/two");
     assert!(bad.is_some(), "{drawn:?}");
     assert!(drawn.iter().any(|one| one == "err"), "{drawn:?}");
     assert!(bad < old, "the newest first: {drawn:?}");
@@ -214,7 +99,7 @@ fn an_error_is_a_line_of_the_feed() {
 fn an_error_is_drawn_in_the_colour_of_a_failure() {
     let mut app = fed();
     app.failed(groove_types::Error::internal("no such branch"));
-    let (frame, _) = view(&app, &Ui::default(), window(), &mut Fonts::embedded());
+    let (frame, _) = view(&app, &on_feed(), window(), &mut Fonts::embedded());
     let tokens = crate::Tokens::new(1.0);
     let styles =
         groove_ui_kit::base::style::Styles::new(groove_types::ThemeName::default(), tokens);
@@ -233,7 +118,7 @@ fn an_error_is_drawn_in_the_colour_of_a_failure() {
 fn what_a_job_says_is_a_line_of_the_feed() {
     let mut app = fed();
     app.say("main is behind origin");
-    let drawn = in_rail(&app, &Ui::default());
+    let drawn = in_rail(&app, &on_feed());
     assert!(
         drawn.iter().any(|one| one == "main is behind origin"),
         "{drawn:?}"
@@ -245,9 +130,9 @@ fn a_job_and_an_error_are_said_in_the_feed_and_nowhere_else() {
     let mut app = fed();
     app.begin("committing");
     app.failed(groove_types::Error::internal("no such branch"));
-    let ui = Ui::default();
+    let ui = on_feed();
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let feed = crate::layout::Layout::of(window(), &ui).feed;
+    let feed = crate::layout::Layout::of(window(), &ui).sessions;
     let body = feed.y + crate::Tokens::new(1.0).bar;
     for text in ["committing", "err", "no such branch"] {
         let drawn: Vec<&groove_gfx::TextRun> = frame.layers()[0]
@@ -263,9 +148,9 @@ fn a_job_and_an_error_are_said_in_the_feed_and_nowhere_else() {
 #[test]
 fn a_line_takes_the_user_to_the_session_it_belongs_to() {
     let app = fed();
-    let mut ui = Ui::default();
+    let mut ui = on_feed();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let target = Target::FeedLine(SessionId::new("b"));
+    let target = Target::FeedLine(Some(SessionId::new("b")), Timestamp::new(20));
     let line = hits.rect_of(&target).expect("the line");
     let acted = crate::tests::click(line, &mut ui, &app, &hits);
     assert!(
@@ -280,11 +165,11 @@ fn a_line_takes_the_user_to_the_session_it_belongs_to() {
 }
 
 #[test]
-fn an_error_and_a_job_take_the_pointer_nowhere() {
+fn an_error_and_a_job_lead_to_no_session() {
     let mut app = fed();
     app.begin("committing");
     app.failed(groove_types::Error::internal("no such branch"));
-    let ui = Ui::default();
+    let ui = on_feed();
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     for text in ["committing", "no such branch"] {
         let run = frame.layers()[0]
@@ -294,7 +179,7 @@ fn an_error_and_a_job_take_the_pointer_nowhere() {
             .expect(text);
         let under = hits.at(run.x + 1.0, run.y + 1.0);
         assert!(
-            !matches!(under, Some(Target::FeedLine(_))),
+            !matches!(under, Some(Target::FeedLine(Some(_), _))),
             "{text} leads to {under:?}"
         );
     }
@@ -303,19 +188,14 @@ fn an_error_and_a_job_take_the_pointer_nowhere() {
 #[test]
 fn a_line_is_its_age_its_code_and_its_text_in_three_mono_columns() {
     let app = fed();
-    let (frame, _) = view(
-        &app,
-        &wide(&Ui::default()),
-        window(),
-        &mut Fonts::embedded(),
-    );
+    let (frame, _) = view(&app, &wide(&on_feed()), window(), &mut Fonts::embedded());
     let run = |text: &str| {
         let found = frame.layers()[0].texts.iter().find(|run| run.text == text);
         found.cloned().expect(text)
     };
     let (push, commit) = (
-        run("Beta \u{b7} push fix/two"),
-        run("Alpha \u{b7} commit fix: one"),
+        run("b \u{b7} push fix/two"),
+        run("a \u{b7} commit fix: one"),
     );
     assert_eq!(push.x, commit.x, "the text's column is fixed");
     let codes: Vec<_> = frame.layers()[0]
@@ -336,24 +216,6 @@ fn a_line_is_its_age_its_code_and_its_text_in_three_mono_columns() {
     }
 }
 
-#[test]
-fn this_session_s_feed_leaves_the_title_out() {
-    let app = fed();
-    let mut ui = Ui::default();
-    ui.rail.mine = true;
-    let drawn = in_rail(&app, &ui);
-    assert!(
-        drawn.iter().any(|one| one == "commit fix: one"),
-        "{drawn:?}"
-    );
-    let titled = |one: &String| {
-        ["Alpha", "Beta"]
-            .iter()
-            .any(|t| one.starts_with(t) && one != t)
-    };
-    assert!(!drawn.iter().any(titled), "{drawn:?}");
-}
-
 /// Session a's three commits, then b's push between two of its own.
 pub(super) fn runs() -> groove_controllers::AppState {
     let mut app = app();
@@ -370,9 +232,7 @@ pub(super) fn runs() -> groove_controllers::AppState {
 
 #[test]
 fn back_to_back_events_of_one_kind_fold_into_one_row() {
-    let mut ui = Ui::default();
-    ui.split.feed = 400.0;
-    let drawn = in_rail(&runs(), &ui);
+    let drawn = in_rail(&runs(), &on_feed());
     let count = |text: &str| drawn.iter().filter(|one| *one == text).count();
     assert_eq!(
         count("commit \u{d7}3 \u{25b8}"),
@@ -389,7 +249,7 @@ fn back_to_back_events_of_one_kind_fold_into_one_row() {
 #[test]
 fn a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session() {
     let app = runs();
-    let mut ui = Ui::default();
+    let mut ui = on_feed();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let key = crate::views::rail::RunKey {
         fold: crate::views::rail::Fold::Event(TimelineKind::Commit),
@@ -419,7 +279,10 @@ fn a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session() {
     let under = hits.at(c2.x + 1.0, c2.y + 1.0);
     assert_eq!(
         under,
-        Some(Target::FeedLine(SessionId::new("a"))),
+        Some(Target::FeedLine(
+            Some(SessionId::new("a")),
+            Timestamp::new(60)
+        )),
         "a line leads to a"
     );
     let row = hits.rect_of(&Target::FeedRun(key)).expect("still there");
@@ -432,17 +295,21 @@ fn a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session() {
 }
 
 #[test]
-fn a_turn_s_start_and_end_fold_as_one_turn() {
-    let mut app = app();
-    app.session.feed = vec![
-        line("a", 90, TimelineKind::TurnEnd, "pair the runs"),
-        line("a", 80, TimelineKind::TurnStart, "pair the runs"),
-    ];
-    let drawn = in_rail(&app, &Ui::default());
-    let turn = "turn \u{d7}2 \u{25b8}";
-    assert_eq!(
-        drawn.iter().filter(|one| *one == turn).count(),
-        1,
+fn the_agent_s_turns_stay_out_of_the_feed() {
+    let mut app = fed();
+    app.session
+        .feed
+        .insert(0, line("a", 90, TimelineKind::TurnEnd, "pair the runs"));
+    app.session
+        .feed
+        .insert(1, line("a", 80, TimelineKind::TurnStart, "pair the runs"));
+    let drawn = in_rail(&app, &on_feed());
+    assert!(
+        !drawn.iter().any(|one| one.contains("pair the runs")),
+        "{drawn:?}"
+    );
+    assert!(
+        drawn.iter().any(|one| one == "b \u{b7} push fix/two"),
         "{drawn:?}"
     );
 }
@@ -455,8 +322,8 @@ fn the_feed_is_monochrome_but_for_its_errors() {
             groove_types::ErrorKind::Internal,
             "the walk failed",
         )));
-    let (frame, _) = view(&app, &Ui::default(), window(), &mut Fonts::embedded());
-    let rail = crate::layout::Layout::of(window(), &Ui::default()).rail;
+    let (frame, _) = view(&app, &on_feed(), window(), &mut Fonts::embedded());
+    let rail = crate::layout::Layout::of(window(), &on_feed()).rail;
     let tokens = groove_ui_kit::base::tokens::Tokens::new(1.0);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), tokens);
     let (accent, bad) = (

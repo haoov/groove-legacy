@@ -27,6 +27,7 @@ mod tabs;
 mod terminal;
 mod toggle;
 mod typed;
+mod underlined;
 
 pub use badge::Badge;
 pub use button::{Button, Text, picker, slot_at};
@@ -64,3 +65,4 @@ pub use terminal::grid_of;
 pub use terminal::{accent_screen, screen};
 pub use toggle::Toggle;
 pub use typed::{caret_bar, text_band, wavy};
+pub use underlined::underlined_tabs;

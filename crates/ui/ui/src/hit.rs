@@ -119,6 +119,11 @@ pub struct Hits {
 }
 
 impl Hits {
+    #[cfg(test)]
+    pub fn regions(&self) -> &[(Rect, Target)] {
+        &self.regions
+    }
+
     pub fn push(&mut self, rect: Rect, target: Target) {
         self.regions.push((rect, target));
     }

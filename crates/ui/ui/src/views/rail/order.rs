@@ -4,6 +4,8 @@ use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_types::Section;
 
+use super::RailUi;
+
 /// The sections folded to their heading.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Shut {
@@ -32,16 +34,16 @@ pub(crate) enum Entry<'a> {
     /// A section's heading and how many sessions stand at its top level.
     Heading(Section, usize),
     Session(&'a Open),
-    /// A session spawned by the one above it; `last` when no sibling follows it.
+    /// A session spawned by the one above it.
     Child {
         open: &'a Open,
-        last: bool,
     },
 }
 
 /// The rail's lines: a heading over each section that holds sessions, or over both while
 /// `dragging`, each session followed by its children; a shut section its heading alone.
-pub(crate) fn entries(app: &AppState, dragging: bool, shut: Shut) -> Vec<Entry<'_>> {
+pub(crate) fn entries<'a>(app: &'a AppState, dragging: bool, rail: &RailUi) -> Vec<Entry<'a>> {
+    let shut = rail.shut;
     let mut out = Vec::new();
     for section in Section::ALL {
         let tops = app.session.tops(section);
@@ -54,21 +56,19 @@ pub(crate) fn entries(app: &AppState, dragging: bool, shut: Shut) -> Vec<Entry<'
         }
         for top in tops {
             out.push(Entry::Session(top));
+            if rail.parents.contains(&top.session.id) {
+                continue;
+            }
             let children = app.session.children_of(&top.session.id);
-            let count = children.len();
-            let lines = children.into_iter().enumerate();
-            out.extend(lines.map(|(at, open)| Entry::Child {
-                open,
-                last: at + 1 == count,
-            }));
+            out.extend(children.into_iter().map(|open| Entry::Child { open }));
         }
     }
     out
 }
 
 /// Every session the rail shows, in the order drawn.
-pub(crate) fn shown(app: &AppState, shut: Shut) -> Vec<&Open> {
-    entries(app, false, shut)
+pub(crate) fn shown<'a>(app: &'a AppState, rail: &RailUi) -> Vec<&'a Open> {
+    entries(app, false, rail)
         .into_iter()
         .filter_map(|entry| match entry {
             Entry::Heading(..) => None,

@@ -1,19 +1,16 @@
 //! The column boundaries, drawn by nothing, there for the pointer to find.
 
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::layout::Edge;
 
 /// A grab band over each boundary the surface shows, above whatever drew there.
-/// With both the rail's windows folded the middle, or the board, runs across the rail's column:
-/// neither the rail's edge nor the one between its windows is there.
-pub fn draw(ctx: &mut Ctx, (stowed, folded): (bool, bool)) {
-    for edge in &[Edge::Rail, Edge::Manual, Edge::Feed, Edge::Aside] {
-        // With either rail window folded the other takes the column: nothing to drag between.
-        let rail = stowed && folded && *edge == Edge::Rail;
-        if rail || ((stowed || folded) && *edge == Edge::Feed) {
+/// With the rail folded the middle, or the board, runs across the rail's column: no rail edge.
+pub fn draw(ctx: &mut Ctx, stowed: bool) {
+    for edge in &[Edge::Rail, Edge::Manual, Edge::Aside] {
+        if stowed && *edge == Edge::Rail {
             continue;
         }
         let Some(band) = band(ctx, *edge) else {
@@ -37,13 +34,6 @@ fn band(ctx: &Ctx, edge: Edge) -> Option<Rect> {
             let manual = ctx.app.layout.manual;
             let open = manual.h > ctx.tokens.bar;
             open.then(|| groove_ui_kit::shape::band(manual, -grab / 2.0, grab))
-        }
-        // On the feed's top, both windows open.
-        Edge::Feed => {
-            let (sessions, feed) = (ctx.app.layout.sessions, ctx.app.layout.feed);
-            let rail = Edges::across(0.0, ctx.tokens.hairline);
-            let at = feed.y - sessions.y;
-            Some(groove_ui_kit::shape::band(sessions, at - grab / 2.0, grab).pad(rail))
         }
     }
 }

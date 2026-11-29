@@ -15,11 +15,11 @@ use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::{flat_ground, flat_row};
 
 /// What a line writes in its three columns, and the colour of its code and its text.
-struct Logged {
-    age: String,
-    code: &'static str,
-    text: String,
-    role: Role,
+pub(super) struct Logged {
+    pub age: String,
+    pub code: &'static str,
+    pub text: String,
+    pub role: Role,
 }
 
 /// One line of the feed, drawn in the row the list gives it; `every` names each event's session.
@@ -27,7 +27,7 @@ pub(super) fn draw(
     ctx: &mut Ctx,
     line: Rect,
     one: &Line<'_>,
-    (app, every, open): (&AppState, bool, Option<RunKey>),
+    (app, open): (&AppState, Option<RunKey>),
 ) {
     match one {
         Line::Job(label) => {
@@ -39,39 +39,37 @@ pub(super) fn draw(
             };
             logged(ctx, line, &job);
         }
-        Line::Run(run) => folded(ctx, line, run, (app, every, open)),
+        Line::Run(run) => folded(ctx, line, run, (app, open)),
         Line::Under(item, last) => {
-            reachable(ctx, line, *item);
+            let target = reachable(ctx, line, *item);
             let mut said = said(app, *item, (false, ctx.now));
             said.code = if *last { "└" } else { "│" };
             logged(ctx, line, &said);
+            super::tip::offer(ctx, line, &target, (app, *item));
         }
     }
 }
 
 /// A run's line: one event as it is, or several as one with their count, open or shut.
-fn folded(
-    ctx: &mut Ctx,
-    line: Rect,
-    run: &Run<'_>,
-    (app, every, open): (&AppState, bool, Option<RunKey>),
-) {
+fn folded(ctx: &mut Ctx, line: Rect, run: &Run<'_>, (app, open): (&AppState, Option<RunKey>)) {
     let newest = run.items[0];
     if let Item::Bad(_) = newest {
         flat_ground(ctx, line, ctx.styles.row_tint(Role::Bad));
     }
-    let mut said = said(app, newest, (every, ctx.now));
+    let mut said = said(app, newest, (true, ctx.now));
     let count = run.items.len();
-    if count > 1 {
+    let target = if count > 1 {
         let key = run.key();
         let shown = open == Some(key);
         flat_row(ctx, line, Target::FeedRun(key), shown);
         let turn = if shown { '▾' } else { '▸' };
         said.text = format!("{} ×{count} {turn}", act(newest));
+        Target::FeedRun(key)
     } else {
-        reachable(ctx, line, newest);
-    }
+        reachable(ctx, line, newest)
+    };
     logged(ctx, line, &said);
+    super::tip::offer(ctx, line, &target, (app, newest));
 }
 
 /// The three columns: the age and the code each as wide as their longest, the text in the rest.
@@ -94,7 +92,7 @@ fn logged(ctx: &mut Ctx, line: Rect, said: &Logged) {
 }
 
 /// What one item writes, its session named when `every`, its age at `now`.
-fn said(app: &AppState, item: Item<'_>, (every, now): (bool, Timestamp)) -> Logged {
+pub(super) fn said(app: &AppState, item: Item<'_>, (every, now): (bool, Timestamp)) -> Logged {
     let age = ago(item.at().age_at(now));
     match item {
         Item::Bad(bad) => Logged {
@@ -110,7 +108,7 @@ fn said(app: &AppState, item: Item<'_>, (every, now): (bool, Timestamp)) -> Logg
             role: Role::Text,
         },
         Item::Event(event) => {
-            let title = every.then(|| titled(app, &event.session)).flatten();
+            let title = every.then(|| named(app, &event.session));
             let what = match event.subject.is_empty() {
                 true => act(item).to_string(),
                 false => format!("{} {}", act(item), event.subject),
@@ -129,7 +127,7 @@ fn said(app: &AppState, item: Item<'_>, (every, now): (bool, Timestamp)) -> Logg
 }
 
 /// What an item did, as a word or two.
-fn act(item: Item<'_>) -> &'static str {
+pub(super) fn act(item: Item<'_>) -> &'static str {
     match item {
         Item::Bad(_) => "error",
         Item::Said(_) => "note",
@@ -161,17 +159,20 @@ fn code_of(kind: TimelineKind) -> &'static str {
     }
 }
 
-/// The session's title, open or only on disk.
-fn titled<'a>(app: &'a AppState, session: &SessionId) -> Option<&'a str> {
-    let open = app.session.open.iter().map(|one| &one.session);
-    let living = app.session.living.iter().map(|one| &one.session);
-    let found = open.chain(living).find(|one| &one.id == session)?;
-    Some(found.title.as_str())
+/// The session's number as its row shows it, else its id.
+fn named(app: &AppState, session: &SessionId) -> String {
+    let open = app
+        .session
+        .open
+        .iter()
+        .find(|one| &one.session.id == session);
+    let number = open.and_then(|one| super::super::kind::number(app, one));
+    number.unwrap_or_else(|| session.to_string())
 }
 
-/// The line takes the pointer to the session it belongs to, when it has one.
-fn reachable(ctx: &mut Ctx, line: Rect, item: Item<'_>) {
-    if let Some(session) = item.session() {
-        flat_row(ctx, line, Target::FeedLine(session.clone()), false);
-    }
+/// The line lit under the pointer, a click taking it to its session when it has one.
+fn reachable(ctx: &mut Ctx, line: Rect, item: Item<'_>) -> Target {
+    let target = Target::FeedLine(item.session().cloned(), item.at());
+    flat_row(ctx, line, target.clone(), false);
+    target
 }

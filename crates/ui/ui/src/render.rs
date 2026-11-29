@@ -24,6 +24,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
             layout: Layout::of(metrics, ui),
             hits: &mut hits,
             cushion: 0.0,
+            tip: None,
         };
         let theme = app.config.theme();
         let mut ctx = Ctx::new(theme, metrics, drawn, &mut frame, fonts, ui.hover.clone());
@@ -32,9 +33,10 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         } else {
             rail::draw(&mut ctx, app, ui);
             session::draw(&mut ctx, app, ui);
-            splitter::draw(&mut ctx, (ui.rail.stowed, ui.rail.folded));
+            splitter::draw(&mut ctx, ui.rail.stowed);
             session::diff::popup::draw(&mut ctx, app, ui);
             session::diff::completion::draw(&mut ctx, app, ui);
+            rail::tip(&mut ctx);
             board::draw(&mut ctx, app, ui);
         }
         // What opens over the window appears: its layers fade in as it drops into place.

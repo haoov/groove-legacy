@@ -38,7 +38,7 @@ pub(crate) fn top_of(
     id: &SessionId,
 ) -> Option<f32> {
     let mut y = rows.y - scroll(tokens, app, ui, rows);
-    for entry in entries(app, false, ui.rail.shut) {
+    for entry in entries(app, false, &ui.rail) {
         if matches!(&entry, Entry::Session(open) if &open.session.id == id) {
             return Some(y);
         }
@@ -52,13 +52,13 @@ pub(crate) fn height_of(tokens: &Tokens, entry: &Entry) -> f32 {
     match entry {
         Entry::Heading(..) => tokens.row,
         Entry::Session(_) => item::height(tokens),
-        Entry::Child { .. } => item::child_height(tokens),
+        Entry::Child { .. } => item::height(tokens),
     }
 }
 
 /// Every gap a drop can take, with how far down the list it stands.
 fn gaps(tokens: &Tokens, app: &AppState, ui: &Ui) -> Vec<(f32, Slot)> {
-    let lines = entries(app, true, ui.rail.shut);
+    let lines = entries(app, true, &ui.rail);
     let (mut y, mut out, mut count) = (0.0, Vec::new(), 0);
     let mut section = Section::Active;
     for (at, entry) in lines.iter().enumerate() {
@@ -120,7 +120,7 @@ pub(crate) fn landing(app: &AppState, ui: &Ui) -> Option<(SessionId, Section, us
 
 /// How far the list stands scrolled, as the list itself clamps it.
 fn scroll(tokens: &Tokens, app: &AppState, ui: &Ui, rows: Rect) -> f32 {
-    let lines = entries(app, true, ui.rail.shut);
+    let lines = entries(app, true, &ui.rail);
     let content: f32 = lines.iter().map(|one| height_of(tokens, one)).sum();
     ui.rail.scroll.min((content - rows.h).max(0.0))
 }
@@ -133,7 +133,7 @@ pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
     let tokens = ctx.tokens;
     let scrolled = scroll(&tokens, app, ui, rows);
     let mut y = -scrolled;
-    for entry in entries(app, true, ui.rail.shut) {
+    for entry in entries(app, true, &ui.rail) {
         let tall = height_of(&tokens, &entry);
         if matches!(entry, Entry::Heading(one, _) if one == slot.section) {
             glass_lit(ctx, band(rows, y, tall));
@@ -155,5 +155,6 @@ pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
     let lifted = band(rows, top, tall);
     ctx.layer();
     Pane::new().depth(Depth::Floating).draw(ctx, lifted);
-    item::draw(ctx, app, lifted, open);
+    let kids = item::kids_of(app, &ui.rail.parents, open);
+    item::draw(ctx, app, lifted, (open, kids));
 }

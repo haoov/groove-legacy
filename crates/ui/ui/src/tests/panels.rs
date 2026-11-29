@@ -31,11 +31,7 @@ fn every_open_panel_is_headed_by_its_band_ruled_off_under_it() {
     let bands = quads(&frame, styles.panel_head());
     let rules = quads(&frame, styles.line());
     let bar = Tokens::new(1.0).bar;
-    for (name, panel) in [
-        ("sessions", layout.sessions),
-        ("feed", layout.feed),
-        ("drawer", layout.manual),
-    ] {
+    for (name, panel) in [("sessions", layout.sessions), ("drawer", layout.manual)] {
         let top = |rect: &Rect| {
             rect.y <= panel.y + 1.0
                 && rect.x <= panel.x + 1.0
@@ -136,11 +132,6 @@ fn a_boundary_is_grabbed_on_the_border_the_user_sees() {
     assert!(
         across(at(Edge::Aside), layout.sidebar.x),
         "the sidebar's border"
-    );
-    let feed = at(Edge::Feed);
-    assert!(
-        feed.y <= layout.feed.y && feed.bottom() >= layout.feed.y,
-        "the feed's top"
     );
 }
 

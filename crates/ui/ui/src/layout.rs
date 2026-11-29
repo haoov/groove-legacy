@@ -17,17 +17,15 @@ pub use split::{Edge, Split};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
     pub window: Rect,
-    /// The rail's place, its two windows of glass inside it.
+    /// The rail's place, its panel inside it.
     pub rail: Rect,
-    /// The sessions' window: the Board row and the sessions, down to a gap above the feed.
+    /// The rail's panel: the sessions or the feed, a tab each.
     pub sessions: Rect,
     /// The session's middle, under its bar: the mode shown, across the rail's column too while
     /// both its windows are folded.
     pub agent: Rect,
     /// The session's sidebar at the window's right edge: its head alone while folded.
     pub sidebar: Rect,
-    /// The feed's window under the sessions', as tall as the user has dragged it: its header alone while folded.
-    pub feed: Rect,
     /// The terminals at the middle's foot: their bar alone while folded.
     pub manual: Rect,
     /// The window but the rail: the session's ground.
@@ -45,13 +43,12 @@ impl Layout {
         let root = boxes.row(Spec::default(), &[rail, stage]);
         boxes.place(root, window);
         let place = boxes.rect(rail);
-        let (sessions, feed) = rail_windows(place, tokens, (split.feed * tokens.scale).floor());
+        let sessions = place.pad(Edges::all(tokens.sm));
         let stage = boxes.rect(stage);
         let none = Rect::new(window.w, window.h, 0.0, 0.0);
         Self {
             window,
             sessions,
-            feed,
             rail: place,
             agent: none,
             sidebar: none,
@@ -90,18 +87,6 @@ impl Layout {
 /// The rail's place: a column as wide as the user has dragged it.
 fn rail(boxes: &mut Boxes, tokens: &Tokens, split: Split) -> Node {
     boxes.leaf(Spec::default().width((split.rail * tokens.scale).floor()))
-}
-
-/// The two windows inside the rail's place, a small gap from its edges and from each other:
-/// the feed's top at the line the user dragged, `feed` from the window's foot.
-fn rail_windows(place: Rect, tokens: &Tokens, feed: f32) -> (Rect, Rect) {
-    let (sm, row) = (tokens.sm, tokens.row);
-    let column = place.pad(Edges::all(sm));
-    let lowest = column.y + row * 2.0 + sm;
-    let top = (place.bottom() - feed).clamp(lowest.min(column.bottom()), column.bottom());
-    let feed = Rect::new(column.x, top, column.w, (column.bottom() - top).max(0.0));
-    let sessions = Rect::new(column.x, column.y, column.w, (top - sm - column.y).max(0.0));
-    (sessions, feed)
 }
 
 /// The columns and rows a terminal holds in `rect`, its padding kept, at this cell size.

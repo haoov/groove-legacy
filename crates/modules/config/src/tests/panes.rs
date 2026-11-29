@@ -5,7 +5,6 @@ use crate::panes::{load, path, write};
 const LEFT: Panes = Panes {
     rail: 240.0,
     sidebar: 380.0,
-    feed: 200.0,
     manual: 220.0,
 };
 
@@ -33,7 +32,7 @@ fn an_older_file_opens_what_it_never_held_at_its_own_height() {
     let read = load(&file)
         .unwrap()
         .expect("the older file, the band it held let go");
-    assert_eq!((read.rail, read.feed, read.manual), (240.0, 200.0, 220.0));
+    assert_eq!((read.rail, read.manual), (240.0, 220.0));
 }
 
 #[tokio::test]

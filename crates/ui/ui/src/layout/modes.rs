@@ -19,7 +19,7 @@ impl Layout {
         let open = !ui.session.folded;
         let high = if open { column.h } else { bar.min(column.h) };
         self.sidebar = Rect::new(column.x, column.y, column.w, high);
-        let left = match folds.sessions && folds.feed {
+        let left = match folds.sessions {
             true => self.sessions.x,
             false => stage.x,
         };
@@ -38,10 +38,7 @@ impl Layout {
         self.manual = Rect::new(stage.x, floor - drawer, (right - stage.x).max(0.0), drawer);
         let y = self.top.bottom() + sm;
         let gap = if drawer > 0.0 { sm } else { 0.0 };
-        let mut foot = self.manual.y - gap;
-        if left < stage.x {
-            foot = foot.min(self.feed.y - sm);
-        }
+        let foot = self.manual.y - gap;
         let tall = (foot - y).max(0.0);
         self.agent = Rect::new(left, y, (right - left).max(0.0), tall);
         self

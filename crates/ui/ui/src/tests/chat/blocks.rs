@@ -116,7 +116,7 @@ fn with_the_rail_folded_the_conversation_stays_clear_of_its_headers() {
     let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
     let app = talking(said.collect());
     let mut ui = chat_ui();
-    (ui.rail.stowed, ui.rail.folded) = (true, true);
+    ui.rail.stowed = true;
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let pane = crate::layout::Layout::of(window(), &ui).agent;
     let texts = frame.layers().iter().flat_map(|one| one.texts.iter());

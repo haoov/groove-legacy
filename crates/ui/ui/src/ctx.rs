@@ -12,6 +12,8 @@ pub struct Drawn<'a> {
     /// The room a scrolled middle leaves past its end, for its last rows to rise above the
     /// agent's bar.
     pub cushion: f32,
+    /// A feed line's entry, drawn over everything at the frame's end.
+    pub tip: Option<crate::views::rail::Tip>,
 }
 
 impl App for Drawn<'_> {

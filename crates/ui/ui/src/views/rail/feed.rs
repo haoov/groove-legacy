@@ -1,55 +1,26 @@
-//! What the opened sessions have done, as a log in its own window: newest first, quiet.
+//! What Groove did and heard for the opened sessions, as a log: newest first, quiet.
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
+use groove_types::TimelineKind;
 
 mod line;
 mod runs;
+pub(crate) mod tip;
 
 use runs::{Item, Run};
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
+use crate::hit::Scroller;
 use crate::offsets::listed;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::band;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Side, Tab, flat_row, tab_group};
 
-/// Its own window: the header that folds it, a bar tall and alone while folded, then the lines.
-pub fn draw(ctx: &mut Ctx, window: Rect, app: &AppState, ui: &Ui) {
-    let [head, body] = column_in(
-        window,
-        [Spec::default().height(ctx.tokens.bar), Spec::fill()],
-    );
-    heading(ctx, head, ui);
-    if !ui.rail.folded {
-        lines(ctx, body.pad(Edges::xy(0.0, ctx.tokens.xs)), app, ui);
-    }
-}
-
-/// The word that folds the feed, and the tabs that narrow it to the session in hand: lit edge to
-/// edge under the pointer, as the sessions' header is.
-fn heading(ctx: &mut Ctx, line: Rect, ui: &Ui) {
-    let row = flat_row(ctx, line, Target::Feed, false);
-    let tall = ctx.tokens.row;
-    let mut room = band(row, (row.h - tall) / 2.0, tall);
-    room = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
-    narrowed(ctx, &mut room, ui);
-    groove_ui_kit::widgets::Heading::new("feed")
-        .fold(!ui.rail.folded)
-        .within(ctx, row, room);
-}
-
-/// Which sessions it shows, as two tabs at the header's own end.
-fn narrowed(ctx: &mut Ctx, room: &mut Rect, ui: &Ui) {
-    let tabs = vec![
-        Tab::new("this", Target::FeedScope(true), ui.rail.mine).tight(),
-        Tab::new("all", Target::FeedScope(false), !ui.rail.mine).tight(),
-    ];
-    tab_group(ctx, room, tabs, (Side::Right, 0.0));
+/// The lines in the panel's room under its head.
+pub fn draw(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
+    lines(ctx, body.pad(Edges::xy(0.0, ctx.tokens.xs)), app, ui);
 }
 
 /// The lines, scrolled and clipped to the room they have.
@@ -74,7 +45,7 @@ fn lines(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
         at,
         &shown,
         |_| tall,
-        |ctx, line, one| line::draw(ctx, line, one, (app, !ui.rail.mine, open)),
+        |ctx, line, one| line::draw(ctx, line, one, (app, open)),
     );
 }
 
@@ -93,7 +64,7 @@ fn shown<'a>(app: &'a AppState, ui: &Ui) -> Vec<Line<'a>> {
         .rev()
         .map(|job| Line::Job(&job.label))
         .collect();
-    let mut over = happened(app, ui);
+    let mut over = happened(app);
     over.sort_by_key(|one| std::cmp::Reverse(one.at().seconds()));
     for run in runs::folded(over) {
         let opened = run.items.len() > 1 && ui.rail.open == Some(run.key());
@@ -109,13 +80,13 @@ fn shown<'a>(app: &'a AppState, ui: &Ui) -> Vec<Line<'a>> {
     out
 }
 
-/// What is over: this session's events, or every session's, and Groove's own errors and notes.
-fn happened<'a>(app: &'a AppState, ui: &Ui) -> Vec<Item<'a>> {
-    let mut out: Vec<Item<'a>> = app
+/// What is over: every session's events but the agent's turns, and Groove's own errors and notes.
+fn happened(app: &AppState) -> Vec<Item<'_>> {
+    let mut out: Vec<Item<'_>> = app
         .session
         .feed
         .iter()
-        .filter(|one| !ui.rail.mine || app.session.selected.as_ref() == Some(&one.session))
+        .filter(|one| !matches!(one.kind, TimelineKind::TurnStart | TimelineKind::TurnEnd))
         .map(Item::Event)
         .collect();
     out.extend(app.errors.iter().map(Item::Bad));

@@ -67,10 +67,6 @@ pub const COMPLETION_ROWS: usize = 10;
 pub const RAIL_MIN: f32 = 160.0;
 /// How many lines one notch of a wheel carries the agent's screen.
 pub const NOTCH: f32 = 3.0;
-/// The feed and the footer under it, at their shortest.
-pub const FEED_MIN: f32 = 96.0;
-/// What the rail's own rows keep whatever the feed takes.
-pub const SESSIONS_MIN: f32 = 120.0;
 /// The manual section open, as tall as it starts and no shorter, and the code it leaves above.
 pub const MANUAL_TALL: f32 = 220.0;
 pub const MANUAL_MIN: f32 = 96.0;

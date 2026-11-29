@@ -67,17 +67,18 @@ pub(super) fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
 
 /// The rail's own targets; anything else is not its to answer.
 pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+    if folded(target, ui) {
+        return Some(Vec::new());
+    }
     match target {
-        Target::Feed => Some(folded_feed(ui)),
-        Target::SessionsFold => {
-            ui.rail.stowed = !ui.rail.stowed;
-            Some(Vec::new())
+        Target::FeedCopy(text) => {
+            let copy = groove_controllers::cluster::Command::CopyValue { text: text.clone() };
+            Some(vec![Command::Cluster(copy)])
         }
         Target::SectionFold(section) => {
             ui.rail.shut.toggle(*section);
             Some(Vec::new())
         }
-        Target::FeedScope(mine) => Some(narrowed_feed(ui, *mine)),
         Target::FeedRun(key) => {
             ui.rail.open = (ui.rail.open != Some(*key)).then_some(*key);
             Some(Vec::new())
@@ -94,7 +95,8 @@ pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<
             }
             Some(opened)
         }
-        Target::FeedLine(session) => Some(super::opened_session(session.clone())),
+        Target::FeedLine(Some(session), _) => Some(super::opened_session(session.clone())),
+        Target::FeedLine(None, _) => Some(Vec::new()),
         Target::Approve(id) => Some(answered(ui, agent::Command::Approve { id: id.clone() })),
         Target::Refuse(id) => Some(answered(ui, agent::Command::Refuse { id: id.clone() })),
         Target::Sheet => Some(Vec::new()),
@@ -102,22 +104,28 @@ pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<
     }
 }
 
+/// The panel folded or its tab switched, or a parent folded over its children.
+fn folded(target: &Target, ui: &mut Ui) -> bool {
+    match target {
+        Target::RailFold => ui.rail.stowed = !ui.rail.stowed,
+        Target::RailTab(feeding) => {
+            ui.rail.stowed = !ui.rail.stowed && ui.rail.feeding == *feeding;
+            ui.rail.feeding = *feeding;
+        }
+        Target::ParentFold(id) => {
+            let parents = &mut ui.rail.parents;
+            match parents.iter().position(|one| one == id) {
+                Some(at) => drop(parents.remove(at)),
+                None => parents.push(id.clone()),
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// A write decided, and the sheet that showed it put away.
 fn answered(ui: &mut Ui, answer: agent::Command) -> Vec<Command> {
     ui.close(|one| matches!(one, crate::Overlay::Examining(_)));
     vec![Command::Agent(answer)]
-}
-
-/// The feed folded to its own heading, or opened again.
-fn folded_feed(ui: &mut Ui) -> Vec<Command> {
-    ui.rail.folded = !ui.rail.folded;
-    ui.rail.feed = 0.0;
-    Vec::new()
-}
-
-/// The feed on every session, or on the one in hand.
-fn narrowed_feed(ui: &mut Ui, mine: bool) -> Vec<Command> {
-    ui.rail.mine = mine;
-    ui.rail.feed = 0.0;
-    Vec::new()
 }

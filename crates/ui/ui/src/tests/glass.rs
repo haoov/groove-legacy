@@ -97,7 +97,7 @@ fn a_palette_row_under_the_pointer_takes_a_square_see_through_ground() {
 }
 
 #[test]
-fn the_rail_stands_as_two_glass_windows_inside_its_place() {
+fn the_rail_stands_as_one_glass_panel_inside_its_place() {
     let app = app();
     let ui = Ui::default();
     let (frame, _) = view(&app, &ui, metrics(1600, 1000, 1.0), &mut Fonts::embedded());
@@ -105,14 +105,10 @@ fn the_rail_stands_as_two_glass_windows_inside_its_place() {
     let place = layout.rail;
     let panes: Vec<_> = crate::tests::panes(&frame, &app)
         .into_iter()
-        .take(2)
+        .take(1)
         .map(|one| one.1)
         .collect();
-    assert_eq!(
-        panes,
-        [layout.sessions, layout.feed],
-        "the sessions', then the feed's"
-    );
+    assert_eq!(panes, [layout.sessions], "one panel");
     let inset = Tokens::new(1.0).sm;
     let column = place.pad(groove_gfx::Edges::all(inset));
     assert_eq!(
@@ -120,11 +116,10 @@ fn the_rail_stands_as_two_glass_windows_inside_its_place() {
         (column.x, column.y, column.w),
         "a gap from the place's edges"
     );
-    assert_eq!(layout.feed.bottom(), column.bottom());
     assert_eq!(
-        layout.sessions.bottom() + inset,
-        layout.feed.y,
-        "and from each other"
+        layout.sessions.bottom(),
+        column.bottom(),
+        "down to its foot"
     );
     let deep = Styles::new(app.config.theme(), Tokens::new(1.0)).deep();
     let under = &frame.layers()[0].under;

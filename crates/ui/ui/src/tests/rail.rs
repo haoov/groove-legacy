@@ -145,7 +145,7 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
     }
     let mut ui = Ui::default();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let top = crate::views::rail::shown(&app, Default::default())[0]
+    let top = crate::views::rail::shown(&app, &Default::default())[0]
         .session
         .id
         .clone();
@@ -194,7 +194,7 @@ fn rows_keep_the_user_s_order_whatever_their_state_and_paused_ones_stand_below()
     paused.state.section = groove_types::Section::Paused;
     let ranked = app.session.get_mut(&SessionId::new("c")).unwrap();
     ranked.state.rank = Some(0);
-    let order: Vec<String> = crate::views::rail::shown(&app, Default::default())
+    let order: Vec<String> = crate::views::rail::shown(&app, &Default::default())
         .into_iter()
         .map(|one| one.session.id.to_string())
         .collect();
@@ -231,7 +231,7 @@ fn the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_exp
     let head = frame.layers()[0].texts.iter().find(|run| run.text == named);
     let head = head.expect("the header");
     let sessions = crate::layout::Layout::of(window(), &ui).sessions;
-    let fold = hits.rect_of(&Target::SessionsFold).expect("the header");
+    let fold = hits.rect_of(&Target::RailFold).expect("the header");
     assert!(
         head.y >= sessions.y && fold.contains(head.x + 1.0, head.y + 1.0),
         "on the header"

@@ -154,14 +154,18 @@ pub enum Target {
     Blamed(String),
     /// What leaves the commit and shows the working tree again.
     Working,
-    /// The feed's own heading, which folds it away.
-    Feed,
-    /// The sessions' window's header, which folds it to itself.
-    SessionsFold,
+    /// The rail's head, which folds the panel to it.
+    RailFold,
+    /// The rail's FEED tab, or its SESSIONS one.
+    RailTab(bool),
+    /// A parent on the rail, folded over its children or opened.
+    ParentFold(SessionId),
     /// A section's heading on the rail, which folds it to itself.
     SectionFold(groove_types::Section),
-    /// A line of the feed, and the session it belongs to.
-    FeedLine(SessionId),
+    /// A line of the feed: the session it belongs to, if any, and when it happened.
+    FeedLine(Option<SessionId>, groove_types::Timestamp),
+    /// What copies a feed line's whole entry.
+    FeedCopy(String),
     /// A folded run of the feed, opened or folded again.
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.
@@ -169,8 +173,6 @@ pub enum Target {
     /// The sheet itself, which keeps a click from what it covers.
     Sheet,
     Refuse(groove_types::ApprovalId),
-    /// The feed narrowed to the session in hand, or widened to every session.
-    FeedScope(bool),
     /// An MR's number, a link to its page.
     MrPage(String),
     /// What opens the task's own page at its source.

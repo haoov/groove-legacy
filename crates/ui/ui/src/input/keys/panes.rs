@@ -148,7 +148,7 @@ pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         }
         _ => {}
     }
-    let shown = crate::views::rail::shown(app, ui.rail.shut);
+    let shown = crate::views::rail::shown(app, &ui.rail);
     let selected = app.session.selected.as_ref();
     let at = shown
         .iter()
@@ -171,7 +171,7 @@ pub(super) fn stepped(key: Key, at: Option<usize>, len: usize) -> Option<usize> 
     }
 }
 
-/// The sessions unfolded and given the keys, or folded away under the agent when they have them.
+/// The rail opened and given the keys, or folded away under the agent when it has them.
 pub(super) fn rail(ui: &mut Ui) {
     let held = !ui.rail.stowed && ui.focus == crate::Focus::Rail;
     ui.rail.stowed = held;

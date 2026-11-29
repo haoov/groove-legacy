@@ -41,7 +41,7 @@ pub(super) fn scroll(
         return Vec::new();
     }
     if x <= layout.rail.right() {
-        in_rail(y, pixels(tokens.line), pixels(tokens.row), ui, hits);
+        in_rail(pixels(tokens.line), pixels(tokens.row), ui, hits);
         return Vec::new();
     }
     if layout.manual.contains(x, y) {
@@ -203,12 +203,9 @@ fn turned(ui: &mut Ui, delta: Delta, line: f32) -> i32 {
     lines
 }
 
-/// The rail's rows, or the feed under them.
-fn in_rail(y: f32, lines: f32, rows: f32, ui: &mut Ui, hits: &Hits) {
-    let on_feed = hits
-        .rect_of(&Target::Feed)
-        .is_some_and(|head| y >= head.y && !ui.rail.folded);
-    match on_feed {
+/// The rail's rows, or the feed when its tab is up.
+fn in_rail(lines: f32, rows: f32, ui: &mut Ui, hits: &Hits) {
+    match ui.rail.feeding {
         true => ui.wheeled(Scroller::Feed, lines, hits),
         false => ui.wheeled(Scroller::Rail, rows, hits),
     }

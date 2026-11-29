@@ -133,19 +133,15 @@ fn the_sidebar_s_edge_drags_as_the_rail_s_does() {
 }
 
 #[test]
-fn with_both_rail_windows_folded_the_middle_takes_the_rail_s_column() {
+fn with_the_rail_folded_the_middle_takes_the_rail_s_column() {
     let mut ui = moded();
     let open = Layout::of(window(), &ui);
-    (ui.rail.stowed, ui.rail.folded) = (true, true);
+    ui.rail.stowed = true;
     let folded = Layout::of(window(), &ui);
     assert!(folded.agent.x < open.agent.x, "the middle runs left");
     assert_eq!(
         folded.agent.x, folded.sessions.x,
-        "under the sessions' folded head"
-    );
-    assert!(
-        folded.agent.bottom() <= folded.feed.y,
-        "above the feed's folded head"
+        "under the rail's folded head"
     );
 }
 
@@ -216,27 +212,20 @@ fn the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one() {
 }
 
 #[test]
-fn the_rail_s_folded_heads_stand_over_the_middle_as_the_sidebar_s_does() {
+fn the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does() {
     let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
     let app = talking(said.collect());
     let mut ui = moded();
-    (ui.rail.stowed, ui.rail.folded) = (true, true);
+    ui.rail.stowed = true;
     ui.agent.scroll = window().tokens().row * 10.0;
-    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
     let head = layout.sessions;
     let at = hits.at(head.x + 1.0, head.y + 1.0);
     assert_eq!(
         at,
-        Some(Target::SessionsFold),
+        Some(Target::RailFold),
         "the head answers over the middle"
-    );
-    let texts = frame.layers().iter().flat_map(|one| one.texts.iter());
-    let mut steps = texts.filter(|run| run.text.starts_with("step "));
-    let feed = layout.feed;
-    assert!(
-        steps.any(|run| run.clip.bottom() >= feed.y),
-        "rows run on under the feed's head"
     );
 }
 

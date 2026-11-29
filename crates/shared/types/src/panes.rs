@@ -5,9 +5,6 @@
 pub struct Panes {
     pub rail: f32,
     pub sidebar: f32,
-    /// How tall the rail's feed stands, its footer included.
-    #[serde(default = "feed")]
-    pub feed: f32,
     /// How tall the manual section stands open.
     #[serde(default = "manual")]
     pub manual: f32,
@@ -15,8 +12,4 @@ pub struct Panes {
 
 fn manual() -> f32 {
     220.0
-}
-
-fn feed() -> f32 {
-    200.0
 }
