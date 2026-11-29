@@ -343,6 +343,15 @@ someone else's MR offers no `FIX`. Enforced by
 `fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
 `someone_else_s_mr_offers_no_fix`.
 
+**Someone else's MR is reviewed from a draft.** Under its card the MR tab holds `YOUR REVIEW`:
+`REVIEW` asks the agent for a draft through the `co-review` skill, aimed at this MR, and
+`REVIEW AGAIN` asks for a new one. The draft holds a verdict the user picks, what the review
+says, and each finding on its line, a click opening that line on `DIFF`; the pencil writes a
+part again in a box whose `enter` keeps it, the cross drops a finding. `POST THE REVIEW` sends
+the verdict, its words and the findings as one review, and the draft goes. Enforced by
+`someone_else_s_mr_asks_the_agent_for_a_review_until_one_is_drafted` and
+`the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post`.
+
 **The pipeline folds in the MR's sidebar.** Its row is tinted in its state, then each stage —
 GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while it failed or runs;
 a failed stage stands open at first. A job opens its log in the tab in place of the MR: a band

@@ -276,6 +276,11 @@ impl Styles {
     }
 
     /// The shade under what stands over the rows.
+    /// A sunk well over a tinted card, its ground still showing through.
+    pub fn well(&self) -> Color {
+        Color::BLACK.with_alpha(self.alpha(crate::base::tokens::WELL_ALPHA))
+    }
+
     pub fn shadow(&self) -> Color {
         Color::BLACK.with_alpha(self.alpha(SHADOW_ALPHA))
     }

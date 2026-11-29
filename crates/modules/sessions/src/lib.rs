@@ -2,6 +2,7 @@
 
 mod bind;
 mod clusters;
+mod drafts;
 mod error;
 mod maintenance;
 mod pins;

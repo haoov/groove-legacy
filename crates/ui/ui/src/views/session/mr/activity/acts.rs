@@ -36,13 +36,17 @@ pub(super) fn offered(thread: &MrThread) -> Vec<(&'static str, MrAct)> {
 /// The user's own note's icons after its head's words: a pencil that writes it again, a red
 /// cross that takes it away.
 pub(super) fn owned(ctx: &mut Ctx, line: &mut Rect, (thread, note): (&str, &str)) {
-    let hover = ctx.styles.glass_hover();
     let edit = MrAct::Edit(thread.to_string(), note.to_string());
-    let icons = [
+    icons(ctx, line, [edit, MrAct::Delete(note.to_string())]);
+}
+
+/// A pencil and a red cross from the left of `line`, acting as `acts` say, lit under the pointer.
+pub(crate) fn icons(ctx: &mut Ctx, line: &mut Rect, [edit, drop]: [MrAct; 2]) {
+    let hover = ctx.styles.glass_hover();
+    for (mark, act, role) in [
         (Mark::Edit, edit, Role::Faint),
-        (Mark::Close, MrAct::Delete(note.to_string()), Role::Bad),
-    ];
-    for (mark, act, role) in icons {
+        (Mark::Close, drop, Role::Bad),
+    ] {
         let button = Button::icon(mark, 0, Target::MrAct(act), role).hover(hover);
         button.left(ctx, line, 0.0);
     }
@@ -61,12 +65,12 @@ pub(super) fn buttons(ctx: &mut Ctx, mut line: Rect, acts: &[(&'static str, MrAc
 }
 
 /// How tall the reply box stands: a line each line typed, a pad around.
-pub(super) fn typing_height(ctx: &Ctx, noting: &Noting) -> f32 {
+pub(crate) fn typing_height(ctx: &Ctx, noting: &Noting) -> f32 {
     noting.buffer.lines().max(1) as f32 * ctx.tokens.line + ctx.tokens.sm * 2.0
 }
 
 /// The reply as it is typed, its caret on its line, in a box.
-pub(super) fn typing(ctx: &mut Ctx, rect: Rect, noting: &Noting) {
+pub(crate) fn typing(ctx: &mut Ctx, rect: Rect, noting: &Noting) {
     Panel::default()
         .ground(ctx.styles.glass_hover())
         .border(ctx.styles.panel_edge())

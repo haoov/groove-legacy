@@ -19,18 +19,8 @@ pub fn delivered(ctx: &mut Ctx, line: Rect, x: f32, delivery: &WorktreeDelivery)
         true => Role::Ghost,
         false => of_state(mr.state),
     };
-    let target = Target::MrPage(mr.url.clone());
-    let hovered = ctx.hovered(&target);
-    let style = ctx.styles.small(if hovered { Role::Text } else { role });
-    let name = mr.named();
-    let width = ctx.measure(&name, &style);
-    let link = groove_ui_kit::shape::span(line, x, width);
-    row(ctx, link, 0.0, &name, style);
-    if hovered {
-        groove_ui_kit::shape::underline(ctx, link, style.size, style.color);
-    }
-    ctx.hit(link, target);
-    let mut at = x + width + ctx.tokens.sm;
+    let link = mr_link(ctx, line, x, (&mr.named(), &mr.url, role));
+    let mut at = x + link.w + ctx.tokens.sm;
     if let Some((word, role)) = ended(mr.state) {
         at = word_at(ctx, line, at, word, role);
     } else {
@@ -41,6 +31,21 @@ pub fn delivered(ctx: &mut Ctx, line: Rect, x: f32, delivery: &WorktreeDelivery)
 }
 
 /// The room `delivered` needs, for a caller placing it against a right edge.
+/// `!44` at `x` in `line`, in `role`, lit and underlined under the pointer, opening the MR's page.
+pub fn mr_link(ctx: &mut Ctx, line: Rect, x: f32, (name, url, role): (&str, &str, Role)) -> Rect {
+    let target = Target::MrPage(url.to_string());
+    let hovered = ctx.hovered(&target);
+    let style = ctx.styles.small(if hovered { Role::Text } else { role });
+    let width = ctx.measure(name, &style);
+    let link = groove_ui_kit::shape::span(line, x, width);
+    row(ctx, link, 0.0, name, style);
+    if hovered {
+        groove_ui_kit::shape::underline(ctx, link, style.size, style.color);
+    }
+    ctx.hit(link, target);
+    link
+}
+
 pub fn room_for(ctx: &mut Ctx, delivery: &WorktreeDelivery) -> f32 {
     let Some(mr) = delivery.mr.as_ref() else {
         return 0.0;

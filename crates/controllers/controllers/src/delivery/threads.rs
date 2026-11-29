@@ -228,6 +228,11 @@ fn spoke(
 }
 
 /// The MR read again, its threads with it.
-fn landed(state: &mut AppState, services: &Services, spawner: &dyn Spawner, whose: &Whose) {
+pub(super) fn landed(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    whose: &Whose,
+) {
     super::poll::refresh(state, services, spawner, &whose.worktree.id);
 }

@@ -26,6 +26,8 @@ pub struct Open {
     pub resume: Option<groove_types::Resume>,
     /// Its agent was asked for a resume that has not landed yet.
     pub resuming: bool,
+    /// The review its agent drafted on each worktree holding someone else's MR.
+    pub drafts: BTreeMap<WorktreeId, groove_types::ReviewDraft>,
 }
 
 impl Open {

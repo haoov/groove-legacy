@@ -141,6 +141,7 @@ impl State {
         open.alerted = contents.alerted;
         open.pins = contents.pins;
         open.resume = contents.resume;
+        open.drafts = contents.drafts.into_iter().collect();
         for (worktree, path) in contents.read {
             open.mark(&worktree, &path, true);
         }
@@ -196,6 +197,7 @@ impl State {
             pins: Vec::new(),
             resume: None,
             resuming: false,
+            drafts: Default::default(),
         });
     }
 

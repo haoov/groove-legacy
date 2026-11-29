@@ -4,7 +4,7 @@ use groove_types::DiffView;
 
 pub use super::face::Face;
 pub use super::mode::Mode;
-pub use noting::Noting;
+pub use noting::{Drafted, Noting};
 pub use prompt::Prompt;
 
 mod noting;

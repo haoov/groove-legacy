@@ -113,11 +113,8 @@ pub(crate) fn marked(buffer: &Buffer, (line, start, end): (usize, usize, usize))
         .and_then(|one| one.on(line, chars));
     let held = held.and_then(|(from, to, through)| {
         let (from, to) = (from.max(start), to.min(end));
-        (from < to || (from == to && to == end && through && tail)).then_some((
-            from - start,
-            to - start,
-            through && tail,
-        ))
+        let kept = from < to || (from == to && to == end && through && tail);
+        kept.then(|| (from - start, to - start, through && tail))
     });
     (body, on.then(|| caret.column - start), held)
 }

@@ -18,6 +18,8 @@ mod acts;
 mod head;
 mod thread;
 
+pub(super) use acts::{icons, typing, typing_height};
+
 use thread::Answer;
 
 use head::{Head, head, resolved};

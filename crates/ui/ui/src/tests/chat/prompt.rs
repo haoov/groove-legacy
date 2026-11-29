@@ -99,3 +99,34 @@ fn with_the_prompt_open_the_wheel_still_scrolls_the_transcript() {
     assert!(ui.agent.scroll > 0.0, "the transcript moved");
     assert!(ui.prompting());
 }
+
+#[test]
+fn a_double_click_anywhere_on_a_wrapped_prompt_selects_without_a_crash() {
+    let app = talking(vec![groove_types::chat::Heard::Said("done".into())]);
+    let long = "a rather long word list that wraps over the width of the prompt box ".repeat(6);
+    let lines = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n".to_string();
+    for said in [long.as_str(), lines.as_str()] {
+        let mut ui = chat_ui();
+        press(Key::Char('a'), ALT, &mut ui, &app);
+        typed(said, &mut ui, &app);
+        let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+        let prompt = hits.rect_of(&Target::Prompt).expect("the prompt");
+        let spots = (0..6).flat_map(|row| {
+            (0..4).map(move |col| {
+                let x = prompt.x + prompt.w * col as f32 / 4.0 + 2.0;
+                let y = prompt.y + prompt.h * row as f32 / 6.0 + 2.0;
+                groove_gfx::Rect::new(x, y, 1.0, 1.0)
+            })
+        });
+        for spot in spots {
+            for _ in 0..3 {
+                let _ = click(spot, &mut ui, &app, &hits);
+                let _ = crate::tests::drag_at(spot.x + 30.0, spot.y + 2.0, &mut ui, &app, &hits);
+                let _ = crate::tests::release(&mut ui, &app, &hits);
+                let (_, again) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+                let _ = again;
+            }
+        }
+        assert!(ui.prompting(), "{said:?}");
+    }
+}

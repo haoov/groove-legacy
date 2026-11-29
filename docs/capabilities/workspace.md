@@ -183,6 +183,12 @@ it. A review that only commented stands in the threads. Enforced by
 `gitlab_s_system_notes_leave_the_threads_and_read_as_events_a_rebase_named` and
 `github_s_timeline_reads_as_events_its_pushes_joined_by_author`.
 
+**The agent drafts a review; only the user posts it.** `write_review` keeps the agent's verdict,
+words and findings as a draft on the worktree, one a worktree, nothing reaching the forge; it
+asks no one. The user's changes write it down again, and the post sends one review, the
+findings as notes on their lines, then drops it. Enforced by
+`the_agent_drafts_the_review_and_the_user_edits_it_then_drops_it`.
+
 **A pipeline reads as stages of jobs, and a job's log as plain text.** GitLab gives its stages;
 GitHub's workflows are the stages and their check runs the jobs. A log comes from GitLab's job
 trace or GitHub's Actions job logs. Enforced by

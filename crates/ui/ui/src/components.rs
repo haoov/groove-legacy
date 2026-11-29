@@ -9,4 +9,4 @@ pub use code::{
     Acting, Block, Field, Gutters, Header, Line, Noted, Outline, Room, Rows, Tile, across_extent,
     chars_of, code, code_at, height, label_role, visible,
 };
-pub use delivery::{delivered, review_said, room_for};
+pub use delivery::{delivered, mr_link, review_said, room_for};

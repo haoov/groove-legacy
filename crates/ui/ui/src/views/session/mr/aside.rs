@@ -26,11 +26,26 @@ pub fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), room: &mut Rect) {
         review.map(|(word, role)| ("review", word, role)),
     ];
     let mut side = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+    linked(ctx, app, &mut side);
     for one in facts.into_iter().flatten() {
         cards::field(ctx, &mut side, one);
     }
     from_top(room, side.y - room.y, 0.0);
     super::pipeline::draw(ctx, (app, ui, read), room);
+}
+
+/// `MR  !44`, the number opening the MR's page, as a worktree row's does.
+fn linked(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
+    let held = super::held(app).and_then(|one| app.delivery.held(&one.id)?.mr.as_ref());
+    let Some(mr) = held else {
+        return;
+    };
+    let mut line = from_top(room, ctx.tokens.row, 0.0);
+    let first = groove_ui_kit::shape::from_left(&mut line, ctx.tokens.aside_near, 0.0);
+    let mut name = first;
+    groove_ui_kit::widgets::cap(ctx, &mut name, "mr", Role::Ghost);
+    let number = format!("{}{}", mr.forge.sigil(), mr.remote_id);
+    crate::components::mr_link(ctx, line, line.x, (&number, &mr.url, Role::Accent));
 }
 
 /// Where its review stands, in its colour.

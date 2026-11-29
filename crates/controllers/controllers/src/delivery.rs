@@ -1,5 +1,6 @@
 //! The `delivery` controller: one function per user action on the `delivery` service.
 
+mod draft;
 mod job;
 pub(crate) mod mr;
 pub(crate) mod poll;
@@ -11,6 +12,7 @@ use groove_types::{Repo, SessionId, Worktree, WorktreeId};
 
 use crate::{AppState, Services, Spawner};
 
+pub use draft::DraftAct;
 pub use poll::{known, poll, polls};
 pub use threads::{Say, ThreadAct};
 
@@ -32,6 +34,8 @@ pub enum Command {
     Thread(ThreadAct),
     /// What the commit box says on the merge request: a comment, or a verdict.
     Say(Say),
+    /// The user's hand on the review the agent drafted, or the review posted.
+    Draft(DraftAct),
     /// `delivery.read_job`: one pipeline job's log, read for the MR tab.
     ReadJob { id: String, name: String },
     /// `delivery.job_caret`: the caret moved in the job's log.
@@ -53,6 +57,7 @@ impl Command {
             Command::CloseMr => "delivery.close_mr",
             Command::Thread(act) => act.id(),
             Command::Say(say) => say.id(),
+            Command::Draft(act) => act.id(),
             Command::ReadJob { .. } => "delivery.read_job",
             Command::JobCaret { .. } => "delivery.job_caret",
             Command::JobCopy => "delivery.job_copy",
@@ -81,6 +86,7 @@ pub fn dispatch(
             groove_delivery_service::browse(&url).await
         }),
         Command::ReviewQueue => queue::read(state, services, spawner),
+        Command::Draft(act) => draft::act(state, services, spawner, act),
         Command::ReadJob { id, name } => job::read(state, services, spawner, (id, name)),
         Command::JobCaret { edit } => job::caret(state, &edit),
         Command::JobCopy => job::copy(state, services, spawner),

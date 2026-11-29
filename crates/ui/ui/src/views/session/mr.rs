@@ -19,6 +19,7 @@ use crate::views::session::Noting;
 mod act;
 mod activity;
 pub mod aside;
+mod draft;
 mod job;
 mod pipeline;
 
@@ -45,7 +46,16 @@ pub(crate) fn replying(app: &AppState, ui: &Ui) -> bool {
     else {
         return false;
     };
+    if draft.drafted.is_some() {
+        return draft_of(app).is_some();
+    }
     read(app).is_some_and(|read| read.threads.iter().any(|one| one.id == draft.thread))
+}
+
+/// The review the agent drafted on the selected worktree's MR.
+pub(crate) fn draft_of(app: &AppState) -> Option<&groove_types::ReviewDraft> {
+    let worktree = held(app)?;
+    app.session.selected()?.drafts.get(&worktree.id)
 }
 
 /// The selected worktree's MR as its forge last read it.
@@ -73,18 +83,23 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
         .into_iter()
         .filter(|one| activity::kept(one, shown))
         .collect();
-    let inner = wide - ctx.tokens.md * 2.0;
-    let each: Vec<f32> = items
-        .iter()
-        .map(|one| activity::height(ctx, (one, ui.session.noting.as_ref()), inner))
+    let each = tall_items(ctx, ui, &items, wide - ctx.tokens.md * 2.0);
+    let drafted = draft_of(app);
+    let noting = ui.session.noting.as_ref();
+    let review = draft::stands(app, read).then(|| draft::height(ctx, drafted, noting, wide));
+    let [mr, activity] = heights(ctx, (card, body), (listed, &each));
+    let tall: Vec<f32> = [Some(mr), review, Some(activity)]
+        .into_iter()
+        .flatten()
         .collect();
-    let tall = heights(ctx, (card, body), (listed, &each));
+    let reviewed = review.is_some();
     cards::column(
         ctx,
         (ui, area, Scroller::Mr),
         &tall,
-        |ctx, at, rect| match at {
-            0 => detailed(ctx, (area, rect), read, card),
+        |ctx, at, rect| match (at, reviewed) {
+            (0, _) => detailed(ctx, (area, rect), read, card),
+            (1, true) => draft::draw(ctx, (area, rect), (drafted, noting)),
             _ => listed_in(
                 ctx,
                 (area, rect),
@@ -97,6 +112,15 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
             ),
         },
     );
+}
+
+/// How tall each activity item stands `inner` across.
+fn tall_items(ctx: &mut Ctx, ui: &Ui, items: &[activity::Item], inner: f32) -> Vec<f32> {
+    let noting = ui.session.noting.as_ref();
+    items
+        .iter()
+        .map(|one| activity::height(ctx, (one, noting), inner))
+        .collect()
 }
 
 /// The two cards' heights: the MR's with its body while open, the activity's with its items.

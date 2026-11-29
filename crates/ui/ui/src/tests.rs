@@ -309,6 +309,7 @@ fn open(id: &str, title: &str) -> Open {
         pins: vec![],
         resume: None,
         resuming: false,
+        drafts: Default::default(),
     }
 }
 

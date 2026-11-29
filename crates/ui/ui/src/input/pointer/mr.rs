@@ -1,27 +1,19 @@
 //! What the MR tab's buttons do: a thread shown on `DIFF`, a reply started, the forge asked,
 //! a fix sent to the agent aimed at this MR or its pipeline.
 
-use groove_controllers::delivery::{self, ThreadAct};
+use groove_controllers::delivery::{self, DraftAct, ThreadAct};
 use groove_controllers::{AppState, Command, agent, workspace};
 use groove_types::{Anchor, MrThread};
 
 use crate::Ui;
-use crate::views::session::Noting;
 use crate::views::session::mr::{MrAct, read};
+use crate::views::session::{Drafted, Noting};
 
 pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
     let thread = |act: ThreadAct| vec![Command::Delivery(delivery::Command::Thread(act))];
     match act {
         MrAct::Show(id) => match anchored(app, &id) {
-            Some((anchor, resolved)) => {
-                let base = workspace::Command::SetMode {
-                    mode: groove_types::DiffMode::Base,
-                };
-                let shown = super::sidebar::revealed(ui, (&id, resolved), anchor);
-                std::iter::once(Command::Workspace(base))
-                    .chain(shown)
-                    .collect()
-            }
+            Some((anchor, resolved)) => on_base(ui, (&id, resolved), anchor),
             None => Vec::new(),
         },
         MrAct::Reply(id) => {
@@ -40,6 +32,21 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
             Vec::new()
         }
         MrAct::Delete(note) => thread(ThreadAct::Delete { note }),
+        other => further(ui, app, other),
+    }
+}
+
+/// What the review draft's and the pipeline's buttons do.
+fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
+    match act {
+        MrAct::Show(_) | MrAct::Reply(_) | MrAct::Resolve(..) | MrAct::Edit(..) => Vec::new(),
+        MrAct::Delete(_) => Vec::new(),
+        MrAct::Verdict(verdict) => drafted(DraftAct::Verdict(verdict)),
+        MrAct::DropFinding(at) => drafted(DraftAct::Drop(at)),
+        MrAct::Post => drafted(DraftAct::Post),
+        MrAct::Redraft(part) => redraft(ui, app, part),
+        MrAct::ShowAt(path, line) => on_base(ui, ("", false), Anchor::line(path, line)),
+        MrAct::Review => fixed(app, "groove:co-review", |read| read.details.web_url.clone()),
         MrAct::OpenJob(id, name) => {
             (ui.session.job, ui.focus) = (true, crate::Focus::Workspace);
             *ui.session.scroll_mut() = f32::MAX;
@@ -57,6 +64,37 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
                 .unwrap_or_default()
         }),
     }
+}
+
+/// `DIFF` against the base, where a line of the MR stands whether or not the work is local.
+fn on_base(ui: &mut Ui, thread: (&str, bool), anchor: Anchor) -> Vec<Command> {
+    let base = workspace::Command::SetMode {
+        mode: groove_types::DiffMode::Base,
+    };
+    let shown = super::sidebar::revealed(ui, thread, anchor);
+    std::iter::once(Command::Workspace(base))
+        .chain(shown)
+        .collect()
+}
+
+fn drafted(act: DraftAct) -> Vec<Command> {
+    vec![Command::Delivery(delivery::Command::Draft(act))]
+}
+
+/// A box over a part of the selected worktree's review draft, its words in it.
+fn redraft(ui: &mut Ui, app: &AppState, part: Drafted) -> Vec<Command> {
+    let Some(draft) = crate::views::session::mr::draft_of(app) else {
+        return Vec::new();
+    };
+    let said = match part {
+        Drafted::Says => Some(draft.says.clone()),
+        Drafted::Finding(at) => draft.findings.get(at).map(|one| one.body.clone()),
+    };
+    if let Some(said) = said {
+        ui.session.noting = Some(Noting::drafting(part, &said));
+        ui.focus = crate::Focus::Workspace;
+    }
+    Vec::new()
 }
 
 /// What the note says now.

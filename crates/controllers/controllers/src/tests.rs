@@ -8,6 +8,7 @@ mod config;
 mod deleting;
 mod delivery;
 mod docs;
+mod draft;
 mod fixture;
 mod headless;
 mod landed;

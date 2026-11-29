@@ -2,6 +2,7 @@
 
 mod acts;
 mod pipeline;
+mod review;
 
 use groove_gfx::Fonts;
 use groove_types::{CiState, Happened, MrEvent, MrState, Pushed, ReviewState, Timestamp};
@@ -63,7 +64,11 @@ fn the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline() {
     let app = reviewed();
     let mut ui = moded();
     ui.session.mode = Mode::Mr;
-    let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let page = Target::MrPage("https://github.com/acme/groove/pull/7".into());
+    let link = hits.rect_of(&page).expect("the MR's number in the sidebar");
+    let sidebar = crate::layout::Layout::of(window(), &ui).sidebar;
+    assert!(sidebar.contains(link.x, link.y), "{link:?} in {sidebar:?}");
     let texts = all_texts(&frame);
     for said in [
         "Reads the checks off the head commit.",
@@ -75,6 +80,7 @@ fn the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline() {
         "1a2b3c4",
         "feat: read the checks",
         "approved",
+        "#7",
         "PIPELINE · #8812",
         "failed",
     ] {

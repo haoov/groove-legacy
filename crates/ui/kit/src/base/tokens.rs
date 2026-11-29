@@ -29,6 +29,8 @@ pub const GROUND_ALPHA: (u8, u8) = (12, 28);
 pub const NUMBER_TINT: f32 = 0.4;
 /// The shade under what stands over the rows.
 pub const SHADOW_ALPHA: (u8, u8) = (110, 36);
+/// A sunk well that still shows its ground through it, dark theme then light.
+pub const WELL_ALPHA: (u8, u8) = (89, 18);
 /// The stripes of a side with no line.
 pub const HATCH_ALPHA: (u8, u8) = (90, 130);
 

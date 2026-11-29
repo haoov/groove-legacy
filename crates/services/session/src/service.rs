@@ -34,6 +34,7 @@ pub struct Contents {
     pub alerted: Vec<groove_types::AlertChild>,
     pub pins: Vec<groove_types::Pin>,
     pub resume: Option<groove_types::Resume>,
+    pub drafts: Vec<(WorktreeId, groove_types::ReviewDraft)>,
 }
 
 /// A worktree just made, with what the user should hear about it.
@@ -215,6 +216,7 @@ impl Service {
             alerted: self.store.alert_children(id).await?,
             pins: self.store.pins_of(id).await?,
             resume: self.store.resume_of(id).await?,
+            drafts: self.store.drafts_of(id).await?,
             repos,
             worktrees,
             status,

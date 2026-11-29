@@ -14,6 +14,7 @@ mod delivery;
 mod described;
 mod diagnostic;
 mod diff;
+mod draft;
 mod editing;
 mod environment;
 mod error;
@@ -78,6 +79,7 @@ pub use diff::{
     BlameLine, CommitEntry, DiffMode, DiffView, FileDiff, FileStatus, Hunk, LineMark, RepoDiff,
     Row, RowKind, TEXT_MAX_BYTES, is_sha, short_sha, subject_of,
 };
+pub use draft::{Finding, ReviewDraft};
 pub use editing::{Caret, Edit, Indent, Motion, Selection};
 pub use environment::{Found, Tool};
 pub use error::{Error, ErrorKind, Result};

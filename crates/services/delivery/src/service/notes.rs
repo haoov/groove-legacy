@@ -71,6 +71,32 @@ impl Service {
         Ok(remote.review(repo, &mr.remote_id, verdict).await?)
     }
 
+    /// The draft posted as one review: its verdict, its words, each finding on its line.
+    pub async fn post_review(
+        &self,
+        repo: &Repo,
+        worktree: &WorktreeId,
+        draft: &groove_types::ReviewDraft,
+    ) -> Result<()> {
+        let (remote, mr) = (self.remote(repo)?, self.held(worktree).await?);
+        let notes: Vec<groove_forge::Posted> = draft
+            .findings
+            .iter()
+            .map(|one| groove_forge::Posted {
+                path: &one.path,
+                from: one.line,
+                to: one.line,
+                body: &one.body,
+            })
+            .collect();
+        let verdict = Verdict {
+            said: draft.verdict,
+            body: &draft.says,
+            notes: &notes,
+        };
+        Ok(remote.review(repo, &mr.remote_id, verdict).await?)
+    }
+
     /// A thread of the MR resolved, or opened again.
     pub async fn resolve_thread(&self, repo: &Repo, thread: &str, resolve: bool) -> Result<()> {
         Ok(self.remote(repo)?.resolve_thread(thread, resolve).await?)
