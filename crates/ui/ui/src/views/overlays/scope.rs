@@ -7,7 +7,9 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::PALETTE_LINES;
 use groove_ui_kit::layout::{Spec, column_in, column_of};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Lead, Material, Row, Text, glass_list, modal, stepped_input};
+use groove_ui_kit::widgets::{
+    Button, Depth, Lead, Pane, Row, Text, glass_list, modal, stepped_input,
+};
 
 use crate::ctx::Ctx;
 use crate::hit::{Picks, Target};
@@ -23,17 +25,11 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &crate::Ui, scoping: &Scoping) {
     let shown = lines.len().clamp(1, PALETTE_LINES);
     let (high, sm, xs) = (ctx.tokens.glass_row, ctx.tokens.sm, ctx.tokens.xs);
     let height = ctx.tokens.bar + xs * 2.0 + high * shown as f32 + sm;
-    let edge = (ctx.styles.border(), Material::Glass);
-    let rect = modal(
-        ctx,
-        (ctx.tokens.palette, height),
-        ctx.tokens.modal_top,
-        edge,
-    );
+    let pane = Pane::new().depth(Depth::Floating);
+    let pane = pane.head_tall(ctx.tokens.bar + xs * 2.0).headed(true);
+    let size = (ctx.tokens.palette, height);
+    let rect = modal(ctx, size, ctx.tokens.modal_top, pane).rect;
     ctx.hit(rect, Target::ScopePanel);
-    // As the palette stands: the search line on the panel's band, ruled off, the ring around.
-    let band = groove_ui_kit::shape::band(rect, 0.0, ctx.tokens.bar + xs * 2.0);
-    groove_ui_kit::widgets::panel_head(ctx, band, false);
     groove_ui_kit::widgets::focus_ring(ctx, rect);
     let tall = |height: f32| Spec::default().height(height);
     let [_, line, _, body, _] = column_in(

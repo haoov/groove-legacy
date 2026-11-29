@@ -11,7 +11,7 @@ use crate::base::mark::Mark;
 use crate::base::style::Role;
 use crate::shape::box_in;
 use crate::text::row;
-use crate::widgets::{Corner, Material, panel_at};
+use crate::widgets::{Corner, Depth, Pane, panel_at};
 
 /// A run of a line, set as code or as prose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,13 +51,8 @@ pub fn popup<A: App>(ctx: &mut Ctx<'_, A>, at: (f32, f32), said: &[Said], role: 
     let wide = laid.iter().map(|one| one.width).fold(0.0, f32::max);
     let tall: f32 = laid.iter().map(|one| height(ctx, &one.row)).sum();
     let size = (wide + pad * 2.0, tall + pad * 2.0);
-    let rect = panel_at(
-        ctx,
-        at,
-        Corner::TopLeft,
-        size,
-        (ctx.styles.line(), Material::Glass),
-    );
+    let floating = Pane::new().depth(Depth::Floating);
+    let rect = panel_at(ctx, at, Corner::TopLeft, size, floating).rect;
     let (tint, ring) = (ctx.styles.band_tint(role), ctx.styles.band_edge(role));
     ctx.rounded_box(rect, tint, ring, ctx.tokens.glass_round);
     let mut y = rect.y + pad;

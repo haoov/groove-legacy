@@ -39,6 +39,8 @@ pub enum Depth {
     Raised,
     Floating,
     Sunk,
+    /// Opaque and shaded, over the work.
+    Solid,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -51,6 +53,7 @@ pub struct Pane {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Paned {
+    pub rect: Rect,
     pub head: Option<Rect>,
     pub room: Rect,
 }
@@ -76,6 +79,10 @@ impl Pane {
         self
     }
 
+    pub fn is_solid(&self) -> bool {
+        self.depth == Depth::Solid
+    }
+
     /// The head band `tall` high instead of a bar.
     pub fn head_tall(mut self, tall: f32) -> Self {
         self.tall = Some(tall);
@@ -90,7 +97,7 @@ impl Pane {
             head(ctx, top, self.origin, shown);
             top
         });
-        Paned { head, room }
+        Paned { rect, head, room }
     }
 }
 
@@ -106,6 +113,11 @@ fn ground<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, origin: Origin, depth: Depth
         (Depth::Floating, _) => ctx.glass(rect, round, ctx.styles.glass()),
         (Depth::Sunk, None) => ctx.rounded(rect, ctx.styles.band(), round),
         (Depth::Sunk, Some(_)) => {}
+        (Depth::Solid, _) => {
+            let shade = Rect::new(rect.x, rect.y + ctx.tokens.sm, rect.w, rect.h);
+            ctx.shadow(shade, ctx.styles.shadow(), ctx.tokens.md);
+            ctx.rounded(rect, ctx.styles.band(), round);
+        }
     }
     match (depth, role) {
         (Depth::Floating, Some(role)) => ctx.rounded(rect, ctx.styles.band_tint(role), round),

@@ -1,24 +1,19 @@
-use groove_gfx::{Align, Color, Edges, Rect};
+use groove_gfx::{Align, Edges, Rect};
 
 use crate::base::ctx::{App, Ctx};
 use crate::base::ground::Ground;
 use crate::base::mark::Mark;
 use crate::base::style::Role;
+use crate::widgets::{Pane, Paned};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Material {
-    Solid,
-    Glass,
-}
-
-/// A panel with its named corner at `at`, edged in `border`, inside the window.
+/// `pane` with its named corner at `at`, inside the window, on its own layer.
 pub fn panel_at<A: App>(
     ctx: &mut Ctx<'_, A>,
     at: (f32, f32),
     corner: Corner,
     size: (f32, f32),
-    (border, panel): (Color, Material),
-) -> Rect {
+    pane: Pane,
+) -> Paned {
     let window = ctx.window;
     let (width, height) = size;
     let (x, y) = match corner {
@@ -29,46 +24,29 @@ pub fn panel_at<A: App>(
     };
     let rect = crate::shape::kept_in((x, y), (width, height), window);
     ctx.layer();
-    made(ctx, rect, border, panel);
-    rect
+    pane.draw(ctx, rect)
 }
 
-/// A box centred on the window, edged in `border`, on its own layer. Returns the box.
+/// `pane` centred on the window over the window dimmed, on its own layer.
 pub fn modal<A: App>(
     ctx: &mut Ctx<'_, A>,
     (width, height): (f32, f32),
     top: f32,
-    (border, panel): (Color, Material),
-) -> Rect {
+    pane: Pane,
+) -> Paned {
     let window = ctx.window;
-    dimmed(ctx, panel);
+    dimmed(ctx, pane.is_solid());
     let w = width.min(window.w - ctx.tokens.xl);
     let rect = Rect::new((window.w - w) / 2.0, top, w, height);
-    made(ctx, rect, border, panel);
-    rect
+    pane.draw(ctx, rect)
 }
 
 /// The window darkened under what floats over it, on a layer of its own.
-pub fn dimmed<A: App>(ctx: &mut Ctx<'_, A>, panel: Material) {
+pub fn dimmed<A: App>(ctx: &mut Ctx<'_, A>, solid: bool) {
     ctx.layer();
-    match panel {
-        Material::Solid => ctx.quad(ctx.window, ctx.styles.scrim()),
-        Material::Glass => ctx.veil(ctx.styles.glass_dim()),
-    }
-}
-
-fn made<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, border: Color, panel: Material) {
-    match panel {
-        Material::Solid => {
-            lifted(ctx, rect);
-            let band = ctx.styles.band();
-            ctx.rounded_box(rect, band, border, ctx.tokens.round);
-        }
-        Material::Glass => {
-            crate::widgets::Pane::new()
-                .depth(crate::widgets::Depth::Floating)
-                .draw(ctx, rect);
-        }
+    match solid {
+        true => ctx.quad(ctx.window, ctx.styles.scrim()),
+        false => ctx.veil(ctx.styles.glass_dim()),
     }
 }
 
@@ -142,14 +120,6 @@ pub fn ground_lattice<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
         ..groove_gfx::Shape::default()
     };
     ctx.under_shaped(rect, color, shape);
-}
-
-/// A soft shade under the box, dropped below it.
-fn lifted<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    let blur = ctx.tokens.md;
-    let shade = Rect::new(rect.x, rect.y + ctx.tokens.sm, rect.w, rect.h);
-    let color = ctx.styles.shadow();
-    ctx.shadow(shade, color, blur);
 }
 
 /// Which corner of the panel sits at the point it was opened from.

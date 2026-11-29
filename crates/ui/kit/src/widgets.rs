@@ -46,8 +46,8 @@ pub use list::{Row, glass_list, list};
 pub use menu::{glass_menu, glass_size, menu_pane, menu_row};
 pub use meter::meter;
 pub use modal::{
-    Corner, Material, dimmed, glass_button, glass_pill, ground_lattice, ground_under, modal,
-    panel_at, panel_head,
+    Corner, dimmed, glass_button, glass_pill, ground_lattice, ground_under, modal, panel_at,
+    panel_head,
 };
 pub use neurons::{NEURON_MS, neurons};
 pub use pane::{Depth, Origin, Pane, Paned, Side};

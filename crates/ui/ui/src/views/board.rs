@@ -22,8 +22,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{
-    Corner, Material, Rows, Search, Side, Sorted, Tab, Table, focus_ring, panel_at, panel_head,
-    tab_group,
+    Corner, Depth, Pane, Rows, Search, Side, Sorted, Tab, Table, focus_ring, panel_at, tab_group,
 };
 
 /// Which list the panel shows.
@@ -66,15 +65,17 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let place = ctx.window.pad(Edges::all(margin));
     let wide = place.w.min(ctx.tokens.board);
     let place = place.align((wide, place.h), Align::Center, Align::Start);
-    groove_ui_kit::widgets::dimmed(ctx, Material::Glass);
-    let edge = (ctx.styles.border(), Material::Glass);
+    groove_ui_kit::widgets::dimmed(ctx, false);
+    let pane = Pane::new().depth(Depth::Floating);
+    let pane = pane
+        .head_tall(ctx.tokens.bar + ctx.tokens.xs * 2.0)
+        .headed(true);
     let corner = (place.x, place.y);
-    let rect = panel_at(ctx, corner, Corner::TopLeft, (place.w, place.h), edge);
+    let paned = panel_at(ctx, corner, Corner::TopLeft, (place.w, place.h), pane);
+    let (rect, body) = (paned.rect, paned.room);
+    let head = paned.head.unwrap_or_default();
     ctx.hit(rect, Target::BoardPanel);
     focus_ring(ctx, rect);
-    let head = ctx.tokens.bar + ctx.tokens.xs * 2.0;
-    let [head, body] = column_in(rect, [Spec::default().height(head), Spec::fill()]);
-    panel_head(ctx, head, false);
     tabs(ctx, app, ui, head);
     let mut column = body.pad(Edges::all(ctx.tokens.sm));
     let items = items(app, ui);

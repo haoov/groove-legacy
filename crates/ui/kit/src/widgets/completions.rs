@@ -7,7 +7,7 @@ use crate::base::ctx::{App, Ctx};
 use crate::base::style::Role;
 use crate::base::tokens::COMPLETION_ROWS;
 use crate::text::row;
-use crate::widgets::{Corner, Material, panel_at};
+use crate::widgets::{Corner, Depth, Origin, Pane, panel_at};
 
 /// One row of the list.
 pub struct Offer<'a> {
@@ -41,8 +41,8 @@ pub fn completions<A: App>(
     let most = ctx.tokens.popup.min(ctx.window.w - ctx.tokens.xl);
     let wide = (pad * 2.0 + labels + after).min(most);
     let size = (wide, ctx.tokens.row * (shown + 1) as f32);
-    let ring = ctx.styles.band_edge(Role::Accent);
-    let rect = panel_at(ctx, at, Corner::TopLeft, size, (ring, Material::Solid));
+    let pane = Pane::new().origin(Origin::Agent).depth(Depth::Solid);
+    let rect = panel_at(ctx, at, Corner::TopLeft, size, pane).rect;
     headed(ctx, row_of(ctx, rect, 0), offers.len());
     for (index, one) in window.iter().enumerate() {
         let line = row_of(ctx, rect, index + 1);
