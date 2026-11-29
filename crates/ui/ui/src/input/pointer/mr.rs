@@ -52,6 +52,10 @@ fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
             *ui.session.scroll_mut() = f32::MAX;
             vec![Command::Delivery(delivery::Command::ReadJob { id, name })]
         }
+        MrAct::JobSection(section) => {
+            *ui.session.scroll_mut() = f32::MAX;
+            vec![Command::Delivery(delivery::Command::JobSection { section })]
+        }
         MrAct::CloseJob => {
             ui.session.job = false;
             vec![Command::Delivery(delivery::Command::CloseJob)]

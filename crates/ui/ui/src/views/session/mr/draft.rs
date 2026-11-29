@@ -135,14 +135,15 @@ fn found(
         Label::new(label, style).left(ctx, &mut line, ctx.tokens.md);
     }
     let place = format!("{}:{}", one.path, one.line);
-    let show = Target::MrAct(MrAct::ShowAt(one.path.clone(), one.line));
-    let hover = ctx.styles.glass_hover();
-    let link = Button::new(&place, show, Role::Working, hover)
-        .flat()
-        .hover(hover);
-    link.left(ctx, &mut line, 0.0);
+    Label::new(&place, ctx.styles.log(Role::Working)).left(ctx, &mut line, ctx.tokens.sm);
     let edit = MrAct::Redraft(Drafted::Finding(at));
     icons(ctx, &mut line, [edit, MrAct::DropFinding(at)]);
+    let hover = ctx.styles.glass_hover();
+    let show = Target::MrAct(MrAct::ShowAt(one.path.clone(), one.line));
+    Button::new("Show", show, Role::Muted, hover)
+        .flat()
+        .hover(hover)
+        .right(ctx, &mut line, 0.0);
     let words = (shown(&one.body), Drafted::Finding(at));
     part(ctx, (room, area), words, noting);
 }

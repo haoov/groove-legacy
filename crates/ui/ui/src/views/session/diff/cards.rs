@@ -14,7 +14,7 @@ pub(super) fn painted(
     ctx: &mut Ctx,
     rect: Rect,
     (lines, first, gutters, across): (&[Line<'_>], usize, Gutters, f32),
-    (side, slots): (Side, &[Slot]),
+    (side, slots, drafted): (Side, &[Slot], &[bool]),
     scroll: f32,
 ) -> Vec<Rect> {
     let shown = |floating| Rows {
@@ -26,7 +26,7 @@ pub(super) fn painted(
     };
     let drawn = code(ctx, rect, shown(false), scroll);
     if side != Side::Old {
-        draw(ctx, rect, shown(true), (slots, &drawn), scroll);
+        draw(ctx, rect, shown(true), (slots, &drawn, drafted), scroll);
     }
     drawn
 }
@@ -36,7 +36,7 @@ pub(super) fn draw(
     ctx: &mut Ctx,
     rect: Rect,
     rows: Rows<'_>,
-    (slots, drawn): (&[Slot], &[Rect]),
+    (slots, drawn, drafted): (&[Slot], &[Rect], &[bool]),
     scroll: f32,
 ) {
     if !slots.iter().any(floats) {
@@ -46,11 +46,15 @@ pub(super) fn draw(
     ctx.layer();
     ctx.clipped(rect, |ctx| {
         for (from, to) in runs(slots) {
+            let draft = slots[from..=to].iter().any(|one| match one {
+                Slot::Note { at, .. } | Slot::Acts { at } => drafted.get(*at) == Some(&true),
+                _ => false,
+            });
             pane(
                 ctx,
                 (drawn[from], drawn[to]),
                 (slots[from], slots[to]),
-                block,
+                (block, draft),
             );
         }
     });
@@ -59,7 +63,12 @@ pub(super) fn draw(
 
 /// One card from its first row to its last: half a row inside where it opens or closes, run
 /// past the window where the window cuts it.
-fn pane(ctx: &mut Ctx, (first, last): (Rect, Rect), (opens, closes): (Slot, Slot), block: Block) {
+fn pane(
+    ctx: &mut Ctx,
+    (first, last): (Rect, Rect),
+    (opens, closes): (Slot, Slot),
+    (block, draft): (Block, bool),
+) {
     let across = card_across(ctx, first, block);
     let line = ctx.tokens.code_line;
     let top = match opens {
@@ -75,9 +84,10 @@ fn pane(ctx: &mut Ctx, (first, last): (Rect, Rect), (opens, closes): (Slot, Slot
         _ => last.bottom() + line,
     };
     let card = groove_ui_kit::shape::band(across, top, bottom - first.y - top);
+    let role = if draft { Role::Accent } else { Role::Attention };
     Panel::default()
-        .ground(ctx.styles.row_tint(Role::Attention))
-        .border(ctx.styles.band_edge(Role::Attention))
+        .ground(ctx.styles.row_tint(role))
+        .border(ctx.styles.band_edge(role))
         .draw(ctx, card);
 }
 

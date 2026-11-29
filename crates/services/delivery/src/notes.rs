@@ -1,12 +1,27 @@
 //! The merge request's threads, as the notes the surface lists.
 
-use groove_types::{Anchor, MrNote, MrThread, Note, Said};
+use groove_types::{Anchor, DRAFTED, MrNote, MrThread, Note, ReviewDraft, Said};
 
-/// The threads of the merge request, in the order a file reads.
-pub fn listed(threads: &[MrThread]) -> Vec<Note> {
+/// The threads of the merge request and the draft's findings, in the order a file reads.
+pub fn listed(threads: &[MrThread], draft: Option<&ReviewDraft>) -> Vec<Note> {
     let mut out: Vec<Note> = threads.iter().filter_map(of_thread).collect();
+    out.extend(draft.into_iter().flat_map(found));
     out.sort_by_key(by_place);
     out
+}
+
+/// Each finding of the draft as a note on its line, named by its place in the draft.
+fn found(draft: &ReviewDraft) -> impl Iterator<Item = Note> + '_ {
+    draft.findings.iter().enumerate().map(|(at, one)| Note {
+        thread: format!("{DRAFTED}{at}"),
+        anchor: Some(Anchor::line(one.path.clone(), one.line)),
+        resolved: false,
+        said: vec![Said {
+            author: "your draft".to_string(),
+            body: one.body.clone(),
+            at: draft.written_at,
+        }],
+    })
 }
 
 /// What a note sorts by: its file, its first line, then when it was opened.

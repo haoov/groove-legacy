@@ -169,13 +169,17 @@ impl State {
 }
 
 impl State {
-    /// The threads the surface shows: this worktree's.
-    pub fn show(&mut self, worktree: Option<&WorktreeId>) {
+    /// The notes the surface shows: this worktree's threads, and the findings of its draft.
+    pub fn show(
+        &mut self,
+        worktree: Option<&WorktreeId>,
+        draft: Option<&groove_types::ReviewDraft>,
+    ) {
         let threads = worktree
             .and_then(|one| self.held(one))
             .map(Held::threads)
             .unwrap_or_default();
-        self.shown = listed(threads);
+        self.shown = listed(threads, draft);
     }
 }
 

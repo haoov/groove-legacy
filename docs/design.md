@@ -346,11 +346,13 @@ someone else's MR offers no `FIX`. Enforced by
 **Someone else's MR is reviewed from a draft.** Under its card the MR tab holds `YOUR REVIEW`:
 `REVIEW` asks the agent for a draft through the `co-review` skill, aimed at this MR, and
 `REVIEW AGAIN` asks for a new one. The draft holds a verdict the user picks, what the review
-says, and each finding on its line, a click opening that line on `DIFF`; the pencil writes a
+says, and each finding on its line, its `Show` opening that line on `DIFF`, where it stands under
+its line in the accent, its field writing it again and its button dropping it; the pencil writes a
 part again in a box whose `enter` keeps it, the cross drops a finding. `POST THE REVIEW` sends
 the verdict, its words and the findings as one review, and the draft goes. Enforced by
 `someone_else_s_mr_asks_the_agent_for_a_review_until_one_is_drafted` and
-`the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post`.
+`the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post` and
+`a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop`.
 
 **The pipeline folds in the MR's sidebar.** Its row is tinted in its state, then each stage —
 GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while it failed or runs;
@@ -358,11 +360,13 @@ a failed stage stands open at first. A job opens its log in the tab in place of 
 names the job, its stage and its state, `FIX` while it failed on one's own MR, and `← MR` back;
 the lines stand in the editor, read-only, coloured by their levels as a pod's log is, from its
 last line, a scrollbar to drag up; opening it gives the middle the keys, and `ctrl+f` finds in it
-as in a pod's log. Enforced by
+as in a pod's log; its sections, GitLab's or GitHub's step groups, are tabs over it. Enforced by
 `a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded`,
 `a_job_opens_its_log_in_the_tab_and_back_brings_the_mr`,
 `a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag`,
-`a_job_s_log_is_searched_as_a_pod_s_is` and `a_match_on_a_wrapped_log_line_lands_in_sight`.
+`a_job_s_log_is_searched_as_a_pod_s_is`, `a_match_on_a_wrapped_log_line_lands_in_sight`,
+`a_log_s_sections_are_tabs_over_its_lines` and
+`gitlab_s_sections_and_github_s_groups_split_the_log_one_shown_at_a_time`.
 
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
 to its head in the bar's row, the middle then taking the width, and its left border drags as the

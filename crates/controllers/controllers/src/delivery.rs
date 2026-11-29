@@ -44,6 +44,8 @@ pub enum Command {
     JobCopy,
     /// `delivery.close_job`: the MR again in place of the job's log.
     CloseJob,
+    /// `delivery.job_section`: one section of the job's log shown, or all of it.
+    JobSection { section: Option<usize> },
 }
 
 impl Command {
@@ -62,6 +64,7 @@ impl Command {
             Command::JobCaret { .. } => "delivery.job_caret",
             Command::JobCopy => "delivery.job_copy",
             Command::CloseJob => "delivery.close_job",
+            Command::JobSection { .. } => "delivery.job_section",
         }
     }
 
@@ -91,6 +94,11 @@ pub fn dispatch(
         Command::JobCaret { edit } => job::caret(state, &edit),
         Command::JobCopy => job::copy(state, services, spawner),
         Command::CloseJob => state.delivery.job = None,
+        Command::JobSection { section } => {
+            if let Some(job) = state.delivery.job.as_mut() {
+                job.show(section);
+            }
+        }
         Command::CreateMr => mr::here(state, services, spawner, MrAct::Open),
         Command::UpdateMr => mr::here(state, services, spawner, MrAct::Edit),
         Command::CloseMr => mr::here(state, services, spawner, MrAct::Close),
@@ -102,7 +110,12 @@ pub fn dispatch(
 /// The threads the surface shows: the selected worktree's.
 pub(crate) fn show(state: &mut AppState) {
     let worktree = state.session.selected_worktree().map(|one| one.id.clone());
-    state.delivery.show(worktree.as_ref());
+    let open = state.session.selected();
+    let draft = worktree
+        .as_ref()
+        .and_then(|one| open?.drafts.get(one))
+        .cloned();
+    state.delivery.show(worktree.as_ref(), draft.as_ref());
 }
 
 /// The session a write belongs to, and the worktree and repo it lands on.

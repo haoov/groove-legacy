@@ -123,13 +123,20 @@ fn reply_field(ctx: &mut Ctx, room: Rect, acting: &Acting) {
     rounded_slice(ctx, room, (true, true), (ctx.styles.glass_hover(), None));
     let pad = ctx.tokens.sm;
     let words = room.pad(Edges::across(pad, 0.0));
-    Label::new("Reply…", ctx.styles.body(Role::Faint)).draw(ctx, words);
+    let said = match groove_types::drafted(&acting.thread) {
+        Some(_) => "Edit…",
+        None => "Reply…",
+    };
+    Label::new(said, ctx.styles.body(Role::Faint)).draw(ctx, words);
     ctx.hit(room, Target::Note(acting.thread.clone(), NoteButton::Reply));
 }
 
 /// One button of a thread's row.
 fn acted(ctx: &Ctx, acting: &Acting, button: NoteButton) -> Button<'static, Target> {
-    let label = button.label(acting.resolved);
+    let label = match groove_types::drafted(&acting.thread) {
+        Some(_) => "drop",
+        None => button.label(acting.resolved),
+    };
     let target = Target::Note(acting.thread.clone(), button);
     let hover = ctx.styles.glass_hover();
     Button::new(label, target, Role::Muted, hover)

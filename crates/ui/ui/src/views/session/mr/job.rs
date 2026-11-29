@@ -7,9 +7,10 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{CiJob, CiState};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::from_top;
 use groove_ui_kit::shape::hairline;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::Button;
+use groove_ui_kit::widgets::{Button, Side, Tab, tab_group};
 
 use super::MrAct;
 use super::aside::ci_role;
@@ -26,12 +27,42 @@ pub(super) fn draw(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), read: &Snapshot, 
     let [band, body] = column_in(area, [tall, Spec::fill()]);
     banded(ctx, band, (log, read));
     let mut body = body.pad(Edges::all(ctx.tokens.sm));
+    sections(ctx, &mut body, log);
     crate::views::session::diff::finder::above(ctx, &mut body, ui);
     match (&log.buffer, &log.failed) {
         (Some(_), _) => crate::views::session::diff::editor(ctx, app, ui, body),
         (None, Some(failed)) => said(ctx, body, failed, Role::Bad),
         (None, None) => said(ctx, body, "Reading the log…", Role::Faint),
     }
+}
+
+/// `ALL`, then a tab a section, while the log has sections.
+fn sections(ctx: &mut Ctx, body: &mut Rect, log: &JobLog) {
+    if log.sections.is_empty() {
+        return;
+    }
+    let mut line = from_top(body, ctx.tokens.row, ctx.tokens.sm);
+    let named: Vec<String> = log
+        .sections
+        .iter()
+        .map(|(name, _)| name.to_uppercase())
+        .collect();
+    let all = std::iter::once(("ALL", None));
+    let each = named
+        .iter()
+        .enumerate()
+        .map(|(at, name)| (name.as_str(), Some(at)));
+    let tabs = all
+        .chain(each)
+        .map(|(label, one)| {
+            Tab::new(
+                label,
+                Target::MrAct(MrAct::JobSection(one)),
+                one == log.shown,
+            )
+        })
+        .collect();
+    tab_group(ctx, &mut line, tabs, (Side::Left, 0.0));
 }
 
 /// `← MR`, the job, its stage and state, and `FIX` while it failed on one's own MR.

@@ -52,7 +52,15 @@ pub struct Note {
     pub said: Vec<Said>,
 }
 
+/// What a draft finding's thread opens with, its place in the draft after it.
+pub const DRAFTED: &str = "draft:";
+
 impl Note {
+    /// The finding's place in the review draft, where the note is one.
+    pub fn drafted(&self) -> Option<usize> {
+        drafted(&self.thread)
+    }
+
     /// What the list shows first: the words it opens with.
     pub fn opening(&self) -> Option<&Said> {
         self.said.first()
@@ -155,4 +163,9 @@ pub fn decorated(body: &str, decoration: &str) -> String {
         Labelled::prefix(held.label, &decorations),
         held.rest
     )
+}
+
+/// The finding's place in the review draft, where `thread` names one.
+pub fn drafted(thread: &str) -> Option<usize> {
+    thread.strip_prefix(DRAFTED)?.parse().ok()
 }

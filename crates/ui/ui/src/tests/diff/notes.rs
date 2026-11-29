@@ -343,3 +343,43 @@ fn a_commit_shows_none_of_the_threads() {
         "{drawn:?}"
     );
 }
+
+#[test]
+fn a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop() {
+    let mut draft = note(1, "your draft", "issue (blocking): this leaks");
+    draft.thread = "draft:0".into();
+    let app = noted(vec![draft]);
+    let mut ui = on_diff();
+    ui.session.mode = crate::views::session::Mode::Files;
+    let (frame, hits) = view_of(&app, &ui);
+    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
+    let tint = styles.row_tint(groove_ui_kit::base::style::Role::Accent);
+    let over = frame
+        .layers()
+        .iter()
+        .skip(1)
+        .flat_map(|layer| layer.quads.iter());
+    assert!(
+        over.clone().any(|one| one.color == tint),
+        "its card in the accent"
+    );
+    let button = |which| crate::hit::Target::Note("draft:0".into(), which);
+    let drop = hits
+        .rect_of(&button(crate::hit::NoteButton::Resolve))
+        .expect("drop");
+    let sent = click(drop, &mut ui, &app, &hits);
+    let dropped = groove_controllers::delivery::Command::Draft(
+        groove_controllers::delivery::DraftAct::Drop(0),
+    );
+    assert_eq!(sent, [groove_controllers::Command::Delivery(dropped)]);
+    let edit = hits
+        .rect_of(&button(crate::hit::NoteButton::Reply))
+        .expect("edit");
+    click(edit, &mut ui, &app, &hits);
+    let draft = ui.session.noting.as_ref().expect("the box under it");
+    assert_eq!(
+        draft.drafted,
+        Some(crate::views::session::Drafted::Finding(0))
+    );
+    assert_eq!(draft.buffer.text(), "issue (blocking): this leaks");
+}

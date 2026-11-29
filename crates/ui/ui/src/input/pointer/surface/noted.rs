@@ -24,6 +24,15 @@ pub(crate) fn noted(
             }
             Vec::new()
         }
+        NoteButton::Reply if groove_types::drafted(&thread).is_some() => {
+            redrafting(ui, app, thread);
+            Vec::new()
+        }
+        NoteButton::Resolve if groove_types::drafted(&thread).is_some() => {
+            let at = groove_types::drafted(&thread).unwrap_or_default();
+            let drop = delivery::DraftAct::Drop(at);
+            vec![Command::Delivery(delivery::Command::Draft(drop))]
+        }
         NoteButton::Reply => {
             replying(ui, app, thread);
             Vec::new()
@@ -34,6 +43,24 @@ pub(crate) fn noted(
             vec![Command::Delivery(delivery::Command::Thread(act))]
         }
     }
+}
+
+/// A draft finding's words in the box under it, to be written again.
+fn redrafting(ui: &mut Ui, app: &AppState, thread: String) {
+    let Some(note) = held(app, &thread) else {
+        return;
+    };
+    let (Some(at), Some(anchor)) = (note.drafted(), note.anchor.clone()) else {
+        return;
+    };
+    let said = note
+        .opening()
+        .map(|one| one.body.clone())
+        .unwrap_or_default();
+    let mut box_ = Noting::drafting(crate::views::session::Drafted::Finding(at), &said);
+    (box_.anchor, box_.thread) = (Some(anchor), thread);
+    ui.session.noting = Some(box_);
+    ui.focus = crate::Focus::Workspace;
 }
 
 /// An empty row under the thread, for the words that answer it.

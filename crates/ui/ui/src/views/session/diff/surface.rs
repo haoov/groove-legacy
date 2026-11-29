@@ -77,7 +77,13 @@ fn surface(
         asks(ctx, rect, code_rows.clone(), numbers, (scroll, across));
     }
     let laid = (&lines[..], window.start, numbers, across);
-    let drawn = super::cards::painted(ctx, rect, laid, (side, &slots), scroll);
+    let drafted: Vec<bool> = app
+        .delivery
+        .shown
+        .iter()
+        .map(|one| one.drafted().is_some())
+        .collect();
+    let drawn = super::cards::painted(ctx, rect, laid, (side, &slots, &drafted), scroll);
     if clickable {
         let at = (numbers, view, side, rect);
         super::offers::marks(ctx, &drawn, &slots, &rows, code_rows.start, at);

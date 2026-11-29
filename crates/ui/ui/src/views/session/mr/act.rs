@@ -26,4 +26,6 @@ pub enum MrAct {
     /// A pipeline job's log opened in the tab, by its id and its name.
     OpenJob(String, String),
     CloseJob,
+    /// One section of the job's log shown, or all of it.
+    JobSection(Option<usize>),
 }

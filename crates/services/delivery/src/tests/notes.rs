@@ -36,7 +36,7 @@ fn a_comment_on_the_merge_request_has_no_line_and_reads_last() {
         thread("general", vec![note("ci-bot", false, None)]),
         thread("t1", vec![note("reviewer", false, Some(on("z.rs", 1)))]),
     ];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     assert_eq!(read.len(), 2);
     assert!(read[0].anchor.is_some(), "an anchored thread reads first");
     assert_eq!(read[1].thread, "general");
@@ -52,7 +52,7 @@ fn a_thread_keeps_its_replies_in_order() {
             note("haoov", true, None),
         ],
     )];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     let one = read.first().expect("the thread");
     assert_eq!(one.replies(), 1);
     assert_eq!(
@@ -71,13 +71,13 @@ fn a_thread_is_open_while_one_note_of_it_is() {
             note("haoov", false, None),
         ],
     )];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     assert!(!read[0].resolved);
 }
 
 #[test]
 fn a_thread_that_says_nothing_is_no_note() {
-    let read = listed(&[thread("empty", vec![])]);
+    let read = listed(&[thread("empty", vec![])], None);
     assert!(read.is_empty());
 }
 
@@ -94,7 +94,7 @@ fn a_range_the_forge_gives_end_first_covers_both_ends_and_a_line_zero_hangs_nowh
             vec![note("reviewer", false, Some(on("src/lib.rs", 0)))],
         ),
     ];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     let anchors: Vec<_> = read.iter().map(|one| one.anchor.clone()).collect();
     let range = groove_types::Anchor {
         path: "src/lib.rs".into(),
@@ -126,7 +126,7 @@ fn a_comment_on_the_mr_or_an_event_the_forge_logs_is_no_note() {
             }],
         ),
     ];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     let kept: Vec<_> = read.iter().map(|one| one.thread.as_str()).collect();
     assert_eq!(kept, ["t1"], "a thread on the MR stays");
 }
@@ -152,7 +152,7 @@ fn the_list_reads_by_file_then_by_line() {
         thread("t2", vec![note("reviewer", false, Some(on("a.rs", 10)))]),
         thread("t3", vec![note("reviewer", false, Some(on("a.rs", 3)))]),
     ];
-    let read = listed(&threads);
+    let read = listed(&threads, None);
     let seen: Vec<&str> = read.iter().map(|one| one.thread.as_str()).collect();
     assert_eq!(seen, ["t3", "t2", "t1"]);
 }
@@ -163,7 +163,10 @@ fn a_thread_stands_on_every_row_of_its_range() {
         end_new_line: Some(13),
         ..on("src/lib.rs", 11)
     };
-    let read = listed(&[thread("t1", vec![note("reviewer", false, Some(range))])]);
+    let read = listed(
+        &[thread("t1", vec![note("reviewer", false, Some(range))])],
+        None,
+    );
     let one = read.first().expect("the thread");
     assert!(one.on("src/lib.rs", 11));
     assert!(!one.on("src/lib.rs", 13));

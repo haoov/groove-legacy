@@ -26,6 +26,7 @@ pub(super) fn write(state: &mut AppState, services: &Services, spawner: &dyn Spa
         return call.reply.failed(super::NO_SESSION);
     };
     open.drafts.insert(worktree.clone(), draft.clone());
+    crate::delivery::show(state);
     let service = services.session.clone();
     spawner.spawn(Box::pin(async move {
         let count = draft.findings.len();

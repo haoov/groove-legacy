@@ -202,3 +202,25 @@ fn a_match_on_a_wrapped_log_line_lands_in_sight() {
     let seen = lines.any(|run| run.y < rows.bottom());
     assert!(seen, "the matched line stands inside the rows {rows:?}");
 }
+
+#[test]
+fn a_log_s_sections_are_tabs_over_its_lines() {
+    let mut app = staged();
+    let mut ui = moded();
+    ui.session.mode = Mode::Mr;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read("section_start:1:get_sources\r\u{1b}[0Kfetching\nsection_end:1:get_sources\r\u{1b}[0K\nsection_start:2:step_script\r\u{1b}[0K$ cargo test");
+    app.delivery.job = Some(log);
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    for said in ["ALL", "GET SOURCES", "STEP SCRIPT"] {
+        assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
+    }
+    let tab = Target::MrAct(MrAct::JobSection(Some(1)));
+    let sent = click(hits.rect_of(&tab).expect("its tab"), &mut ui, &app, &hits);
+    let shown = groove_controllers::delivery::Command::JobSection { section: Some(1) };
+    assert_eq!(sent, [groove_controllers::Command::Delivery(shown)]);
+}
