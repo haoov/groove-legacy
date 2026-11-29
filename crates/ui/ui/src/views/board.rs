@@ -12,7 +12,7 @@ pub use rows::{Item, count, items};
 pub use state::{BoardUi, Find};
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::{Align, Edges, Rect};
 
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -64,6 +64,8 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     }
     let margin = ctx.tokens.modal_top / 2.0;
     let place = ctx.window.pad(Edges::all(margin));
+    let wide = place.w.min(ctx.tokens.board);
+    let place = place.align((wide, place.h), Align::Center, Align::Start);
     groove_ui_kit::widgets::dimmed(ctx, Material::Glass);
     let edge = (ctx.styles.border(), Material::Glass);
     let corner = (place.x, place.y);

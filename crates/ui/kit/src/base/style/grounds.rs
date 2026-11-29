@@ -2,10 +2,10 @@
 
 use groove_gfx::Color;
 
-use super::Styles;
+use super::{Role, Styles};
 use crate::base::tokens::{
     FOCUS_ALPHA, GLASS_ALPHA, GLASS_CARD_ALPHA, GLASS_CHOSEN_ALPHA, GLASS_CODE_ALPHA,
-    GLASS_DIM_ALPHA, GLASS_HOVER_ALPHA, SCRIM_ALPHA,
+    GLASS_DIM_ALPHA, GLASS_HOVER_ALPHA, PANE_ALPHA, SCRIM_ALPHA,
 };
 
 impl Styles {
@@ -83,6 +83,16 @@ impl Styles {
             false => self.palette.crust,
         };
         tint.with_alpha(self.alpha(GLASS_ALPHA))
+    }
+
+    /// A raised pane: the theme's base, the lattice showing blurred through it.
+    pub fn pane(&self) -> Color {
+        self.palette.base.with_alpha(self.alpha(PANE_ALPHA))
+    }
+
+    pub fn body_tint(&self, role: Role) -> Color {
+        let alpha = self.alpha(crate::base::tokens::BODY_TINT_ALPHA);
+        self.color(role).with_alpha(alpha)
     }
 
     /// Over the window, under a glass modal.

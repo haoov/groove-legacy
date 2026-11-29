@@ -6,9 +6,10 @@ use groove_gfx::{Edges, Rect};
 use groove_types::Resume;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::shape::{Panel, from_top, hairline};
+use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::{Label, ago, rows, wrapped};
 use groove_ui_kit::widgets::{Button, cap, flat_row, fold};
+use groove_ui_kit::widgets::{Origin, Pane};
 
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -60,14 +61,12 @@ fn counted(ctx: &mut Ctx, resume: &Resume, wide: f32) -> f32 {
 }
 
 pub(super) fn draw(ctx: &mut Ctx, open: &Open, rect: Rect, shown: bool) {
-    let tint = ctx.styles.band_tint(Role::Accent);
-    let panel = Panel::default().ground(tint);
-    panel
-        .border(ctx.styles.band_edge(Role::Accent))
+    let paned = Pane::new()
+        .origin(Origin::Agent)
+        .headed(shown)
         .draw(ctx, rect);
-    let mut room = rect;
-    let top = from_top(&mut room, ctx.tokens.bar, 0.0);
-    headed(ctx, top, open, shown);
+    headed(ctx, paned.head.unwrap_or_default(), open, shown);
+    let room = paned.room;
     if !shown {
         return;
     }
@@ -83,12 +82,6 @@ pub(super) fn draw(ctx: &mut Ctx, open: &Open, rect: Rect, shown: bool) {
 
 /// The head on a stronger tint: the fold, `RESUME`, when and from what it was written, the button.
 fn headed(ctx: &mut Ctx, top: Rect, open: &Open, shown: bool) {
-    Panel::default()
-        .ground(ctx.styles.band_tint(Role::Accent))
-        .draw(ctx, top);
-    if shown {
-        hairline(ctx, top, ctx.styles.band_edge(Role::Accent));
-    }
     flat_row(ctx, top, Target::CardFold(KEY.to_string()), false);
     let (gap, md) = (ctx.tokens.sm, ctx.tokens.md);
     let mut room = top.pad(Edges::across(md, md));

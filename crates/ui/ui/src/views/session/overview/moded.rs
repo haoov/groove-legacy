@@ -13,7 +13,8 @@ use super::task;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Scroller;
-use crate::views::session::cards::{self, carded, headed, titled};
+use crate::views::session::cards::{self, card, titled};
+use groove_ui_kit::widgets::Origin;
 
 pub mod aside;
 mod repo;
@@ -113,8 +114,7 @@ fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect),
 
 /// The task on a card: its source, its title, its body while open.
 fn tasked(ctx: &mut Ctx, (area, rect): (Rect, Rect), task: &Task, body: Option<&str>, shown: bool) {
-    let mut room = carded(ctx, rect);
-    let mut top = headed(ctx, &mut room, (TASK, shown));
+    let (mut top, mut room) = card(ctx, rect, Origin::Groove, (TASK, shown));
     let source = format!("task · {}", task.short_id);
     cap(ctx, &mut top, &source, Role::Faint);
     titled(ctx, &mut room, &task.title);

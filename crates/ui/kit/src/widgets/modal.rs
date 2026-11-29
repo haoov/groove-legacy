@@ -64,26 +64,12 @@ fn made<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, border: Color, panel: Material
             let band = ctx.styles.band();
             ctx.rounded_box(rect, band, border, ctx.tokens.round);
         }
-        Material::Glass => glass_pane(ctx, rect),
+        Material::Glass => {
+            crate::widgets::Pane::new()
+                .depth(crate::widgets::Depth::Floating)
+                .draw(ctx, rect);
+        }
     }
-}
-
-/// A rounded pane of glass over `rect`.
-pub fn glass_pane<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    ctx.glass(rect, ctx.tokens.glass_round, ctx.styles.glass());
-}
-
-/// An opaque pane standing on the ground beside the others: the theme's base, edged by a hairline.
-/// Glass is kept for what floats over something; a panel has nothing under it to show.
-pub fn solid_pane<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    let (ground, edge) = (ctx.styles.ground(), ctx.styles.panel_edge());
-    ctx.rounded_box(rect, ground, edge, ctx.tokens.glass_round);
-}
-
-/// A card set into a panel: a step below its base, edged by a hairline.
-pub fn sunk_pane<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    let (ground, edge) = (ctx.styles.band(), ctx.styles.panel_edge());
-    ctx.rounded_box(rect, ground, edge, ctx.tokens.glass_round);
 }
 
 /// A panel's header band across `rect`, inside the panel's edge: rounded at the top and ruled
@@ -111,7 +97,9 @@ pub fn glass_pill<A: App>(ctx: &mut Ctx<'_, A>, content: Rect, pad: f32) -> Rect
     let tall = ctx.tokens.bar;
     let top = content.y + (content.h - tall) / 2.0;
     let pill = Rect::new(content.x - pad, top, content.w + pad * 2.0, tall);
-    glass_pane(ctx, pill);
+    crate::widgets::Pane::new()
+        .depth(crate::widgets::Depth::Floating)
+        .draw(ctx, pill);
     pill
 }
 
@@ -154,14 +142,6 @@ pub fn ground_lattice<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
         ..groove_gfx::Shape::default()
     };
     ctx.under_shaped(rect, color, shape);
-}
-
-/// `place` on `ground`, a pane of glass floating inside it. Returns the pane.
-pub fn floating_pane<A: App>(ctx: &mut Ctx<'_, A>, place: Rect, ground: Ground) -> Rect {
-    ground_under(ctx, place, ground);
-    let pane = place.pad(groove_gfx::Edges::all(ctx.tokens.sm));
-    glass_pane(ctx, pane);
-    pane
 }
 
 /// A soft shade under the box, dropped below it.

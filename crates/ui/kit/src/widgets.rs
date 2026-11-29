@@ -46,11 +46,11 @@ pub use list::{Row, glass_list, list};
 pub use menu::{glass_menu, glass_size, menu_pane, menu_row};
 pub use meter::meter;
 pub use modal::{
-    Corner, Material, dimmed, floating_pane, glass_button, glass_pane, glass_pill, ground_lattice,
-    ground_under, modal, panel_at, panel_head, solid_pane, sunk_pane,
+    Corner, Material, dimmed, glass_button, glass_pill, ground_lattice, ground_under, modal,
+    panel_at, panel_head,
 };
 pub use neurons::{NEURON_MS, neurons};
-pub use pane::{Side, aside_bounds, glass_aside};
+pub use pane::{Depth, Origin, Pane, Paned, Side};
 pub use popup::{Piece, Said, popup};
 pub use question::{Steps, question};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};

@@ -5,25 +5,22 @@ use groove_gfx::{Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Glance, Kind};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, hairline};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::text::{Label, ago};
+use groove_ui_kit::widgets::{Origin, Pane};
 
 use crate::ctx::Ctx;
 use groove_ui_kit::widgets::cap;
 
-/// A block's hairline box on the pane's own ground.
-pub(super) fn boxed(ctx: &mut Ctx, rect: Rect) {
-    let panel = Panel::default().ground(ctx.styles.ground());
-    panel.border(ctx.styles.panel_edge()).draw(ctx, rect);
-}
-
-/// A block's head band across the top of `rect`, ruled under; returns the room inside it.
-pub(super) fn head(ctx: &mut Ctx, rect: Rect) -> Rect {
-    Panel::default()
-        .ground(ctx.styles.panel_head())
-        .draw(ctx, rect);
-    hairline(ctx, rect, ctx.styles.panel_edge());
-    rect.pad(Edges::across(ctx.tokens.md, ctx.tokens.md))
+/// The agent's block with a row-tall head: the room inside the head, then the room under it.
+pub(super) fn headed(ctx: &mut Ctx, rect: Rect) -> (Rect, Rect) {
+    let pane = Pane::new().origin(Origin::Agent).head_tall(ctx.tokens.row);
+    let paned = pane.headed(true).draw(ctx, rect);
+    let top = paned.head.unwrap_or_default();
+    (
+        top.pad(Edges::across(ctx.tokens.md, ctx.tokens.md)),
+        paned.room,
+    )
 }
 
 /// A block tinted in `role`, as an ask, a failure or a running step stands.

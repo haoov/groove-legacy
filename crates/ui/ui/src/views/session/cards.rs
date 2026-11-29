@@ -2,9 +2,9 @@
 
 use groove_gfx::{Edges, Rect};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, band, from_top};
+use groove_ui_kit::shape::{band, from_top};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{flat_row, fold, panel_head};
+use groove_ui_kit::widgets::{Origin, Pane, flat_row, fold};
 
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -44,21 +44,19 @@ pub(crate) fn shown(ui: &Ui, key: &str) -> bool {
     !ui.session.cards.contains(key)
 }
 
-/// A card on the ground, a hairline around it; returns its room.
-pub(crate) fn carded(ctx: &mut Ctx, rect: Rect) -> Rect {
-    let panel = Panel::default().ground(ctx.styles.ground());
-    panel.border(ctx.styles.panel_edge()).draw(ctx, rect);
-    rect
-}
-
-/// The card's head band, folding the card under `key`; returns the room inside it.
-pub(crate) fn headed(ctx: &mut Ctx, room: &mut Rect, (key, shown): (&str, bool)) -> Rect {
-    let top = from_top(room, ctx.tokens.bar, 0.0);
-    panel_head(ctx, top, !shown);
+/// A card in `origin`'s colours folding under `key`: the room inside its head, then its room.
+pub(crate) fn card(
+    ctx: &mut Ctx,
+    rect: Rect,
+    origin: Origin,
+    (key, shown): (&str, bool),
+) -> (Rect, Rect) {
+    let paned = Pane::new().origin(origin).headed(shown).draw(ctx, rect);
+    let top = paned.head.unwrap_or_default();
     flat_row(ctx, top, Target::CardFold(key.to_string()), false);
     let mut inner = top.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     fold(ctx, &mut inner, shown, Role::Faint);
-    inner
+    (inner, paned.room)
 }
 
 /// The title a gap under the head, taken from the top of `room`.

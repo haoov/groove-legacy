@@ -13,6 +13,7 @@ use crate::components::worktree_row;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::cards;
+use groove_ui_kit::widgets::Origin;
 
 /// The card: the repo's head, then a row each worktree while open.
 pub(super) fn draw(
@@ -22,8 +23,7 @@ pub(super) fn draw(
     rect: Rect,
     (repo, held, shown): (&Repo, &[&Worktree], bool),
 ) {
-    let mut room = cards::carded(ctx, rect);
-    let mut top = cards::headed(ctx, &mut room, (repo.id.as_str(), shown));
+    let (mut top, mut room) = cards::card(ctx, rect, Origin::Groove, (repo.id.as_str(), shown));
     Label::new(&repo.project, ctx.styles.label(Role::Text)).left(ctx, &mut top, ctx.tokens.md);
     Label::new(repo.id.as_str(), ctx.styles.small(Role::Faint)).draw(ctx, top);
     if !shown {

@@ -11,6 +11,8 @@ pub const SPINNER_MS: u64 = 120;
 pub const ELIDE_SLACK: f32 = 0.5;
 pub const SCRIM_ALPHA: u8 = 120;
 pub const GLASS_ALPHA: (u8, u8) = (242, 175);
+/// A raised pane's glass, dark then light.
+pub const PANE_ALPHA: (u8, u8) = (180, 160);
 pub const GLASS_DIM_ALPHA: (u8, u8) = (143, 59);
 pub const GLASS_CODE_ALPHA: (u8, u8) = (110, 140);
 /// A row's tint in a state's colour, dark then light; the dark one reads as about a tenth.
@@ -18,6 +20,8 @@ pub const ROW_TINT_ALPHA: (u8, u8) = (6, 64);
 /// A band's tint over a pane, dark then light, then its edge and what stands in its colour.
 pub const BAND_TINT_ALPHA: (u8, u8) = (8, 32);
 pub const BAND_EDGE_ALPHA: u8 = 140;
+/// A coloured pane's body under its head, dark then light.
+pub const BODY_TINT_ALPHA: (u8, u8) = (3, 12);
 /// Grounds on glass, dark then light; the dark ones set for what they read as in linear blending.
 pub const GLASS_HOVER_ALPHA: (u8, u8) = (3, 22);
 pub const GLASS_CARD_ALPHA: (u8, u8) = (2, 16);
@@ -147,6 +151,8 @@ pub struct Tokens {
     /// The palette's box; `palette` is also the agent's prompt at its widest.
     pub modal: f32,
     pub palette: f32,
+    /// The board at its widest.
+    pub board: f32,
     pub modal_top: f32,
     /// What the right button opens.
     pub menu: f32,
@@ -210,6 +216,7 @@ const LOGICAL: Tokens = Tokens {
     aside_far: 320.0,
     modal: 560.0,
     palette: 720.0,
+    board: 1200.0,
     modal_top: 96.0,
     menu: 150.0,
     popup: 560.0,
@@ -265,6 +272,7 @@ impl Tokens {
             aside_far: s(LOGICAL.aside_far),
             modal: s(LOGICAL.modal),
             palette: s(LOGICAL.palette),
+            board: s(LOGICAL.board),
             modal_top: s(LOGICAL.modal_top),
             menu: s(LOGICAL.menu),
             popup: s(LOGICAL.popup),

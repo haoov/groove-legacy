@@ -5,7 +5,7 @@ use groove_types::chat::{Permission, Question};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, from_bottom, from_left, from_top};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, glass_hoverable, glass_pane};
+use groove_ui_kit::widgets::{Button, Depth, Pane, glass_hoverable};
 
 use crate::ctx::Ctx;
 use crate::hit::{Answering, Target};
@@ -42,7 +42,7 @@ pub(super) fn draw(
     (prompt, place): (Rect, &str),
 ) {
     let card = card(ctx, prompt, asked, picked);
-    glass_pane(ctx, card);
+    Pane::new().depth(Depth::Floating).draw(ctx, card);
     let ring = Panel::default().border(ctx.styles.band_edge(Role::Attention));
     ring.draw(ctx, card);
     let mut room = card;

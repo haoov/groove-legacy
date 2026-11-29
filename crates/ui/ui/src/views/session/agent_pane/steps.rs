@@ -6,9 +6,9 @@ use groove_types::chat::{Glance, Step};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, from_left, from_top, top_rule};
 use groove_ui_kit::text::{Label, lasted, row, wrapped};
-use groove_ui_kit::widgets::{fold, glass_hoverable};
+use groove_ui_kit::widgets::{Origin, Pane, fold, glass_hoverable};
 
-use super::parts::{boxed, tally, tinted};
+use super::parts::{tally, tinted};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::widgets::cap;
@@ -67,7 +67,7 @@ pub(super) fn draw(ctx: &mut Ctx, whole: Rect, glance: &Glance, (_, opened): (bo
 
 /// The box: the chevron, the tally and the time, the last step under; opened, every step.
 fn folded(ctx: &mut Ctx, block: Rect, glance: &Glance, open: bool) {
-    boxed(ctx, block);
+    Pane::new().origin(Origin::Agent).draw(ctx, block);
     glass_hoverable(ctx, block, Target::Commands(key(glance)));
     let mut room = block.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let mut top = from_top(&mut room, ctx.tokens.row, 0.0);

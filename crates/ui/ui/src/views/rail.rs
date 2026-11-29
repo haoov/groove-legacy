@@ -27,7 +27,7 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::widgets::{Button, flat_row, ground_under, panel_head, solid_pane};
+use groove_ui_kit::widgets::{Button, Pane, flat_row, ground_under};
 
 /// What the rail remembers between frames.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -65,7 +65,7 @@ pub enum Fold {
     Event(groove_types::TimelineKind),
 }
 
-/// Two opaque windows in the rail's place: the sessions by state, then the feed under them.
+/// Two glass windows in the rail's place: the sessions by state, then the feed under them.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     ground_under(ctx, layout.rail, Ground::Deep);
@@ -85,10 +85,11 @@ pub fn over(app: &AppState, ui: &Ui) -> bool {
 /// The two windows on the rail's ground.
 pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
-    solid_pane(ctx, layout.sessions);
-    solid_pane(ctx, layout.feed);
+    Pane::new()
+        .headed(!ui.rail.stowed)
+        .draw(ctx, layout.sessions);
+    Pane::new().headed(!ui.rail.folded).draw(ctx, layout.feed);
     let [head, rows] = parts_of(&ctx.tokens, layout.sessions);
-    panel_head(ctx, head, ui.rail.stowed);
     header(ctx, app, ui, head);
     feed::draw(ctx, layout.feed, app, ui);
     if ui.rail.stowed {

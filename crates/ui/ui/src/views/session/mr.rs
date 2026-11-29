@@ -9,12 +9,13 @@ use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, Side, Tab, cap, cap_right, tab_group};
 
-use super::cards::{self, carded, headed, titled};
+use super::cards::{self, card, titled};
 use super::overview::task;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
 use crate::views::session::Noting;
+use groove_ui_kit::widgets::Origin;
 
 mod act;
 mod activity;
@@ -141,8 +142,7 @@ fn heights(ctx: &Ctx, (card, body): (bool, f32), (listed, each): (bool, &[f32]))
 /// The MR on its card: its state and title, then who opened it, its branches, its description.
 fn detailed(ctx: &mut Ctx, (area, rect): (Rect, Rect), read: &Snapshot, shown: bool) {
     let details = &read.details;
-    let mut room = carded(ctx, rect);
-    let mut top = headed(ctx, &mut room, (MR, shown));
+    let (mut top, mut room) = card(ctx, rect, Origin::Groove, (MR, shown));
     cap_right(ctx, &mut top, details.state.as_str(), Role::Accent);
     cap(ctx, &mut top, &format!("mr · {}", read.number), Role::Faint);
     titled(ctx, &mut room, &details.title);
@@ -174,8 +174,7 @@ fn listed_in(
     listing: Listing,
     (shown, filter, waiting, mine): (bool, Shown, usize, bool),
 ) {
-    let mut room = carded(ctx, rect);
-    let mut top = headed(ctx, &mut room, (ACTIVITY, shown));
+    let (mut top, room) = card(ctx, rect, Origin::Forge, (ACTIVITY, shown));
     if mine && waiting > 0 {
         fix(ctx, &mut top, MrAct::FixNotes);
     }

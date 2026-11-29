@@ -169,10 +169,10 @@ No timeline, no activity heatmap, no *blocked by*: the task tools draw those bet
 
 ## Rail — mid scope
 
-The rail is two opaque windows inside its place, a small gap from the window's edges
+The rail is two glass windows inside its place, a small gap from the window's edges
 and from each other: the sessions' above, the feed's below. Nothing else stands in it; Settings
 opens from its chord and the palette. Enforced by
-`the_rail_stands_as_two_opaque_windows_inside_its_place` and `the_rail_holds_no_settings_row`.
+`the_rail_stands_as_two_glass_windows_inside_its_place` and `the_rail_holds_no_settings_row`.
 The sessions' window is headed by its name and how many sessions are open, with a `+` that
 opens a new explorer. Enforced by
 `the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer`.
@@ -489,8 +489,9 @@ over it, as wide as it; on `KUBERNETES` it opens the list's find row there. Enfo
 **The agent pane draws the conversation.** Every agent runs headless: Claude Code's
 stream-json on its pipes, no pty. A message, a skill, an interrupt and a model switch go over
 that stream, and the transcript draws the blocks. It is a transcript, not a chat: no bubbles,
-no avatars. The user's turn is a block across the column on a quiet ground under `YOU` and how
-long ago; the agent's words are plain text, under `AGENT` once a turn. A kind is a word in
+no avatars. The user's turn is a block across the column on a Groove pane under `YOU` and how
+long ago; the agent's words are plain text, under `AGENT` once a turn. Its steps, edits and
+subagents stand on agent panes. A kind is a word in
 small capitals; the only marks are the fold chevron. Enforced by
 `the_conversation_shows_in_the_agent_pane` and `the_agent_speaks_under_its_name_once_a_turn`.
 
@@ -669,15 +670,16 @@ The sidebar's rows are lit and held across it whole, and the ring goes around it
 it has the keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.
 
-**Glass only where it floats.** What stands over something is glass: the palette, every
-menu, the cluster scope panel, the agent's prompt and what it asks, the language servers' popup,
-the pinned scopes and the notes: the work below shows through them, blurred
-under the theme's tint; nothing bends, magnifies or lights them. The completion
-list stays solid. A row on glass takes a rounded, see-through ground under the pointer and when selected; a row of the rail, a sidebar or a table takes its square, edge to edge. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
+**Every pane is glass.** One kit `Pane` draws every panel and card. Raised on the lattice, it
+shows the hex blurred under a see-through tint of the theme's base. Floating over the work, as
+the palette, every menu, the prompt and the pinned scopes, it takes the denser glass. Set into a
+pane, it takes the band's ground. Its origin sets its colours: Groove's grey for the rail, the
+sidebar, the terminals and Groove's own cards; the accent for what the agent writes, as RESUME and the review draft; orange for what the forge holds, as the MR and its
+threads. Nothing bends, magnifies or lights a pane. The completion list stays solid. A row on glass takes a rounded, see-through ground under the pointer and when selected; a row of the rail, a sidebar or a table takes its square, edge to edge. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
 between them, their ground rounded only where it meets the menu's corners. Enforced by
 `a_menu_s_rows_span_its_whole_width_and_a_click_at_its_side_edge_hits_one`. A button on
 glass is a pill of glass, lit whole under the pointer. Enforced by
-`the_rail_stands_as_two_opaque_windows_inside_its_place`,
+`the_rail_stands_as_two_glass_windows_inside_its_place`,
 `a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one`,
 `the_palette_is_glass`,
 `a_menu_is_glass`,

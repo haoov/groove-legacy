@@ -8,7 +8,7 @@ use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{changes, glass_hoverable};
 
-use super::parts::{boxed, head};
+use super::parts::headed;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::widgets::{cap, cap_right};
@@ -26,9 +26,7 @@ pub(super) fn height(ctx: &Ctx, edits: &[Entry]) -> f32 {
 
 /// `EDITED · 3 FILES` and what they gained and lost, then a row for each file.
 pub(super) fn draw(ctx: &mut Ctx, open: &Open, whole: Rect, edits: &[Entry]) {
-    boxed(ctx, whole);
-    let mut room = whole;
-    let mut top = head(ctx, from_top(&mut room, ctx.tokens.row, 0.0));
+    let (mut top, mut room) = headed(ctx, whole);
     let count = written(edits).count();
     let title = match count {
         1 => "edited · 1 file".to_string(),

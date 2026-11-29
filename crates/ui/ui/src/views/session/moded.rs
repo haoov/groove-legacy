@@ -3,7 +3,7 @@
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::Edges;
+use groove_gfx::{Edges, Rect};
 
 use super::{Mode, agent_pane, header, manual};
 use crate::Ui;
@@ -13,9 +13,10 @@ use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
-    let middle = ctx.app.layout.agent;
+    let middle = under_bars(ctx);
+    ctx.app.cushion = middle.bottom() - ctx.app.layout.agent.bottom();
     if super::working::works(app, open) {
-        ctx.app.cushion = super::working::tall(ctx);
+        ctx.app.cushion += super::working::tall(ctx);
     }
     match ui.session.mode {
         Mode::Agent => agent_pane::draw(ctx, app, ui),
@@ -40,6 +41,17 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         ctx.layer();
         crate::views::rail::windows(ctx, app, ui);
     }
+}
+
+/// The middle run on down to the floor, under the drawer and the folded rail's heads.
+pub(crate) fn under_bars(ctx: &Ctx) -> Rect {
+    let layout = &ctx.app.layout;
+    let pane = layout.agent;
+    let floor = layout.manual.bottom().max(pane.bottom());
+    pane.pad(Edges {
+        bottom: pane.bottom() - floor,
+        ..Edges::all(0.0)
+    })
 }
 
 /// The session's title at the left, its tabs at the right, the mode up held.

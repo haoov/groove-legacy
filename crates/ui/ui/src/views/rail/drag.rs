@@ -7,7 +7,7 @@ use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::shape::{band, ground};
-use groove_ui_kit::widgets::{glass_lit, glass_pane};
+use groove_ui_kit::widgets::{Depth, Pane, glass_lit};
 
 use super::item;
 use super::order::{Entry, entries};
@@ -154,6 +154,6 @@ pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
     let top = (at - rows.y).clamp(0.0, (rows.h - tall).max(0.0));
     let lifted = band(rows, top, tall);
     ctx.layer();
-    glass_pane(ctx, lifted);
+    Pane::new().depth(Depth::Floating).draw(ctx, lifted);
     item::draw(ctx, app, lifted, open);
 }

@@ -12,9 +12,7 @@ use crate::hit::Target;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{
-    Button, Side, Tab, fold_turn, panel_head, screen, solid_pane, tab_group,
-};
+use groove_ui_kit::widgets::{Button, Pane, Side, Tab, fold_turn, screen, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, session: &SessionId) {
     let rect = ctx.app.layout.manual;
@@ -25,10 +23,8 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, session: &SessionId) {
     if !ui.session.manual {
         return across(ctx, rect, ui, shells);
     }
-    solid_pane(ctx, rect);
-    let mut body = rect;
-    let line = from_top(&mut body, ctx.tokens.bar, 0.0);
-    panel_head(ctx, line, false);
+    let paned = Pane::new().headed(true).draw(ctx, rect);
+    let (line, body) = (paned.head.unwrap_or_default(), paned.room);
     bar(ctx, line, ui, shells);
     let Some(shells) = shells.filter(|one| !one.tabs.is_empty()) else {
         return said(
@@ -65,8 +61,7 @@ fn bar(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
 /// Folded to its head across the middle's width, as a rail window or the sidebar folds: a click
 /// on it opens the drawer, its tabs and actions at the right.
 fn across(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
-    solid_pane(ctx, line);
-    panel_head(ctx, line, true);
+    Pane::new().headed(false).draw(ctx, line);
     let row = groove_ui_kit::widgets::flat_row(ctx, line, Target::ShellFold, false);
     let mut room = row.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
     actions(ctx, &mut room);

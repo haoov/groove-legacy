@@ -25,7 +25,9 @@ pub fn glass_size<A: App>(ctx: &mut Ctx<'_, A>, labels: &[&str]) -> (f32, f32) {
 
 /// A menu's pane of glass over `rect`, ringed by the panels' hairline.
 pub fn menu_pane<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    crate::widgets::glass_pane(ctx, rect);
+    crate::widgets::Pane::new()
+        .depth(crate::widgets::Depth::Floating)
+        .draw(ctx, rect);
     let (edge, round) = (ctx.styles.panel_edge(), ctx.tokens.glass_round);
     ctx.ring(rect, edge, round, ctx.tokens.hairline);
 }

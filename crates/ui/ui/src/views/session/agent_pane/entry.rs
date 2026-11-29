@@ -105,8 +105,7 @@ fn you_height(ctx: &mut Ctx, text: &str, width: f32) -> f32 {
 /// The user's words across the column on a quiet ground, under `YOU · 2m`; a message still
 /// waiting (`at` none) stands faint and says so.
 fn you(ctx: &mut Ctx, whole: Rect, text: &str, at: Option<Option<Timestamp>>) {
-    let quiet = groove_ui_kit::shape::Panel::default().ground(ctx.styles.hover());
-    quiet.border(ctx.styles.panel_edge()).draw(ctx, whole);
+    groove_ui_kit::widgets::Pane::new().draw(ctx, whole);
     let mut room = whole.pad(Edges::xy(ctx.tokens.lg, ctx.tokens.md));
     let line = from_top(&mut room, ctx.tokens.line, ctx.tokens.xs);
     let role = match at {

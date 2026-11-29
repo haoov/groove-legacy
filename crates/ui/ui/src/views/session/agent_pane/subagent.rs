@@ -7,7 +7,7 @@ use groove_ui_kit::shape::{Panel, from_right, from_top};
 use groove_ui_kit::text::{Label, lasted, row, wrapped};
 use groove_ui_kit::widgets::glass_hoverable;
 
-use super::parts::{boxed, head, tally};
+use super::parts::{headed, tally};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::widgets::cap;
@@ -31,10 +31,8 @@ pub(super) fn height(ctx: &mut Ctx, sub: &Subagent, opened: bool, width: f32) ->
 
 /// The block; a click on it shows its answer whole, or cuts it again.
 pub(super) fn draw(ctx: &mut Ctx, whole: Rect, sub: &Subagent, opened: bool) {
-    boxed(ctx, whole);
+    let (top, room) = headed(ctx, whole);
     glass_hoverable(ctx, whole, Target::Commands(sub.id.clone()));
-    let mut room = whole;
-    let top = head(ctx, from_top(&mut room, ctx.tokens.row, 0.0));
     header(ctx, top, sub);
     let mut room = room.pad(Edges {
         bottom: ctx.tokens.sm,

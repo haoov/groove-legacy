@@ -131,7 +131,9 @@ pub fn sunk_card_row<A: App>(
 ) -> Rect {
     let card = rect.pad(Edges::xy(0.0, ctx.tokens.xs));
     let round = ctx.tokens.glass_round;
-    crate::widgets::sunk_pane(ctx, card);
+    crate::widgets::Pane::new()
+        .depth(crate::widgets::Depth::Sunk)
+        .draw(ctx, card);
     let lit = target.is_some_and(|target| ctx.interact(rect, target));
     let tint = match (selected, lit) {
         (true, _) => Some(ctx.chosen()),

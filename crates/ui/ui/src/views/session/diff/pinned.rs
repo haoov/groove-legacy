@@ -13,7 +13,7 @@ use crate::hit::Target;
 use crate::views::session::Face;
 use groove_ui_kit::base::tokens::{PINNED_DEEP, PINNED_SHARE};
 use groove_ui_kit::shape::shadow_under;
-use groove_ui_kit::widgets::glass_pane;
+use groove_ui_kit::widgets::{Depth, Pane};
 
 /// One line held above the rows: a scope around them.
 #[derive(Clone)]
@@ -69,7 +69,7 @@ pub(super) fn draw(
 /// The glass the pins stand on, across the surface whole.
 fn backed(ctx: &mut Ctx, band: Rect) {
     shadow_under(ctx, band);
-    glass_pane(ctx, band);
+    Pane::new().depth(Depth::Floating).draw(ctx, band);
 }
 
 /// The open file's scopes whose opening lines have gone above the slot each would stand in.

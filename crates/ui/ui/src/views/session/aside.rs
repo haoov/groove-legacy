@@ -4,8 +4,7 @@
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_ui_kit::shape::from_top;
-use groove_ui_kit::widgets::{Heading, flat_row, flowed, panel_head, scrollbar, solid_pane};
+use groove_ui_kit::widgets::{Heading, Pane, flat_row, flowed, scrollbar};
 
 use super::mr::aside as mr;
 use super::{Mode, agent_pane, files, overview, resources};
@@ -15,10 +14,8 @@ use crate::hit::{Scroller, Target};
 
 /// The sidebar in `rect`, folded to its head unless `shown`.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): (Rect, bool)) {
-    solid_pane(ctx, rect);
-    let mut room = rect;
-    let top = from_top(&mut room, ctx.tokens.bar, 0.0);
-    panel_head(ctx, top, !shown);
+    let paned = Pane::new().headed(shown).draw(ctx, rect);
+    let (top, room) = (paned.head.unwrap_or_default(), paned.room);
     let row = flat_row(ctx, top, Target::AsideFold, false);
     match ui.session.mode {
         Mode::Diff => files::moded::head(ctx, app, row, shown),

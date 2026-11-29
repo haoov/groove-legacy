@@ -1,8 +1,11 @@
-//! A pane on glass beside the work, and the side a thing stands at.
+//! The one ground of every panel and card, and the side a thing stands at.
 
-use groove_gfx::{Edges, Rect};
+use groove_gfx::{Color, Rect};
 
 use crate::base::ctx::{App, Ctx};
+use crate::base::style::Role;
+use crate::shape::{from_top, hairline};
+use crate::widgets::panel_head;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -10,28 +13,125 @@ pub enum Side {
     Right,
 }
 
-/// The sidebar's box: its room, a hairline in from each side, out to its border and up to the
-/// rule `sm` over it. Its own border is the separator, and what a focus ring goes around.
-pub fn aside_bounds(tokens: &crate::base::tokens::Tokens, rect: Rect) -> Rect {
-    let edge = tokens.hairline;
-    rect.pad(Edges {
-        top: -tokens.sm,
-        left: -edge,
-        right: -edge,
-        bottom: 0.0,
-    })
+/// Where a pane's content comes from: Groove's own, the agent's, or the forge's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Origin {
+    #[default]
+    Groove,
+    Agent,
+    Forge,
 }
 
-/// The sidebar set into its panel: a box a step below the panel's base, edged by a hairline that
-/// is its separator on the left and lies on the panel's own lines elsewhere.
-pub fn glass_aside<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    let (edge, round) = (ctx.tokens.hairline, ctx.tokens.glass_round);
-    let bounds = aside_bounds(&ctx.tokens, rect);
-    let ground = ctx.styles.band();
-    ctx.rounded(
-        bounds.pad(Edges::all(edge)),
-        ground,
-        (round - edge).max(0.0),
-    );
-    ctx.ring(bounds, ctx.styles.panel_edge(), round, edge);
+impl Origin {
+    fn role(self) -> Option<Role> {
+        match self {
+            Origin::Groove => None,
+            Origin::Agent => Some(Role::Accent),
+            Origin::Forge => Some(Role::Attention),
+        }
+    }
+}
+
+/// How a pane stands: glass on the ground, glass floating over the work, or set into a pane.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Depth {
+    #[default]
+    Raised,
+    Floating,
+    Sunk,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Pane {
+    origin: Origin,
+    depth: Depth,
+    head: Option<bool>,
+    tall: Option<f32>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Paned {
+    pub head: Option<Rect>,
+    pub room: Rect,
+}
+
+impl Pane {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn origin(mut self, origin: Origin) -> Self {
+        self.origin = origin;
+        self
+    }
+
+    pub fn depth(mut self, depth: Depth) -> Self {
+        self.depth = depth;
+        self
+    }
+
+    /// A head band a bar tall across the top, ruled off under it while `shown`.
+    pub fn headed(mut self, shown: bool) -> Self {
+        self.head = Some(shown);
+        self
+    }
+
+    /// The head band `tall` high instead of a bar.
+    pub fn head_tall(mut self, tall: f32) -> Self {
+        self.tall = Some(tall);
+        self
+    }
+
+    pub fn draw<A: App>(self, ctx: &mut Ctx<'_, A>, rect: Rect) -> Paned {
+        ground(ctx, rect, self.origin, self.depth);
+        let mut room = rect;
+        let head = self.head.map(|shown| {
+            let top = from_top(&mut room, self.tall.unwrap_or(ctx.tokens.bar), 0.0);
+            head(ctx, top, self.origin, shown);
+            top
+        });
+        Paned { head, room }
+    }
+}
+
+fn ground<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, origin: Origin, depth: Depth) {
+    let round = ctx.tokens.glass_round;
+    let role = origin.role();
+    match (depth, role) {
+        (Depth::Raised, None) => ctx.rounded(rect, ctx.styles.pane(), round),
+        (Depth::Raised, Some(role)) => {
+            ctx.rounded(rect, ctx.styles.pane(), round);
+            ctx.rounded(rect, ctx.styles.body_tint(role), round);
+        }
+        (Depth::Floating, _) => ctx.glass(rect, round, ctx.styles.glass()),
+        (Depth::Sunk, None) => ctx.rounded(rect, ctx.styles.band(), round),
+        (Depth::Sunk, Some(_)) => {}
+    }
+    match (depth, role) {
+        (Depth::Floating, Some(role)) => ctx.rounded(rect, ctx.styles.band_tint(role), round),
+        (Depth::Sunk, Some(role)) => ctx.rounded(rect, ctx.styles.row_tint(role), round),
+        _ => {}
+    }
+    if depth != Depth::Floating || role.is_some() {
+        let edge = edge(ctx, origin);
+        ctx.ring(rect, edge, round, ctx.tokens.hairline);
+    }
+}
+
+fn head<A: App>(ctx: &mut Ctx<'_, A>, top: Rect, origin: Origin, shown: bool) {
+    let Some(role) = origin.role() else {
+        return panel_head(ctx, top, !shown);
+    };
+    let tint = ctx.styles.band_tint(role);
+    ctx.rounded(top, tint, ctx.tokens.glass_round);
+    if shown {
+        hairline(ctx, top, ctx.styles.band_edge(role));
+    }
+}
+
+fn edge<A: App>(ctx: &Ctx<'_, A>, origin: Origin) -> Color {
+    match origin.role() {
+        Some(role) => ctx.styles.band_edge(role),
+        None => ctx.styles.panel_edge(),
+    }
 }

@@ -16,7 +16,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::band;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Side, Tab, flat_row, panel_head, tab_group};
+use groove_ui_kit::widgets::{Side, Tab, flat_row, tab_group};
 
 /// Its own window: the header that folds it, a bar tall and alone while folded, then the lines.
 pub fn draw(ctx: &mut Ctx, window: Rect, app: &AppState, ui: &Ui) {
@@ -24,7 +24,6 @@ pub fn draw(ctx: &mut Ctx, window: Rect, app: &AppState, ui: &Ui) {
         window,
         [Spec::default().height(ctx.tokens.bar), Spec::fill()],
     );
-    panel_head(ctx, head, ui.rail.folded);
     heading(ctx, head, ui);
     if !ui.rail.folded {
         lines(ctx, body.pad(Edges::xy(0.0, ctx.tokens.xs)), app, ui);

@@ -6,8 +6,7 @@ use super::notes::{Slot, floats};
 use super::row::Side;
 use crate::components::{Block, Gutters, Line, Room, Rows, card_across, code};
 use crate::ctx::Ctx;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::Panel;
+use groove_ui_kit::widgets::{Depth, Origin, Pane};
 
 /// The rows drawn, then the read notes' cards over them on the new side.
 pub(super) fn painted(
@@ -84,10 +83,10 @@ fn pane(
         _ => last.bottom() + line,
     };
     let card = groove_ui_kit::shape::band(across, top, bottom - first.y - top);
-    let role = if draft { Role::Accent } else { Role::Attention };
-    Panel::default()
-        .ground(ctx.styles.row_tint(role))
-        .border(ctx.styles.band_edge(role))
+    let origin = if draft { Origin::Agent } else { Origin::Forge };
+    Pane::new()
+        .origin(origin)
+        .depth(Depth::Sunk)
         .draw(ctx, card);
 }
 

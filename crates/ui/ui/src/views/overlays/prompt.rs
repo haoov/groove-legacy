@@ -16,7 +16,7 @@ use crate::views::session::diff::wrap::{marked, pieces};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{band, from_bottom, from_top, top_rule};
 use groove_ui_kit::text::{Label, row};
-use groove_ui_kit::widgets::{focus_ring, glass_pane, typed_line};
+use groove_ui_kit::widgets::{Depth, Pane, focus_ring, typed_line};
 
 /// The most rows the prompt grows to; past them it scrolls.
 const PROMPT_LINES: usize = 8;
@@ -41,7 +41,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
         .align((wide, ctx.window.h), Align::Center, Align::Start);
     let panel = band(column, top, tall);
     ctx.layer();
-    glass_pane(ctx, panel);
+    Pane::new().depth(Depth::Floating).draw(ctx, panel);
     ctx.hit(panel, Target::Prompt);
     let focused = ui.focus == crate::Focus::Agent;
     if focused {

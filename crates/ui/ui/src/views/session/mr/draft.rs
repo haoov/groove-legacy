@@ -11,6 +11,7 @@ use groove_ui_kit::markdown::{height as prose_height, prose};
 use groove_ui_kit::shape::{Panel, from_top, top_rule};
 use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::{Button, Side, Tab, cap, tab_group};
+use groove_ui_kit::widgets::{Origin, Pane};
 
 use super::MrAct;
 use super::activity::{icons, typing, typing_height};
@@ -71,12 +72,12 @@ pub(super) fn draw(
     (area, rect): (Rect, Rect),
     (draft, noting): (Option<&ReviewDraft>, Option<&Noting>),
 ) {
-    Panel::default()
-        .ground(ctx.styles.row_tint(Role::Accent))
-        .border(ctx.styles.band_edge(Role::Accent))
+    let paned = Pane::new()
+        .origin(Origin::Agent)
+        .headed(true)
         .draw(ctx, rect);
-    let mut room = rect;
-    headed(ctx, from_top(&mut room, ctx.tokens.bar, 0.0), draft);
+    headed(ctx, paned.head.unwrap_or_default(), draft);
+    let room = paned.room;
     let mut room = room.pad(Edges::all(ctx.tokens.md));
     let Some(draft) = draft else {
         let line = from_top(&mut room, ctx.tokens.row, 0.0);
@@ -162,9 +163,6 @@ fn posted(ctx: &mut Ctx, mut line: Rect) {
 
 /// `YOUR REVIEW`, when the agent drafted it, and the button that asks it again.
 fn headed(ctx: &mut Ctx, top: Rect, draft: Option<&ReviewDraft>) {
-    Panel::default()
-        .ground(ctx.styles.band_tint(Role::Accent))
-        .draw(ctx, top);
     let mut room = top.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let (tint, edge) = (
         ctx.styles.band_tint(Role::Accent),

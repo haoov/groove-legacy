@@ -10,7 +10,7 @@ use crate::hit::Target;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, from_bottom, from_top, top_rule};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::glass_pane;
+use groove_ui_kit::widgets::{Depth, Pane};
 
 /// The selected session's write under review, as the agent's own asks stand: glass ringed in
 /// the ask's colour, a tinted head naming what it asks and where, the write's text, the answers.
@@ -21,7 +21,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     ctx.layer();
     let under = area(ctx, &ask.text);
     ctx.hit(under, Target::Sheet);
-    glass_pane(ctx, under);
+    Pane::new().depth(Depth::Floating).draw(ctx, under);
     Panel::default()
         .border(ctx.styles.band_edge(Role::Attention))
         .draw(ctx, under);

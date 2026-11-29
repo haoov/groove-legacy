@@ -26,7 +26,7 @@ pub(super) fn draw(
     (ends, wanted): (f32, &[&str]),
 ) {
     let pane = ctx.app.layout.agent;
-    let room = under_bars(ctx);
+    let room = crate::views::session::moded::under_bars(ctx);
     ctx.hit(pane, Target::Chat);
     let none: &[String] = &[];
     let (entries, queued) = chat.map_or((&[][..], none), |one| (one.entries(), one.queued()));
@@ -58,17 +58,6 @@ pub(super) fn draw(
         .collect();
     ctx.app.hits.reading(lines);
     held(ctx, ui, room);
-}
-
-/// Where the rows show: the pane and the room under it, so the rows scroll on under the bottom bar.
-fn under_bars(ctx: &Ctx) -> Rect {
-    let layout = &ctx.app.layout;
-    let pane = layout.agent;
-    let floor = layout.manual.bottom().max(pane.bottom());
-    pane.pad(Edges {
-        bottom: pane.bottom() - floor,
-        ..Edges::all(0.0)
-    })
 }
 
 /// The rows from the end up, as far as the room reaches; returns how far they scroll.
