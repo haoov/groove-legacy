@@ -2,7 +2,7 @@
 
 use groove_controllers::AppState;
 
-use super::{Act, Action, Outcome, Palette};
+use super::{Outcome, Palette};
 
 impl Palette {
     /// The typed text or the picked option becomes the answer; the flow moves on or ends.
@@ -43,18 +43,13 @@ impl Palette {
         self.ended()
     }
 
-    /// Every answer in: the flow's command, or the kind it picked; the palette shuts.
+    /// Every answer in: the flow's command; the palette shuts.
     fn ended(&mut self) -> Outcome {
         let Some(flow) = self.flow.take() else {
             return Outcome::default();
         };
-        let (commands, act) = match flow.action {
-            Action::PickKind => (Vec::new(), flow.answers.first().cloned().map(Act::Kind)),
-            _ => (flow.command().into_iter().collect(), None),
-        };
         Outcome {
-            commands,
-            act,
+            commands: flow.command().into_iter().collect(),
             close: true,
             ..Outcome::default()
         }

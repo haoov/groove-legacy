@@ -5,7 +5,7 @@ use groove_controllers::{AppState, Command, cluster, session, workspace};
 use crate::columns::{Columns, hold};
 use crate::hit::{Hits, Target};
 use crate::views::session::Mode;
-use crate::views::session::resources::{self, How, Opens, ResourcesUi};
+use crate::views::session::resources::{self, Opens, ResourcesUi};
 use crate::{Corner, Menu, Of};
 use crate::{Overlay, Ui};
 
@@ -172,20 +172,6 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
         }
     }
     true
-}
-
-/// A click while a scope panel is open: a line chosen, its × detaching; outside, the panel shuts.
-pub(super) fn scoped(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let how = match target {
-        Some(Target::ScopeLine(at)) => (at, How::Toggle),
-        Some(Target::ScopeDetach(at)) => (at, How::Detach),
-        Some(Target::ScopePanel) => return Vec::new(),
-        _ => {
-            ui.overlay = None;
-            return Vec::new();
-        }
-    };
-    super::super::keys::pick(how, ui, app)
 }
 
 /// A press on a column's edge holds it, at the width its header was drawn.

@@ -156,16 +156,10 @@ fn attaching(name: &'static str, verb: &'static str, description: &str) -> Tool 
         description: description.to_string(),
         schema: takes(
             &["context"],
-            vec![
-                (
-                    "context",
-                    text("A context added in Groove's Settings › Clusters."),
-                ),
-                (
-                    "namespace",
-                    text("One namespace; leave it out for the whole cluster."),
-                ),
-            ],
+            vec![(
+                "context",
+                text("A context added in Groove's Settings › Clusters."),
+            )],
         ),
         writes: true,
         verb,
@@ -182,13 +176,13 @@ pub(crate) fn all() -> Vec<Tool> {
         attaching(
             "attach_cluster",
             "attach a cluster",
-            "Attach a cluster context to this session, on one namespace or the whole \
-             cluster, so kube can read it.",
+            "Attach a cluster context to this session, its whole cluster, so kube can \
+             read it.",
         ),
         attaching(
             "detach_cluster",
             "detach a cluster",
-            "Let go of a cluster context or one of its namespaces this session holds.",
+            "Let go of a cluster context this session holds, its whole cluster.",
         ),
     ]
 }

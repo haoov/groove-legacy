@@ -567,14 +567,19 @@ rows. A button that is one icon alone is a circle. Enforced by
 `a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not` and
 `an_icon_alone_is_a_circle_under_the_pointer`.
 
-**The scope only tells.** `alt+c` opens the context panel and `alt+n` the namespace panel,
-from any mode, where the palette stands, with a search and the first line stood on. The context
-panel holds the session's contexts, a check to show one and a × to detach it, then what it could
-attach; a pick there attaches the whole cluster. The namespace panel lists `context/namespace`
-for every context held, `context/*` for the whole cluster, the best fuzzy match first: space
-shows one more, Enter shows one alone and gives the list the keys. Either choice brings
-`KUBERNETES` up. Enforced by
-`the_scope_only_tells_and_alt_n_opens_the_panel_from_any_mode`. A title or a label too long
+**The scope only tells.** `alt+n` opens the finder's CLUSTER on the contexts, from any mode. CLUSTER holds two columns: every
+context Settings knows, in its order and in its hue, ticked when the session shows it, at the
+left; the namespaces of the one held at the right, `*` its whole cluster first, ticked when the
+list shows them. The arrows and `ctrl+h`/`ctrl+l` cross between them, and the query narrows the
+column the cursor stands in. A context is shown or not: space shows its whole cluster or lets go
+of it, and Enter shows one not shown or crosses to its namespaces. No namespace is attached
+alone, by the user or the agent. On a namespace, space shows one more and Enter shows it alone
+and gives the list the keys; either brings `KUBERNETES` up. Enforced by
+`alt_n_opens_cluster_on_every_context_settings_knows_and_again_closes_it`,
+`space_shows_a_context_whole_or_lets_go_of_one_shown`,
+`enter_on_a_namespace_shows_it_alone_and_space_adds_one`,
+`the_arrows_cross_between_the_contexts_and_the_namespaces_of_the_one_held` and
+`enter_on_a_known_context_attaches_it_whole`. A title or a label too long
 for its line is cut with an ellipsis; no line wraps; an object's status badges keep their room
 before the cut, and a badge with no room left is dropped.
 
@@ -676,7 +681,6 @@ glass is a pill of glass, lit whole under the pointer. Enforced by
 `a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one`,
 `the_palette_is_glass`,
 `a_menu_is_glass`,
-`the_panel_stands_on_glass`,
 `the_hover_popup_is_glass`,
 `the_completion_list_stays_solid` and
 `a_palette_row_under_the_pointer_takes_a_square_see_through_ground`.
@@ -698,11 +702,10 @@ ground, the accent dimmed into it. The rail is the exception: see below.
 keys; the query stands on its band, ruled off across the panel's width, with no line of its own; a group's heading carries its
 count, `GIT · 2`; its rows are lit and held square, edge to edge; and a chord stands as its keys,
 each in its own hairline box, `ALT` `⇧` `B`, shift as its sign; the last row meets the panel's
-bottom edge. The context and namespace panels stand the same, their headings `IN THIS SESSION · 1`.
+bottom edge.
 Enforced by `a_chord_stands_as_its_keys_each_in_a_hairline_box`,
-`a_palette_row_under_the_pointer_takes_a_square_see_through_ground`,
-`the_last_row_selected_reaches_the_panels_bottom` and
-`the_scope_panel_stands_as_the_palette_does_on_its_band_with_headings_in_capitals`.
+`a_palette_row_under_the_pointer_takes_a_square_see_through_ground` and
+`the_last_row_selected_reaches_the_panels_bottom`.
 
 **The palette keeps its groups while it filters.** Each group runs under its heading, the
 group with the best match first. A first word that starts a group's name keeps that group
@@ -716,18 +719,15 @@ Enforced by `backspace_on_an_empty_query_takes_the_last_answer_back`.
 
 **A session, a worktree, a kind and a namespace are one chord away.** `alt+s` opens the
 finder on the sessions by title, `alt+w` on the session's worktrees as `repo/branch`.
-`alt+k` opens the palette on the kinds the session's
-contexts serve, each with its short names and its group; a short name typed whole comes
-first, and Enter lists the kind. `alt+n` opens the namespace panel, `alt+c` the context
-panel.
+`alt+k` opens it on KINDS: the kinds the session's contexts serve, each with its short names
+and its group, the preview what discovery says of it; Enter lists the kind. `alt+n`
+opens CLUSTER.
 Enforced by `alt_s_finds_a_session_by_its_title_and_selects_it`,
-`alt_w_finds_a_worktree_by_repo_and_branch_ranked`,
-`alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it`,
-`alt_n_then_a_ranked_query_and_enter_shows_that_namespace_alone_and_space_adds_one` and
-`alt_c_opens_the_context_panel_and_again_shuts_it`.
+`alt_w_finds_a_worktree_by_repo_and_branch_ranked` and
+`alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it`.
 
 **The finder finds; the palette acts.** The finder is one box over the window, as wide as the
-board: the query on the glass, its sources as tabs (FILES, TEXT, COMMITS, SESSIONS, WORKTREES), the hits at
+board: the query on the glass, its sources as tabs (FILES, TEXT, COMMITS, SESSIONS, WORKTREES, CLUSTER, KINDS), the hits at
 the left and a preview of the one under the cursor at the right, hairlines between them. TAB
 steps the sources; the arrows and `ctrl+j`/`ctrl+k` walk the hits. Before a letter is typed,
 FILES offers the open files then the others, a changed one carrying its status letter in its
@@ -765,7 +765,7 @@ click of something ordinary.
   by value, a second click turns the order round and a third lets it go; its edge drags the column's width,
   kept for the kind. `ctrl+f` opens a find bar over the rows: fuzzy name words —
   `bil-eu-st` keeps `billing-eu-staging` — and `label=value` words the server filters
-  on. `alt+c` opens the context panel, `alt+n` the namespace panel, `alt+k` the kind palette. The table
+  on. `alt+n` opens the finder's CLUSTER and `alt+k` its KINDS. The table
   is a grid: its header in capitals on a band, a hairline between the columns and under each
   row; a row under the pointer or selected is tinted square, edge to edge. Enforced by
   `a_gridded_table_bands_its_header_and_rules_each_column_and_row`. The find bar is a rounded

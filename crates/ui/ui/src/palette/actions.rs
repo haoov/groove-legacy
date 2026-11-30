@@ -23,8 +23,6 @@ pub enum Act {
     Examine(ApprovalId),
     /// A file of the selected worktree, opened in the Files mode.
     Open(String),
-    /// The kind a choice of *Pick a kind* names, listed.
-    Kind(String),
 }
 
 impl Act {
@@ -38,7 +36,6 @@ impl Act {
             Act::Notes(_) => "notes.show",
             Act::Examine(_) => "agent.review",
             Act::Open(_) => "workspace.open_file",
-            Act::Kind(_) => "resources.select_kind",
         }
     }
 }

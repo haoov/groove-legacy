@@ -25,7 +25,7 @@ fn flowed(action: Action) -> Mark {
         | Action::ForceCloseWorktree
         | Action::ForceDelete => Mark::Close,
         Action::RenameExplorer => Mark::Explorer,
-        Action::AttachCluster | Action::DetachCluster | Action::PickKind => Mark::Cluster,
+        Action::AttachCluster | Action::DetachCluster => Mark::Cluster,
     }
 }
 
@@ -38,7 +38,6 @@ fn acted(act: &Act) -> Option<Mark> {
         Act::Notes(_) => Mark::Note,
         Act::Examine(_) => Mark::Agent,
         Act::Open(_) => Mark::File,
-        Act::Kind(_) => Mark::Cluster,
     };
     Some(mark)
 }
@@ -49,7 +48,7 @@ fn keyed(key: Key) -> Option<Mark> {
         Key::Overview => Mark::Overview,
         Key::Diff => Mark::Review,
         Key::Files => Mark::Folder,
-        Key::Resources | Key::SelectNamespace | Key::SelectContext => Mark::Cluster,
+        Key::Resources | Key::SelectNamespace => Mark::Cluster,
         Key::FocusSidebar | Key::FocusRail => Mark::Sidebar,
         Key::FocusAgent => Mark::Agent,
         Key::FocusWorkspace => Mark::File,

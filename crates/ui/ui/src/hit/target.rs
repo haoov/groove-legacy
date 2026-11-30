@@ -172,6 +172,8 @@ pub enum Target {
     FinderSource(crate::finder::Source),
     /// The finder's nth hit.
     FinderHit(usize),
+    /// CLUSTER's nth context, or nth namespace of the context held.
+    FinderSide(bool, usize),
     /// A folded run of the feed, opened or folded again.
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.
@@ -198,10 +200,6 @@ pub enum Target {
     Step(i32),
     /// A row of the menu the right button opens.
     MenuRow(usize),
-    /// A scope panel: its body, a line of it, and a held line's ×.
-    ScopePanel,
-    ScopeLine(usize),
-    ScopeDetach(usize),
     /// The open file's rows.
     Code,
     /// The lines standing above them.

@@ -4,4 +4,3 @@ pub mod actions;
 pub mod finder;
 pub mod palette;
 pub mod prompt;
-pub mod scope;

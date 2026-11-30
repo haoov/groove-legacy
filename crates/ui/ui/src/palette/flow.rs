@@ -4,6 +4,7 @@ mod choices;
 mod clusters;
 mod kinds;
 
+pub(crate) use self::kinds::choices as kind_choices;
 pub use self::kinds::chosen as kind_chosen;
 
 use self::choices::{base_prompt, pool_choices, repo_choices, session_choices, worktree_choices};
@@ -24,8 +25,6 @@ pub enum Action {
     ForceDelete,
     AttachCluster,
     DetachCluster,
-    /// The kind the Kubernetes list shows.
-    PickKind,
 }
 
 impl Action {
@@ -40,7 +39,6 @@ impl Action {
             Action::ForceDelete => "session.force_delete",
             Action::AttachCluster => "session.attach_cluster",
             Action::DetachCluster => "session.detach_cluster",
-            Action::PickKind => "resources.select_kind",
         }
     }
 }
@@ -147,10 +145,6 @@ impl Flow {
             (Action::RenameExplorer, 0) => Some(Prompt::text("title", false)),
             (Action::AttachCluster, 0) => Some(Prompt::choose("context", clusters::known(app))),
             (Action::DetachCluster, 0) => Some(Prompt::choose("cluster", clusters::held(open))),
-            (Action::PickKind, 0) => Some(Prompt {
-                exact: true,
-                ..Prompt::choose("kind", kinds::choices(app, open))
-            }),
             _ => None,
         }
     }
@@ -229,7 +223,6 @@ impl Flow {
                 session: SessionId::new(answer(0)),
             },
             Action::AttachCluster | Action::DetachCluster => clusters::command(self)?,
-            Action::PickKind => return None,
         };
         Some(Command::Session(command))
     }

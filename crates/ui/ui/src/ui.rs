@@ -48,8 +48,6 @@ pub enum Overlay {
     Losing(Losing),
     /// The write the review sheet shows.
     Examining(groove_types::ApprovalId),
-    /// A scope picker's panel: what the session holds, then what it could attach.
-    Scope(views::session::resources::Scoping),
     /// The agent's prompt, centred at the window's foot.
     Prompt,
     /// The finder: files, sessions and worktrees in one box.

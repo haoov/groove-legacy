@@ -22,6 +22,8 @@ pub struct Hit {
     pub line: Option<u32>,
     /// The session a worktree belongs to.
     pub session: Option<SessionId>,
+    /// A context's colour, as Settings gives it.
+    pub hue: Option<groove_ui_kit::base::style::Role>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +44,11 @@ pub fn lines(app: &AppState, source: Source, query: &str) -> Vec<Line> {
         Source::Files => files(app),
         Source::Text => (Vec::new(), Vec::new()),
         Source::Commits => commits(app),
+        Source::Cluster => (Vec::new(), Vec::new()),
+        Source::Kinds => {
+            let all = super::kube::kinds(app);
+            (all.iter().cloned().map(Line::Hit).collect(), all)
+        }
         Source::Sessions => sessions(app),
         Source::Worktrees => worktrees(app),
     };
@@ -59,6 +66,7 @@ fn hit(key: &str, label: String) -> Hit {
         note: String::new(),
         line: None,
         session: None,
+        hue: None,
     }
 }
 

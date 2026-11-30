@@ -54,7 +54,7 @@ fn a_crd_stands_under_its_own_group_and_the_rbac_kinds_under_theirs() {
     assert!(at("RBAC") < at("POSTGRESQL.CNPG.IO") && at("POSTGRESQL.CNPG.IO") < at("CLUSTER"));
 }
 
-/// The kind palette's rows, as alt+k opens it and `query` narrows it.
+/// The finder's KINDS, as alt+k opens it and `query` narrows it.
 fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     let alt = crate::input::Modifiers {
         alt: true,
@@ -62,13 +62,14 @@ fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     };
     press(crate::input::Key::Char('k'), alt, ui, app);
     typed(query, ui, app);
-    let palette = ui.palette().expect("the kind palette");
-    let rows = palette.options(app).into_iter().map(|(label, _)| label);
-    rows.collect()
+    let Some(crate::Overlay::Finder(finder)) = &ui.overlay else {
+        panic!("the finder on KINDS");
+    };
+    finder.hits(app).into_iter().map(|one| one.label).collect()
 }
 
 #[test]
-fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
+fn alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     let (mut app, mut ui) = listing();
     let mut kinds = app.cluster.store.kinds("staging").expect("known").to_vec();
     kinds.push(kind("networking.k8s.io", "Ingress", "ingresses", true));
@@ -88,7 +89,10 @@ fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     );
     ui.overlay = None;
     let rows = picked(&app, &mut ui, "networking");
-    assert_eq!(rows, ["Ingress \u{b7} networking.k8s.io"]);
+    assert_eq!(
+        rows.first().map(String::as_str),
+        Some("Ingress \u{b7} networking.k8s.io")
+    );
     press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
     let listed = ui
         .session
@@ -97,7 +101,7 @@ fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
         .as_ref()
         .map(|one| one.kind.as_str());
     assert_eq!(listed, Some("Ingress"));
-    assert!(ui.palette().is_none(), "the palette shuts");
+    assert!(ui.overlay.is_none(), "the finder shuts");
     assert_eq!(
         (ui.session.mode, ui.focus),
         (Mode::Kubernetes, crate::Focus::Workspace),

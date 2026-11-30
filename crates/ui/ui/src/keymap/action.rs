@@ -34,7 +34,6 @@ pub enum Action {
     MrTab,
     Resources,
     SelectNamespace,
-    SelectContext,
     SelectKind,
     SelectWorktree,
     SelectSession,

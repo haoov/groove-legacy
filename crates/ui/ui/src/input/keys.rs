@@ -14,7 +14,6 @@ mod opened;
 mod panes;
 mod prompt;
 mod resources;
-mod scope;
 mod sheet;
 mod tabbed;
 mod worded;
@@ -35,7 +34,6 @@ use naming::in_name;
 use noting::in_note;
 use panes::{in_file, in_rail, in_sidebar};
 pub(in crate::input) use resources::search_changed;
-pub(in crate::input) use scope::{pick, scope_changed};
 
 pub(super) fn key_input(
     key: Key,
@@ -67,9 +65,6 @@ pub(super) fn key_input(
         }
         return app::run(action, ui, app);
     }
-    if let Some(commands) = scope::in_scope(key, mods, ui, app) {
-        return commands;
-    }
     if let Some(commands) = boxed((key, mods), ui, app) {
         return commands;
     }
@@ -94,9 +89,12 @@ fn boxed((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Option<V
         return Some(ui.closed_palette(outcome, app));
     }
     let finder = ui.finder_mut()?;
-    if chord {
-        return Some(Vec::new());
-    }
+    let key = match key {
+        Key::Char('h') if mods.ctrl => Key::Left,
+        Key::Char('l') if mods.ctrl => Key::Right,
+        _ if chord => return Some(Vec::new()),
+        other => other,
+    };
     let outcome = finder.key((key, mods.shift), app);
     Some(crate::input::finding::closed(ui, app, outcome))
 }

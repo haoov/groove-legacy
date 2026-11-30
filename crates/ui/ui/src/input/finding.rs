@@ -36,6 +36,16 @@ pub(crate) fn clicked(
                 ..Outcome::default()
             }
         }
+        Some(Target::FinderSide(side, at)) => {
+            if *side != finder.side {
+                finder.sided(app, *side);
+            }
+            finder.selected = *at;
+            match side {
+                true => finder.key((crate::input::Key::Enter, false), app),
+                false => Outcome::default(),
+            }
+        }
         Some(Target::FinderHit(at)) => {
             finder.selected = *at;
             finder.key((crate::input::Key::Enter, false), app)
@@ -87,6 +97,16 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             vec![Command::Session(command)]
         }
         Picked::Worktree(session, worktree) => worktree_of(ui, app, (session, worktree)),
+        Picked::Scope(line, how) => scoped(ui, app, (line, how)),
+        Picked::Kind(value) => {
+            let open = app.session.selected();
+            let kind = open.and_then(|open| crate::palette::kind_chosen(app, open, &value));
+            let held = &mut ui.session.resources;
+            (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
+            ui.session.bring(Mode::Kubernetes);
+            ui.focus = Focus::Workspace;
+            Vec::new()
+        }
     }
 }
 
@@ -123,5 +143,31 @@ fn worktree_of(
         session,
         worktree,
     }));
+    out
+}
+
+/// A context or a namespace chosen on KUBERNETES, as the scope panel chooses it.
+fn scoped(
+    ui: &mut Ui,
+    app: &AppState,
+    (line, how): (
+        crate::views::session::resources::ScopeLine,
+        crate::views::session::resources::How,
+    ),
+) -> Vec<Command> {
+    use crate::views::session::resources::{ScopeLine, Scoping, choose};
+    let Some(open) = app.session.selected() else {
+        return Vec::new();
+    };
+    let mut scoping = Scoping::new(crate::hit::Picks::Namespaces);
+    ui.session.bring(Mode::Kubernetes);
+    let listed = match &line {
+        ScopeLine::Known(context) => Some(groove_controllers::cluster::Command::ListNamespaces {
+            context: context.clone(),
+        }),
+        _ => None,
+    };
+    let mut out = choose(&line, how, (open, &mut ui.session.resources, &mut scoping));
+    out.extend(listed.map(Command::Cluster));
     out
 }

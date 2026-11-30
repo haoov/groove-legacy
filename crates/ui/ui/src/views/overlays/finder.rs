@@ -19,7 +19,7 @@ use groove_ui_kit::widgets::{
 };
 
 /// The box at the window's middle, a margin around it, as wide as the board at most.
-pub fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder) {
+pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &crate::Ui, finder: &Finder) {
     let place = ctx.window.pad(Edges::all(ctx.tokens.modal_top));
     let wide = place.w.min(ctx.tokens.board);
     let place = place.align((wide, place.h), Align::Center, Align::Start);
@@ -45,8 +45,58 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder) {
     hairline(ctx, tabs, edge);
     let [list, shown] = row_in(body, [Spec::fill(), Spec::fill()]);
     side_rule(ctx, body, shown.x, edge);
+    if finder.source == Source::Cluster {
+        return cluster(ctx, app, (ui, finder), (list, shown));
+    }
     hits(ctx, app, finder, list);
     preview::draw(ctx, app, finder, shown);
+}
+
+/// The contexts at the left, the namespaces of the one held at the right; the query narrows the
+/// column the cursor stands in.
+fn cluster(
+    ctx: &mut Ctx,
+    app: &AppState,
+    (ui, finder): (&crate::Ui, &Finder),
+    (left, right): (Rect, Rect),
+) {
+    use crate::finder::{context_lines, kube_lines, kube_ticked, namespace_lines};
+    let held = &ui.session.resources;
+    let query = finder.query.text().replace(char::is_whitespace, "");
+    let (on_left, on_right) = match finder.side {
+        true => ("", query.as_str()),
+        false => (query.as_str(), ""),
+    };
+    let scoped = context_lines(app, on_left);
+    let (contexts, on) = (kube_lines(app, &scoped), kube_ticked(app, held, &scoped));
+    let at = match finder.side {
+        true => finder.held_at(app),
+        false => finder.selected,
+    };
+    let list = List {
+        held: Some(at),
+        query: on_left,
+        ticked: &on,
+    };
+    listed(ctx, left, &contexts, list, &|i| {
+        Target::FinderSide(false, i)
+    });
+    let Some(context) = finder.context(app) else {
+        let line = right.pad(Edges::all(ctx.tokens.md));
+        let said = "Not shown: SPACE or ENTER shows this context, its whole cluster.";
+        Label::new(said, ctx.styles.body(Role::Faint)).draw(ctx, line);
+        return;
+    };
+    let scoped = namespace_lines(app, &context, on_right);
+    let (namespaces, on) = (kube_lines(app, &scoped), kube_ticked(app, held, &scoped));
+    let list = List {
+        held: finder.side.then_some(finder.selected),
+        query: on_right,
+        ticked: &on,
+    };
+    listed(ctx, right, &namespaces, list, &|i| {
+        Target::FinderSide(true, i)
+    });
 }
 
 /// The input of the source up; on TEXT, a badge at its end names the FILES query narrowing it.
@@ -90,9 +140,33 @@ fn sources(ctx: &mut Ctx, line: Rect, on: Source) {
     tab_group(ctx, &mut room, tabs, (Side::Left, 0.0));
 }
 
-/// The hits under their sections, the one under the cursor held and kept in view.
+/// The hits of the source up.
 fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
     let all = lines(app, finder.source, finder.input().text());
+    let query = finder.input().text().replace(char::is_whitespace, "");
+    let list = List {
+        held: Some(finder.selected),
+        query: &query,
+        ticked: &finder.ticked,
+    };
+    listed(ctx, rect, &all, list, &Target::FinderHit);
+}
+
+/// How a column of hits reads: the hit held, what the query lights, the hits ticked.
+struct List<'a> {
+    held: Option<usize>,
+    query: &'a str,
+    ticked: &'a [String],
+}
+
+/// The hits under their sections, the one held kept in view; each answers `target` with its index.
+fn listed(
+    ctx: &mut Ctx,
+    rect: Rect,
+    all: &[Line],
+    list: List<'_>,
+    target: &dyn Fn(usize) -> Target,
+) {
     let room = rect.pad(Edges::xy(0.0, ctx.tokens.xs));
     if all.is_empty() {
         let line = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
@@ -100,11 +174,10 @@ fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
         return;
     }
     let fits = ((room.h / ctx.tokens.glass_row).floor() as usize).max(1);
-    let at = held_line(&all, finder.selected);
+    let at = held_line(all, list.held.unwrap_or(0));
     let first = at.saturating_sub(fits - 1);
     let shown = &all[first..all.len().min(first + fits)];
-    let query = finder.input().text().replace(char::is_whitespace, "");
-    let found: Vec<_> = shown.iter().map(|line| lit(line, &query)).collect();
+    let found: Vec<_> = shown.iter().map(|line| lit(line, list.query)).collect();
     let lead = lead(ctx);
     let mut index = all[..first]
         .iter()
@@ -115,15 +188,14 @@ fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
         rows.push(match line {
             Line::Head(head) => Row::new(ctx.tokens.md, head, ctx.styles.heading(Role::Faint)),
             Line::Hit(hit) => {
-                let ticked = finder.ticked.contains(&hit.key);
-                let row =
-                    hit_row(ctx, (hit, lead), ranges, ticked).target(Target::FinderHit(index));
+                let ticked = list.ticked.contains(&hit.key);
+                let row = hit_row(ctx, (hit, lead), ranges, ticked).target(target(index));
                 index += 1;
                 row
             }
         });
     }
-    glass_list(ctx, room, &rows, Some(at - first));
+    glass_list(ctx, room, &rows, list.held.map(|_| at - first));
     marked(ctx, room, shown);
 }
 
@@ -175,7 +247,11 @@ fn hit_row<'a>(
     ticked: bool,
 ) -> Row<'a, Target> {
     let styles = &ctx.styles;
-    let row = Row::new(lead, &hit.label, styles.label(Role::Text));
+    let row = Row::new(
+        lead,
+        &hit.label,
+        styles.label(hit.hue.unwrap_or(Role::Text)),
+    );
     let row = row.lit(found, styles.label(Role::Accent));
     match ticked {
         true => row.mark(Mark::Read).tint(styles.color(Role::Ok)),

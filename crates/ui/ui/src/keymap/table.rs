@@ -61,7 +61,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 53] = [
+pub const TABLE: [Spec; 52] = [
     spec(
         A::Palette,
         ("palette.open", "palette", "General"),
@@ -177,13 +177,8 @@ pub const TABLE: [Spec; 53] = [
     ),
     pane(
         A::SelectNamespace,
-        ("resources.select_namespace", "pick the namespaces"),
+        ("resources.select_namespace", "find a cluster"),
         &["alt+n"],
-    ),
-    pane(
-        A::SelectContext,
-        ("resources.select_context", "pick the contexts"),
-        &["alt+c"],
     ),
     pane(
         A::SelectKind,

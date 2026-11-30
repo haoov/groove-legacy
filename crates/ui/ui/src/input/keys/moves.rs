@@ -18,10 +18,7 @@ pub(super) fn arrowed((key, mods): (Key, Modifiers), ui: &Ui, keymap: &Keymap) -
 
 /// A palette, a scope panel, the rail, the sidebar, the board or the Kubernetes list.
 fn listing(ui: &Ui) -> bool {
-    if matches!(
-        ui.overlay,
-        Some(Overlay::Palette(_) | Overlay::Scope(_) | Overlay::Finder(_))
-    ) {
+    if matches!(ui.overlay, Some(Overlay::Palette(_) | Overlay::Finder(_))) {
         return true;
     }
     if ui.settings.open || ui.overlay.is_some() {

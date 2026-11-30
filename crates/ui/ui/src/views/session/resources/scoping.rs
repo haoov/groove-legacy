@@ -1,7 +1,7 @@
 //! The scope pickers' panel: the contexts held and those to attach, or every `context/namespace`.
 
 use groove_controllers::session_service::Open;
-use groove_controllers::{AppState, Command, cluster, session};
+use groove_controllers::{AppState, Command, session};
 use groove_types::{Attached, fuzzy};
 use groove_ui_kit::widgets::Field;
 
@@ -53,27 +53,6 @@ impl Scoping {
             query: Field::default(),
             cursor: None,
         }
-    }
-
-    /// The namespace panel, or the context one while the session holds no cluster.
-    pub fn asked(open: &Open) -> Self {
-        match !open.holds_clusters() {
-            true => Self::new(Picks::Contexts),
-            false => Self::new(Picks::Namespaces),
-        }
-    }
-
-    /// The panel opened: the namespaces of every whole cluster held listed again.
-    pub fn opened(self, open: &Open) -> (Self, Vec<Command>) {
-        let list = |context: &str| {
-            let context = context.to_string();
-            Command::Cluster(cluster::Command::ListNamespaces { context })
-        };
-        let commands = match self.which {
-            Picks::Contexts => Vec::new(),
-            _ => wholes(open).into_iter().map(list).collect(),
-        };
-        (self, commands)
     }
 }
 

@@ -5,7 +5,7 @@ use groove_types::Attached;
 use super::Write;
 use crate::{AppState, Services, Spawner};
 
-/// A context Groove knows, on one namespace or the whole cluster.
+/// A context Groove knows, its whole cluster.
 pub(super) fn attach(
     state: &mut AppState,
     services: &Services,
@@ -26,37 +26,44 @@ pub(super) fn attach(
     write.reply.said(said);
 }
 
-/// A context or namespace the session holds, let go.
+/// A context the session holds let go of, whatever of it the session holds.
 pub(super) fn detach(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
     write: Write,
 ) {
-    let Some(attached) = asked(&write) else {
+    let Some(asked) = asked(&write) else {
         return write.reply.failed("detach_cluster needs a context");
     };
     let Some(open) = state.session.get(&write.session) else {
         return write.reply.failed(crate::tools::NO_SESSION);
     };
-    if !open.clusters.contains(&attached) {
-        let held: Vec<String> = open.clusters.iter().map(named).collect();
+    let held: Vec<Attached> = open
+        .clusters
+        .iter()
+        .filter(|one| one.context == asked.context)
+        .cloned()
+        .collect();
+    if held.is_empty() {
+        let all: Vec<String> = open.clusters.iter().map(named).collect();
         let why = format!(
             "the session does not hold {}; it holds: {}",
-            named(&attached),
-            held.join(", ")
+            asked.context,
+            all.join(", ")
         );
         return write.reply.failed(why);
     }
-    let said = format!("let go of {}", named(&attached));
-    crate::session::detach_cluster(state, services, spawner, &write.session, attached);
-    write.reply.said(said);
+    for one in held {
+        crate::session::detach_cluster(state, services, spawner, &write.session, one);
+    }
+    write.reply.said(format!("let go of {}", asked.context));
 }
 
 fn asked(write: &Write) -> Option<Attached> {
     Some(Attached {
         context: write.text("context")?.to_string(),
-        namespace: write.text("namespace").map(str::to_string),
+        namespace: None,
     })
 }
 

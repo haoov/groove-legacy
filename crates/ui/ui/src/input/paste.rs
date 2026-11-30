@@ -13,7 +13,7 @@ type Seen<'a> = (&'a Hits, Metrics);
 /// What holds the keyboard for a paste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sink {
-    Scope,
+    Finder,
     Palette,
     Settings,
     Board,
@@ -50,8 +50,8 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
 }
 
 fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
-    if matches!(ui.overlay, Some(Overlay::Scope(_))) {
-        return Some(Sink::Scope);
+    if matches!(ui.overlay, Some(Overlay::Finder(_))) {
+        return Some(Sink::Finder);
     }
     if ui.palette().is_some() {
         return Some(Sink::Palette);
@@ -85,11 +85,10 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
         return Vec::new();
     }
     match sink(ui, app) {
-        Some(Sink::Scope) => {
-            if let Some(Overlay::Scope(scoping)) = &mut ui.overlay {
-                scoping.query.paste(text);
+        Some(Sink::Finder) => {
+            if let Some(finder) = ui.finder_mut() {
+                finder.paste(text);
             }
-            keys::scope_changed(ui);
         }
         Some(Sink::Palette) => {
             if let Some(palette) = ui.palette_mut() {

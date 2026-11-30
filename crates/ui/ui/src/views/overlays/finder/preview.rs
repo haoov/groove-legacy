@@ -33,6 +33,8 @@ pub(super) fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
     ctx.clipped(room, |ctx| match finder.source {
         Source::Files | Source::Text => file(ctx, app, &hit, room),
         Source::Commits => commit(ctx, app, &hit, room),
+        Source::Kinds => kind(ctx, app, &hit, room),
+        Source::Cluster => {}
         Source::Sessions => session(ctx, app, &hit, room),
         Source::Worktrees => worktree(ctx, app, &hit, room),
     });
@@ -145,4 +147,38 @@ fn commit(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
         .skip_while(|line| line.trim().is_empty());
     lines.extend(body.map(|line| (line.to_string(), Role::Muted)));
     said(ctx, &mut room, &lines, false);
+}
+
+/// What discovery says of the kind: its group and version, short names and scope.
+fn kind(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
+    let open = app.session.selected();
+    let Some(kind) = open.and_then(|open| crate::palette::kind_chosen(app, open, &hit.key)) else {
+        return;
+    };
+    let group = if kind.group.is_empty() {
+        "core"
+    } else {
+        kind.group.as_str()
+    };
+    let lines = [
+        (format!("group      {group}"), Role::Muted),
+        (format!("version    {}", kind.version), Role::Muted),
+        (format!("plural     {}", kind.plural), Role::Muted),
+        (
+            format!("short      {}", kind.short_names.join(", ")),
+            Role::Muted,
+        ),
+        (
+            format!(
+                "scope      {}",
+                if kind.namespaced {
+                    "namespaced"
+                } else {
+                    "cluster"
+                }
+            ),
+            Role::Muted,
+        ),
+    ];
+    said(ctx, &mut room, &lines, true);
 }

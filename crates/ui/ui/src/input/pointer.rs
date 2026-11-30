@@ -118,8 +118,8 @@ fn click(
     if let Some(commands) = crate::input::finding::clicked(&target, ui, app) {
         return commands;
     }
-    if ui.menu().is_some() || matches!(ui.overlay, Some(Overlay::Scope(_))) {
-        return chosen(target, ui, app);
+    if ui.menu().is_some() {
+        return chosen(target, ui);
     }
     if ui.board.open && ui.overlay.is_none() && !ui.settings.open && !board::inside(&target) {
         ui.board.open = false;

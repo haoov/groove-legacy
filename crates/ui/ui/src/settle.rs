@@ -124,7 +124,7 @@ impl Ui {
         }
         let ends = |one: &Overlay| match one {
             Overlay::Losing(_) | Overlay::Menu(_) => true,
-            Overlay::Scope(_) => session_left,
+            Overlay::Finder(_) => session_left,
             _ => false,
         };
         if self.overlay.as_ref().is_some_and(ends) {

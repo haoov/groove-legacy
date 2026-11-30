@@ -83,20 +83,14 @@ fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
     assert!(
         open.clusters
             .iter()
-            .any(|one| one.context == "kind" && one.namespace.as_deref() == Some("api"))
+            .any(|one| one.context == "kind" && one.namespace.is_none()),
+        "the whole cluster, whatever namespace is asked"
     );
 
     let write = json!({ "context": "kind", "args": ["delete", "pod", "api-0", "-n", "api"] });
     let refused = asked(&mut state, &services, &spawner, &id, "kube", write);
     assert!(
         refused.failed && refused.text.contains("the reads are"),
-        "{}",
-        refused.text
-    );
-    let other = json!({ "context": "kind", "args": ["get", "pods", "-n", "kube-system"] });
-    let refused = asked(&mut state, &services, &spawner, &id, "kube", other);
-    assert!(
-        refused.failed && refused.text.contains("kube-system"),
         "{}",
         refused.text
     );
@@ -124,11 +118,11 @@ fn a_context_groove_does_not_know_is_never_attached() {
 }
 
 #[test]
-fn only_what_the_session_holds_is_let_go() {
+fn a_context_held_is_let_go_whole_and_one_not_held_is_refused() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
     fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
-    let held = json!({ "context": "kind", "namespace": "api" });
+    let held = json!({ "context": "kind" });
     asked(
         &mut state,
         &services,
@@ -137,7 +131,7 @@ fn only_what_the_session_holds_is_let_go() {
         "attach_cluster",
         held.clone(),
     );
-    let other = json!({ "context": "kind", "namespace": "web" });
+    let other = json!({ "context": "elsewhere" });
     let answer = asked(
         &mut state,
         &services,
@@ -147,7 +141,7 @@ fn only_what_the_session_holds_is_let_go() {
         other,
     );
     assert!(
-        answer.failed && answer.text.contains("kind/api"),
+        answer.failed && answer.text.contains("kind"),
         "{}",
         answer.text
     );

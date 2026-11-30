@@ -14,6 +14,7 @@ use groove_controllers::{AppState, Command};
 
 pub use actions::Act;
 pub use entries::entries;
+pub(crate) use flow::kind_choices;
 pub use flow::{Action, CLONE, Flow, Prompt, kind_chosen};
 pub use marks::mark_of;
 

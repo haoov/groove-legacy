@@ -129,10 +129,7 @@ pub(super) fn lose(ui: &mut Ui) -> Vec<Command> {
 }
 
 /// A click while a menu is open: a row of it, or anywhere to close it.
-pub(super) fn chosen(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    if matches!(ui.overlay, Some(Overlay::Scope(_))) {
-        return super::resources::scoped(target, ui, app);
-    }
+pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
     let menu = match ui.close(|one| matches!(one, Overlay::Menu(_))) {
         Some(Overlay::Menu(one)) => Some(one),
         _ => None,
