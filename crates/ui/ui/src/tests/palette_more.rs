@@ -34,7 +34,7 @@ fn the_mr_and_the_skills_have_their_groups() {
 }
 
 #[test]
-fn the_input_line_stands_taller_than_a_row_and_hints_at_files() {
+fn the_input_line_stands_taller_than_a_row_and_hints_at_actions() {
     let app = full_app();
     let mut ui = Ui::default();
     press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
@@ -49,7 +49,7 @@ fn the_input_line_stands_taller_than_a_row_and_hints_at_files() {
     let hint = layer
         .texts
         .iter()
-        .find(|t| t.text == "# Files")
+        .find(|t| t.text == "Actions")
         .expect("the hint");
     assert_eq!(hint.height, tokens.bar, "the input line is a bar tall");
     assert!(tokens.bar > tokens.row);
@@ -58,66 +58,6 @@ fn the_input_line_stands_taller_than_a_row_and_hints_at_files() {
             .icons
             .iter()
             .any(|one| one.icon == groove_gfx::Icon::Glass)
-    );
-    press(Key::Char('#'), Modifiers::default(), &mut ui, &app);
-    let (frame, _) = view(
-        &app,
-        &ui,
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    assert!(
-        frame
-            .layers()
-            .last()
-            .expect("the palette's layer")
-            .texts
-            .iter()
-            .any(|t| t.text == "Files")
-    );
-}
-
-#[test]
-fn a_file_found_in_pieces_lights_each_piece_and_the_whole_run_ranks_first() {
-    let mut app = full_app();
-    let file = |path: &str| groove_types::FileDiff {
-        path: path.into(),
-        added: 0,
-        deleted: 0,
-        status: groove_types::FileStatus::Modified,
-        staged: None,
-    };
-    let paths = ["factories/test_keycloak.py", "factories/keycloak.py"].map(file);
-    app.workspace.set_paths(paths.to_vec());
-    let mut ui = Ui::default();
-    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    crate::tests::typed("#factories/keycloak", &mut ui, &app);
-    let rows = ui.palette().unwrap().rows(&app);
-    assert_eq!(
-        rows[0].label, "factories/keycloak.py",
-        "the whole run first"
-    );
-    let (frame, _) = view(
-        &app,
-        &ui,
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let tokens = groove_ui_kit::base::tokens::Tokens::new(1.0);
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), tokens);
-    let accent = styles.color(groove_ui_kit::base::style::Role::Accent);
-    let lit: Vec<String> = frame
-        .layers()
-        .last()
-        .expect("the palette's layer")
-        .texts
-        .iter()
-        .filter(|t| t.style.color == accent)
-        .map(|t| t.text.clone())
-        .collect();
-    assert!(
-        lit.contains(&"factories/".to_string()) && lit.contains(&"keycloak".to_string()),
-        "{lit:?}"
     );
 }
 

@@ -52,6 +52,8 @@ pub enum Overlay {
     Scope(views::session::resources::Scoping),
     /// The agent's prompt, centred at the window's foot.
     Prompt,
+    /// The finder: files, sessions and worktrees in one box.
+    Finder(crate::finder::Finder),
 }
 
 /// What the pointer's button holds while it is down.
@@ -140,6 +142,13 @@ impl Ui {
     pub fn palette_mut(&mut self) -> Option<&mut palette::Palette> {
         match &mut self.overlay {
             Some(Overlay::Palette(one)) => Some(one),
+            _ => None,
+        }
+    }
+
+    pub fn finder_mut(&mut self) -> Option<&mut crate::finder::Finder> {
+        match &mut self.overlay {
+            Some(Overlay::Finder(one)) => Some(one),
             _ => None,
         }
     }

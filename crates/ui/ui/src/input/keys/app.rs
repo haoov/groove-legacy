@@ -4,7 +4,9 @@ use groove_controllers::{AppState, Command, cluster, session, shell, workspace};
 
 use super::super::Key;
 use super::panes::{in_rail, rail};
+use crate::finder::Source;
 use crate::hit::Picks;
+use crate::input::finding;
 use crate::keymap::Action;
 use crate::palette::{Action as FlowAction, Flow, Palette};
 use crate::views::session::Mode;
@@ -15,10 +17,11 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let selected = app.session.selected.clone();
     match action {
         Action::Palette => return palette(ui),
-        Action::FindFile => return files(ui),
+        Action::FindFile => return finding::opened(ui, app, Source::Files),
         Action::SelectNamespace | Action::SelectContext => return scope(ui, app, action),
         Action::SelectKind => return kinds(ui, app),
-        Action::SelectWorktree | Action::SelectSession => return flowed(action, ui, app),
+        Action::SelectWorktree => return finding::opened(ui, app, Source::Worktrees),
+        Action::SelectSession => return finding::opened(ui, app, Source::Sessions),
         Action::Settings if ui.settings.open => return ui.close_settings(),
         Action::Settings => return ui.open_settings(),
         Action::Board => return crate::input::pointer::board_toggled(ui),
@@ -105,27 +108,6 @@ pub(super) fn kinds(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     unknown.map(|one| Command::Cluster(discover(one))).collect()
 }
 
-/// The palette on the session's worktrees, as `repo/branch`, or on the other open sessions.
-pub(crate) fn flowed(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let open = app.session.selected();
-    let flow = match action {
-        Action::SelectSession => {
-            let session = open.map(|one| one.session.id.clone());
-            let session = session.unwrap_or_else(|| groove_types::SessionId::new(""));
-            Flow::new(FlowAction::SelectSession, session)
-        }
-        _ => match open.filter(|one| !one.worktrees.is_empty()) {
-            Some(open) => Flow::new(FlowAction::SelectWorktree, open.session.id.clone()),
-            None => return Vec::new(),
-        },
-    };
-    ui.overlay = Some(Overlay::Palette(Palette {
-        flow: Some(flow),
-        ..Palette::default()
-    }));
-    Vec::new()
-}
-
 fn new_explorer() -> Vec<Command> {
     let open = session::Command::OpenExplorer { title: None };
     vec![Command::Session(open)]
@@ -166,13 +148,6 @@ fn beside(ui: &Ui, right: bool) -> Focus {
 }
 
 /// The palette on the selected worktree's files.
-fn files(ui: &mut Ui) -> Vec<Command> {
-    let mut palette = Palette::default();
-    palette.query.set("#");
-    ui.overlay = Some(Overlay::Palette(palette));
-    vec![Command::Workspace(workspace::Command::ListPaths)]
-}
-
 /// The terminals up and given the keys, or folded away when they have them.
 fn terminals(ui: &mut Ui) {
     let held = ui.session.manual && ui.focus == Focus::Terminal;

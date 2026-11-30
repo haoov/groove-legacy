@@ -280,7 +280,7 @@ fn the_last_row_selected_reaches_the_panels_bottom() {
 }
 
 #[test]
-fn a_hash_searches_the_worktree_files_and_opens_the_one_picked() {
+fn the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked() {
     let mut app = full_app();
     let file = |path: &str| groove_types::FileDiff {
         path: path.into(),
@@ -289,23 +289,33 @@ fn a_hash_searches_the_worktree_files_and_opens_the_one_picked() {
         status: groove_types::FileStatus::Modified,
         staged: None,
     };
-    let paths = ["src/play.rs", "docs/layout.md", "src/layout.rs"]
-        .map(file)
-        .to_vec();
-    app.workspace.set_paths(paths);
-    let mut palette = Palette::default();
-    let listed = palette.key(Key::Char('#'), &app);
-    assert_eq!(listed.commands[0].id(), "workspace.list_paths");
-    typed_into(&mut palette, "layout", &app);
-    let rows: Vec<String> = palette.rows(&app).into_iter().map(|e| e.label).collect();
+    let paths = ["src/play.rs", "docs/layout.md", "src/layout.rs"];
+    app.workspace.set_paths(paths.map(file).to_vec());
+    let mut ui = Ui::default();
+    press(Key::Char('f'), crate::tests::ALT, &mut ui, &app);
+    crate::tests::typed("layout", &mut ui, &app);
+    let rows = |ui: &Ui| match &ui.overlay {
+        Some(crate::Overlay::Finder(finder)) => finder
+            .hits(&app)
+            .into_iter()
+            .map(|one| one.label)
+            .collect::<Vec<_>>(),
+        _ => panic!("the finder"),
+    };
     assert_eq!(
-        rows,
+        rows(&ui),
         ["src/layout.rs", "docs/layout.md"],
         "names first, short first"
     );
-    let mut ui = Ui::default();
-    let commands = ui.closed_palette(palette.key(Key::Enter, &app), &app);
-    assert_eq!(commands[0].id(), "workspace.open_file");
+    press(Key::Char(' '), Modifiers::default(), &mut ui, &app);
+    press(Key::Down, Modifiers::default(), &mut ui, &app);
+    press(Key::Char(' '), Modifiers::default(), &mut ui, &app);
+    let commands = press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    let opened: Vec<_> = commands
+        .iter()
+        .filter(|one| one.id() == "workspace.open_file")
+        .collect();
+    assert_eq!(opened.len(), 2, "both ticked files: {commands:?}");
     assert_eq!(ui.session.mode, crate::views::session::Mode::Files);
 }
 

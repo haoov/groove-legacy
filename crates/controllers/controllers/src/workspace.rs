@@ -74,6 +74,8 @@ pub enum Command {
     Pull,
     /// `workspace.list_paths`: every file of the worktree, for the path term.
     ListPaths,
+    /// `workspace.peek`: one file's first lines, for the finder's preview.
+    Peek { path: String },
     /// `workspace.path`: one file or directory made, moved, copied or taken away.
     Path(groove_workspace_service::PathOp),
     /// `workspace.open_commit`: one commit shown as the change it made.
@@ -126,6 +128,7 @@ impl Command {
             Command::Push => "workspace.push",
             Command::Pull => "workspace.pull",
             Command::ListPaths => "workspace.list_paths",
+            Command::Peek { .. } => "workspace.peek",
             Command::Path(_) => "workspace.path",
             Command::OpenCommit { .. } => "workspace.open_commit",
             Command::LeaveCommit => "workspace.leave_commit",
@@ -179,6 +182,7 @@ pub fn dispatch(
         Command::Push => on_remote(state, services, spawner, Remote::Push),
         Command::Pull => on_remote(state, services, spawner, Remote::Pull),
         Command::ListPaths => list_paths(state, spawner),
+        Command::Peek { path } => search::peek(state, spawner, path),
         Command::Path(op) => paths::act(state, spawner, op),
         Command::OpenCommit { sha } => commits::open(state, spawner, sha),
         Command::LeaveCommit => commits::leave(state, spawner),

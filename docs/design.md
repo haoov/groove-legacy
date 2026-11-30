@@ -616,9 +616,9 @@ writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
 **Search.** In the surface, `ctrl+f` opens a row over the band with the count at its end; it
 finds in the file shown. Enter and shift+enter step to the next and the previous match, esc ends
-it and leaves the caret on the match. `alt+f` opens the palette on the worktree's files.
+it and leaves the caret on the match. `alt+f` opens the finder on the worktree's files.
 Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
-`alt_f_opens_the_palette_on_the_worktree_s_files`.
+`alt_f_opens_the_finder_on_the_worktree_s_files_and_a_second_closes_it`.
 
 **Finding your way in a big change.** Three answers, and none of them is a bigger tree:
 
@@ -715,20 +715,27 @@ takes the last answer back into it, and on the first question returns to the ent
 Enforced by `backspace_on_an_empty_query_takes_the_last_answer_back`.
 
 **A session, a worktree, a kind and a namespace are one chord away.** `alt+s` opens the
-palette on the other open sessions by title and id, `alt+w` on the session's worktrees as
-`repo/branch`. `alt+k` opens it on the kinds the session's
+finder on the sessions by title, `alt+w` on the session's worktrees as `repo/branch`.
+`alt+k` opens the palette on the kinds the session's
 contexts serve, each with its short names and its group; a short name typed whole comes
 first, and Enter lists the kind. `alt+n` opens the namespace panel, `alt+c` the context
 panel.
-Enforced by `alt_s_picks_another_open_session_by_its_title_or_its_id`,
-`alt_w_picks_a_worktree_by_repo_and_branch_ranked`,
+Enforced by `alt_s_finds_a_session_by_its_title_and_selects_it`,
+`alt_w_finds_a_worktree_by_repo_and_branch_ranked`,
 `alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it`,
 `alt_n_then_a_ranked_query_and_enter_shows_that_namespace_alone_and_space_adds_one` and
 `alt_c_opens_the_context_panel_and_again_shuts_it`.
 
-**`#` searches files.** A query that starts with `#` lists the selected worktree's files, a
-match in the file name first, and opens the one picked in `FILES`.
-Enforced by `a_hash_searches_the_worktree_files_and_opens_the_one_picked`.
+**The finder finds; the palette acts.** The finder is one box over the window, as wide as the
+board: the query on the glass, its sources as tabs (FILES, SESSIONS, WORKTREES), the hits at
+the left and a preview of the one under the cursor at the right, hairlines between them. TAB
+steps the sources; the arrows and `ctrl+j`/`ctrl+k` walk the hits. Before a letter is typed,
+FILES offers the open files then the others, a changed one carrying its status letter in its
+colour as the change list does; SESSIONS the open sessions then the closed ones, the preview
+their RESUME card; WORKTREES the session's own. A query ranks a match in the file name first.
+SPACE ticks files and ENTER opens every one ticked in `FILES`. The palette keeps only actions:
+no session or worktree switcher.
+Enforced by `the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked`.
 
 **Git and the MR go through the palette.** Push, pull, and
 create, update, comment on, approve or close the MR are palette rows of the selected

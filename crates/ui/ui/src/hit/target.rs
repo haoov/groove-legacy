@@ -166,6 +166,12 @@ pub enum Target {
     FeedLine(Option<SessionId>, groove_types::Timestamp),
     /// What copies a feed line's whole entry.
     FeedCopy(String),
+    /// The finder's box, which keeps a click from what it covers.
+    Finder,
+    /// One of the finder's sources.
+    FinderSource(crate::finder::Source),
+    /// The finder's nth hit.
+    FinderHit(usize),
     /// A folded run of the feed, opened or folded again.
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.

@@ -2,7 +2,6 @@
 
 mod actions;
 mod entries;
-mod files;
 mod flow;
 mod grouped;
 mod maintenance;
@@ -82,7 +81,6 @@ pub struct Palette {
     pub query: Field,
     pub selected: usize,
     pub flow: Option<Flow>,
-    pub(crate) found: files::Found,
 }
 
 /// The rows the query finds, the best fuzzy match first.
@@ -101,10 +99,7 @@ fn named(label: &str, query: &str) -> bool {
 impl Palette {
     /// The rows under the query: entries, or the current prompt's options.
     pub fn rows(&self, app: &AppState) -> Vec<Entry> {
-        match self.query.text().strip_prefix('#') {
-            Some(rest) => files::rows(app, rest, &self.found),
-            None => grouped::grouped(entries(app), self.query.text()),
-        }
+        grouped::grouped(entries(app), self.query.text())
     }
 
     /// The prompt a flow is on, if any.
@@ -157,13 +152,6 @@ impl Palette {
             Key::Enter => return self.enter(app),
             Key::Escape => return self.escape(),
             _ => {}
-        }
-        if typed && self.flow.is_none() && self.query.text() == "#" {
-            let list = groove_controllers::workspace::Command::ListPaths;
-            return Outcome {
-                commands: vec![Command::Workspace(list)],
-                ..Outcome::default()
-            };
         }
         Outcome::default()
     }

@@ -18,7 +18,7 @@ use groove_ui_kit::widgets::Origin;
 
 pub mod aside;
 mod repo;
-mod resume;
+pub(crate) mod resume;
 
 /// One block of the Overview, top to bottom; a card's last field says it stands open.
 enum Block<'a> {

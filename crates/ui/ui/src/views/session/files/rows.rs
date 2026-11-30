@@ -58,7 +58,7 @@ fn named(ctx: &mut Ctx, room: Rect, file: &FileDiff) {
 }
 
 /// The colour of a file's status letter.
-pub(super) fn status_role(status: FileStatus) -> Role {
+pub(crate) fn status_role(status: FileStatus) -> Role {
     match status {
         FileStatus::Added | FileStatus::Untracked => Role::Ok,
         FileStatus::Modified => Role::Warn,

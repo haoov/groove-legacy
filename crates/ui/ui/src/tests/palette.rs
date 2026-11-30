@@ -30,8 +30,7 @@ fn entries_follow_what_the_session_holds() {
             "Delete session",
             "Close session",
             "Pause session",
-            "Move to top",
-            "Switch session"
+            "Move to top"
         ]
     );
     let full = labels(&with_repo(app()));
@@ -92,13 +91,13 @@ fn a_tab_picked_in_the_palette_is_the_tab_its_chord_opens() {
 
 #[test]
 fn the_query_filters_and_ranks() {
-    let rows = matching(entries(&app()), |e| e.label.clone(), "switch se");
-    assert_eq!(rows[0].label, "Switch session");
+    let rows = matching(entries(&app()), |e| e.label.clone(), "pause se");
+    assert_eq!(rows[0].label, "Pause session");
     assert!(matching(entries(&app()), |e| e.label.clone(), "zzz").is_empty());
 }
 
 #[test]
-fn alt_s_picks_another_open_session_by_its_title_or_its_id() {
+fn alt_s_finds_a_session_by_its_title_and_selects_it() {
     let mut app = app();
     app.session
         .open
@@ -109,20 +108,13 @@ fn alt_s_picks_another_open_session_by_its_title_or_its_id() {
         ..Default::default()
     };
     press(Key::Char('s'), alt, &mut ui, &app);
-    let rows = |ui: &Ui| {
-        let palette = ui.palette().expect("the session palette");
-        let rows = palette.options(&app).into_iter().map(|(label, _)| label);
-        rows.collect::<Vec<_>>()
-    };
-    assert_eq!(rows(&ui), ["Beta \u{b7} b", "Gamma \u{b7} gh-o-r-7"]);
-    typed("r-7", &mut ui, &app);
-    assert_eq!(rows(&ui), ["Gamma \u{b7} gh-o-r-7"]);
+    typed("gam", &mut ui, &app);
     let picked = press(Key::Enter, Modifiers::default(), &mut ui, &app);
     let select = groove_controllers::session::Command::Select {
         session: groove_types::SessionId::new("gh-o-r-7"),
     };
     assert_eq!(picked, [groove_controllers::Command::Session(select)]);
-    assert!(ui.palette().is_none(), "the palette shuts");
+    assert!(ui.overlay.is_none(), "the finder shuts");
 }
 
 #[test]

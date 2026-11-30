@@ -123,11 +123,7 @@ fn input_line(
             stepped_input(ctx, line, Lead::Step(prompt.label), typed);
         }
         None => {
-            let hint = match query.text() {
-                "" => Some("# Files"),
-                text if text.starts_with('#') => Some("Files"),
-                _ => None,
-            };
+            let hint = query.text().is_empty().then_some("Actions");
             let typed = (query.text(), query.before(), hint);
             stepped_input(ctx, line, Lead::Mark(Mark::Search), typed);
         }

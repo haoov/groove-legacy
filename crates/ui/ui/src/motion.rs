@@ -29,7 +29,7 @@ enum Over {
 impl Over {
     fn of(overlay: &Overlay) -> Option<Self> {
         match overlay {
-            Overlay::Palette(_) => Some(Over::Palette),
+            Overlay::Palette(_) | Overlay::Finder(_) => Some(Over::Palette),
             Overlay::Menu(_) => Some(Over::Menu),
             Overlay::Scope(_) => Some(Over::Scope),
             Overlay::Prompt => Some(Over::Prompt),

@@ -28,3 +28,24 @@ pub(super) fn list_paths(state: &mut AppState, spawner: &dyn Spawner) {
         ) as Continuation
     }));
 }
+
+/// One file's first lines, read off the main thread; a later peek takes its place.
+pub(super) fn peek(state: &mut AppState, spawner: &dyn Spawner, path: String) {
+    let Some(dir) = state.session.selected_worktree().map(|one| one.dir()) else {
+        return;
+    };
+    if state
+        .workspace
+        .peeked
+        .as_ref()
+        .is_some_and(|one| one.path == path)
+    {
+        return;
+    }
+    spawner.spawn(Box::pin(async move {
+        let peeked = groove_workspace_service::peek(&dir, &path).await;
+        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
+            state.workspace.peeked = Some(peeked);
+        }) as Continuation
+    }));
+}

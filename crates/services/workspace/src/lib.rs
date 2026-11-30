@@ -39,8 +39,8 @@ pub use drift::{Drift, DriftKey, DriftRead, Prepared, in_sync, prepare, prepared
 pub use git::{UNPUSHED_MAX, commit, pull, push, unpushed};
 pub use paths::{PathOp, path_op};
 pub use read::{
-    COMMITS_MAX, HEAD, PATHS_MAX, against, at_commit, base_rev, changes, commits, derived,
-    files_in, opened, opened_at, opens_in, painted, paths, reopened, revision, summary,
+    COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, base_rev, changes, commits, derived,
+    files_in, opened, opened_at, opens_in, painted, paths, peek, reopened, revision, summary,
     summary_against,
 };
 pub use revision::{Revision, Step};
@@ -76,6 +76,8 @@ pub struct State {
     paths_stamp: u64,
     /// A walk of the worktree is out.
     pub walking: bool,
+    /// One file's first lines, for the finder's preview.
+    pub peeked: Option<Peeked>,
     /// Bumped whenever a document is read again, for a cache to know.
     pub stamp: u64,
     /// The commit the surface shows instead of the working tree.

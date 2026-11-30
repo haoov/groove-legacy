@@ -23,7 +23,7 @@ const COLUMNS: usize = 3;
 const ASK: &str = "A click on RESUME asks the agent where the session stands.";
 
 /// How tall the card stands `wide` across, its body only while `shown`.
-pub(super) fn height(ctx: &mut Ctx, open: &Open, wide: f32, shown: bool) -> f32 {
+pub(crate) fn height(ctx: &mut Ctx, open: &Open, wide: f32, shown: bool) -> f32 {
     let (bar, row, line, md) = (
         ctx.tokens.bar,
         ctx.tokens.row,
@@ -60,7 +60,7 @@ fn counted(ctx: &mut Ctx, resume: &Resume, wide: f32) -> f32 {
     tallest as f32
 }
 
-pub(super) fn draw(ctx: &mut Ctx, open: &Open, rect: Rect, shown: bool) {
+pub(crate) fn draw(ctx: &mut Ctx, open: &Open, rect: Rect, shown: bool) {
     let paned = Pane::new()
         .origin(Origin::Agent)
         .headed(shown)

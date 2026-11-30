@@ -94,13 +94,6 @@ fn worktrees(open: &Open) -> Vec<Entry> {
             Action::ForceCloseWorktree,
         ));
     }
-    if open.worktrees.len() > 1 {
-        out.push(Entry::flow(
-            "Session",
-            "Select worktree",
-            Action::SelectWorktree,
-        ));
-    }
     out
 }
 
@@ -132,13 +125,6 @@ fn sessions(app: &AppState, open: &Open) -> Vec<Entry> {
         }),
     )];
     out.extend(placed(app, open));
-    if app.session.open.iter().any(|one| one.session.id != id) {
-        out.push(Entry::flow(
-            "Session",
-            "Switch session",
-            Action::SelectSession,
-        ));
-    }
     out
 }
 

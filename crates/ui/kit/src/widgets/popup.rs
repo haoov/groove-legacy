@@ -122,7 +122,16 @@ fn coloured<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, text: &str, spans: &[Highl
     let pad = ctx.tokens.xs;
     let ground = Rect::new(line.x - pad, line.y, line.w + pad * 2.0, line.h);
     ctx.quad(ground, ctx.styles.glass_code_ground());
-    let plain = ctx.styles.prose_code(Role::Text);
+    highlighted(ctx, line, (text, spans), ctx.styles.prose_code(Role::Text));
+}
+
+/// `text` from the left of `line` in `plain`, each span in its syntax colour.
+pub fn highlighted<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    (text, spans): (&str, &[Highlight]),
+    plain: TextStyle,
+) {
     let (mut x, mut cut) = (line.x, 0);
     for span in spans {
         let (Some(before), Some(inside)) = (

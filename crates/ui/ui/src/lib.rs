@@ -5,6 +5,7 @@ mod columns;
 mod components;
 mod ctx;
 mod editor;
+pub mod finder;
 mod hit;
 pub mod input;
 pub mod keymap;

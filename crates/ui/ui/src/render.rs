@@ -50,6 +50,9 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(palette) = ui.palette() {
             overlays::palette::draw(&mut ctx, app, (palette, open));
         }
+        if let Some(crate::Overlay::Finder(finder)) = &ui.overlay {
+            overlays::finder::draw(&mut ctx, app, finder);
+        }
         if ui.prompting() {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }

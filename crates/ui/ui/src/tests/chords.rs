@@ -13,13 +13,15 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 #[test]
-fn alt_f_opens_the_palette_on_the_worktree_s_files() {
+fn alt_f_opens_the_finder_on_the_worktree_s_files_and_a_second_closes_it() {
     let app = full_app();
     let mut ui = Ui::default();
     let asked = press(Key::Char('f'), ALT, &mut ui, &app);
-    assert_eq!(asked, [Command::Workspace(workspace::Command::ListPaths)]);
-    let palette = ui.palette().expect("the palette");
-    assert_eq!(palette.query.text(), "#");
+    assert_eq!(asked[0], Command::Workspace(workspace::Command::ListPaths));
+    let open = matches!(&ui.overlay, Some(crate::Overlay::Finder(one)) if one.source == crate::finder::Source::Files);
+    assert!(open, "the finder on FILES");
+    press(Key::Char('f'), ALT, &mut ui, &app);
+    assert!(ui.overlay.is_none(), "closed again");
 }
 
 #[test]

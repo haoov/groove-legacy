@@ -115,6 +115,9 @@ fn click(
         ui.overlay = None;
         return Vec::new();
     }
+    if let Some(commands) = crate::input::finding::clicked(&target, ui, app) {
+        return commands;
+    }
     if ui.menu().is_some() || matches!(ui.overlay, Some(Overlay::Scope(_))) {
         return chosen(target, ui, app);
     }

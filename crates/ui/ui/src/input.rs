@@ -2,6 +2,7 @@
 
 mod answer;
 pub(crate) mod ask;
+pub(crate) mod finding;
 pub(crate) mod follow;
 mod keys;
 mod paste;

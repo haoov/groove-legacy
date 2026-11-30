@@ -212,7 +212,7 @@ const LOGICAL: Tokens = Tokens {
     aside_far: 320.0,
     modal: 560.0,
     palette: 720.0,
-    board: 1200.0,
+    board: 1400.0,
     modal_top: 96.0,
     menu: 150.0,
     popup: 560.0,

@@ -4,6 +4,7 @@ pub(crate) mod explorer;
 pub(crate) mod moded;
 mod notes;
 mod rows;
+pub(crate) use rows::status_role;
 mod stops;
 mod tree;
 pub(crate) mod walked;

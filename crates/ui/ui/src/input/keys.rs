@@ -70,12 +70,8 @@ pub(super) fn key_input(
     if let Some(commands) = scope::in_scope(key, mods, ui, app) {
         return commands;
     }
-    if let Some(palette) = ui.palette_mut() {
-        if matches!(key, Key::Char(_)) && (mods.ctrl || mods.alt) {
-            return Vec::new();
-        }
-        let outcome = palette.key(key, app);
-        return ui.closed_palette(outcome, app);
+    if let Some(commands) = boxed((key, mods), ui, app) {
+        return commands;
     }
     if ui.prompting() && ui.focus == Focus::Agent {
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
@@ -85,6 +81,24 @@ pub(super) fn key_input(
         (false, true) => board::in_board((key, mods), ui, app, seen),
         (false, false) => in_session((key, mods), ui, app, &keymap, seen),
     }
+}
+
+/// The palette's or the finder's key, when one stands open; a chord's letter is not typed.
+fn boxed((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+    let chord = matches!(key, Key::Char(_)) && (mods.ctrl || mods.alt);
+    if let Some(palette) = ui.palette_mut() {
+        if chord {
+            return Some(Vec::new());
+        }
+        let outcome = palette.key(key, app);
+        return Some(ui.closed_palette(outcome, app));
+    }
+    let finder = ui.finder_mut()?;
+    if chord {
+        return Some(Vec::new());
+    }
+    let outcome = finder.key((key, mods.shift), app);
+    Some(crate::input::finding::closed(ui, app, outcome))
 }
 
 /// On the session: its name, note, bar, search or find field when one has the keys, else the pane.

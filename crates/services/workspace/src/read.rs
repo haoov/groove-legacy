@@ -138,3 +138,37 @@ pub async fn reopened(dir: &Path, path: &str, old: Document) -> Opened {
 pub fn derived(path: &str, old: &Document, new: Document) -> Derived {
     groove_diff::derived(path, old, new)
 }
+
+/// How many lines a peek at a file keeps.
+pub const PEEK_LINES: usize = 200;
+
+/// One file's first lines and their colours, for a preview.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Peeked {
+    pub path: String,
+    /// Empty when the file is not text.
+    pub lines: Vec<String>,
+    pub spans: Vec<Vec<groove_types::Highlight>>,
+}
+
+/// The first lines of one file of the worktree, coloured by its language.
+pub async fn peek(dir: &Path, path: &str) -> Peeked {
+    use std::io::Read;
+    let mut head = Vec::new();
+    let file = std::fs::File::open(dir.join(path));
+    let read = file.and_then(|one| one.take(64 * 1024).read_to_end(&mut head));
+    let mut peeked = Peeked {
+        path: path.to_string(),
+        ..Peeked::default()
+    };
+    if read.is_err() || head.contains(&0) {
+        return peeked;
+    }
+    let text = String::from_utf8_lossy(&head);
+    peeked.lines = text.lines().take(PEEK_LINES).map(str::to_string).collect();
+    let colours = Document::new(path, &peeked.lines.join("\n")).colours(0..peeked.lines.len());
+    peeked.spans = (0..peeked.lines.len())
+        .map(|at| colours.of(at).to_vec())
+        .collect();
+    peeked
+}

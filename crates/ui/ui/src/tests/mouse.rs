@@ -43,7 +43,7 @@ fn a_click_on_a_worktree_row_selects_it() {
 }
 
 #[test]
-fn alt_w_picks_a_worktree_by_repo_and_branch_ranked() {
+fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
     let app = two_repos();
     let mut ui = Ui::default();
     let alt = crate::input::Modifiers {
@@ -51,10 +51,13 @@ fn alt_w_picks_a_worktree_by_repo_and_branch_ranked() {
         ..Default::default()
     };
     press(Key::Char('w'), alt, &mut ui, &app);
-    let rows = |ui: &Ui| {
-        let palette = ui.palette().expect("the worktree palette");
-        let rows = palette.options(&app).into_iter().map(|(label, _)| label);
-        rows.collect::<Vec<_>>()
+    let rows = |ui: &Ui| match &ui.overlay {
+        Some(crate::Overlay::Finder(finder)) => finder
+            .hits(&app)
+            .into_iter()
+            .map(|one| one.label)
+            .collect::<Vec<_>>(),
+        _ => panic!("the finder"),
     };
     assert_eq!(
         rows(&ui),
@@ -68,7 +71,7 @@ fn alt_w_picks_a_worktree_by_repo_and_branch_ranked() {
         worktree: WorktreeId::new("wt-2"),
     };
     assert_eq!(picked, [groove_controllers::Command::Session(select)]);
-    assert!(ui.palette().is_none(), "the palette shuts");
+    assert!(ui.overlay.is_none(), "the finder shuts");
 }
 
 /// The fixture's repo with a second worktree, and a second repo with one of its own.

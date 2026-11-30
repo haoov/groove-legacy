@@ -38,9 +38,6 @@ fn chord_role(selected: bool) -> Role {
 
 /// Where the query stands in `text`: fuzzy for a file or a picker's option, else each word.
 pub(super) fn matched(text: &str, query: &str, fuzzy: bool) -> Vec<Range<usize>> {
-    if let Some(rest) = query.strip_prefix('#') {
-        return groove_types::spans(text, &[rest]);
-    }
     if fuzzy {
         return groove_types::spans(text, &[query]);
     }

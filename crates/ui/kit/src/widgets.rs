@@ -52,7 +52,7 @@ pub use modal::{
 };
 pub use neurons::{NEURON_MS, neurons};
 pub use pane::{Depth, Origin, Pane, Paned, Side};
-pub use popup::{Piece, Said, popup};
+pub use popup::{Piece, Said, highlighted, popup};
 pub use question::{Steps, question};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
 pub use search::Search;
