@@ -150,15 +150,18 @@ pub fn review_queue() -> String {
 /// A note on the latest diff. Only a note over more than one line names its last.
 pub fn note_on_line(range: bool) -> String {
     let (takes, ends) = match range {
-        true => (", $to: Int!", "endNewLine: $to, "),
+        true => (
+            ", $to: Int!, $endOld: Int",
+            "endNewLine: $to, endOldLine: $endOld, ",
+        ),
         false => ("", ""),
     };
     format!(
-        "mutation($mr: MergeRequestID!, $head: String!, $path: String!, $from: Int!{takes}, \
-         $body: String!) {{
+        "mutation($mr: MergeRequestID!, $head: String!, $path: String!, $from: Int!, \
+         $old: Int{takes}, $body: String!) {{
   createLatestDiffNote(input: {{
     noteableId: $mr, headSha: $head, filePath: $path,
-    newLine: $from, {ends}body: $body
+    newLine: $from, oldLine: $old, {ends}body: $body
   }}) {{ errors note {{ id }} }}
 }}"
     )

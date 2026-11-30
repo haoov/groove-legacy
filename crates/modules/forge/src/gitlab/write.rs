@@ -84,6 +84,12 @@ impl Gitlab {
         if range {
             sent["to"] = at.to.into();
         }
+        let url = super::lines::url(&self.host, repo, number);
+        let diffs = self.api.beside().get(&url).await.unwrap_or_default();
+        if let Some(diff) = super::lines::diff_of(&diffs, at.path) {
+            sent["old"] = super::lines::old_of(diff, at.from).into();
+            sent["endOld"] = super::lines::old_of(diff, at.to).filter(|_| range).into();
+        }
         self.sent(&query::note_on_line(range), sent, "createLatestDiffNote")
             .await
     }

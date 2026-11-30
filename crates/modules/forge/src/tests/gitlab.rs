@@ -8,6 +8,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 use crate::Gitlab;
 
 mod forks;
+mod lines;
 mod pages;
 mod queue;
 mod review;

@@ -1,6 +1,7 @@
 //! GitLab merge requests: what a branch has, and what a write leaves behind.
 
 mod events;
+pub(crate) mod lines;
 mod query;
 mod ranges;
 mod read;

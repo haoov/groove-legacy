@@ -27,7 +27,11 @@ pub(crate) struct Tip {
 pub(super) fn offer(ctx: &mut Ctx, line: Rect, target: &Target, (app, item): (&AppState, Item)) {
     let logged = said(app, item, (true, ctx.now));
     let head = format!("{} \u{b7} {}", logged.code, act(item));
-    let copy = format!("{head} \u{b7} {} ago\n{}", logged.age, logged.text);
+    let when = match logged.age.as_str() {
+        "now" => "now".to_string(),
+        age => format!("{age} ago"),
+    };
+    let copy = format!("{head} \u{b7} {when}\n{}", logged.text);
     let on = ctx.hovered(target) || ctx.hovered(&Target::FeedCopy(copy.clone()));
     if !on {
         return;
@@ -35,7 +39,7 @@ pub(super) fn offer(ctx: &mut Ctx, line: Rect, target: &Target, (app, item): (&A
     let said = vec![
         Said::Head {
             word: head,
-            note: format!("{} ago", logged.age),
+            note: when,
             role: logged.role,
         },
         Said::Gap,
