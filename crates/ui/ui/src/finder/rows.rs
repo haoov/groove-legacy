@@ -16,22 +16,32 @@ pub struct Hit {
     pub label: String,
     /// A file's git status, shown as the change list shows it.
     pub status: Option<FileStatus>,
-    /// A worktree with an MR.
-    pub mr: bool,
+    /// A word at the right: `MR` on a worktree with one, a found line's number, a commit's sha.
+    pub note: String,
+    /// The line a text was found on, counted from 1.
+    pub line: Option<u32>,
     /// The session a worktree belongs to.
     pub session: Option<SessionId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
-    Head(&'static str),
+    Head(String),
     Hit(Hit),
 }
 
+/// How many lines a found line's preview keeps above it.
+pub const ABOVE: usize = 5;
+
 pub fn lines(app: &AppState, source: Source, query: &str) -> Vec<Line> {
+    if source == Source::Text {
+        return text(app, query);
+    }
     let query: String = query.split_whitespace().collect();
     let (rest, all) = match source {
         Source::Files => files(app),
+        Source::Text => (Vec::new(), Vec::new()),
+        Source::Commits => commits(app),
         Source::Sessions => sessions(app),
         Source::Worktrees => worktrees(app),
     };
@@ -46,7 +56,8 @@ fn hit(key: &str, label: String) -> Hit {
         key: key.to_string(),
         label,
         status: None,
-        mr: false,
+        note: String::new(),
+        line: None,
         session: None,
     }
 }
@@ -68,7 +79,7 @@ fn best(all: Vec<Hit>, query: &str) -> Vec<Hit> {
 fn sectioned(sections: Vec<(&'static str, Vec<Hit>)>) -> Vec<Line> {
     let kept = sections.into_iter().filter(|(_, hits)| !hits.is_empty());
     kept.flat_map(|(head, hits)| {
-        std::iter::once(Line::Head(head)).chain(hits.into_iter().map(Line::Hit))
+        std::iter::once(Line::Head(head.to_string())).chain(hits.into_iter().map(Line::Hit))
     })
     .collect()
 }
@@ -133,15 +144,69 @@ fn worktrees(app: &AppState) -> (Vec<Line>, Vec<Hit>) {
         .map(|one| {
             let repo = one.repo.as_str().rsplit('/').next().unwrap_or_default();
             Hit {
-                mr: app
-                    .delivery
-                    .row(&one.id, open.status_of(&one.id))
-                    .mr
-                    .is_some(),
+                note: match app.delivery.row(&one.id, open.status_of(&one.id)).mr {
+                    Some(_) => "MR".to_string(),
+                    None => String::new(),
+                },
                 session: Some(open.session.id.clone()),
                 ..hit(one.id.as_str(), format!("{repo}/{}", one.branch))
             }
         })
         .collect();
     (all.iter().cloned().map(Line::Hit).collect(), all)
+}
+
+/// The lines the last search found for the query, under the file each stands in.
+fn text(app: &AppState, query: &str) -> Vec<Line> {
+    let Some((_, found)) = app
+        .workspace
+        .found
+        .as_ref()
+        .filter(|_| !query.trim().is_empty())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for one in found {
+        let new_file = !matches!(out.last(), Some(Line::Hit(last)) if last.key == one.path);
+        if new_file {
+            out.push(Line::Head(one.path.clone()));
+        }
+        out.push(Line::Hit(Hit {
+            line: Some(one.line),
+            note: one.line.to_string(),
+            ..hit(&one.path, one.text.trim().to_string())
+        }));
+    }
+    out
+}
+
+/// The branch's commits, newest first, by their subject.
+fn commits(app: &AppState) -> (Vec<Line>, Vec<Hit>) {
+    let all: Vec<Hit> = app
+        .workspace
+        .logged
+        .iter()
+        .map(|one| {
+            let subject = one.message.lines().next().unwrap_or_default().to_string();
+            Hit {
+                note: one.short_sha.clone(),
+                ..hit(&one.sha, subject)
+            }
+        })
+        .collect();
+    (all.iter().cloned().map(Line::Hit).collect(), all)
+}
+
+/// The paths FILES lists for `query`, every one of them; none when the query is empty.
+pub fn listed_paths(app: &AppState, query: &str) -> Vec<String> {
+    let query: String = query.split_whitespace().collect();
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let paths = app.workspace.paths().iter().map(|one| one.path.as_str());
+    paths
+        .filter(|path| groove_types::sought(path, &query).is_some())
+        .map(str::to_string)
+        .collect()
 }

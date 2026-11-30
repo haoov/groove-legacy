@@ -146,29 +146,45 @@ pub const PEEK_LINES: usize = 200;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Peeked {
     pub path: String,
+    /// The first line kept, counted from 0.
+    pub from: usize,
     /// Empty when the file is not text.
     pub lines: Vec<String>,
     pub spans: Vec<Vec<groove_types::Highlight>>,
 }
 
-/// The first lines of one file of the worktree, coloured by its language.
-pub async fn peek(dir: &Path, path: &str) -> Peeked {
+/// One file's lines from `from` on, coloured by its language.
+pub async fn peek(dir: &Path, path: &str, from: usize) -> Peeked {
     use std::io::Read;
     let mut head = Vec::new();
     let file = std::fs::File::open(dir.join(path));
-    let read = file.and_then(|one| one.take(64 * 1024).read_to_end(&mut head));
+    let read = file.and_then(|one| one.take(1024 * 1024).read_to_end(&mut head));
     let mut peeked = Peeked {
         path: path.to_string(),
+        from,
         ..Peeked::default()
     };
     if read.is_err() || head.contains(&0) {
         return peeked;
     }
     let text = String::from_utf8_lossy(&head);
-    peeked.lines = text.lines().take(PEEK_LINES).map(str::to_string).collect();
+    let kept = text.lines().skip(from).take(PEEK_LINES);
+    peeked.lines = kept.map(str::to_string).collect();
     let colours = Document::new(path, &peeked.lines.join("\n")).colours(0..peeked.lines.len());
     peeked.spans = (0..peeked.lines.len())
         .map(|at| colours.of(at).to_vec())
         .collect();
     peeked
+}
+
+/// How many lines a text search lists.
+pub const FOUND_MAX: usize = 500;
+
+/// The lines of the worktree that hold `needle`, in `only` when it names files.
+pub async fn search_text(
+    dir: &Path,
+    needle: &str,
+    only: &[String],
+) -> Result<Vec<groove_grep::Found>> {
+    groove_grep::search(dir, needle, only, FOUND_MAX).await
 }

@@ -14,7 +14,7 @@ use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::shape::{band, hairline, side_rule};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{
-    Corner, Depth, Lead, Pane, Row, Side, Tab, dimmed, focus_ring, glass_list, panel_at,
+    Badge, Corner, Depth, Lead, Pane, Row, Side, Tab, dimmed, focus_ring, glass_list, panel_at,
     stepped_input, tab_group,
 };
 
@@ -38,17 +38,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder) {
     let row = |height: f32| Spec::default().height(height);
     let query = ctx.tokens.bar + ctx.tokens.xs * 2.0;
     let [line, tabs, body] = column_in(rect, [row(query), row(ctx.tokens.bar), Spec::fill()]);
-    let typed = (
-        finder.query.text(),
-        finder.query.before(),
-        Some(finder.source.label()),
-    );
-    stepped_input(
-        ctx,
-        line.pad(Edges::xy(0.0, ctx.tokens.xs)),
-        Lead::Mark(Mark::Search),
-        typed,
-    );
+    query_line(ctx, app, finder, line);
     let edge = ctx.styles.panel_edge();
     hairline(ctx, line, edge);
     sources(ctx, tabs, finder.source);
@@ -57,6 +47,37 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder) {
     side_rule(ctx, body, shown.x, edge);
     hits(ctx, app, finder, list);
     preview::draw(ctx, app, finder, shown);
+}
+
+/// The input of the source up; on TEXT, a badge at its end names the FILES query narrowing it.
+fn query_line(ctx: &mut Ctx, app: &AppState, finder: &Finder, line: Rect) {
+    let mut room = line.pad(Edges {
+        right: ctx.tokens.md,
+        ..Edges::xy(0.0, ctx.tokens.xs)
+    });
+    let paths = finder.paths.text().trim();
+    let narrowed = finder.source == Source::Text && !paths.is_empty();
+    if narrowed {
+        let count = crate::finder::listed_paths(app, paths).len();
+        let said = format!("files: {paths} \u{b7} {count}");
+        Badge::new(&said, Role::Accent)
+            .mark(Mark::File)
+            .right(ctx, &mut room, ctx.tokens.sm);
+    }
+    let hint = match finder.source {
+        Source::Text if narrowed => "text in the files FILES lists".to_string(),
+        Source::Text => "text in every file".to_string(),
+        Source::Files if !finder.ticked.is_empty() => {
+            format!("files \u{b7} {} ticked", finder.ticked.len())
+        }
+        source => source.label().to_string(),
+    };
+    let typed = (
+        finder.input().text(),
+        finder.input().before(),
+        Some(hint.as_str()),
+    );
+    stepped_input(ctx, room, Lead::Mark(Mark::Search), typed);
 }
 
 /// Each source as a tab, the one searched held.
@@ -71,7 +92,7 @@ fn sources(ctx: &mut Ctx, line: Rect, on: Source) {
 
 /// The hits under their sections, the one under the cursor held and kept in view.
 fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
-    let all = lines(app, finder.source, finder.query.text());
+    let all = lines(app, finder.source, finder.input().text());
     let room = rect.pad(Edges::xy(0.0, ctx.tokens.xs));
     if all.is_empty() {
         let line = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
@@ -82,7 +103,7 @@ fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
     let at = held_line(&all, finder.selected);
     let first = at.saturating_sub(fits - 1);
     let shown = &all[first..all.len().min(first + fits)];
-    let query = finder.query.text().replace(char::is_whitespace, "");
+    let query = finder.input().text().replace(char::is_whitespace, "");
     let found: Vec<_> = shown.iter().map(|line| lit(line, &query)).collect();
     let lead = lead(ctx);
     let mut index = all[..first]
@@ -112,7 +133,7 @@ fn lead(ctx: &mut Ctx) -> f32 {
     ctx.tokens.md + ctx.measure("M", &style) + ctx.tokens.sm
 }
 
-/// Each file's status letter in its colour, as the change list shows it, and `MR` on a worktree.
+/// Each file's status letter in its colour, as the change list shows it, and the hit's note.
 fn marked(ctx: &mut Ctx, room: Rect, shown: &[Line]) {
     let tall = ctx.tokens.glass_row;
     for (at, line) in shown.iter().enumerate() {
@@ -124,9 +145,9 @@ fn marked(ctx: &mut Ctx, room: Rect, shown: &[Line]) {
             let letter = status.letter().to_string();
             Label::new(&letter, ctx.styles.small(role)).draw(ctx, row);
         }
-        if hit.mr {
+        if !hit.note.is_empty() {
             let mut end = row;
-            Label::new("MR", ctx.styles.small(Role::Faint)).right(ctx, &mut end, 0.0);
+            Label::new(&hit.note, ctx.styles.small(Role::Faint)).right(ctx, &mut end, 0.0);
         }
     }
 }

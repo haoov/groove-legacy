@@ -1,9 +1,13 @@
-//! The paths of a worktree, walked by its ignore rules.
+//! The paths of a worktree, walked by its ignore rules, and the lines that hold a text.
 
 use std::path::Path;
 
 use groove_types::{Error, Result};
 use ignore::WalkBuilder;
+
+mod text;
+
+pub use text::{Found, search};
 
 #[cfg(test)]
 mod tests;

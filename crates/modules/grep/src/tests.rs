@@ -36,3 +36,25 @@ fn the_listing_stops_at_the_cap() {
     }
     assert_eq!(crate::listed(dir.path(), 3).len(), 3);
 }
+
+#[test]
+fn a_text_is_found_on_its_lines_case_folded_and_only_in_the_files_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::write(root.join("a.rs"), "fn main() {}\nlet Retry = 3;\n").unwrap();
+    std::fs::write(root.join("b.md"), "retry later\n").unwrap();
+
+    let mut found = crate::text::searched(root, "retry", &[], 100);
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    let at: Vec<_> = found
+        .iter()
+        .map(|one| (one.path.as_str(), one.line))
+        .collect();
+    assert_eq!(at, [("a.rs", 2), ("b.md", 1)], "lower case folds");
+    assert_eq!(found[0].at, 4..9, "where it stands in the line");
+
+    let kept = crate::text::searched(root, "retry", &["b.md".to_string()], 100);
+    assert_eq!(kept.len(), 1, "the file named alone: {kept:?}");
+    let exact = crate::text::searched(root, "Retry", &[], 100);
+    assert_eq!(exact.len(), 1, "a capital keeps the case: {exact:?}");
+}

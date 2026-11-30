@@ -15,6 +15,7 @@ mod editing;
 mod feed;
 mod field;
 mod files;
+mod finder_sources;
 mod finding;
 mod first_run;
 mod focus;

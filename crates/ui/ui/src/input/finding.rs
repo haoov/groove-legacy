@@ -13,7 +13,7 @@ pub(crate) fn opened(ui: &mut Ui, app: &AppState, source: Source) -> Vec<Command
     if ui.close(same).is_some() {
         return Vec::new();
     }
-    let (finder, mut commands) = Finder::on(source);
+    let (finder, mut commands) = Finder::on(source, app);
     commands.extend(finder.peek(app));
     ui.overlay = Some(Overlay::Finder(finder));
     commands
@@ -29,8 +29,10 @@ pub(crate) fn clicked(
     let outcome = match target {
         Some(Target::FinderSource(source)) => {
             finder.switch(*source);
+            let mut commands = finder.asked(app);
+            commands.extend(finder.peek(app));
             Outcome {
-                commands: finder.peek(app),
+                commands,
                 ..Outcome::default()
             }
         }
@@ -61,22 +63,20 @@ pub(crate) fn closed(ui: &mut Ui, app: &AppState, outcome: Outcome) -> Vec<Comma
 
 fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
     match picked {
-        Picked::Files(paths) => {
+        Picked::Files(paths) => files(ui, paths),
+        Picked::At(path, line) => {
             ui.session.bring(Mode::Files);
             ui.focus = Focus::Workspace;
-            let kept = paths.len() > 1;
-            paths
-                .into_iter()
-                .flat_map(|path| {
-                    let open = workspace::Command::OpenFile {
-                        path: path.clone(),
-                        at: None,
-                    };
-                    let keep =
-                        kept.then_some(Command::Workspace(workspace::Command::KeepFile { path }));
-                    std::iter::once(Command::Workspace(open)).chain(keep)
-                })
-                .collect()
+            let caret = groove_types::Caret::new(line.saturating_sub(1) as usize, 0);
+            let at = Some(groove_types::Selection::at(caret));
+            vec![Command::Workspace(workspace::Command::OpenFile {
+                path,
+                at,
+            })]
+        }
+        Picked::Commit(sha) => {
+            ui.session.bring(Mode::Diff);
+            vec![Command::Workspace(workspace::Command::OpenCommit { sha })]
         }
         Picked::Session(session) => {
             let open = app.session.open.iter().any(|one| one.session.id == session);
@@ -86,20 +86,42 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             };
             vec![Command::Session(command)]
         }
-        Picked::Worktree(session, worktree) => {
-            let mut out = Vec::new();
-            if app.session.selected.as_ref() != Some(&session) {
-                let open = session::Command::Open {
-                    session: session.clone(),
-                };
-                out.push(Command::Session(open));
-            }
-            ui.session.bring(Mode::Diff);
-            out.push(Command::Session(session::Command::SelectWorktree {
-                session,
-                worktree,
-            }));
-            out
-        }
+        Picked::Worktree(session, worktree) => worktree_of(ui, app, (session, worktree)),
     }
+}
+
+/// Each file opened in `FILES`, several kept as tabs rather than replacing one another.
+fn files(ui: &mut Ui, paths: Vec<String>) -> Vec<Command> {
+    ui.session.bring(Mode::Files);
+    ui.focus = Focus::Workspace;
+    let kept = paths.len() > 1;
+    let opened = |path: String| {
+        let open = workspace::Command::OpenFile {
+            path: path.clone(),
+            at: None,
+        };
+        let keep = kept.then_some(Command::Workspace(workspace::Command::KeepFile { path }));
+        std::iter::once(Command::Workspace(open)).chain(keep)
+    };
+    paths.into_iter().flat_map(opened).collect()
+}
+
+/// The worktree selected in its session, that session opened first when it is another, on DIFF.
+fn worktree_of(
+    ui: &mut Ui,
+    app: &AppState,
+    (session, worktree): (groove_types::SessionId, groove_types::WorktreeId),
+) -> Vec<Command> {
+    let mut out = Vec::new();
+    if app.session.selected.as_ref() != Some(&session) {
+        out.push(Command::Session(session::Command::Open {
+            session: session.clone(),
+        }));
+    }
+    ui.session.bring(Mode::Diff);
+    out.push(Command::Session(session::Command::SelectWorktree {
+        session,
+        worktree,
+    }));
+    out
 }

@@ -7,6 +7,7 @@ pub use groove_diff::{
     from_documents, from_text, shown, unified,
 };
 pub use groove_editor::Clipboard;
+pub use groove_grep::Found;
 pub use groove_sync::lock;
 pub use groove_text::{
     Block, Buffer, Colours, Language, Touched, is_word, whole_words, word_around, word_start,
@@ -40,8 +41,8 @@ pub use git::{UNPUSHED_MAX, commit, pull, push, unpushed};
 pub use paths::{PathOp, path_op};
 pub use read::{
     COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, base_rev, changes, commits, derived,
-    files_in, opened, opened_at, opens_in, painted, paths, peek, reopened, revision, summary,
-    summary_against,
+    files_in, opened, opened_at, opens_in, painted, paths, peek, reopened, revision, search_text,
+    summary, summary_against,
 };
 pub use revision::{Revision, Step};
 pub use rows::Way;
@@ -76,8 +77,14 @@ pub struct State {
     paths_stamp: u64,
     /// A walk of the worktree is out.
     pub walking: bool,
-    /// One file's first lines, for the finder's preview.
+    /// One file's lines, for the finder's preview.
     pub peeked: Option<Peeked>,
+    /// The finder's last text search: what it asked, and the lines that hold it.
+    pub found: Option<(String, Vec<Found>)>,
+    /// Moves on with each text search asked; only the last one asked lands.
+    pub searching: u64,
+    /// The branch's commits, for the finder.
+    pub logged: Vec<CommitEntry>,
     /// Bumped whenever a document is read again, for a cache to know.
     pub stamp: u64,
     /// The commit the surface shows instead of the working tree.

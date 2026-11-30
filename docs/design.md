@@ -727,15 +727,24 @@ Enforced by `alt_s_finds_a_session_by_its_title_and_selects_it`,
 `alt_c_opens_the_context_panel_and_again_shuts_it`.
 
 **The finder finds; the palette acts.** The finder is one box over the window, as wide as the
-board: the query on the glass, its sources as tabs (FILES, SESSIONS, WORKTREES), the hits at
+board: the query on the glass, its sources as tabs (FILES, TEXT, COMMITS, SESSIONS, WORKTREES), the hits at
 the left and a preview of the one under the cursor at the right, hairlines between them. TAB
 steps the sources; the arrows and `ctrl+j`/`ctrl+k` walk the hits. Before a letter is typed,
 FILES offers the open files then the others, a changed one carrying its status letter in its
 colour as the change list does; SESSIONS the open sessions then the closed ones, the preview
 their RESUME card; WORKTREES the session's own. A query ranks a match in the file name first.
-SPACE ticks files and ENTER opens every one ticked in `FILES`. The palette keeps only actions:
-no session or worktree switcher.
-Enforced by `the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked`.
+SPACE ticks files and ENTER opens every one ticked in `FILES`. TEXT searches the files FILES lists:
+every file while FILES' input is empty, the files it matches once typed, a badge at the end of
+TEXT's input naming that query and its count. FILES and TEXT keep their own input; the other
+sources share one, cleared on a switch. The lines stand under their
+file and ENTER opens one at its line, the preview lit on it. COMMITS ranks the branch's commits
+by subject, the preview its author, age and body; ENTER shows one in DIFF. The palette keeps
+only actions: no session or worktree switcher.
+Enforced by `the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked`,
+`text_searches_every_file_lists_lines_under_their_file_and_opens_one_at_its_line`,
+`text_searches_the_files_the_files_query_lists_and_each_source_keeps_its_own_input`,
+`commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff` and
+`a_text_search_finds_its_lines_and_the_commits_are_listed`.
 
 **Git and the MR go through the palette.** Push, pull, and
 create, update, comment on, approve or close the MR are palette rows of the selected

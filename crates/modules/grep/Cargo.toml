@@ -1,6 +1,6 @@
 [package]
 name = "groove-grep"
-description = "The paths of a worktree, walked by its ignore rules"
+description = "The paths of a worktree, walked by its ignore rules, and the lines that hold a text"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

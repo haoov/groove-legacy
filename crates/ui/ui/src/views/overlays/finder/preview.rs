@@ -9,7 +9,7 @@ use crate::finder::{Finder, Hit, Source};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{from_left, from_top};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{changes, highlighted};
+use groove_ui_kit::widgets::{changes, glass_chosen, highlighted};
 
 pub(super) fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
     let Some(hit) = finder.hits(app).into_iter().nth(finder.selected) else {
@@ -25,9 +25,14 @@ pub(super) fn draw(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
             .fold((0, 0), |(a, d), one| (a + one.added, d + one.deleted));
         changes(ctx, &mut head, sum, |ctx, role| ctx.styles.small(role));
     }
-    Label::new(&hit.label, ctx.styles.label(Role::Text)).draw(ctx, head);
+    let title = match finder.source {
+        Source::Text => &hit.key,
+        _ => &hit.label,
+    };
+    Label::new(title, ctx.styles.label(Role::Text)).draw(ctx, head);
     ctx.clipped(room, |ctx| match finder.source {
-        Source::Files => file(ctx, app, &hit, room),
+        Source::Files | Source::Text => file(ctx, app, &hit, room),
+        Source::Commits => commit(ctx, app, &hit, room),
         Source::Sessions => session(ctx, app, &hit, room),
         Source::Worktrees => worktree(ctx, app, &hit, room),
     });
@@ -63,13 +68,18 @@ fn file(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
     }
     let (plain, number) = (ctx.styles.code(Role::Text), ctx.styles.code(Role::Ghost));
     let gutter = ctx.measure("0000", &number) + ctx.tokens.md;
+    let found = hit.line.map(|one| one as usize);
     for (at, text) in peeked.lines.iter().enumerate() {
         if room.h < ctx.tokens.line {
             return;
         }
         let mut line = from_top(&mut room, ctx.tokens.line, 0.0);
+        let numbered_as = peeked.from + at + 1;
+        if found == Some(numbered_as) {
+            glass_chosen(ctx, line);
+        }
         let numbered = from_left(&mut line, gutter, 0.0);
-        Label::new(&(at + 1).to_string(), number).draw(ctx, numbered);
+        Label::new(&numbered_as.to_string(), number).draw(ctx, numbered);
         let spans = peeked.spans.get(at).map(Vec::as_slice).unwrap_or_default();
         highlighted(ctx, line, (text, spans), plain);
     }
@@ -116,4 +126,23 @@ fn worktree(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
         Label::new(&letter, ctx.styles.small(role)).draw(ctx, lead);
         Label::new(&one.path, ctx.styles.body(Role::Text)).draw(ctx, line);
     }
+}
+
+/// The commit's subject, who and when, then its body.
+fn commit(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
+    let Some(one) = app.workspace.logged.iter().find(|one| one.sha == hit.key) else {
+        return;
+    };
+    let age = groove_ui_kit::text::ago(one.at.age_at(ctx.now));
+    let mut lines = vec![(
+        format!("{} \u{b7} {} \u{b7} {age}", one.short_sha, one.author),
+        Role::Faint,
+    )];
+    let body = one
+        .message
+        .lines()
+        .skip(1)
+        .skip_while(|line| line.trim().is_empty());
+    lines.extend(body.map(|line| (line.to_string(), Role::Muted)));
+    said(ctx, &mut room, &lines, false);
 }
