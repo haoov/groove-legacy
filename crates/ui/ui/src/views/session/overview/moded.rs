@@ -9,7 +9,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::mid_rule;
 use groove_ui_kit::widgets::cap;
 
-use super::task;
+use super::{alerts, task};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Scroller;
@@ -24,6 +24,8 @@ pub(crate) mod resume;
 enum Block<'a> {
     /// The task, its body as tall as it lays out.
     Task(&'a Task, Option<&'a str>, f32, bool),
+    /// A maintenance task's alerts, as tall as they lay out.
+    Alerts(f32, bool, Option<&'a str>),
     /// Where the session stands, as its agent wrote it, as tall as it lays out.
     Resume(f32, bool),
     /// The rule over the repos, with how many.
@@ -53,7 +55,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
 /// The session's blocks: its task, its resume, then its repos.
 fn blocks<'a>(
     ctx: &mut Ctx,
-    (app, ui): (&'a AppState, &Ui),
+    (app, ui): (&'a AppState, &'a Ui),
     open: &'a Open,
     wide: f32,
 ) -> Vec<Block<'a>> {
@@ -66,6 +68,12 @@ fn blocks<'a>(
             .filter(|one| !one.trim().is_empty());
         let tall = body.map_or(0.0, |text| task::body_height(ctx, text, inner(ctx, wide)));
         out.push(Block::Task(one, body, tall, shown(TASK)));
+    }
+    if open.state.maintenance {
+        let shown = shown(alerts::KEY);
+        let unfolded = ui.session.alert.as_deref();
+        let tall = alerts::height(ctx, (app, open), unfolded, (wide, shown));
+        out.push(Block::Alerts(tall, shown, unfolded));
     }
     let resumed = shown(resume::KEY);
     out.push(Block::Resume(
@@ -90,7 +98,7 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
     match one {
         Block::Task(_, None, _, _) | Block::Task(.., false) => bar + row + md * 2.0,
         Block::Task(_, Some(_), body, true) => bar + row + body + md * 2.0 + md,
-        Block::Resume(tall, _) => *tall,
+        Block::Resume(tall, _) | Block::Alerts(tall, ..) => *tall,
         Block::Repos(_) => row,
         Block::Repo(.., false) => bar,
         Block::Repo(_, held, true) => bar + held.len().max(1) as f32 * row,
@@ -103,6 +111,9 @@ fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect),
             tasked(ctx, (area, rect), task, body.filter(|_| *shown), *shown)
         }
         Block::Resume(_, shown) => resume::draw(ctx, open, rect, *shown),
+        Block::Alerts(_, shown, unfolded) => {
+            alerts::draw(ctx, (app, open), *unfolded, (rect, *shown))
+        }
         Block::Repos(count) => {
             let mut line = rect;
             cap(ctx, &mut line, &format!("repos · {count}"), Role::Faint);

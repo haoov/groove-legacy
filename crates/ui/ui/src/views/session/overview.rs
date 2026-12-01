@@ -1,3 +1,4 @@
+mod alerts;
 mod children;
 mod clusters;
 pub mod moded;

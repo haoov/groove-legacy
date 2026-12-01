@@ -80,6 +80,8 @@ pub struct SessionUi {
     pub activity: crate::views::session::mr::Shown,
     /// The Overview's and the MR's cards the user folded, by key.
     pub cards: std::collections::BTreeSet<String>,
+    /// The alert unfolded on the Overview's alerts card, by its key.
+    pub alert: Option<String>,
     /// Which of the two views the stream is drawn in.
     pub view: DiffView,
     /// The bar over the rows, while a search of them is live.

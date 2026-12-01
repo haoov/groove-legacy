@@ -232,6 +232,10 @@ pub enum Target {
     Thumb(super::Scroller),
     /// The head of a card on the modes Overview, which folds it, by key.
     CardFold(String),
+    /// An alert's row on the alerts card, which unfolds it, by its key.
+    AlertRow(String),
+    /// An alert's INVESTIGATE or OPEN, by its key.
+    Investigate(String),
     /// A chip over the MR's activity, which filters it.
     ActivityShown(crate::views::session::mr::Shown),
     /// A stage of the MR's pipeline, which folds its jobs.

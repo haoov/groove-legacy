@@ -404,6 +404,16 @@ namespaces, and a maintenance task's children. Enforced by
 `a_property_the_task_lacks_is_left_out` and
 `the_overview_names_each_context_once_with_its_namespaces_under_it`.
 
+**A maintenance task's ALERTS card stands under its task**, in the forge's colours. Its head
+holds how many fire, when the last read came back and how many fire at each rank. A row holds
+the priority, the title over the cluster in its hue, the namespace, the environment and the age,
+then `INVESTIGATE`, which spawns the alert's child, or the child's state and `OPEN`. A click
+unfolds the row to the description, the source's link and the dedup key. A failed read says why
+with `LOG IN`. Enforced by `a_maintenance_task_s_overview_lists_its_alerts_the_worst_first_with_where_they_fire`,
+`investigate_spawns_the_alert_s_child_and_once_it_has_one_open_goes_to_it`,
+`a_click_on_an_alert_unfolds_its_description_and_source_and_a_second_folds_it` and
+`a_failed_read_says_why_and_offers_the_login`.
+
 **The Resume card stands under the task or the MR card**, on the accent's tint and ring as an
 ask stands on its own colour. Its head holds `RESUME`, then `written by the agent`, how long ago
 and from how many turns, then its one button, `RESUME`, which asks the agent again. Its body holds
