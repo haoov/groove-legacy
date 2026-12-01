@@ -106,9 +106,7 @@ fn scoped(state: &AppState, write: &Write) -> Result<(ArgoApp, Asked), String> {
         .session
         .get(&write.session)
         .ok_or(crate::tools::NO_SESSION)?;
-    let hub = state.config.clusters().iter().find(|one| one.argo_hub);
-    let hub = hub.map(|one| one.context.as_str());
-    let app = crate::tools::argo::scoped(named, hub, &open.clusters)?;
+    let app = crate::tools::argo::scoped(named, state.config.argo_hub(), &open.clusters)?;
     let listed = write.arguments["resources"].as_array().cloned();
     let resources = listed.unwrap_or_default();
     let resources: Vec<_> = resources.iter().map(resource).collect::<Result<_, _>>()?;

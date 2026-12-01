@@ -16,6 +16,12 @@ impl State {
         self.clusters().iter().find(|one| one.context == context)
     }
 
+    /// The context marked as the Argo CD hub, when one is.
+    pub fn argo_hub(&self) -> Option<&str> {
+        let hub = self.clusters().iter().find(|one| one.argo_hub);
+        hub.map(|one| one.context.as_str())
+    }
+
     /// The context added to Groove, or why it cannot be used.
     pub fn known_cluster(&self, context: &str) -> Result<&ClusterConfig, Error> {
         self.cluster(context).ok_or_else(|| {

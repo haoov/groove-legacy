@@ -17,12 +17,7 @@ pub(super) fn show(state: &mut AppState, spawner: &dyn Spawner, (app, at): (Drif
     if shown || failed || asking || workspace.reviewed().is_some() {
         return;
     }
-    let hub = state
-        .config
-        .clusters()
-        .iter()
-        .any(|one| one.argo_hub && one.context == app.0);
-    if !hub {
+    if state.config.argo_hub() != Some(app.0.as_str()) {
         return;
     }
     workspace.drift_read.asking = Some(asked.clone());

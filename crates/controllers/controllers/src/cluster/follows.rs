@@ -68,10 +68,7 @@ pub(super) fn helm(state: &mut AppState, spawner: &dyn Spawner, release: Named) 
 
 /// Whether `context` is an Argo CD hub the user added.
 pub(super) fn hub(state: &AppState, context: &str) -> bool {
-    let clusters = state.config.clusters();
-    clusters
-        .iter()
-        .any(|one| one.argo_hub && one.context == context)
+    state.config.argo_hub() == Some(context)
 }
 
 /// One read of a revision; its answer, or why none, stays: a commit does not change.

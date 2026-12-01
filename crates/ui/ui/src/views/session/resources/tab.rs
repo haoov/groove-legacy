@@ -131,13 +131,9 @@ fn revision(part: &groove_types::AppPart) -> Option<(String, Role)> {
 
 /// Why an Application on `context` cannot be read from Argo CD: no hub marked, or another one.
 pub(super) fn off_hub(app: &AppState, context: &str) -> Option<String> {
-    let hub = app.config.clusters().iter().find(|one| one.argo_hub);
-    match hub {
-        Some(one) if one.context == context => None,
-        Some(one) => Some(format!(
-            "{context} is not the Argo CD hub; {} is",
-            one.context
-        )),
+    match app.config.argo_hub() {
+        Some(hub) if hub == context => None,
+        Some(hub) => Some(format!("{context} is not the Argo CD hub; {hub} is")),
         None => Some("no context is the Argo CD hub: mark one in Settings › Clusters".into()),
     }
 }

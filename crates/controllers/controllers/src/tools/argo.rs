@@ -20,8 +20,7 @@ pub(super) fn health(state: &AppState, services: &Services, spawner: &dyn Spawne
             .reply
             .failed("argo_health needs app: the Application as <namespace>/<name>");
     };
-    let hub = state.config.clusters().iter().find(|one| one.argo_hub);
-    let app = match scoped(&named, hub.map(|one| one.context.as_str()), &open.clusters) {
+    let app = match scoped(&named, state.config.argo_hub(), &open.clusters) {
         Ok(app) => app,
         Err(why) => return call.reply.failed(why),
     };
@@ -54,8 +53,7 @@ pub(super) fn diff(state: &AppState, services: &Services, spawner: &dyn Spawner,
             .reply
             .failed("argo_diff needs app: the Application as <namespace>/<name>");
     };
-    let hub = state.config.clusters().iter().find(|one| one.argo_hub);
-    let app = match scoped(&named, hub.map(|one| one.context.as_str()), &open.clusters) {
+    let app = match scoped(&named, state.config.argo_hub(), &open.clusters) {
         Ok(app) => app,
         Err(why) => return call.reply.failed(why),
     };
