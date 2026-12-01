@@ -194,12 +194,18 @@ impl Opened {
     }
 }
 
-/// A 401 through the hub's API server, as a read or a stream reports it.
+/// Argo CD's 401 through the hub, as a read or a stream reports it; not the hub's own.
 pub(crate) fn login_refused(error: &groove_kube::Error) -> bool {
-    matches!(
-        error,
-        groove_kube::Error::Api { status: 401, .. } | groove_kube::Error::Refused { .. }
-    )
+    let said = match error {
+        groove_kube::Error::Api {
+            status: 401,
+            message,
+            ..
+        } => message,
+        groove_kube::Error::Refused { detail, .. } => detail,
+        _ => return false,
+    };
+    !groove_kube::Error::own_refusal(401, said)
 }
 
 /// What Argo CD said, with how to sign in again when it refused the session.

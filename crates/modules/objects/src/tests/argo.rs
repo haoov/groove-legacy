@@ -245,6 +245,14 @@ fn a_401_through_the_hub_is_a_refused_login_and_a_502_is_not() {
     assert!(crate::argo_tree::login_refused(&api(401)));
     assert!(crate::argo_tree::login_refused(&streamed));
     assert!(!crate::argo_tree::login_refused(&api(502)));
+    let hub = groove_kube::Error::Refused {
+        context: "hub".into(),
+        detail: "Unauthorized".into(),
+    };
+    assert!(
+        !crate::argo_tree::login_refused(&hub),
+        "the hub's own sign-in, not Argo CD's"
+    );
 }
 
 #[test]
