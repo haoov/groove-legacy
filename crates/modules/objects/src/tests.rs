@@ -5,6 +5,7 @@ mod edited;
 mod follow;
 mod logs;
 mod retry;
+mod schema;
 mod watch;
 mod writes;
 mod yaml;

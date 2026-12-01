@@ -8,7 +8,7 @@ pub(crate) mod writes;
 
 use groove_cluster_service::Event as ClusterEvent;
 use groove_cluster_service::Named;
-use groove_types::{Edit, FollowKey, LogKey, SessionId, Timestamp, WatchKey};
+use groove_types::{Edit, FollowKey, KubeKind, LogKey, SessionId, Timestamp, WatchKey};
 
 use crate::asker::Asker;
 use crate::{AppState, Continuation, Event, Services, Spawner, apply};
@@ -31,6 +31,8 @@ pub enum Command {
     Release { reader: String },
     /// `cluster.list_namespaces`: the namespaces of a context, for the attach picker.
     ListNamespaces { context: String },
+    /// `cluster.read_schema`: the fields of a kind, read once from the cluster's OpenAPI.
+    ReadSchema { context: String, kind: KubeKind },
     /// `cluster.follow`: `reader` reads the whole objects `key` names.
     Follow { reader: String, key: Box<FollowKey> },
     /// `cluster.usage`: a pod's usage, read once from metrics-server.
@@ -95,6 +97,7 @@ impl Command {
             Command::Watch { .. } => "cluster.watch",
             Command::Release { .. } => "cluster.release",
             Command::ListNamespaces { .. } => "cluster.list_namespaces",
+            Command::ReadSchema { .. } => "cluster.read_schema",
             Command::Age { .. } => "cluster.age",
             Command::Follow { .. } => "cluster.follow",
             Command::Caret { .. } => "cluster.caret",
@@ -142,6 +145,7 @@ pub fn dispatch(
         Command::Usage { pod } => follows::usage(state, spawner, pod),
         Command::HelmRevision { release } => follows::helm(state, spawner, release),
         Command::ListNamespaces { context } => objects::namespaces(state, spawner, context),
+        Command::ReadSchema { context, kind } => objects::schema(state, spawner, (context, kind)),
         Command::Age { now } => state.cluster.store.age(now),
         Command::Patch { session, patched } => {
             writes::patch(state, spawner, session, *patched, Asker::Ui)

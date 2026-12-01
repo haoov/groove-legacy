@@ -10,6 +10,7 @@ use crate::Ui;
 use crate::hit::Target;
 use crate::tests::drawn;
 use crate::tests::{click, window};
+use crate::views::session::resources::View;
 
 /// The texts drawn on a wide screen, where the tab's columns have their room.
 fn wide(app: &AppState, ui: &Ui) -> Vec<String> {
@@ -419,4 +420,44 @@ fn a_section_stands_on_a_sunk_card_headed_by_its_band_and_its_conditions_a_line_
         texts.clone().any(|one| one.text == "RESTARTS"),
         "the containers' table in capitals"
     );
+}
+
+#[test]
+fn the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one() {
+    let (mut app, mut ui) = opened();
+    let pod = link("api-0", pods());
+    lands(&mut app, &pod.key(), vec![crashing()]);
+    super::argo_sync::hit(&app, &mut ui, Target::ResourceView(View::Schema));
+    let asked = crate::frame_commands(&app, &ui, window());
+    let read = Cluster::ReadSchema {
+        context: pod.context.clone(),
+        kind: pods(),
+    };
+    assert!(asked.contains(&Command::Cluster(read)), "{asked:?}");
+    let field = |name: &str, fields: Vec<groove_types::SchemaField>| {
+        groove_types::SchemaField {
+        name: name.into(),
+        ty: "object".into(),
+        required: name == "containers",
+        description: "What it holds, said long enough to wrap onto a second line in a narrow view of the object's fields.".into(),
+        fields,
+    }
+    };
+    let spec = field("spec", vec![field("containers", Vec::new())]);
+    app.cluster.store.begin_schema(&pod.context, &pods());
+    app.cluster
+        .store
+        .set_schema(&pod.context, &pods(), Some(vec![spec]));
+    let (texts, hits) = drawn(&app, &ui);
+    assert!(texts.iter().any(|one| one == "spec"), "{texts:?}");
+    assert!(
+        !texts.iter().any(|one| one == "containers"),
+        "folded at first"
+    );
+    let caret = hits
+        .rect_of(&Target::SchemaField("spec".into()))
+        .expect("the fold");
+    click(caret, &mut ui, &app, &hits);
+    let (texts, _) = drawn(&app, &ui);
+    assert!(texts.iter().any(|one| one == "containers"), "{texts:?}");
 }

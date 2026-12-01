@@ -4,6 +4,7 @@ mod follows;
 mod leases;
 mod logs;
 mod related;
+mod schemas;
 mod yamls;
 
 pub use follows::{Follow, Follows, Named};
@@ -44,6 +45,8 @@ pub struct Store {
     /// The contexts whose failed discovery waits to try again.
     waiting: BTreeSet<String>,
     namespaces: BTreeMap<String, Vec<String>>,
+    /// Each kind's fields by context, none while its read is out.
+    schemas: BTreeMap<(String, KubeKind), Option<Vec<groove_types::SchemaField>>>,
     /// When a time cell next reads differently.
     due: Option<Timestamp>,
     pub follows: Follows,

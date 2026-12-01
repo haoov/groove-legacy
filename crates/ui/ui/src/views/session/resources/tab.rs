@@ -11,6 +11,7 @@ mod logs;
 mod managed;
 mod read;
 mod relations;
+mod schema;
 mod sections;
 mod stages;
 mod syncing;
@@ -25,6 +26,7 @@ use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::Badge;
 
+pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
 
 use super::View;
@@ -45,6 +47,7 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
         View::Logs => logs::draw(ctx, rest, app, (ui, tab)),
+        View::Schema => schema::draw(ctx, rest, app, tab),
         View::Describe => describe::draw(ctx, rest, app, (tab, object)),
         View::Resources => match object.app.as_deref() {
             Some(part) => {
@@ -72,9 +75,11 @@ pub(super) fn badges(ctx: &mut Ctx, room: Rect, object: Option<&Described>) {
 /// The views the object offers, from the right.
 pub(super) fn views(object: Option<&Described>) -> &'static [View] {
     match object {
-        Some(one) if one.pod.is_some() => &[View::Logs, View::Yaml, View::Describe],
-        Some(one) if one.app.is_some() => &[View::Yaml, View::Resources, View::Describe],
-        _ => &[View::Yaml, View::Describe],
+        Some(one) if one.pod.is_some() => &[View::Schema, View::Logs, View::Yaml, View::Describe],
+        Some(one) if one.app.is_some() => {
+            &[View::Schema, View::Yaml, View::Resources, View::Describe]
+        }
+        _ => &[View::Schema, View::Yaml, View::Describe],
     }
 }
 

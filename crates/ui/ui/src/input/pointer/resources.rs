@@ -155,6 +155,11 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
             };
             match target {
                 Target::ResourceView(view) => (tab.view, tab.scroll) = (*view, 0.0),
+                Target::SchemaField(path) => {
+                    let key = crate::views::session::resources::schema_key(path);
+                    let open = tab.toggled.get(&key).copied().unwrap_or(false);
+                    tab.toggled.insert(key, !open);
+                }
                 Target::LogSource(source) => tab.logs.source = Some(source.clone()),
                 Target::LogPrevious(previous) => tab.logs.previous = *previous,
                 Target::LogFollow => tab.logs.following = true,

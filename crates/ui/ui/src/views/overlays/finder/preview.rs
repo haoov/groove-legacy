@@ -160,6 +160,11 @@ fn kind(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
     } else {
         kind.group.as_str()
     };
+    let scope = if kind.namespaced {
+        "namespaced"
+    } else {
+        "cluster"
+    };
     let lines = [
         (format!("group      {group}"), Role::Muted),
         (format!("version    {}", kind.version), Role::Muted),
@@ -168,17 +173,7 @@ fn kind(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
             format!("short      {}", kind.short_names.join(", ")),
             Role::Muted,
         ),
-        (
-            format!(
-                "scope      {}",
-                if kind.namespaced {
-                    "namespaced"
-                } else {
-                    "cluster"
-                }
-            ),
-            Role::Muted,
-        ),
+        (format!("scope      {scope}"), Role::Muted),
     ];
     said(ctx, &mut room, &lines, true);
 }

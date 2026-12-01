@@ -713,8 +713,8 @@ Enforced by `backspace_on_an_empty_query_takes_the_last_answer_back`.
 **A session, a worktree, a kind and a namespace are one chord away.** `alt+s` opens the
 finder on the sessions by title, `alt+w` on the session's worktrees as `repo/branch`.
 `alt+k` opens it on KINDS: the kinds the session's contexts serve, each with its short names
-and its group, the preview what discovery says of it; Enter lists the kind. `alt+n`
-opens CLUSTER.
+and its group; the preview its group, version, plural, short names and scope. Enter lists
+the kind. `alt+n` opens CLUSTER.
 Enforced by `alt_s_finds_a_session_by_its_title_and_selects_it`,
 `alt_w_finds_a_worktree_by_repo_and_branch_ranked` and
 `alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it`.
@@ -767,10 +767,14 @@ click of something ordinary.
   row; a row under the pointer or selected is tinted square, edge to edge. Enforced by
   `a_gridded_table_bands_its_header_and_rules_each_column_and_row`. The find bar is a rounded
   field.
-- **Object.** A row opens its object under `OPEN` in the sidebar, `describe · yaml`, and
-  `logs` for a pod. The object is read, with its events and its owners by name, and a pod's
+- **Object.** A row opens its object under `OPEN` in the sidebar, `describe · yaml · schema`,
+  and `logs` for a pod. The object is read, with its events and its owners by name, and a pod's
   usage every 15 s, while it shows. As YAML it is the file editor's own view of the object,
   read-only.
+- **Schema.** `schema` shows the fields of the object's kind as a tree: each field's type,
+  `required` and its description wrapped; a caret a click opens folds its own fields. The
+  fields come from the cluster's OpenAPI the first time the view shows, kept a day on disk.
+  Enforced by `the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one`.
 - **Describe.** Described, it is one column of sections, each folding under its heading:
   conditions, a summary of facts a line each, a pod's containers, labels, annotations,
   relations and events. Its relations are the list's table under headings that fold (what

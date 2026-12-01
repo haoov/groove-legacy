@@ -61,8 +61,8 @@ pub use argo::{
 pub use cells::{cell_value, compare_cells};
 pub use chord::{Chord, Stroke};
 pub use cluster::{
-    Attached, Builtin, KindHeading, KubeAuth, KubeContext, KubeKind, Login, ObjectRow, TableColumn,
-    Target, WatchKey,
+    Attached, Builtin, KindHeading, KubeAuth, KubeContext, KubeKind, Login, ObjectRow, SchemaField,
+    TableColumn, Target, WatchKey,
 };
 pub use config::{
     ClusterChange, ClusterConfig, Config, ConfigView, EstimateUnit, FilterConfig, FontFamily,

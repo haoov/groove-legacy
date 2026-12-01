@@ -7,7 +7,9 @@ mod writes;
 
 use std::path::PathBuf;
 
-use groove_types::{FollowKey, KubeContext, KubeKind, LogKey, Login, Result, Usage, WatchKey};
+use groove_types::{
+    FollowKey, KubeContext, KubeKind, LogKey, Login, Result, SchemaField, Usage, WatchKey,
+};
 
 pub use groove_contexts::paths;
 pub use groove_kubectl::{Answer, Checked, Exec, LONGEST, RUNS, SHELL, check as checked};
@@ -153,6 +155,16 @@ pub async fn kinds(
     again: bool,
 ) -> Result<Vec<KubeKind>> {
     groove_objects::kinds(&paths, &context, &cache, again).await
+}
+
+/// The fields of `kind` as `context` serves it.
+pub async fn schema(
+    paths: Vec<PathBuf>,
+    context: String,
+    kind: KubeKind,
+    cache: PathBuf,
+) -> Result<Vec<SchemaField>> {
+    groove_objects::schema(&paths, &context, &kind, &cache).await
 }
 
 /// The names of every namespace of `context`.

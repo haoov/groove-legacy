@@ -95,6 +95,8 @@ pub enum Target {
     ResourceTab(usize),
     ResourceClose(usize),
     ResourceView(crate::views::session::resources::View),
+    /// A field of an object's SCHEMA view, by its path, folded or unfolded.
+    SchemaField(String),
     /// The band's pin toggle, a pinned list's row, and its cross.
     ResourcePin,
     PinnedList(Box<groove_types::Pin>),

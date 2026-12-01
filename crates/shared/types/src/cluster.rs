@@ -71,6 +71,17 @@ impl Target {
     }
 }
 
+/// One field of a kind's schema: its type, whether it is required, what it says, its own fields.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SchemaField {
+    pub name: String,
+    /// `string`, `DeploymentSpec`, `[]Container`, `map[string]string`.
+    pub ty: String,
+    pub required: bool,
+    pub description: String,
+    pub fields: Vec<SchemaField>,
+}
+
 /// One kind a cluster serves at its preferred version.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct KubeKind {

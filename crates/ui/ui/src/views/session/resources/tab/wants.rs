@@ -22,6 +22,7 @@ pub fn wants(app: &AppState, up: bool, held: &ResourcesUi, now: Timestamp) -> Ve
     let mut out = Vec::new();
     let (keys, log) = match tab {
         Some(tab) => {
+            out.extend(schema_asked(app, tab));
             out.extend(asks(app, tab, now));
             (keys(app, tab), logged(app, tab))
         }
@@ -29,6 +30,21 @@ pub fn wants(app: &AppState, up: bool, held: &ResourcesUi, now: Timestamp) -> Ve
     };
     out.extend(leases(app, keys, log));
     out
+}
+
+/// The kind's fields, read once, while the SCHEMA view shows.
+fn schema_asked(app: &AppState, tab: &Opened) -> Option<Command> {
+    let link = &tab.link;
+    let missing = app
+        .cluster
+        .store
+        .schema(&link.context, &link.kind)
+        .is_none();
+    let read = cluster::Command::ReadSchema {
+        context: link.context.clone(),
+        kind: link.kind.clone(),
+    };
+    (tab.view == View::Schema && missing).then_some(Command::Cluster(read))
 }
 
 /// The log stream the tab reads while its logs show.

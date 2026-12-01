@@ -13,6 +13,7 @@ pub enum View {
     Yaml,
     Logs,
     Resources,
+    Schema,
 }
 
 impl View {
@@ -27,6 +28,7 @@ impl View {
             View::Yaml => "yaml",
             View::Logs => "logs",
             View::Resources => "resources",
+            View::Schema => "schema",
         }
     }
 }

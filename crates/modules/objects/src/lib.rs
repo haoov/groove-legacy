@@ -9,6 +9,7 @@ mod follow;
 mod logs;
 mod reads;
 mod retry;
+mod schema;
 mod watch;
 mod writes;
 mod yaml;
@@ -22,6 +23,7 @@ pub use edited::edited;
 pub use follow::{Change, Followed, follow};
 pub use logs::{Logged, logs};
 pub use reads::{helm_revision, usage};
+pub use schema::schema;
 pub use watch::{Batch, Delta, Stop, watch};
 pub use writes::{Preview, delete, doomed, patch, preview};
 
