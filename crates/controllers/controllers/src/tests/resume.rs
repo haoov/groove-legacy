@@ -1,4 +1,4 @@
-//! The session's resume: asked of its agent, written back by it through `write_resume`.
+//! The session's resume asked of its agent, and the plan it changes through `update_plan`.
 
 use groove_types::SessionId;
 use serde_json::json;
@@ -59,69 +59,74 @@ fn resume_with_no_agent_running_says_so_and_waits_on_nothing() {
     assert!(!state.errors.is_empty(), "the user hears why");
 }
 
+fn planned(
+    (state, services, spawner): (&mut AppState, &Services, &SyncSpawner),
+    id: &SessionId,
+    arguments: serde_json::Value,
+) -> groove_agent_service::Answer {
+    asked(
+        state,
+        services,
+        spawner,
+        id.as_str(),
+        "update_plan",
+        arguments,
+    )
+}
+
 #[test]
-fn write_resume_stores_the_resume_on_the_session_and_a_second_replaces_it() {
+fn update_plan_adds_a_step_before_another_and_keeps_the_plan_in_the_store() {
     let (_home, spawner, services, mut state) = fixture::with_explorer();
     let id = started(&mut state, &services, &spawner);
+    let ops = json!({ "ops": [
+        { "op": "add", "text": "port the tab" },
+        { "op": "add", "text": "push" },
+        { "op": "add", "text": "test it", "before": 2 },
+        { "op": "start", "id": 1 },
+    ]});
+    let answer = planned((&mut state, &services, &spawner), &id, ops);
+    assert!(!answer.failed, "{}", answer.text);
+    assert!(
+        answer.text.contains("3 [ ] test it (the agent)"),
+        "{}",
+        answer.text
+    );
+    let plan = &state.session.get(&id).expect("open").plan;
+    let texts: Vec<&str> = plan.steps.iter().map(|one| one.text.as_str()).collect();
+    assert_eq!(texts, ["port the tab", "test it", "push"]);
+    let stored = spawner
+        .block_on(services.session.store().plan_of(&id))
+        .expect("read back");
+    assert_eq!(&stored, plan);
+
+    let wrong = json!({ "ops": [{ "op": "tick", "id": 1 }, { "op": "tick", "id": 9 }] });
+    let answer = planned((&mut state, &services, &spawner), &id, wrong);
+    assert!(answer.failed, "no step 9");
+    assert_eq!(state.session.get(&id).unwrap().plan.progress(), (0, 3));
+}
+
+#[test]
+fn resume_s_summary_ends_the_wait_and_its_change_to_the_steps_undoes() {
+    let (_home, spawner, services, mut state) = fixture::with_explorer();
+    let id = started(&mut state, &services, &spawner);
+    let add = json!({ "ops": [{ "op": "add", "text": "port the tab" }] });
+    planned((&mut state, &services, &spawner), &id, add);
     let ask = session::Command::Resume {
         session: id.clone(),
     };
     dispatch(Command::Session(ask), &mut state, &services, &spawner);
-    let first = json!({
-        "summary": "The dock is done.",
-        "done": ["the dock", "  the   prompt "],
-        "needs_you": ["a thread on !44"],
-        "next": ["port the Kubernetes tab"],
-    });
-    let answer = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "write_resume",
-        first,
-    );
+    let resumed = json!({ "summary": "The tab is ported.", "ops": [{ "op": "tick", "id": 1 }] });
+    let answer = planned((&mut state, &services, &spawner), &id, resumed);
     assert!(!answer.failed, "{}", answer.text);
     let open = state.session.get(&id).expect("open");
-    let resume = open.resume.clone().expect("the resume");
-    assert_eq!(resume.summary, "The dock is done.");
-    assert_eq!(resume.done, ["the dock", "the prompt"]);
-    assert_eq!(resume.needs_you, ["a thread on !44"]);
-    assert_eq!(resume.next, ["port the Kubernetes tab"]);
-    assert!(!open.resuming, "the wait ends when it lands");
+    assert!(!open.resuming, "the wait ends when the summary lands");
+    let summary = open.plan.summary.as_ref().expect("the summary");
+    assert_eq!(summary.text, "The tab is ported.");
+    assert_eq!(open.plan.resumed(), Some((1, 0)));
 
-    let second = json!({ "summary": "All pushed.", "done": [], "needs_you": [], "next": [] });
-    let answer = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "write_resume",
-        second,
-    );
-    assert!(!answer.failed, "{}", answer.text);
-    let stored = spawner
-        .block_on(services.session.store().resume_of(&id))
-        .expect("read back");
-    let stored = stored.expect("stored");
-    assert_eq!(stored.summary, "All pushed.");
-    assert!(stored.done.is_empty() && stored.needs_you.is_empty());
-    assert_eq!(state.session.get(&id).unwrap().resume, Some(stored));
-}
-
-#[test]
-fn write_resume_with_no_summary_writes_nothing() {
-    let (_home, spawner, services, mut state) = fixture::with_explorer();
-    let id = SessionId::new("explorer-1");
-    let empty = json!({ "summary": "  ", "done": ["x"], "needs_you": [], "next": [] });
-    let answer = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "write_resume",
-        empty,
-    );
-    assert!(answer.failed);
-    assert_eq!(state.session.get(&id).unwrap().resume, None);
+    let undo = crate::plan::Command::Undo {
+        session: id.clone(),
+    };
+    dispatch(Command::Plan(undo), &mut state, &services, &spawner);
+    assert_eq!(state.session.get(&id).unwrap().plan.progress(), (0, 1));
 }

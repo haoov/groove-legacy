@@ -22,8 +22,8 @@ pub struct Open {
     pub alerted: Vec<groove_types::AlertChild>,
     /// The lists it pins, in the order pinned.
     pub pins: Vec<groove_types::Pin>,
-    /// What its agent last wrote of where it stands.
-    pub resume: Option<groove_types::Resume>,
+    /// Its steps and RESUME's summary.
+    pub plan: groove_types::Plan,
     /// Its agent was asked for a resume that has not landed yet.
     pub resuming: bool,
     /// The review its agent drafted on each worktree holding someone else's MR.
@@ -79,9 +79,9 @@ impl Open {
         self.pins.len() != held
     }
 
-    /// The resume its agent wrote, in place of the last; no longer waited on.
-    pub fn resumed(&mut self, resume: groove_types::Resume) {
-        self.resume = Some(resume);
+    /// The summary RESUME wrote, in place of the last; no longer waited on.
+    pub fn summed(&mut self, summary: groove_types::Summary) {
+        self.plan.summary = Some(summary);
         self.resuming = false;
     }
 

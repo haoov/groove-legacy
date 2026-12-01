@@ -87,7 +87,7 @@ fn file(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
     }
 }
 
-/// The session's RESUME card as the Overview draws it; a closed session says so.
+/// The session's PLAN card as the Overview draws it; a closed session says so.
 fn session(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
     let open = app
         .session
@@ -97,9 +97,14 @@ fn session(ctx: &mut Ctx, app: &AppState, hit: &Hit, mut room: Rect) {
     let Some(open) = open else {
         return said(ctx, &mut room, &[("Closed.".into(), Role::Faint)], false);
     };
-    use crate::views::session::overview::moded::resume;
-    let tall = resume::height(ctx, open, room.w, true);
-    resume::draw(ctx, open, from_top(&mut room, tall, 0.0), true);
+    use crate::views::session::overview::moded::plan;
+    let tall = plan::height(ctx, open, room.w, true);
+    plan::draw(
+        ctx,
+        open,
+        (None, None),
+        (from_top(&mut room, tall, 0.0), true),
+    );
 }
 
 /// Its session, then its changed files as the change list shows them, when it is the one in hand.

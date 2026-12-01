@@ -8,6 +8,7 @@ mod focus;
 mod followed;
 mod menu;
 mod mr;
+mod plan;
 mod rail;
 mod resources;
 mod settings;
@@ -59,6 +60,10 @@ pub(super) fn press(
         }
         Some(Target::Code) if mods.ctrl => defined(ui, app, hits, metrics, (x, y)),
         Some(Target::Chat) if mods.ctrl => followed::followed(ui, app, hits, (x, y)),
+        Some(Target::Plan(crate::views::session::plan::Act::Step(id))) => {
+            plan::takes(ui, id, y);
+            click(x, y, ui, app, hits, metrics)
+        }
         Some(Target::Session(id)) => {
             rail::takes(ui, app, &id, (x, y), metrics);
             click(x, y, ui, app, hits, metrics)
@@ -71,6 +76,7 @@ pub(super) fn press(
 pub(super) fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let mut out = board::dropped(ui, app);
     out.extend(rail::dropped(ui, app));
+    out.extend(plan::dropped(ui, app));
     out
 }
 
@@ -87,6 +93,7 @@ pub(super) fn moved(
         Some(Held::Edge(_)) => drag_to(ui, x, y, metrics),
         Some(Held::Task { .. }) => board::carried(y, ui, app, hits, metrics),
         Some(Held::Session { .. }) => rail::carried(y, ui, app, metrics),
+        Some(Held::Step { .. }) => plan::carried(y, ui, app, hits, metrics),
         Some(Held::Lens) => lensed(y, ui, app, hits, metrics),
         Some(Held::Thumb(which)) => ui.thumbed(*which, y, hits, metrics.tokens().row),
         Some(Held::Clicking(_) | Held::Selecting(_)) => {
@@ -257,6 +264,7 @@ fn elsewhere(
 ) -> Option<Vec<Command>> {
     let target = target?;
     board::acted(target, ui)
+        .or_else(|| plan::acted(target, ui, app))
         .or_else(|| rail::acted(target, ui, app))
         .or_else(|| agent::acted(target, point, ui, app, hits, metrics))
         .or_else(|| shell::acted(target, point, ui, app, (hits, metrics)))

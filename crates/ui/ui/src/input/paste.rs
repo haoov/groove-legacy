@@ -134,6 +134,11 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
             session.resources.search.paste(text);
             keys::search_changed(ui);
         }
+        Typed::Planning => {
+            if let Some(planning) = session.planning.as_mut() {
+                planning.field.paste(text);
+            }
+        }
         Typed::ArgoSearch => {
             if let Some(tab) = session.resources.tab_mut() {
                 tab.argo.search.paste(text);

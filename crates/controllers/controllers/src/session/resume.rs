@@ -1,6 +1,6 @@
 //! The session's resume: asked of its agent, written by it, waited on until it lands or the agent stops.
 
-use groove_types::{AgentStatus, Error, Resume, SessionId};
+use groove_types::{AgentStatus, Error, SessionId};
 
 use crate::AppState;
 
@@ -18,15 +18,6 @@ pub fn ask(state: &mut AppState, session: &SessionId) {
     };
     open.resuming = true;
     crate::agent::say(state, session, RESUME);
-}
-
-/// The resume the agent wrote, on the open session in place of the last; whether it is open.
-pub(crate) fn written(state: &mut AppState, session: &SessionId, resume: Resume) -> bool {
-    let Some(open) = state.session.get_mut(session) else {
-        return false;
-    };
-    open.resumed(resume);
-    true
 }
 
 /// The resume no longer waited on.

@@ -209,6 +209,7 @@ Each row:
 3. **Agent status** — after the number, in the state's colour: `working`, `asks to commit`,
    `done`, `idle`, `exited`, `error`. Truncated, never wrapped.
 4. **Relative time, right-aligned** — how long the agent has waited, or since it finished.
+5. **Plan** — left of the time, a meter and `1/2`, the steps done of all, once the plan has a step.
 
 ```
  SESSIONS · 5   FEED                1 ask  +
@@ -387,7 +388,9 @@ transcript does. A click on it brings `AGENT` up. Enforced by
 
 **`AGENT` shows the conversation** with no line at its foot. Its sidebar holds the model, a
 click on it opening the models alone, the usage gauges, and the agents it sent, each a click
-away from its block in the conversation. Enforced by
+away from its block in the conversation, then the plan: its progress, a meter, the step at
+work and the open ones, whose box ticks them, and how many are done. Enforced by
+`the_rail_row_and_the_agent_s_sidebar_show_how_far_the_plan_went`,
 `the_sidebar_holds_the_model_and_the_usage_and_the_foot_stays_bare`,
 `the_sidebar_holds_three_gauges_and_its_model_row_opens_the_models` and
 `the_agents_sent_stand_in_the_sidebar_and_no_dock_over_the_foot`.
@@ -414,17 +417,22 @@ with `LOG IN`. Enforced by `a_maintenance_task_s_overview_lists_its_alerts_the_w
 `a_click_on_an_alert_unfolds_its_description_and_source_and_a_second_folds_it` and
 `a_failed_read_says_why_and_offers_the_login`.
 
-**The Resume card stands under the task or the MR card**, on the accent's tint and ring as an
-ask stands on its own colour. Its head holds `RESUME`, then `written by the agent`, how long ago
-and from how many turns, then its one button, `RESUME`, which asks the agent again. Its body holds
-the summary, then `DONE`, `NEEDS YOU` and `NEXT` side by side, a long item wrapping in its
-column. With no resume yet, one faint
-line says what the button does; while the agent writes, the last resume stays and the head says
-`writing…`. It folds on its head as the other cards do. Enforced by
-`the_resume_card_stands_with_no_resume_and_its_button_asks_the_agent`,
-`the_resume_card_shows_the_summary_and_each_section_and_a_new_one_replaces_it` and
-`a_long_item_wraps_in_its_column_and_every_word_shows`,
-`the_resume_card_folds_on_its_head_and_keeps_its_button`.
+**The PLAN card stands under the task or the MR card.** Its head holds `PLAN`, how many steps
+are done of all and who changed them last, then `+ ADD` and `UPDATE`, which asks the agent for
+the summary and to bring the steps up to date. Its body holds RESUME's summary, when it was
+written, then a meter and the steps. A step's box ticks it or opens it again; the step at work
+stands in the working colour. Under the pointer a step shows its edit and remove buttons, else
+who changed it last; the buttons stand right after its words. A double click edits its words, and a drag carries it before another, a
+rule showing where it lands. `+ ADD` opens a field under the steps;
+Enter adds the step and keeps the field open for the next, Esc closes it. After RESUME changed
+the steps, the summary's line says how many it ticked and added, with `UNDO`. With no summary
+yet, one faint line says what UPDATE does. Enforced by
+`the_plan_card_asks_for_a_resume_before_one_and_its_button_asks_the_agent`,
+`the_plan_card_shows_the_summary_over_the_steps_and_a_box_ticks_or_opens_a_step`,
+`add_opens_a_field_whose_enter_adds_the_step_and_stays_open_for_the_next`,
+`edit_fills_the_field_with_the_step_s_words_and_enter_keeps_the_new_ones`,
+`a_step_carried_above_another_moves_before_it_and_one_let_go_in_place_stays` and
+`resume_s_change_says_what_it_did_and_undo_asks_it_back`.
 
 **`DIFF` shows one changed file at a time**, the first in the sidebar's order until a click
 picks another. One band over its rows holds the file's name, folder and counts, then the views,

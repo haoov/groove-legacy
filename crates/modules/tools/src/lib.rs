@@ -3,8 +3,8 @@
 pub mod answers;
 mod arguments;
 mod cluster;
+mod plan;
 mod reads;
-mod resume;
 mod review;
 mod said;
 pub mod wording;
@@ -46,7 +46,7 @@ impl Tool {
 pub fn all() -> Vec<Tool> {
     let mut out = reads::all();
     out.extend(cluster::all());
-    out.push(resume::write_resume());
+    out.extend(plan::all());
     out.push(review::write_review());
     out.extend(writes::all());
     out

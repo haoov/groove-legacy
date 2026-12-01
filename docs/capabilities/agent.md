@@ -33,10 +33,11 @@ Settings › Agent.
 **A tool is a controller function.** A read answers from the state; a write goes through
 the approvals queue, and the call blocks until the user decides.
 
-**`write_resume` is the one write that does not wait.** It writes only Groove's own state,
-the session's resume, so it runs at once, with no ask. Enforced by
-`the_resume_takes_its_four_parts_and_no_human_decides_on_it` and
-`write_resume_stores_the_resume_on_the_session_and_a_second_replaces_it`.
+**`update_plan` is the one write that does not wait.** It changes only Groove's own state,
+the session's plan, so it runs at once, with no ask: steps added before another or at the end,
+ticked, started, edited, moved or removed, all or none. `get_plan` reads it. Enforced by
+`the_plan_is_read_and_changed_with_no_human_deciding_and_write_resume_is_gone` and
+`update_plan_adds_a_step_before_another_and_keeps_the_plan_in_the_store`.
 
 **Scoped to the session.** The tool server's URL carries the session id, and every tool
 takes that session as its default.

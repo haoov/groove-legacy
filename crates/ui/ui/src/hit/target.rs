@@ -232,6 +232,8 @@ pub enum Target {
     Thumb(super::Scroller),
     /// The head of a card on the modes Overview, which folds it, by key.
     CardFold(String),
+    /// A part of the session's plan.
+    Plan(crate::views::session::plan::Act),
     /// An alert's row on the alerts card, which unfolds it, by its key.
     AlertRow(String),
     /// An alert's INVESTIGATE or OPEN, by its key.
@@ -242,7 +244,7 @@ pub enum Target {
     StageFold(String),
     /// A button of the MR tab.
     MrAct(crate::views::session::mr::MrAct),
-    /// The Resume card's button, which asks the session's agent for a resume.
+    /// The PLAN card's UPDATE, which asks the session's agent for a resume.
     Resume(SessionId),
     /// The modes Diff's list of changed files, under its rows.
     Listing,

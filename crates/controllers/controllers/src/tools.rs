@@ -3,7 +3,7 @@
 mod files;
 mod forge;
 mod kube;
-mod resume;
+mod plan;
 mod review;
 mod session;
 mod task;
@@ -38,7 +38,8 @@ pub fn answer(state: &mut AppState, services: &Services, spawner: &dyn Spawner, 
         "get_task_template" => task::template(state, spawner, call),
         "read_file" => files::read(state, spawner, call),
         "kube" => kube::read(state, services, spawner, call),
-        "write_resume" => resume::write(state, services, spawner, call),
+        "get_plan" => plan::get(state, call),
+        "update_plan" => plan::update(state, services, spawner, call),
         "write_review" => review::write(state, services, spawner, call),
         tool => match groove_agent_service::tools::named(tool) {
             Some(one) if one.writes => write::asked(state, services, spawner, call),

@@ -6,6 +6,7 @@ pub mod asker;
 pub mod cluster;
 pub mod config;
 pub mod delivery;
+pub mod plan;
 pub mod routine;
 pub mod session;
 pub mod shell;

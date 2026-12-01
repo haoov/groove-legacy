@@ -31,9 +31,7 @@ pub use repos::{
     select_worktree,
 };
 pub use resume::{RESUME, ask as resume};
-pub(crate) use resume::{
-    dropped as resume_dropped, unanswered as resumes_unanswered, written as resume_written,
-};
+pub(crate) use resume::{dropped as resume_dropped, unanswered as resumes_unanswered};
 pub(crate) use review::open_review_with;
 pub use review::{CO_REVIEW, open_review};
 

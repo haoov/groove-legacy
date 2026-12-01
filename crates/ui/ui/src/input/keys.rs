@@ -12,6 +12,7 @@ mod noting;
 mod offered;
 mod opened;
 mod panes;
+mod plan;
 mod prompt;
 mod resources;
 mod sheet;
@@ -114,6 +115,7 @@ fn in_session(
             return resources::in_resources((key, mods), ui, app);
         }
         Some(Typed::ArgoSearch) => return resources::in_argo((key, mods), ui),
+        Some(Typed::Planning) => return plan::in_plan((key, mods), ui, app),
         None => {}
     }
     if let Some(commands) = finding((key, mods), ui, app, keymap, seen) {

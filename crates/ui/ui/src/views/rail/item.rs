@@ -76,6 +76,7 @@ type Shape<'a> = (&'a Open, Kids, f32, Role);
 fn second(ctx: &mut Ctx, app: &AppState, mut room: Rect, (open, kids): (&Open, Kids)) {
     let (id, sm) = (&open.session.id, ctx.tokens.sm);
     waited(ctx, app, &mut room, id);
+    progress(ctx, &mut room, open);
     let number = kind::number(app, open).unwrap_or_else(|| "explore".to_string());
     Label::new(&number, ctx.styles.small(Role::Faint)).left(ctx, &mut room, sm);
     if let Kids::Folded(count, working) = kids {
@@ -85,9 +86,24 @@ fn second(ctx: &mut Ctx, app: &AppState, mut room: Rect, (open, kids): (&Open, K
         return;
     }
     match asked(app, id) {
-        Some((ask, waiting)) => asking(ctx, room, &ask, waiting),
-        None => state(ctx, app, room, open),
+        Some((ask, waiting)) => asking(ctx, &mut room, &ask, waiting),
+        None => state(ctx, app, &mut room, open),
     }
+}
+
+/// How far the plan went, as a meter and a count left of the age; nothing without steps.
+fn progress(ctx: &mut Ctx, room: &mut Rect, open: &Open) {
+    let (done, all) = open.plan.progress();
+    if all == 0 {
+        return;
+    }
+    let sm = ctx.tokens.sm;
+    let said = format!("{done}/{all}");
+    Label::new(&said, ctx.styles.small(Role::Faint)).right(ctx, room, sm);
+    let wide = (ctx.tokens.xl * 2.0 + ctx.tokens.lg).min(room.w / 2.0);
+    let gauge = from_right(room, wide, sm);
+    let share = crate::views::session::plan::share(&open.plan);
+    groove_ui_kit::widgets::meter(ctx, gauge, share, Role::Working);
 }
 
 /// The row's tint, then its held or hovered ground over it.
@@ -124,12 +140,12 @@ pub(crate) fn asks_to(op: &str) -> String {
 }
 
 /// The write in the attention colour where the state stands.
-fn asking(ctx: &mut Ctx, line: Rect, ask: &Ask, waiting: usize) {
+fn asking(ctx: &mut Ctx, line: &mut Rect, ask: &Ask, waiting: usize) {
     let label = match waiting {
         1 => asks_to(&ask.op),
         n => format!("{} · +{}", asks_to(&ask.op), n - 1),
     };
-    Label::new(&label, ctx.styles.small(Role::Attention)).draw(ctx, line);
+    Label::new(&label, ctx.styles.small(Role::Attention)).left(ctx, line, 0.0);
 }
 
 fn activity_age(ctx: &Ctx, app: &AppState, id: &SessionId) -> Option<String> {
@@ -148,15 +164,14 @@ fn waited(ctx: &mut Ctx, app: &AppState, room: &mut Rect, id: &SessionId) {
 }
 
 /// The state line. A working agent's mark turns; every other state stands still.
-fn state(ctx: &mut Ctx, app: &AppState, rect: Rect, open: &Open) {
+fn state(ctx: &mut Ctx, app: &AppState, room: &mut Rect, open: &Open) {
     let (label, role) = state_of(app, open);
     let style = ctx.styles.small(role);
-    let mut room = rect;
     if role == Role::Working {
-        let box_ = square(from_left(&mut room, style.size, ctx.tokens.xs), style.size);
+        let box_ = square(from_left(room, style.size, ctx.tokens.xs), style.size);
         groove_ui_kit::widgets::busy(ctx, box_, role);
     }
-    Label::new(&label, style).draw(ctx, room);
+    Label::new(&label, style).left(ctx, room, 0.0);
 }
 
 /// What the agent is doing, and its colour.

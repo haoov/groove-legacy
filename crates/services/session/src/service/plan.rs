@@ -1,12 +1,12 @@
-//! What a session's agent last wrote of where it stands.
+//! A session's plan, and the review its agent drafted.
 
-use groove_types::{Error, Resume, ReviewDraft, SessionId, WorktreeId};
+use groove_types::{Error, Plan, ReviewDraft, SessionId, WorktreeId};
 
 use super::Service;
 
 impl Service {
-    pub async fn write_resume(&self, id: &SessionId, resume: &Resume) -> Result<(), Error> {
-        Ok(self.store.write_resume(id, resume).await?)
+    pub async fn write_plan(&self, id: &SessionId, plan: &Plan) -> Result<(), Error> {
+        Ok(self.store.write_plan(id, plan).await?)
     }
 
     pub async fn write_draft(

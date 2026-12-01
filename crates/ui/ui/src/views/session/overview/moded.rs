@@ -1,4 +1,4 @@
-//! The Overview mode: the task on a card, the agent's resume, then each repo apart with its
+//! The Overview mode: the task on a card, the session's plan, then each repo apart with its
 //! worktrees in rows, each card folding on its head, scrolled on the ground.
 
 use groove_controllers::AppState;
@@ -17,8 +17,8 @@ use crate::views::session::cards::{self, card, titled};
 use groove_ui_kit::widgets::Origin;
 
 pub mod aside;
+pub(crate) mod plan;
 mod repo;
-pub(crate) mod resume;
 
 /// One block of the Overview, top to bottom; a card's last field says it stands open.
 enum Block<'a> {
@@ -26,8 +26,13 @@ enum Block<'a> {
     Task(&'a Task, Option<&'a str>, f32, bool),
     /// A maintenance task's alerts, as tall as they lay out.
     Alerts(f32, bool, Option<&'a str>),
-    /// Where the session stands, as its agent wrote it, as tall as it lays out.
-    Resume(f32, bool),
+    /// The session's plan under RESUME's summary, as tall as it lays out.
+    Plan(
+        f32,
+        bool,
+        Option<&'a crate::views::session::plan::Planning>,
+        Option<usize>,
+    ),
     /// The rule over the repos, with how many.
     Repos(usize),
     Repo(&'a Repo, Vec<&'a Worktree>, bool),
@@ -52,7 +57,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     );
 }
 
-/// The session's blocks: its task, its resume, then its repos.
+/// The session's blocks: its task, its plan, then its repos.
 fn blocks<'a>(
     ctx: &mut Ctx,
     (app, ui): (&'a AppState, &'a Ui),
@@ -75,10 +80,15 @@ fn blocks<'a>(
         let tall = alerts::height(ctx, (app, open), unfolded, (wide, shown));
         out.push(Block::Alerts(tall, shown, unfolded));
     }
-    let resumed = shown(resume::KEY);
-    out.push(Block::Resume(
-        resume::height(ctx, open, wide, resumed),
-        resumed,
+    let planned = shown(plan::KEY);
+    let tall = plan::height(ctx, open, wide, planned);
+    let carried = matches!(ui.held, Some(crate::Held::Step { .. }));
+    let drop = ui.session.step_drop.filter(|_| carried);
+    out.push(Block::Plan(
+        tall,
+        planned,
+        ui.session.planning.as_ref(),
+        drop,
     ));
     out.push(Block::Repos(open.repos.len()));
     for one in &open.repos {
@@ -98,7 +108,7 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
     match one {
         Block::Task(_, None, _, _) | Block::Task(.., false) => bar + row + md * 2.0,
         Block::Task(_, Some(_), body, true) => bar + row + body + md * 2.0 + md,
-        Block::Resume(tall, _) | Block::Alerts(tall, ..) => *tall,
+        Block::Plan(tall, ..) | Block::Alerts(tall, ..) => *tall,
         Block::Repos(_) => row,
         Block::Repo(.., false) => bar,
         Block::Repo(_, held, true) => bar + held.len().max(1) as f32 * row,
@@ -110,7 +120,9 @@ fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect),
         Block::Task(task, body, _, shown) => {
             tasked(ctx, (area, rect), task, body.filter(|_| *shown), *shown)
         }
-        Block::Resume(_, shown) => resume::draw(ctx, open, rect, *shown),
+        Block::Plan(_, shown, planning, drop) => {
+            plan::draw(ctx, open, (*planning, *drop), (rect, *shown))
+        }
         Block::Alerts(_, shown, unfolded) => {
             alerts::draw(ctx, (app, open), *unfolded, (rect, *shown))
         }

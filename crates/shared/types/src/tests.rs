@@ -13,6 +13,7 @@ mod naming;
 mod narrowing;
 mod note;
 mod objects;
+mod plan;
 mod quantity;
 mod referenced;
 mod review;

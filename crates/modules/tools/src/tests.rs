@@ -135,12 +135,11 @@ fn a_write_says_what_it_acts_on() {
 }
 
 #[test]
-fn the_resume_takes_its_four_parts_and_no_human_decides_on_it() {
-    let resume = named("write_resume").expect("the resume tool");
-    assert!(!resume.writes, "it writes only Groove's own state");
-    let required = resume.schema["required"].as_array().expect("its parts");
-    for part in ["summary", "done", "needs_you", "next"] {
-        assert!(required.iter().any(|one| one == part), "{part}");
-    }
-    assert_eq!(resume.schema["properties"]["done"]["type"], "array");
+fn the_plan_is_read_and_changed_with_no_human_deciding_and_write_resume_is_gone() {
+    let update = named("update_plan").expect("the plan's write");
+    assert!(!update.writes, "it writes only Groove's own state");
+    let op = &update.schema["properties"]["ops"]["items"]["properties"];
+    assert!(op["before"].is_object(), "a step goes before another");
+    assert!(named("get_plan").is_some_and(|one| !one.writes));
+    assert!(named("write_resume").is_none());
 }

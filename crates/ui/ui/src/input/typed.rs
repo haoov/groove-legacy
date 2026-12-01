@@ -14,6 +14,8 @@ pub(super) enum Typed {
     Search,
     /// The find bar of an Application's resources.
     ArgoSearch,
+    /// A step's words on the PLAN card.
+    Planning,
 }
 
 /// The field typed in, while it is drawn; a hidden one keeps its text.
@@ -37,6 +39,9 @@ pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
             Some(Typed::Search)
         }
         _ if resources && argo_typing(ui) => Some(Typed::ArgoSearch),
+        _ if noting && mode == Mode::Overview && session.planning.is_some() => {
+            Some(Typed::Planning)
+        }
         _ => None,
     }
 }

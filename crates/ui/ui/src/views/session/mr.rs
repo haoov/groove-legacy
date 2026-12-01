@@ -207,7 +207,7 @@ fn listed_in(
     }
 }
 
-/// `FIX` at the right of `room`, as the Resume card's button stands, sending its skill.
+/// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.
 pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
     let (tint, edge) = (
         ctx.styles.band_tint(Role::Accent),

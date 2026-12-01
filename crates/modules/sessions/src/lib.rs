@@ -6,7 +6,7 @@ mod drafts;
 mod error;
 mod maintenance;
 mod pins;
-mod resume;
+mod plan;
 mod rows;
 mod state;
 

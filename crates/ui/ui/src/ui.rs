@@ -72,6 +72,8 @@ pub enum Held {
         id: groove_types::ExternalId,
         from: f32,
     },
+    /// A step of the plan, pressed at `from`, carried before another.
+    Step { id: u32, from: f32 },
     /// A session of the rail, pressed at `from`, `grip` below its row's top, the pointer now at `at`.
     Session {
         id: groove_types::SessionId,
