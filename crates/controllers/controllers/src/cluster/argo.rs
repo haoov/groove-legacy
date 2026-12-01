@@ -96,7 +96,7 @@ pub(crate) fn refresh(state: &mut AppState, spawner: &dyn Spawner, app: Named, h
     }));
 }
 
-/// The hub writable and held where the Application stands, and its destination, when known, not read-only.
+/// The hub writable and held where the Application stands, and its destination known and not read-only.
 pub(crate) fn may_sync(state: &AppState, session: &SessionId, app: &Named) -> Result<(), Error> {
     let (hub, namespace, name) = app;
     if !super::follows::hub(state, hub) {
@@ -111,9 +111,13 @@ pub(crate) fn may_sync(state: &AppState, session: &SessionId, app: &Named) -> Re
         subresource: None,
     };
     groove_cluster_service::writable(&target, allowed.read_only, &allowed.held)?;
-    let to = destination(state, &target);
-    let shut = to.as_deref().and_then(|one| state.config.cluster(one));
-    match shut.filter(|one| one.read_only) {
+    let Some(to) = destination(state, &target) else {
+        return Err(Error::invalid(format!(
+            "Groove has not read where {name} syncs to, or that cluster is not in Settings › \
+             Clusters: open the Application in the Kubernetes tab, then ask again"
+        )));
+    };
+    match state.config.cluster(&to).filter(|one| one.read_only) {
         Some(one) => Err(Error::invalid(format!(
             "{} is read-only: turn it off in Settings › Clusters to sync onto it",
             one.context

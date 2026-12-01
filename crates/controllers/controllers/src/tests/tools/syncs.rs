@@ -120,3 +120,26 @@ fn the_user_s_sync_off_the_hub_is_refused() {
         .any(|one| one.what.message.contains("not the Argo CD hub"));
     assert!(told, "{:?}", state.errors);
 }
+
+#[test]
+fn a_sync_whose_destination_groove_has_not_read_is_refused_before_it_waits() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let changes = [ClusterChange::ArgoHub(true)];
+    let id = session(
+        home.path(),
+        &changes,
+        true,
+        (&mut state, &services, &spawner),
+    );
+    let app = json!({ "app": "argocd/shop" });
+    let answer = asked(&mut state, &services, &spawner, &id, "argo_sync", app);
+    assert!(
+        answer.failed && answer.text.contains("has not read where shop syncs to"),
+        "{}",
+        answer.text
+    );
+    assert!(
+        waiting(&state, &id).is_empty(),
+        "nothing waits on a blind sync"
+    );
+}

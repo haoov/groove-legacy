@@ -109,15 +109,15 @@ fn scoped(state: &AppState, write: &Write) -> Result<(ArgoApp, Asked), String> {
     let hub = state.config.clusters().iter().find(|one| one.argo_hub);
     let hub = hub.map(|one| one.context.as_str());
     let app = crate::tools::argo::scoped(named, hub, &open.clusters)?;
-    let held: Named = (app.hub.clone(), app.namespace.clone(), app.name.clone());
-    crate::cluster::argo::may_sync(state, &write.session, &held).map_err(|e| e.message)?;
     let listed = write.arguments["resources"].as_array().cloned();
     let resources = listed.unwrap_or_default();
-    let resources: Result<Vec<_>, String> = resources.iter().map(resource).collect();
+    let resources: Vec<_> = resources.iter().map(resource).collect::<Result<_, _>>()?;
+    let held: Named = (app.hub.clone(), app.namespace.clone(), app.name.clone());
+    crate::cluster::argo::may_sync(state, &write.session, &held).map_err(|e| e.message)?;
     let asked = Asked {
         prune: write.flag("prune").unwrap_or(false),
-        named: !resources.as_ref().map_or(true, Vec::is_empty),
-        resources: resources?,
+        named: !resources.is_empty(),
+        resources,
     };
     Ok((app, asked))
 }
