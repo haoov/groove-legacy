@@ -3,7 +3,7 @@
 use groove_controllers::AppState;
 use groove_types::{BlameLine, Timestamp};
 use groove_ui_kit::base::tokens::REST_MS;
-use groove_ui_kit::text::ago;
+use groove_ui_kit::text::since;
 
 use super::row::Drawn;
 use crate::ctx::Ctx;
@@ -78,9 +78,6 @@ pub(super) fn on<'a>(row: &Drawn, said: Option<&'a Said>) -> Option<(&'a str, Op
 
 /// `Author, 5d ago · a1b2c3d`.
 fn words(line: &BlameLine, now: Timestamp) -> String {
-    let when = match ago(line.at.age_at(now)).as_str() {
-        "now" => "now".to_string(),
-        age => format!("{age} ago"),
-    };
+    let when = since(line.at.age_at(now));
     format!("{}, {when} · {}", line.author, line.short_sha)
 }

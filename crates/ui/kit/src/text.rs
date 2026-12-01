@@ -203,6 +203,14 @@ pub fn ago(age: Duration) -> String {
     format!("{}y", seconds / YEAR)
 }
 
+/// `ago` as a phrase: `now`, `2m ago`.
+pub fn since(age: Duration) -> String {
+    match ago(age).as_str() {
+        "now" => "now".to_string(),
+        one => format!("{one} ago"),
+    }
+}
+
 /// How long something took: `12s`, `1m 05s`, `2h 03m`.
 pub fn lasted(took: Duration) -> String {
     let seconds = took.as_secs();

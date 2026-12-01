@@ -7,7 +7,7 @@ use groove_types::Resume;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::shape::from_top;
-use groove_ui_kit::text::{Label, ago, rows, wrapped};
+use groove_ui_kit::text::{Label, rows, since, wrapped};
 use groove_ui_kit::widgets::{Button, cap, flat_row, fold};
 use groove_ui_kit::widgets::{Origin, Pane};
 
@@ -105,10 +105,7 @@ fn headed(ctx: &mut Ctx, top: Rect, open: &Open, shown: bool) {
 
 /// `written by the agent · 2m ago · from 41 turns`, the turns only when they were counted.
 fn written(ctx: &Ctx, resume: &Resume) -> String {
-    let age = match ago(resume.written_at.age_at(ctx.now)).as_str() {
-        "now" => "now".to_string(),
-        one => format!("{one} ago"),
-    };
+    let age = since(resume.written_at.age_at(ctx.now));
     let turns = resume.turns.map(|one| format!(" · from {one} turns"));
     format!("written by the agent · {age}{}", turns.unwrap_or_default())
 }
