@@ -63,6 +63,7 @@ fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
         rows(&ui),
         ["kiwi/explorer/alpha", "kiwi/fix/y", "pomme/main"]
     );
+    let mode = ui.session.mode;
     crate::tests::typed("po/ma", &mut ui, &app);
     assert_eq!(rows(&ui).first().map(String::as_str), Some("pomme/main"));
     let picked = press(Key::Enter, Default::default(), &mut ui, &app);
@@ -72,6 +73,7 @@ fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
     };
     assert_eq!(picked, [groove_controllers::Command::Session(select)]);
     assert!(ui.overlay.is_none(), "the finder shuts");
+    assert_eq!(ui.session.mode, mode, "the view stays: no trip to DIFF");
 }
 
 /// The fixture's repo with a second worktree, and a second repo with one of its own.

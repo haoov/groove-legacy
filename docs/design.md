@@ -725,7 +725,11 @@ the left and a preview of the one under the cursor at the right, hairlines betwe
 steps the sources; the arrows and `ctrl+j`/`ctrl+k` walk the hits. Before a letter is typed,
 FILES offers the open files then the others, a changed one carrying its status letter in its
 colour as the change list does; SESSIONS the open sessions then the closed ones, the preview
-their RESUME card; WORKTREES the session's own. A query ranks a match in the file name first.
+their RESUME card; WORKTREES the session's own, a pick selecting it and keeping the mode up. A query ranks a match in the file name first.
+What a source picked lately stands first under RECENT before a letter is typed, kept while
+Groove runs: files, sessions, worktrees, kinds and the namespaces of CLUSTER. Enforced by
+`a_pick_comes_back_first_under_recent_before_a_letter_is_typed` and
+`a_namespace_picked_comes_back_first_under_recent`.
 SPACE ticks files and ENTER opens every one ticked in `FILES`. TEXT searches the files FILES lists:
 every file while FILES' input is empty, the files it matches once typed, a badge at the end of
 TEXT's input naming that query and its count. FILES and TEXT keep their own input; the other

@@ -87,7 +87,7 @@ fn cluster(
         Label::new(said, ctx.styles.body(Role::Faint)).draw(ctx, line);
         return;
     };
-    let scoped = namespace_lines(app, &context, on_right);
+    let scoped = namespace_lines(app, &context, on_right, finder.recent_of(Source::Cluster));
     let (namespaces, on) = (kube_lines(app, &scoped), kube_ticked(app, held, &scoped));
     let list = List {
         held: finder.side.then_some(finder.selected),
@@ -142,7 +142,12 @@ fn sources(ctx: &mut Ctx, line: Rect, on: Source) {
 
 /// The hits of the source up.
 fn hits(ctx: &mut Ctx, app: &AppState, finder: &Finder, rect: Rect) {
-    let all = lines(app, finder.source, finder.input().text());
+    let all = lines(
+        app,
+        finder.source,
+        finder.input().text(),
+        finder.recent_of(finder.source),
+    );
     let query = finder.input().text().replace(char::is_whitespace, "");
     let list = List {
         held: Some(finder.selected),

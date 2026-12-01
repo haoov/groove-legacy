@@ -38,15 +38,32 @@ pub fn context_lines(app: &AppState, query: &str) -> Vec<ScopeLine> {
     all.filter(hit).map(line).collect()
 }
 
-/// The namespaces of `context`, its whole cluster first; none while it is not held.
-pub fn namespace_lines(app: &AppState, context: &str, query: &str) -> Vec<ScopeLine> {
+/// The namespaces of `context`, its whole cluster first, the ones picked lately before the rest
+/// while nothing is typed; none while it is not held.
+pub fn namespace_lines(
+    app: &AppState,
+    context: &str,
+    query: &str,
+    recent: &[String],
+) -> Vec<ScopeLine> {
     let Some(open) = app.session.selected() else {
         return Vec::new();
     };
     let all = scope_lines(app, open, &scoping(Picks::Namespaces, query));
     let of =
         |line: &ScopeLine| matches!(line, ScopeLine::Namespace(pair) if pair.context == context);
-    all.into_iter().filter(of).collect()
+    let mine: Vec<ScopeLine> = all.into_iter().filter(of).collect();
+    let lately = |line: &ScopeLine| query.is_empty() && recent.contains(&line.label());
+    let (picked, rest): (Vec<ScopeLine>, Vec<ScopeLine>) = mine.into_iter().partition(lately);
+    if picked.is_empty() {
+        return rest;
+    }
+    let head = |word: &str| ScopeLine::Heading(word.to_string());
+    let mut out = vec![head("recent")];
+    out.extend(picked);
+    out.push(head("all"));
+    out.extend(rest);
+    out
 }
 
 /// The lines as the finder draws them, a context in its hue.
@@ -154,7 +171,12 @@ impl Finder {
     pub fn scope_line(&self, app: &AppState) -> Option<ScopeLine> {
         let lines = match self.side {
             false => context_lines(app, self.query.text()),
-            true => namespace_lines(app, &self.context(app)?, self.query.text()),
+            true => namespace_lines(
+                app,
+                &self.context(app)?,
+                self.query.text(),
+                self.recent_of(Source::Cluster),
+            ),
         };
         acting(lines).into_iter().nth(self.selected)
     }
@@ -251,7 +273,12 @@ impl Finder {
         let lines = match self.side {
             false => context_lines(app, self.query.text()),
             true => self.context(app).map_or_else(Vec::new, |context| {
-                namespace_lines(app, &context, self.query.text())
+                namespace_lines(
+                    app,
+                    &context,
+                    self.query.text(),
+                    self.recent_of(Source::Cluster),
+                )
             }),
         };
         let drawn = drawn(app, &acting(lines));

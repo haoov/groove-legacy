@@ -13,7 +13,8 @@ pub(crate) fn opened(ui: &mut Ui, app: &AppState, source: Source) -> Vec<Command
     if ui.close(same).is_some() {
         return Vec::new();
     }
-    let (finder, mut commands) = Finder::on(source, app);
+    let (mut finder, mut commands) = Finder::on(source, app);
+    finder.recent = ui.recent.clone();
     commands.extend(finder.peek(app));
     ui.overlay = Some(Overlay::Finder(finder));
     commands
@@ -62,6 +63,9 @@ pub(crate) fn clicked(
 /// What a key or a click left: the box closed when asked, and the pick acted on.
 pub(crate) fn closed(ui: &mut Ui, app: &AppState, outcome: Outcome) -> Vec<Command> {
     let mut out = outcome.commands;
+    if let Some(picked) = &outcome.picked {
+        remembered(ui, picked);
+    }
     if outcome.close {
         ui.close(|one| matches!(one, Overlay::Finder(_)));
     }
@@ -96,7 +100,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             };
             vec![Command::Session(command)]
         }
-        Picked::Worktree(session, worktree) => worktree_of(ui, app, (session, worktree)),
+        Picked::Worktree(session, worktree) => worktree_of(app, (session, worktree)),
         Picked::Scope(line, how) => scoped(ui, app, (line, how)),
         Picked::Kind(value) => {
             let open = app.session.selected();
@@ -126,9 +130,8 @@ fn files(ui: &mut Ui, paths: Vec<String>) -> Vec<Command> {
     paths.into_iter().flat_map(opened).collect()
 }
 
-/// The worktree selected in its session, that session opened first when it is another, on DIFF.
+/// The worktree selected in its session, that session opened first when it is another; the mode stays.
 fn worktree_of(
-    ui: &mut Ui,
     app: &AppState,
     (session, worktree): (groove_types::SessionId, groove_types::WorktreeId),
 ) -> Vec<Command> {
@@ -138,7 +141,6 @@ fn worktree_of(
             session: session.clone(),
         }));
     }
-    ui.session.bring(Mode::Diff);
     out.push(Command::Session(session::Command::SelectWorktree {
         session,
         worktree,
@@ -170,4 +172,25 @@ fn scoped(
     let mut out = choose(&line, how, (open, &mut ui.session.resources, &mut scoping));
     out.extend(listed.map(Command::Cluster));
     out
+}
+
+/// A pick kept first among its source's recent ones, here and in the finder still open.
+fn remembered(ui: &mut Ui, picked: &Picked) {
+    use crate::finder::remember;
+    use crate::views::session::resources::ScopeLine;
+    let (source, keys): (Source, Vec<String>) = match picked {
+        Picked::Files(paths) => (Source::Files, paths.clone()),
+        Picked::Session(id) => (Source::Sessions, vec![id.to_string()]),
+        Picked::Worktree(_, worktree) => (Source::Worktrees, vec![worktree.to_string()]),
+        Picked::Kind(value) => (Source::Kinds, vec![value.clone()]),
+        Picked::Scope(line @ ScopeLine::Namespace(_), _) => (Source::Cluster, vec![line.label()]),
+        _ => return,
+    };
+    for key in keys.iter().rev() {
+        remember(&mut ui.recent, source, key);
+    }
+    let recent = ui.recent.clone();
+    if let Some(finder) = ui.finder_mut() {
+        finder.recent = recent;
+    }
 }

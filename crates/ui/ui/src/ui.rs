@@ -36,6 +36,8 @@ pub struct Ui {
     pub compacted: views::session::diff::wrap::Compacted,
     /// What the user moved and is still moving.
     pub motion: crate::Motion,
+    /// What the finder's sources had picked lately.
+    pub recent: crate::finder::Recent,
 }
 
 /// What stands over the surface, one at a time.

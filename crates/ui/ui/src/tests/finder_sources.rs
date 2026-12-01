@@ -33,7 +33,7 @@ fn text_searches_every_file_lists_lines_under_their_file_and_opens_one_at_its_li
     );
     let found = |path: &str, line: u32| groove_workspace_service_found(path, line);
     app.workspace.found = Some(("x".into(), vec![found("src/a.rs", 3), found("src/a.rs", 9)]));
-    let lines = crate::finder::lines(&app, Source::Text, finder(&ui).input().text());
+    let lines = crate::finder::lines(&app, Source::Text, finder(&ui).input().text(), &[]);
     assert!(
         matches!(&lines[0], crate::finder::Line::Head(head) if head == "src/a.rs"),
         "{lines:?}"
@@ -141,4 +141,35 @@ fn text_searches_the_files_the_files_query_lists_and_each_source_keeps_its_own_i
     assert_eq!(finder(&ui).input().text(), "x", "TEXT kept its own");
     back(&mut ui);
     assert_eq!(finder(&ui).input().text(), "b.rs", "and FILES its own");
+}
+
+#[test]
+fn a_pick_comes_back_first_under_recent_before_a_letter_is_typed() {
+    let mut app = full_app();
+    app.session
+        .open
+        .push(crate::tests::open("gh-o-r-7", "Gamma"));
+    let mut ui = Ui::default();
+    press(Key::Char('s'), crate::tests::ALT, &mut ui, &app);
+    typed("gam", &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    press(Key::Char('s'), crate::tests::ALT, &mut ui, &app);
+    let lines = crate::finder::lines(
+        &app,
+        Source::Sessions,
+        "",
+        finder(&ui).recent_of(Source::Sessions),
+    );
+    assert!(
+        matches!(&lines[0], crate::finder::Line::Head(head) if head == "recent"),
+        "{lines:?}"
+    );
+    assert!(
+        matches!(&lines[1], crate::finder::Line::Hit(hit) if hit.label == "Gamma"),
+        "{lines:?}"
+    );
+    let gammas = lines
+        .iter()
+        .filter(|one| matches!(one, crate::finder::Line::Hit(hit) if hit.label == "Gamma"));
+    assert_eq!(gammas.count(), 1, "once, under RECENT alone");
 }

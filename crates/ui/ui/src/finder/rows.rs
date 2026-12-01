@@ -35,7 +35,7 @@ pub enum Line {
 /// How many lines a found line's preview keeps above it.
 pub const ABOVE: usize = 5;
 
-pub fn lines(app: &AppState, source: Source, query: &str) -> Vec<Line> {
+pub fn lines(app: &AppState, source: Source, query: &str, recent: &[String]) -> Vec<Line> {
     if source == Source::Text {
         return text(app, query);
     }
@@ -53,9 +53,37 @@ pub fn lines(app: &AppState, source: Source, query: &str) -> Vec<Line> {
         Source::Worktrees => worktrees(app),
     };
     if query.is_empty() {
-        return rest;
+        return recent_first(rest, &all, recent);
     }
     best(all, &query).into_iter().map(Line::Hit).collect()
+}
+
+/// The hits picked lately under RECENT, newest first, then the sections without them.
+fn recent_first(rest: Vec<Line>, all: &[Hit], recent: &[String]) -> Vec<Line> {
+    let found = |key: &String| all.iter().find(|one| one.key == *key).cloned();
+    let picked: Vec<Hit> = recent.iter().filter_map(found).collect();
+    if picked.is_empty() {
+        return rest;
+    }
+    let lately =
+        |line: &Line| matches!(line, Line::Hit(hit) if picked.iter().any(|one| one.key == hit.key));
+    let others: Vec<Line> = rest.into_iter().filter(|line| !lately(line)).collect();
+    let mut out = vec![Line::Head("recent".into())];
+    out.extend(picked.into_iter().map(Line::Hit));
+    if matches!(others.first(), Some(Line::Hit(_))) {
+        out.push(Line::Head("all".into()));
+    }
+    out.extend(others);
+    headed_only(out)
+}
+
+/// The lines without a heading left with nothing under it.
+pub(super) fn headed_only(lines: Vec<Line>) -> Vec<Line> {
+    let kept = lines.iter().enumerate().filter(|(at, line)| match line {
+        Line::Head(_) => matches!(lines.get(at + 1), Some(Line::Hit(_))),
+        Line::Hit(_) => true,
+    });
+    kept.map(|(_, line)| line.clone()).collect()
 }
 
 fn hit(key: &str, label: String) -> Hit {

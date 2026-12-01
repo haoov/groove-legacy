@@ -1,6 +1,7 @@
 //! The finder: one box over the window that finds files, sessions and worktrees.
 
 mod kube;
+mod recent;
 mod rows;
 
 use groove_controllers::{AppState, Command, workspace};
@@ -9,10 +10,11 @@ use groove_ui_kit::widgets::Field;
 
 use crate::input::Key;
 pub use kube::{context_lines, drawn as kube_lines, namespace_lines, ticked as kube_ticked};
+pub use recent::{Recent, remember};
 pub use rows::{Hit, Line, lines, listed_paths};
 
 /// What the finder searches.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Source {
     #[default]
     Files,
@@ -74,6 +76,8 @@ pub struct Finder {
     pub side: bool,
     /// The context the namespaces column stands on, while the cursor is there.
     pub held: Option<String>,
+    /// What each source had picked lately, newest first.
+    pub recent: Recent,
 }
 
 /// What a pick asks of the window once the box closes.
@@ -111,6 +115,13 @@ impl Finder {
         let mut asked = vec![Command::Workspace(workspace::Command::ListPaths)];
         asked.extend(finder.asked(app));
         (finder, asked)
+    }
+
+    pub fn recent_of(&self, source: Source) -> &[String] {
+        self.recent
+            .get(&source)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
     /// The input the source types in.
@@ -152,13 +163,18 @@ impl Finder {
         if self.source == Source::Cluster {
             return self.cluster_hits(app);
         }
-        lines(app, self.source, self.input().text())
-            .into_iter()
-            .filter_map(|line| match line {
-                Line::Hit(hit) => Some(hit),
-                Line::Head(..) => None,
-            })
-            .collect()
+        lines(
+            app,
+            self.source,
+            self.input().text(),
+            self.recent_of(self.source),
+        )
+        .into_iter()
+        .filter_map(|line| match line {
+            Line::Hit(hit) => Some(hit),
+            Line::Head(..) => None,
+        })
+        .collect()
     }
 
     pub fn key(&mut self, (key, shift): (Key, bool), app: &AppState) -> Outcome {

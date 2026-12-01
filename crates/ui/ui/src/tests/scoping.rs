@@ -204,3 +204,21 @@ fn enter_on_a_filtered_context_crosses_to_its_namespaces_with_the_input_cleared(
     );
     assert_eq!(finder(&ui).context(&app).as_deref(), Some("hub"));
 }
+
+#[test]
+fn a_namespace_picked_comes_back_first_under_recent() {
+    let app = holding(vec![on("staging", None)]);
+    let mut ui = Ui::default();
+    press(Key::Char('n'), ALT, &mut ui, &app);
+    typed("staging", &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    typed("monitoring", &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    press(Key::Char('n'), ALT, &mut ui, &app);
+    typed("staging", &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    assert_eq!(
+        labels(&app, &ui).first().map(String::as_str),
+        Some("monitoring")
+    );
+}
