@@ -1,7 +1,5 @@
 //! Each list's columns, and the cells one row of it shows.
 
-use groove_controllers::AppState;
-use groove_controllers::session_service::Living;
 use groove_types::{Priority, ReviewMr, Task, TaskKey, Timestamp};
 
 use super::List;
@@ -35,14 +33,6 @@ fn column(
 /// Each list's labels and widths, in the order its rows' cells come.
 fn named(list: List) -> &'static [(&'static str, Width<'static>)] {
     match list {
-        List::Live => &[
-            ("kind", Width::Fit("EXPLORER")),
-            ("title", Width::Fill),
-            ("repos", Width::Fit("00")),
-            ("worktrees", Width::Fit("00")),
-            ("agent", Width::Fit("asks you")),
-            ("opened", Width::Fit("00mo")),
-        ],
         List::Next => &[
             ("#", Width::Fit("00")),
             ("ticket", Width::Fill),
@@ -75,30 +65,12 @@ pub fn of(list: List, dragged: Option<&Widths>) -> Vec<Column<'static, Target>> 
 }
 
 /// One row's cells, its place in the list as what a click on it aims at.
-pub fn shown<'a>(app: &AppState, item: Item<'a>, at: usize, now: Timestamp) -> Shown<'a, Target> {
+pub fn shown<'a>(item: Item<'a>, at: usize, now: Timestamp) -> Shown<'a, Target> {
     let cells = match item {
-        Item::Live(living) => live(app, living, now),
         Item::Next(task, place) => next(task, place),
         Item::Review(mr) => review(mr, now),
     };
     Shown::row(cells).target(Target::BoardRow(at))
-}
-
-/// `TASK`, `EXPLORER` or `REVIEW`.
-pub(super) fn kind(app: &AppState, living: &Living) -> &'static str {
-    match crate::about::of(app, &living.session) {
-        crate::about::About::Task => "TASK",
-        crate::about::About::Explorer => "EXPLORER",
-        crate::about::About::Review(_) => "REVIEW",
-    }
-}
-
-/// The agent's state in its colour, or `closed` for a session not open.
-pub(super) fn state(app: &AppState, living: &Living) -> (String, Role) {
-    match app.session.get(&living.session.id) {
-        Some(open) => crate::views::rail::state_of(app, open),
-        None => ("closed".to_string(), Role::Ghost),
-    }
 }
 
 /// The priority's word in its level's colour.
@@ -122,18 +94,6 @@ pub(super) fn said(mr: &ReviewMr) -> (&'static str, Role) {
         Some(review) => crate::components::review_said(review),
         None => ("", Role::Faint),
     }
-}
-
-fn live<'a>(app: &AppState, living: &'a Living, now: Timestamp) -> Vec<Cell<'a>> {
-    let (state, role) = state(app, living);
-    vec![
-        Cell::tab(kind(app, living), Role::Ghost),
-        Cell::label(living.session.title.as_str(), Role::Text),
-        Cell::small(living.repos.to_string(), Role::Faint),
-        Cell::small(living.worktrees.len().to_string(), Role::Faint),
-        Cell::small(state, role),
-        Cell::small(ago(living.opened.age_at(now)), Role::Ghost),
-    ]
 }
 
 fn next(task: &Task, place: usize) -> Vec<Cell<'_>> {

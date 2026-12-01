@@ -16,18 +16,6 @@ fn titles(app: &AppState, ui: &Ui) -> Vec<String> {
 }
 
 #[test]
-fn live_holds_every_session_on_disk_with_its_agent_s_state_or_closed() {
-    let mut app = filled();
-    app.session
-        .open
-        .retain(|one| one.session.id.as_str() == "a");
-    let (texts, _) = render(&app, &on(List::Live), window());
-    for cell in ["Alpha", "Beta", "EXPLORER", "idle", "closed"] {
-        assert!(texts.iter().any(|t| t == cell), "{cell}: {texts:?}");
-    }
-}
-
-#[test]
 fn a_task_with_a_session_of_its_own_is_live_and_not_up_next() {
     let mut app = filled();
     let task = Some(ExternalId::new("github.com/a/b#1"));

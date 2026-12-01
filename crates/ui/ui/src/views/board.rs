@@ -29,17 +29,15 @@ use groove_ui_kit::widgets::{
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum List {
     #[default]
-    Live,
     Next,
     Review,
 }
 
 impl List {
-    pub const ALL: [List; 3] = [List::Live, List::Next, List::Review];
+    pub const ALL: [List; 2] = [List::Next, List::Review];
 
     pub fn name(self) -> &'static str {
         match self {
-            List::Live => "LIVE",
             List::Next => "UP NEXT",
             List::Review => "REVIEW",
         }
@@ -85,7 +83,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         let said = format!("{} of {total}", items.len());
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, Some(&said));
     }
-    table(ctx, app, ui, column, &items);
+    table(ctx, ui, column, &items);
 }
 
 /// `LIVE 12`, `UP NEXT 8`, `REVIEW 5`: one tab a list, the one shown held.
@@ -104,7 +102,7 @@ fn tabs(ctx: &mut Ctx, app: &AppState, ui: &Ui, head: Rect) {
 }
 
 /// The list's table on the panel's ground, sorted and sized as the Kubernetes list is.
-fn table(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect, items: &[Item<'_>]) {
+fn table(ctx: &mut Ctx, ui: &Ui, body: Rect, items: &[Item<'_>]) {
     let board = &ui.board;
     let columns = columns::of(board.list, board.widths.get(&board.list));
     let sorted = board
@@ -130,7 +128,7 @@ fn table(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect, items: &[Item<'_>])
         cushion: 0.0,
     };
     let now = ctx.now;
-    let laid = table.draw(ctx, body, |at| columns::shown(app, items[at], at, now));
+    let laid = table.draw(ctx, body, |at| columns::shown(items[at], at, now));
     ctx.app.hits.scrolls(Scroller::Board, laid.extent);
     if items.is_empty() {
         let said = match board.query().is_empty() {

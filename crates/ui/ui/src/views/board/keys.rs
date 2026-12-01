@@ -1,9 +1,8 @@
 //! What a header sort reads of each row: a column's text, and its value when it has one.
 
-use groove_controllers::AppState;
 use groove_types::{Priority, Timestamp};
 
-use super::columns::{kind, project, said, source, state};
+use super::columns::{project, said, source};
 use super::rows::Item;
 
 /// One cell as a sort reads it: its text in lower case, and its number or age in seconds.
@@ -22,14 +21,8 @@ fn age(at: Timestamp, now: Timestamp) -> Key {
 }
 
 /// Row `item`'s cell under column `at`.
-pub fn key(app: &AppState, item: &Item<'_>, at: usize, now: Timestamp) -> Key {
+pub fn key(item: &Item<'_>, at: usize, now: Timestamp) -> Key {
     match (item, at) {
-        (Item::Live(one), 0) => text(kind(app, one)),
-        (Item::Live(one), 1) => text(&one.session.title),
-        (Item::Live(one), 2) => value(one.repos as f64),
-        (Item::Live(one), 3) => value(one.worktrees.len() as f64),
-        (Item::Live(one), 4) => text(&state(app, one).0),
-        (Item::Live(one), _) => age(one.opened, now),
         (Item::Next(_, place), 0) => value(*place as f64),
         (Item::Next(one, _), 1) => text(&one.title),
         (Item::Next(one, _), 2) => rank(one.priority),

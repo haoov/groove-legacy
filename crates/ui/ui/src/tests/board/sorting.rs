@@ -54,14 +54,14 @@ fn every_header_sorts_its_list_a_second_click_turns_it_and_a_third_lets_it_go() 
 #[test]
 fn a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists() {
     let app = filled();
-    let mut ui = on(List::Live);
+    let mut ui = on(List::Review);
     let (_, hits) = render(&app, &ui, window());
     let edge = hits
         .rect_of(&Target::BoardEdge(2))
-        .expect("the repos' edge");
+        .expect("the author's edge");
     let header = hits
         .rect_of(&Target::BoardSort(2))
-        .expect("the repos' header");
+        .expect("the author's header");
     let (x, y) = (edge.x + 1.0, edge.y + 1.0);
     pressed(x, y, &mut ui, &app, &hits);
     drag_at(x + 40.0, y, &mut ui, &app, &hits);
@@ -69,8 +69,8 @@ fn a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists() {
     let wide = ui
         .board
         .widths
-        .get(&List::Live)
-        .and_then(|one| one.get("repos"));
+        .get(&List::Review)
+        .and_then(|one| one.get("author"));
     let moved = header.w + 40.0;
     assert!(
         wide.is_some_and(|wide| (wide - moved).abs() < 0.01),
@@ -80,8 +80,7 @@ fn a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists() {
     press(Key::Tab, Modifiers::default(), &mut ui, &app);
     assert!(!ui.board.widths.contains_key(&List::Next), "kept per list");
     press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.board.list, List::Live);
+    assert_eq!(ui.board.list, List::Review);
     let (_, hits) = render(&app, &ui, window());
     let after = hits.rect_of(&Target::BoardSort(2)).expect("the header");
     assert!((after.w - moved).abs() < 0.01, "{} drawn {moved}", after.w);

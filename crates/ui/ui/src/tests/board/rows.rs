@@ -29,26 +29,6 @@ fn picked(app: &AppState, ui: &mut Ui, at: usize) -> Vec<Command> {
 }
 
 #[test]
-fn live_s_menu_opens_the_session_its_task_or_deletes_it_locally() {
-    let mut app = filled();
-    let (_, lines) = menu_of(&app, List::Live);
-    assert_eq!(lines, ["Open", "Delete locally"], "an explorer has no task");
-    app.session.living[0].session.task = Some(ExternalId::new("github.com/a/b#1"));
-    app.task.tasks[0].url = Some("https://github.com/a/b/issues/1".into());
-    let (mut ui, lines) = menu_of(&app, List::Live);
-    assert_eq!(
-        lines,
-        ["Open", "Open the task on its source", "Delete locally"]
-    );
-    let sent = picked(&app, &mut ui, 2);
-    let away = session::Command::DeleteLocal {
-        session: groove_types::SessionId::new("a"),
-    };
-    assert_eq!(sent, [Command::Session(away)]);
-    assert!(ui.board.open, "the panel stays");
-}
-
-#[test]
 fn up_next_s_menu_starts_the_task_in_the_background_or_opens_it_in_the_browser() {
     let mut app = filled();
     app.task.tasks[0].url = Some("https://github.com/a/b/issues/1".into());

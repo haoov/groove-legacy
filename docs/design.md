@@ -102,14 +102,14 @@ or the palette's `Board` opens it and reads its lists again; a second press, a c
 it or Escape closes it. The session under it stays as it was. Enforced by
 `alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged`.
 
-**One list at a time.** Its head holds the three lists as tabs, each with its count:
-`LIVE 12`, `UP NEXT 8`, `REVIEW 5`. Nothing else stands on the head. `TAB` and `shift+TAB`
+**One list at a time.** Its head holds the two lists as tabs, each with its count:
+`UP NEXT 8`, `REVIEW 5`. Every session, open or closed, is reached through the finder's
+SESSIONS, not here. Nothing else stands on the head. `TAB` and `shift+TAB`
 walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
 `tab_walks_the_lists_and_shift_tab_walks_back`.
 
 | List | Holds | Columns | Own order |
 |---|---|---|---|
-| **Live** | every session on disk, open or closed | kind, title, repos, worktrees, agent, opened | last opened |
 | **Up next** | tasks with no session, in the user's local order — the plan | position, ticket, priority, size, source | the user's order |
 | **Review** | the forge queue: MRs where the user is a requested reviewer, neither approved by them nor open in a session | title, project and number, author, reviewers, updated | updated |
 
@@ -134,20 +134,13 @@ title, and Escape closes it; a paste lands in it, opening it. Enforced by
 `ctrl_f_opens_the_find_row_and_its_words_narrow_the_rows_by_title` and
 `a_paste_on_the_board_lands_in_its_find_row_and_narrows_the_rows`.
 
-**Live.** Enter opens the session; in the background a closed one comes back on the rail
-unselected. A closed session's agent reads `closed`. Its menu
-holds `Open`, `Open the task on its source` when its task has a page, and `Delete locally`.
-Enforced by `enter_opens_the_row_and_switches_to_it_and_ctrl_enter_opens_it_in_the_background`,
-`live_holds_every_session_on_disk_with_its_agent_s_state_or_closed` and
-`live_s_menu_opens_the_session_its_task_or_deletes_it_locally`.
-
 **Up next.** The order is Groove's and is never written to the provider. A drag of a row, or
 `alt+↑` and `alt+↓` on the selected one, moves it, while no header sorts the list: sorted, it
 shows the sort and nothing moves a task until a third click brings the plan back. Enforced by
 `up_next_sorted_by_a_header_is_not_reordered_until_a_third_click_brings_the_plan_back`. Enter starts the task: its session opens, its
 agent briefed with the `start-task` skill. `Start the task` in its menu does it in the
-background, beside the selection, the panel kept; the session joins Live and the rail. Its menu holds `Start the task` and
-`Open in the browser`. A ticket that gets a session leaves Up next for Live. Enforced by
+background, beside the selection, the panel kept; the session joins the rail. Its menu holds `Start the task` and
+`Open in the browser`. A ticket that gets a session leaves Up next. Enforced by
 `up_next_stands_in_the_order_the_plan_gives_it`, `a_task_dragged_lands_where_it_was_dropped`,
 `alt_arrows_move_the_selected_task_in_the_user_s_order`,
 `up_next_s_menu_starts_the_task_in_the_background_or_opens_it_in_the_browser`,

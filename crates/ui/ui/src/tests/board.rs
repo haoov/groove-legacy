@@ -97,26 +97,30 @@ fn alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_
 #[test]
 fn tab_walks_the_lists_and_shift_tab_walks_back() {
     let app = filled();
-    let mut ui = on(List::Live);
+    let mut ui = on(List::Next);
     let shift = Modifiers {
         shift: true,
         ..Modifiers::default()
     };
     press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.board.list, List::Next);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
     assert_eq!(ui.board.list, List::Review);
+    press(Key::Tab, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.board.list, List::Next, "round again");
     press(Key::Tab, shift, &mut ui, &app);
-    assert_eq!(ui.board.list, List::Next);
+    assert_eq!(ui.board.list, List::Review);
 }
 
 #[test]
 fn the_head_holds_each_list_and_its_count_as_tabs() {
     let app = filled();
     let (texts, hits) = render(&app, &on(List::Next), window());
-    for tab in ["LIVE 2", "UP NEXT 3", "REVIEW 2"] {
+    for tab in ["UP NEXT 3", "REVIEW 2"] {
         assert!(texts.iter().any(|t| t == tab), "{tab}: {texts:?}");
     }
+    assert!(
+        !texts.iter().any(|t| t.starts_with("LIVE")),
+        "no LIVE: the finder reaches the sessions"
+    );
     let mut ui = on(List::Next);
     let review = hits
         .rect_of(&Target::BoardList(List::Review))
@@ -129,10 +133,6 @@ fn the_head_holds_each_list_and_its_count_as_tabs() {
 fn each_list_heads_its_columns_in_small_capitals() {
     let app = filled();
     let heads = [
-        (
-            List::Live,
-            ["KIND", "TITLE", "REPOS", "WORKTREES", "AGENT", "OPENED"].as_slice(),
-        ),
         (
             List::Next,
             ["#", "TICKET", "PRIORITY", "SIZE", "SOURCE"].as_slice(),
@@ -199,7 +199,6 @@ fn entered(app: &AppState, list: List, mods: Modifiers) -> (Ui, Vec<Command>) {
 fn enter_opens_the_row_and_switches_to_it_and_ctrl_enter_opens_it_in_the_background() {
     let app = filled();
     let cases = [
-        (List::Live, "session.open", "session.open_beside"),
         (List::Next, "task.start", "task.start"),
         (List::Review, "session.open_review", "session.review_beside"),
     ];

@@ -25,13 +25,6 @@ fn offered(label: &'static str, command: Command, keep: bool) -> Offered {
 /// the selection and keep the panel.
 pub fn went(item: Item<'_>, background: bool) -> Offered {
     let command = match item {
-        Item::Live(living) => {
-            let session = living.session.id.clone();
-            match background {
-                true => Command::Session(session::Command::OpenBeside { session }),
-                false => Command::Session(session::Command::Open { session }),
-            }
-        }
         Item::Next(one, _) => started(one.short_id.clone(), background),
         Item::Review(mr) => {
             let (project, iid) = (mr.project.clone(), mr.iid);
@@ -47,24 +40,6 @@ pub fn went(item: Item<'_>, background: bool) -> Offered {
 /// The lines of a row's menu, in order.
 pub fn menu(app: &AppState, item: Item<'_>) -> Vec<Offered> {
     match item {
-        Item::Live(living) => {
-            let id = living.session.id.clone();
-            let open = session::Command::Open {
-                session: id.clone(),
-            };
-            let mut out = vec![offered("Open", Command::Session(open), false)];
-            let task = living
-                .session
-                .task()
-                .and_then(|one| app.task.by_external(one));
-            if let Some(url) = task.and_then(|one| one.url.clone()) {
-                let browse = Command::Task(task::Command::Browse { url });
-                out.push(offered("Open the task on its source", browse, true));
-            }
-            let away = session::Command::DeleteLocal { session: id };
-            out.push(offered("Delete locally", Command::Session(away), true));
-            out
-        }
         Item::Next(one, _) => {
             let short_id = one.short_id.clone();
             let mut out = vec![offered("Start the task", started(short_id, true), true)];
