@@ -164,3 +164,26 @@ fn an_application_named_with_a_path_or_a_query_is_refused_on_every_argo_tool() {
         );
     }
 }
+
+#[test]
+fn a_refresh_on_a_read_only_hub_is_refused() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let changes = [ClusterChange::ArgoHub(true), ClusterChange::ReadOnly(true)];
+    session(
+        home.path(),
+        &changes,
+        true,
+        (&mut state, &services, &spawner),
+    );
+    let refresh = crate::cluster::Command::ArgoRefresh {
+        app: ("kind".into(), "argocd".into(), "shop".into()),
+        hard: true,
+    };
+    dispatch(Cmd::Cluster(refresh), &mut state, &services, &spawner);
+    spawner.drain(&mut state, &services);
+    let told = state
+        .errors
+        .iter()
+        .any(|one| one.what.message.contains("read-only"));
+    assert!(told, "{:?}", state.errors);
+}

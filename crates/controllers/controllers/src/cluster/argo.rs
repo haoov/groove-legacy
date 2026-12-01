@@ -79,6 +79,17 @@ pub(crate) fn refresh(state: &mut AppState, spawner: &dyn Spawner, app: Named, h
         let why = format!("{} is not the Argo CD hub", app.0);
         return state.failed(Error::invalid(why));
     }
+    if state
+        .config
+        .cluster(&app.0)
+        .is_some_and(|one| one.read_only)
+    {
+        let why = format!(
+            "{} is read-only: turn it off in Settings › Clusters to refresh",
+            app.0
+        );
+        return state.failed(Error::invalid(why));
+    }
     let paths = (state.env.kubeconfig.clone(), state.env.home.clone());
     let (hub, namespace, name) = app;
     let argo = ArgoApp {
