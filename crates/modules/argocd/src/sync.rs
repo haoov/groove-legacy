@@ -13,6 +13,7 @@ pub struct Resource {
 
 /// Where a sync of the Application `name` is asked.
 pub fn sync_path(name: &str) -> String {
+    let name = crate::segment(name);
     format!("/api/v1/applications/{name}/sync")
 }
 
@@ -32,6 +33,7 @@ pub fn sync_body(namespace: &str, prune: bool, resources: &[Resource]) -> Vec<u8
 /// The Application `namespace/name` read again from its sources; `hard` skips the manifest cache.
 pub fn refresh_path(namespace: &str, name: &str, hard: bool) -> String {
     let how = if hard { "hard" } else { "normal" };
+    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
     format!("/api/v1/applications/{name}?appNamespace={namespace}&refresh={how}")
 }
 

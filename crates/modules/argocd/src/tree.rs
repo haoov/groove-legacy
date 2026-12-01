@@ -9,6 +9,7 @@ pub const SERVER_LABEL: &str = "app.kubernetes.io/name=argocd-server";
 /// The tree of the Application `namespace/name`, read once or `streamed`.
 pub fn tree_path(namespace: &str, name: &str, streamed: bool) -> String {
     let stream = if streamed { "/stream" } else { "" };
+    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
     format!("/api/v1{stream}/applications/{name}/resource-tree?appNamespace={namespace}")
 }
 

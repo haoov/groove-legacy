@@ -56,3 +56,12 @@ fn the_managed_resources_are_asked_of_one_application() {
         "/api/v1/applications/shop/managed-resources?appNamespace=argocd"
     );
 }
+
+#[test]
+fn a_name_carrying_a_query_is_encoded_into_its_own_segment() {
+    let path = crate::drift_path("argocd", "x?appNamespace=other&a=");
+    assert_eq!(
+        path,
+        "/api/v1/applications/x%3FappNamespace%3Dother%26a%3D/managed-resources?appNamespace=argocd"
+    );
+}

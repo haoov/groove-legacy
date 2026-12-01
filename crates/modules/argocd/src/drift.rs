@@ -17,6 +17,7 @@ pub struct Drifted {
 
 /// The managed resources of the Application `namespace/name`.
 pub fn drift_path(namespace: &str, name: &str) -> String {
+    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
     format!("/api/v1/applications/{name}/managed-resources?appNamespace={namespace}")
 }
 

@@ -143,3 +143,24 @@ fn a_sync_whose_destination_groove_has_not_read_is_refused_before_it_waits() {
         "nothing waits on a blind sync"
     );
 }
+
+#[test]
+fn an_application_named_with_a_path_or_a_query_is_refused_on_every_argo_tool() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let changes = [ClusterChange::ArgoHub(true)];
+    let id = session(
+        home.path(),
+        &changes,
+        true,
+        (&mut state, &services, &spawner),
+    );
+    let app = json!({ "app": "argocd/x?appNamespace=other&a=" });
+    for tool in ["argo_diff", "argo_health", "argo_sync"] {
+        let answer = asked(&mut state, &services, &spawner, &id, tool, app.clone());
+        assert!(
+            answer.failed && answer.text.contains("names no Application"),
+            "{tool}: {}",
+            answer.text
+        );
+    }
+}

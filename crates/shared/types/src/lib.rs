@@ -63,7 +63,7 @@ pub use cells::{cell_value, compare_cells};
 pub use chord::{Chord, Stroke};
 pub use cluster::{
     Attached, Builtin, KindHeading, KubeAuth, KubeContext, KubeKind, Login, ObjectRow, SchemaField,
-    TableColumn, Target, WatchKey, object_path,
+    TableColumn, Target, WatchKey, object_name, object_path,
 };
 pub use config::{
     ClusterChange, ClusterConfig, Config, ConfigView, EstimateUnit, FilterConfig, FontFamily,

@@ -103,6 +103,11 @@ pub(crate) fn scoped(
     let Some((namespace, name)) = named.split_once('/') else {
         return Err("name the Application as <namespace>/<name>".into());
     };
+    if !groove_types::object_name(namespace) || !groove_types::object_name(name) {
+        return Err(format!(
+            "{named:?} names no Application: <namespace>/<name>, no path or query"
+        ));
+    }
     let Some(hub) = hub else {
         return Err(
             "no context is the Argo CD hub: the user marks one in Settings › Clusters".into(),

@@ -232,3 +232,12 @@ impl KubeKind {
         !self.group.contains('.') || self.group.ends_with(".k8s.io")
     }
 }
+
+/// Whether `text` is a Kubernetes object's name: lower case letters, digits, `-` and `.`.
+pub fn object_name(text: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.';
+    !text.is_empty()
+        && text.len() <= 253
+        && !matches!(text, "." | "..")
+        && text.chars().all(allowed)
+}

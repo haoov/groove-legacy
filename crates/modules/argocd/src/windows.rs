@@ -5,6 +5,7 @@ use serde_json::Value;
 
 /// The windows of the Application `namespace/name`.
 pub fn windows_path(namespace: &str, name: &str) -> String {
+    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
     format!("/api/v1/applications/{name}/syncwindows?appNamespace={namespace}")
 }
 

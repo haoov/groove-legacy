@@ -5,6 +5,8 @@ use serde_json::Value;
 
 /// The metadata of `revision` in the Application `namespace/name`'s source `source` of several.
 pub fn revision_path(namespace: &str, name: &str, revision: &str, source: Option<usize>) -> String {
+    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
+    let revision = crate::segment(revision);
     let path = format!(
         "/api/v1/applications/{name}/revisions/{revision}/metadata?appNamespace={namespace}"
     );
