@@ -235,11 +235,28 @@ async fn reach(client: &Client) -> Result<Proxied, String> {
     Ok(to)
 }
 
+/// The one argocd-server Service; two or more refused.
+pub(crate) fn only(mut found: Vec<groove_kube::Found>) -> Result<groove_kube::Found, String> {
+    match found.len() {
+        0 => Err("no argocd-server Service on the hub".to_string()),
+        1 => Ok(found.remove(0)),
+        _ => {
+            let at: Vec<String> = found
+                .iter()
+                .map(|one| format!("{}/{}", one.namespace, one.name))
+                .collect();
+            Err(format!(
+                "more than one Service is labelled argocd-server on the hub ({}): Groove sends no token to either",
+                at.join(", ")
+            ))
+        }
+    }
+}
+
 /// argocd-server's Service on the hub, on plain HTTP when Argo CD serves no TLS itself.
 async fn found(client: &Client) -> Result<Proxied, String> {
-    let found = client.service(groove_argocd::SERVER_LABEL).await;
-    let found = found.map_err(|e| e.to_string())?;
-    let found = found.ok_or("no argocd-server Service on the hub")?;
+    let found = client.services(groove_argocd::SERVER_LABEL).await;
+    let found = only(found.map_err(|e| e.to_string())?)?;
     let insecure = client
         .config_value(&found.namespace, "argocd-cmd-params-cm", "server.insecure")
         .await

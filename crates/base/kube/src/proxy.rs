@@ -45,8 +45,8 @@ impl Proxied {
 }
 
 impl Client {
-    /// The first service in any namespace whose labels match `selector`.
-    pub async fn service(&self, selector: &str) -> Result<Option<Found>> {
+    /// Every service in any namespace whose labels match `selector`.
+    pub async fn services(&self, selector: &str) -> Result<Vec<Found>> {
         let api: Api<Service> = Api::all(self.inner.clone());
         let params = ListParams::default().labels(selector);
         let listed = self
@@ -55,7 +55,7 @@ impl Client {
                 asked.map_err(|e| Error::of(&self.context, e))
             })
             .await?;
-        Ok(listed.items.into_iter().next().map(found))
+        Ok(listed.items.into_iter().map(found).collect())
     }
 
     /// One key of a ConfigMap; none when the map or the key is missing.

@@ -272,3 +272,20 @@ fn the_sync_policy_reads_its_options_and_its_retry() {
         (Some("5s"), Some("3m"))
     );
 }
+
+#[test]
+fn the_token_goes_only_to_the_one_argocd_server_and_a_second_labelled_service_stops_it() {
+    use crate::argo_tree::only;
+    let service = |namespace: &str| groove_kube::Found {
+        namespace: namespace.into(),
+        name: "argocd-server".into(),
+        ports: vec![("https".into(), 443)],
+    };
+    assert_eq!(only(vec![service("argocd")]).unwrap().namespace, "argocd");
+    let planted = only(vec![service("argocd"), service("aaa-team")]).unwrap_err();
+    assert!(
+        planted.contains("argocd/argocd-server, aaa-team/argocd-server"),
+        "{planted}"
+    );
+    assert!(only(Vec::new()).is_err());
+}
