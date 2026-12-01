@@ -1,0 +1,23 @@
+//! An Application's diff view landing on the file of the resource it was opened on.
+
+use groove_controllers::AppState;
+
+use crate::Ui;
+use crate::views::session::Mode;
+use crate::views::session::resources::View;
+use groove_ui_kit::base::ctx::Metrics;
+
+/// The landing let go once its file is focused, or once another view or mode shows.
+pub(super) fn landed(ui: &mut Ui, app: &AppState, _: Metrics) {
+    let shown = ui.session.mode == Mode::Kubernetes;
+    let Some(tab) = ui.session.resources.tab_mut() else {
+        return;
+    };
+    let Some(path) = tab.argo.landing.as_ref() else {
+        return;
+    };
+    let focused = app.workspace.changes.focused() == Some(path.as_str());
+    if !shown || tab.view != View::Diff || focused {
+        tab.argo.landing = None;
+    }
+}

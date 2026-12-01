@@ -109,6 +109,9 @@ fn object_band(ctx: &mut Ctx, app: &AppState, band: Rect, one: &Opened) {
         .map(|view| Tab::new(view.label(), Target::ResourceView(*view), one.view == *view))
         .collect();
     tab_group(ctx, &mut room, views, (Side::Right, ctx.tokens.md));
+    if object.is_some_and(|one| one.app.is_some()) {
+        tab::acts(ctx, &mut room);
+    }
     let link = &one.link;
     let name = Label::new(&link.name, ctx.styles.file_head(Role::Text));
     name.left(ctx, &mut room, ctx.tokens.md);

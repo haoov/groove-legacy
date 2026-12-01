@@ -11,8 +11,12 @@ use crate::hit::Target;
 use crate::views::session::Mode;
 
 mod argo;
+mod argo_actions;
+mod argo_drift;
 mod argo_find;
+mod argo_health;
 mod argo_links;
+mod argo_revisions;
 mod argo_sync;
 mod copy;
 pub(super) mod fixture;

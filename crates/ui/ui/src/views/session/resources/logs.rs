@@ -14,6 +14,7 @@ pub enum View {
     Logs,
     Resources,
     Schema,
+    Diff,
 }
 
 impl View {
@@ -29,6 +30,7 @@ impl View {
             View::Logs => "logs",
             View::Resources => "resources",
             View::Schema => "schema",
+            View::Diff => "diff",
         }
     }
 }

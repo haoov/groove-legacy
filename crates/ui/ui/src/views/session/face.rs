@@ -32,7 +32,7 @@ impl SessionUi {
     pub fn finds(&self) -> bool {
         match self.mode {
             Mode::Diff | Mode::Files => true,
-            Mode::Kubernetes => self.edits_object(),
+            Mode::Kubernetes => self.edits_object() || self.shows_drift(),
             Mode::Mr => self.job,
             Mode::Overview | Mode::Agent => false,
         }
@@ -40,6 +40,11 @@ impl SessionUi {
 
     fn edits_object(&self) -> bool {
         self.resources.tab().is_some_and(|one| one.view.edits())
+    }
+
+    fn shows_drift(&self) -> bool {
+        let tab = self.resources.tab();
+        tab.is_some_and(|one| one.view == crate::views::session::resources::View::Diff)
     }
 
     /// How far the surface the mode shows is scrolled.
