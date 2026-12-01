@@ -115,7 +115,9 @@ impl Client {
         headers: &[(&str, &str)],
     ) -> Result<impl Stream<Item = Result<String>> + use<>> {
         let asked = http::Request::get(to.uri(path));
-        self.lines(request(asked, headers, Vec::new())?, None).await
+        let quiet = Some(crate::watch::QUIET);
+        self.lines(request(asked, headers, Vec::new())?, quiet)
+            .await
     }
 }
 

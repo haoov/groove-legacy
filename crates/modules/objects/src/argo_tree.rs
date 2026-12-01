@@ -55,7 +55,6 @@ async fn cycle(
 ) -> Result<(), String> {
     let mut opened = Opened::of((paths, home), app).await?;
     send(Ok(opened.read(app).await?));
-    backoff.reset();
     let streamed = groove_argocd::tree_path(&app.namespace, &app.name, true);
     let lines = match opened.lines(&streamed).await {
         Err(e) if login_refused(&e) => {
@@ -66,9 +65,16 @@ async fn cycle(
     };
     let mut lines = std::pin::pin!(lines.map_err(|e| opened.failed(e))?);
     while let Some(line) = lines.next().await {
-        let line = line.map_err(|e| e.to_string())?;
+        let line = match line {
+            Ok(line) => line,
+            Err(groove_kube::Error::Unreachable { .. }) => return Ok(()),
+            Err(e) => return Err(e.to_string()),
+        };
         match groove_argocd::streamed(&line) {
-            Some(Ok(tree)) => send(Ok(tree)),
+            Some(Ok(tree)) => {
+                backoff.reset();
+                send(Ok(tree))
+            }
             Some(Err(why)) => return Err(refused(&opened.server, &why)),
             None => {}
         }
