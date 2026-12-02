@@ -232,30 +232,6 @@ fn an_empty_sources_list_leaves_the_one_source_read() {
 }
 
 #[test]
-fn a_401_through_the_hub_is_a_refused_login_and_a_502_is_not() {
-    let api = |status| groove_kube::Error::Api {
-        context: "hub".into(),
-        status,
-        message: "token is expired".into(),
-    };
-    let streamed = groove_kube::Error::Refused {
-        context: "hub".into(),
-        detail: "token is expired".into(),
-    };
-    assert!(crate::argo_tree::login_refused(&api(401)));
-    assert!(crate::argo_tree::login_refused(&streamed));
-    assert!(!crate::argo_tree::login_refused(&api(502)));
-    let hub = groove_kube::Error::Refused {
-        context: "hub".into(),
-        detail: "Unauthorized".into(),
-    };
-    assert!(
-        !crate::argo_tree::login_refused(&hub),
-        "the hub's own sign-in, not Argo CD's"
-    );
-}
-
-#[test]
 fn the_sync_policy_reads_its_options_and_its_retry() {
     let app = serde_json::json!({
         "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
@@ -279,21 +255,4 @@ fn the_sync_policy_reads_its_options_and_its_retry() {
         (retry.backoff.as_deref(), retry.max.as_deref()),
         (Some("5s"), Some("3m"))
     );
-}
-
-#[test]
-fn the_token_goes_only_to_the_one_argocd_server_and_a_second_labelled_service_stops_it() {
-    use crate::argo_tree::only;
-    let service = |namespace: &str| groove_kube::Found {
-        namespace: namespace.into(),
-        name: "argocd-server".into(),
-        ports: vec![("https".into(), 443)],
-    };
-    assert_eq!(only(vec![service("argocd")]).unwrap().namespace, "argocd");
-    let planted = only(vec![service("argocd"), service("aaa-team")]).unwrap_err();
-    assert!(
-        planted.contains("argocd/argocd-server, aaa-team/argocd-server"),
-        "{planted}"
-    );
-    assert!(only(Vec::new()).is_err());
 }

@@ -1,10 +1,36 @@
-//! A sync and a refresh of one Application, asked of Argo CD on the hub.
+//! What Argo CD is asked once of an Application: a revision, its sync windows, a sync, a refresh.
 
 use std::path::PathBuf;
 
+use groove_types::{RevisionMeta, SyncWindows};
+
 use groove_argocd::Resource;
 
-use crate::argo_tree::{ArgoApp, Opened};
+use crate::{ArgoApp, Opened};
+
+/// `revision` of `app`'s source `source` of several, read once.
+pub async fn argo_revision_once(
+    (paths, home): (Vec<PathBuf>, PathBuf),
+    app: ArgoApp,
+    (source, revision): (Option<usize>, String),
+) -> Result<RevisionMeta, String> {
+    let mut opened = Opened::of((&paths, &home), &app).await?;
+    let path = groove_argocd::revision_path(&app.namespace, &app.name, &revision, source);
+    let body = opened.get(&path).await?;
+    groove_argocd::revision(&body).map_err(|why| opened.refused(&why))
+}
+
+/// `app`'s sync windows, read once.
+pub async fn argo_windows_once(
+    (paths, home): (Vec<PathBuf>, PathBuf),
+    app: ArgoApp,
+) -> Result<SyncWindows, String> {
+    let mut opened = Opened::of((&paths, &home), &app).await?;
+    let body = opened
+        .get(&groove_argocd::windows_path(&app.namespace, &app.name))
+        .await?;
+    groove_argocd::windows(&body).map_err(|why| opened.refused(&why))
+}
 
 /// A sync of the whole Application, or of `resources` alone; `prune` deletes what left the sources.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -1,6 +1,7 @@
 //! Each Application's resource health from Argo CD, followed while something reads it.
 
-use groove_objects::{Stop, Treed};
+use groove_argo_client::Treed;
+use groove_objects::Stop;
 
 use super::follows::Named;
 

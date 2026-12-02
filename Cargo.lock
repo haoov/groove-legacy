@@ -1374,6 +1374,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "groove-argo-client"
+version = "1.0.0-beta.2"
+dependencies = [
+ "futures-util",
+ "groove-argocd",
+ "groove-kube",
+ "groove-token",
+ "groove-types",
+]
+
+[[package]]
 name = "groove-argocd"
 version = "1.0.0-beta.2"
 dependencies = [
@@ -1393,6 +1404,7 @@ dependencies = [
 name = "groove-cluster-service"
 version = "1.0.0-beta.2"
 dependencies = [
+ "groove-argo-client",
  "groove-contexts",
  "groove-kubectl",
  "groove-objects",
@@ -1689,6 +1701,7 @@ name = "groove-objects"
 version = "1.0.0-beta.2"
 dependencies = [
  "futures-util",
+ "groove-argo-client",
  "groove-argocd",
  "groove-kube",
  "groove-token",

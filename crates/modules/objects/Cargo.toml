@@ -7,6 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+groove-argo-client = { path = "../argo-client" }
 groove-argocd = { path = "../argocd" }
 groove-kube = { path = "../../base/kube" }
 groove-token = { path = "../token" }

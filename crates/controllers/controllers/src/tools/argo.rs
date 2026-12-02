@@ -11,28 +11,9 @@ const LIMIT: usize = 32 * 1024;
 
 /// Each resource's health in one Application, answered from a job.
 pub(super) fn health(state: &AppState, services: &Services, spawner: &dyn Spawner, call: Call) {
-    let session = super::session(&call);
-    let Some(open) = state.session.get(&session) else {
-        return call.reply.failed(super::NO_SESSION);
+    let Some((app, paths, call)) = asked(state, (services, spawner), call, "argo_health") else {
+        return;
     };
-    let Some(named) = call.text("app").map(str::to_string) else {
-        return call
-            .reply
-            .failed("argo_health needs app: the Application as <namespace>/<name>");
-    };
-    let app = match scoped(&named, state.config.argo_hub(), &open.clusters) {
-        Ok(app) => app,
-        Err(why) => return call.reply.failed(why),
-    };
-    let subject = format!("{} · argo health {named}", app.hub);
-    crate::timeline::said(
-        services,
-        spawner,
-        &session,
-        TimelineKind::ClusterRead,
-        subject,
-    );
-    let paths = (state.env.kubeconfig.clone(), state.env.home.clone());
     spawner.spawn(Box::pin(async move {
         match groove_cluster_service::argo_tree_once(paths, app).await {
             Ok(tree) => call.reply.said(said(&tree)),
@@ -44,28 +25,9 @@ pub(super) fn health(state: &AppState, services: &Services, spawner: &dyn Spawne
 
 /// What differs between one Application's desired and live state, answered from a job.
 pub(super) fn diff(state: &AppState, services: &Services, spawner: &dyn Spawner, call: Call) {
-    let session = super::session(&call);
-    let Some(open) = state.session.get(&session) else {
-        return call.reply.failed(super::NO_SESSION);
+    let Some((app, paths, call)) = asked(state, (services, spawner), call, "argo_diff") else {
+        return;
     };
-    let Some(named) = call.text("app").map(str::to_string) else {
-        return call
-            .reply
-            .failed("argo_diff needs app: the Application as <namespace>/<name>");
-    };
-    let app = match scoped(&named, state.config.argo_hub(), &open.clusters) {
-        Ok(app) => app,
-        Err(why) => return call.reply.failed(why),
-    };
-    let subject = format!("{} · argo diff {named}", app.hub);
-    crate::timeline::said(
-        services,
-        spawner,
-        &session,
-        TimelineKind::ClusterRead,
-        subject,
-    );
-    let paths = (state.env.kubeconfig.clone(), state.env.home.clone());
     spawner.spawn(Box::pin(async move {
         match groove_cluster_service::argo_drift_once(paths, app).await {
             Ok(files) => call.reply.said(drifted(&files)),
@@ -73,6 +35,40 @@ pub(super) fn diff(state: &AppState, services: &Services, spawner: &dyn Spawner,
         }
         Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
     }));
+}
+
+type Paths = (Vec<std::path::PathBuf>, std::path::PathBuf);
+
+/// The Application the call names, its read on the timeline; none once the call is answered.
+fn asked(
+    state: &AppState,
+    (services, spawner): (&Services, &dyn Spawner),
+    call: Call,
+    tool: &str,
+) -> Option<(ArgoApp, Paths, Call)> {
+    let session = super::session(&call);
+    let Some(open) = state.session.get(&session) else {
+        call.reply.failed(super::NO_SESSION);
+        return None;
+    };
+    let Some(named) = call.text("app").map(str::to_string) else {
+        let why = format!("{tool} needs app: the Application as <namespace>/<name>");
+        call.reply.failed(why);
+        return None;
+    };
+    let app = match scoped(&named, state.config.argo_hub(), &open.clusters) {
+        Ok(app) => app,
+        Err(why) => {
+            call.reply.failed(why);
+            return None;
+        }
+    };
+    let read = tool.replace('_', " ");
+    let subject = format!("{} · {read} {named}", app.hub);
+    let kind = TimelineKind::ClusterRead;
+    crate::timeline::said(services, spawner, &session, kind, subject);
+    let paths = (state.env.kubeconfig.clone(), state.env.home.clone());
+    Some((app, paths, call))
 }
 
 /// Each differing resource's change as text, cut at the agent's limit.

@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use groove_objects::{ArgoApp, ArgoSync, DriftFile, Stop, SyncResource, Treed};
+use groove_argo_client::{ArgoApp, ArgoSync, Treed};
+use groove_objects::{DriftFile, Stop, SyncResource};
 
 /// An Application's resource health from Argo CD, followed until `stop`; each read goes through `send`.
 pub fn argo_tree(
@@ -25,7 +26,7 @@ pub async fn argo_revision_once(
     app: ArgoApp,
     asked: (Option<usize>, String),
 ) -> std::result::Result<groove_types::RevisionMeta, String> {
-    groove_objects::argo_revision_once(paths, app, asked).await
+    groove_argo_client::argo_revision_once(paths, app, asked).await
 }
 
 /// An Application's sync windows, read once from Argo CD.
@@ -33,7 +34,7 @@ pub async fn argo_windows_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
 ) -> std::result::Result<groove_types::SyncWindows, String> {
-    groove_objects::argo_windows_once(paths, app).await
+    groove_argo_client::argo_windows_once(paths, app).await
 }
 
 /// An Application synced, once Argo CD takes the ask.
@@ -42,7 +43,7 @@ pub async fn argo_sync_once(
     app: ArgoApp,
     sync: ArgoSync,
 ) -> std::result::Result<(), String> {
-    groove_objects::argo_sync_once(paths, app, sync).await
+    groove_argo_client::argo_sync_once(paths, app, sync).await
 }
 
 /// An Application compared with its sources again; `hard` past Argo CD's cache.
@@ -51,7 +52,7 @@ pub async fn argo_refresh_once(
     app: ArgoApp,
     hard: bool,
 ) -> std::result::Result<(), String> {
-    groove_objects::argo_refresh_once(paths, app, hard).await
+    groove_argo_client::argo_refresh_once(paths, app, hard).await
 }
 
 /// What differs, each file with the resource it stands for, read once.

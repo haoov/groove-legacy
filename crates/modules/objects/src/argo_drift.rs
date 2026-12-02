@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use groove_argocd::Resource;
 use serde_json::Value;
 
-use crate::argo_tree::{ArgoApp, Opened};
+use groove_argo_client::{ArgoApp, Opened};
 
 /// One resource that differs: its path in the diff, its live YAML and its desired YAML.
 pub type DriftFile = (String, String, String);

@@ -16,11 +16,11 @@ pub use argo::{
     argo_drift_once, argo_drifted_once, argo_refresh_once, argo_revision_once, argo_sync_once,
     argo_tree, argo_tree_once, argo_windows_once,
 };
+pub use groove_argo_client::{ArgoApp, ArgoSync, Treed};
 pub use groove_contexts::paths;
 pub use groove_kubectl::{Answer, Checked, Exec, LONGEST, RUNS, SHELL, check as checked};
 pub use groove_objects::{
-    ArgoApp, ArgoSync, Batch, Change, Delta, DriftFile, FRESH, Followed, Logged, Stop,
-    SyncResource, Treed,
+    Batch, Change, Delta, DriftFile, FRESH, Followed, Logged, Stop, SyncResource,
 };
 pub use groove_objects::{Preview, edited};
 pub use store::{
