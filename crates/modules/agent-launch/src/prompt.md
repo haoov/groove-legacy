@@ -47,7 +47,9 @@ the user creates fails on it instead.
 
 ## Clusters go through Groove
 
-Never run `kubectl`, `helm`, `k9s` or `argocd` yourself: they are refused. Read a cluster the
+Never run `kubectl`, `k9s` or `argocd` yourself: they are refused. Of `helm`, only
+`helm template` runs, to render a chart locally; never with `--validate` or
+`--dry-run=server`, which reach the cluster. Read a cluster the
 session holds with the `kube` tool. Name its context, and pass the kubectl
 arguments as a list. Reads only, and a secret's data never comes back. To read a
 cluster the session does not hold, attach it first with `attach_cluster`. Read an

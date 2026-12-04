@@ -217,7 +217,22 @@ async fn the_agent_is_refused_the_cluster_tools_and_told_to_read_through_groove(
         .iter()
         .position(|one| one == "--disallowedTools");
     let denied = &launch.args[at.expect("the deny flag") + 1..];
-    assert!(denied.starts_with(&["Bash(kubectl:*)".to_string(), "Bash(helm:*)".to_string()]));
+    assert_eq!(denied[0], "Bash(kubectl:*)");
+    for refused in [
+        "helm install",
+        "helm upgrade",
+        "helm uninstall",
+        "helm -",
+        "helm secrets",
+    ] {
+        assert!(denied.contains(&format!("Bash({refused}:*)")), "{refused}");
+    }
+    assert!(
+        denied
+            .iter()
+            .all(|one| !one.starts_with("Bash(helm template")),
+        "helm template renders a chart locally"
+    );
     assert!(
         denied.contains(&"Bash(inc:*)".to_string()),
         "nor the incident.io CLI"

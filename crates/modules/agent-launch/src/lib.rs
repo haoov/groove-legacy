@@ -29,15 +29,65 @@ pub struct Paths<'a> {
 }
 
 /// The tools the agent never runs itself: it reads clusters through `kube`, Groove reads alerts.
-const DENIED: [&str; 7] = [
+const DENIED: [&str; 6] = [
     "Bash(kubectl:*)",
-    "Bash(helm:*)",
     "Bash(k9s:*)",
     "Bash(kubectx:*)",
     "Bash(kubens:*)",
     "Bash(inc:*)",
     "Bash(argocd:*)",
 ];
+
+/// Every helm subcommand but `template`, with their aliases and the plugins that write;
+/// `helm -` refuses a flag written before the subcommand.
+const HELM: [&str; 40] = [
+    "-",
+    "completion",
+    "create",
+    "dependency",
+    "dep",
+    "dependencies",
+    "env",
+    "get",
+    "help",
+    "history",
+    "hist",
+    "install",
+    "lint",
+    "list",
+    "ls",
+    "package",
+    "plugin",
+    "pull",
+    "fetch",
+    "push",
+    "registry",
+    "repo",
+    "rollback",
+    "search",
+    "show",
+    "inspect",
+    "status",
+    "test",
+    "uninstall",
+    "un",
+    "delete",
+    "del",
+    "upgrade",
+    "verify",
+    "version",
+    "diff",
+    "secrets",
+    "mapkubeapis",
+    "2to3",
+    "cm-push",
+];
+
+/// Each rule `--disallowedTools` takes.
+fn denied() -> impl Iterator<Item = String> {
+    let helm = HELM.iter().map(|one| format!("Bash(helm {one}:*)"));
+    DENIED.iter().map(|one| one.to_string()).chain(helm)
+}
 
 /// The command line, ready to spawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,7 +111,7 @@ impl Launch {
             args.extend(loopback.args(&files).await?);
         }
         args.push("--disallowedTools".into());
-        args.extend(DENIED.iter().map(|one| one.to_string()));
+        args.extend(denied());
         args.push("--append-system-prompt-file".into());
         let prompt = core_prompt(session, paths.knowledge);
         args.push(files.write("prompt.md", &prompt).await?);

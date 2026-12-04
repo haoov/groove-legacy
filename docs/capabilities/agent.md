@@ -46,7 +46,8 @@ takes that session as its default.
 the skills point to the tools; they never restate them.
 
 **The agent reads a cluster only through Groove.** It never runs `kubectl` itself: the
-launch denies it in Bash. It asks the `kube` tool, and Groove checks the arguments before it
+launch denies it in Bash. Of `helm` it runs only `helm template`: the launch denies every
+other subcommand and alias, a flag before the subcommand, and the plugins that write. It asks the `kube` tool, and Groove checks the arguments before it
 runs the binary as an argument list, never through a shell. A read names a context the
 session holds and a namespace it holds, takes only read verbs and flags, and never prints
 a secret's data. Attaching or letting go of a cluster is a write, through the queue.
