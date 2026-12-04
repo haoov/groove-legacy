@@ -8,11 +8,13 @@ use taffy::{
 
 use crate::base::ctx::{App, Ctx};
 
+mod cells;
 mod measure;
 mod split;
 #[cfg(test)]
 mod tests;
 
+pub use cells::Cells;
 use measure::{Text, measure};
 pub use split::{column_from, column_in, column_of, row_in};
 

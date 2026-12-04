@@ -6,6 +6,8 @@ mod clusters;
 mod drag;
 mod focus;
 mod followed;
+mod graphs;
+mod lifted;
 mod menu;
 mod mr;
 mod plan;
@@ -19,6 +21,7 @@ mod surface;
 mod synced;
 
 pub(super) use agent::read_out;
+pub(super) use graphs::{applied as graph_applied, pointed as graph_pointed};
 pub(super) use menu::asked;
 pub(super) use sidebar::act_on;
 pub(super) use surface::{at, middle};
@@ -36,6 +39,7 @@ use self::sidebar::{finding, note_at, paned, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
 use super::selection;
 use crate::hit::{Hits, Target};
+use crate::views::session::graphs::ChartHit;
 use crate::{Held, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -65,6 +69,10 @@ pub(super) fn press(
             plan::takes(ui, id, y);
             click(x, y, ui, app, hits, metrics)
         }
+        Some(Target::Chart(hit @ (ChartHit::Grab(_) | ChartHit::Size(_)))) => {
+            lifted::takes(ui, app, hits, (hit, (x, y)), metrics);
+            Vec::new()
+        }
         Some(Target::Session(id)) => {
             rail::takes(ui, app, &id, (x, y), metrics);
             click(x, y, ui, app, hits, metrics)
@@ -78,6 +86,7 @@ pub(super) fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let mut out = board::dropped(ui, app);
     out.extend(rail::dropped(ui, app));
     out.extend(plan::dropped(ui, app));
+    out.extend(lifted::dropped(ui, app));
     out
 }
 
@@ -103,7 +112,10 @@ pub(super) fn moved(
         Some(Held::Text) => return extended((x, y), ui, app, hits, metrics),
         Some(Held::Column(_)) => crate::columns::dragged(ui, x, metrics),
         Some(Held::Reading | Held::Prompt) => agent::dragged(ui, hits, (x, y), metrics),
-        None => {}
+        Some(Held::Chart) => lifted::carried(ui, hits, (x, y), metrics),
+        None => {
+            graphs::pointed(ui, app, hits, (x, y));
+        }
     }
     Vec::new()
 }
@@ -182,6 +194,10 @@ fn tasked(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     match target {
         Some(Target::MrPage(url)) => vec![Command::Delivery(delivery::Command::BrowseMr { url })],
         Some(Target::TaskPage(url) | Target::Link(url)) => one_task(task::Command::Browse { url }),
+        Some(Target::Chart(hit)) => graphs::clicked(hit, ui, app),
+        Some(one @ (Target::ChartThis(..) | Target::ContainerUsage(..))) => {
+            graphs::this(one, ui, app)
+        }
         one => answered(one, ui, app),
     }
 }

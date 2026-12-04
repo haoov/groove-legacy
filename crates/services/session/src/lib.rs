@@ -142,6 +142,8 @@ impl State {
         open.pins = contents.pins;
         open.plan = contents.plan;
         open.drafts = contents.drafts.into_iter().collect();
+        open.charts = contents.charts;
+        open.chart_range = contents.chart_range;
         for (worktree, path) in contents.read {
             open.mark(&worktree, &path, true);
         }
@@ -198,6 +200,8 @@ impl State {
             plan: Default::default(),
             resuming: false,
             drafts: Default::default(),
+            charts: Vec::new(),
+            chart_range: groove_types::ChartRange::default(),
         });
     }
 

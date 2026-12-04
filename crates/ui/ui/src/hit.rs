@@ -34,6 +34,12 @@ pub enum Cursor {
     RowResize,
     /// Over code.
     Text,
+    /// Over what a drag moves.
+    Grab,
+    /// While a drag moves it.
+    Grabbing,
+    /// Over a corner a drag resizes.
+    Resize,
 }
 
 /// How the code surface laid its characters out, as the last frame drew it.
@@ -73,6 +79,8 @@ pub enum Scroller {
     Board,
     /// The sidebar, on a mode whose body is not a list.
     Aside,
+    /// The Graphs mode's cards.
+    Graphs,
 }
 
 impl Scroller {
@@ -93,12 +101,13 @@ impl Scroller {
             Scroller::Prompt => 11,
             Scroller::Aside => 12,
             Scroller::Board => 13,
+            Scroller::Graphs => 14,
         }
     }
 }
 
 /// How many scrollers there are.
-const SCROLLERS: usize = 14;
+const SCROLLERS: usize = 15;
 
 /// Where everything was drawn this frame.
 #[derive(Debug, Default)]

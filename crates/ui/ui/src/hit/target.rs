@@ -276,4 +276,7 @@ pub enum Target {
     Note(String, NoteButton),
     /// What the composer of the reply being typed offers.
     Compose(super::Composing),
+    Chart(crate::views::session::graphs::ChartHit),
+    /// A container's cell in describe whose metric a click charts.
+    ChartThis(String, crate::views::session::graphs::Metric),
 }

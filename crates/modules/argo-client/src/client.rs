@@ -207,7 +207,7 @@ async fn found(client: &Client) -> Result<Proxied, String> {
     Ok(Proxied {
         namespace: found.namespace.clone(),
         name: found.name.clone(),
-        scheme,
+        scheme: scheme.into(),
         port: port.map_or(default, |(_, port)| *port),
     })
 }

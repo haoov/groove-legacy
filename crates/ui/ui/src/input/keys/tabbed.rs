@@ -14,6 +14,7 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
         Action::Diff => Mode::Diff,
         Action::Files => Mode::Files,
         Action::MrTab => Mode::Mr,
+        Action::GraphsTab => Mode::Graphs,
         _ => Mode::Kubernetes,
     };
     if !Mode::offered(app).contains(&mode) {

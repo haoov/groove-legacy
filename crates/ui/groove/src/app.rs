@@ -254,6 +254,9 @@ fn icon_of(cursor: Cursor) -> CursorIcon {
         Cursor::ColResize => CursorIcon::ColResize,
         Cursor::RowResize => CursorIcon::RowResize,
         Cursor::Text => CursorIcon::Text,
+        Cursor::Grab => CursorIcon::Grab,
+        Cursor::Grabbing => CursorIcon::Grabbing,
+        Cursor::Resize => CursorIcon::NwseResize,
     }
 }
 

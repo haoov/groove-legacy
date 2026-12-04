@@ -34,7 +34,7 @@ impl SessionUi {
             Mode::Diff | Mode::Files => true,
             Mode::Kubernetes => self.edits_object() || self.shows_drift(),
             Mode::Mr => self.job,
-            Mode::Overview | Mode::Agent => false,
+            Mode::Overview | Mode::Agent | Mode::Graphs => false,
         }
     }
 

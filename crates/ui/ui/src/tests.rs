@@ -22,6 +22,7 @@ mod focus;
 mod focus_ring;
 mod frame;
 mod glass;
+mod graphs;
 mod grounds;
 mod hover;
 mod keymap;
@@ -311,6 +312,8 @@ fn open(id: &str, title: &str) -> Open {
         plan: Default::default(),
         resuming: false,
         drafts: Default::default(),
+        charts: vec![],
+        chart_range: Default::default(),
     }
 }
 

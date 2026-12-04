@@ -2,6 +2,7 @@
 
 pub mod answers;
 mod arguments;
+mod charts;
 mod cluster;
 mod plan;
 mod reads;
@@ -48,6 +49,7 @@ pub fn all() -> Vec<Tool> {
     out.extend(cluster::all());
     out.extend(plan::all());
     out.push(review::write_review());
+    out.extend(charts::all());
     out.extend(writes::all());
     out
 }

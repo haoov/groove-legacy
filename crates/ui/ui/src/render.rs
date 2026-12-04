@@ -80,6 +80,8 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
         &ui.session.resources,
         metrics.now,
     ));
+    out.extend(graphed(app, ui, metrics.now));
+    out.extend(sought(app, ui));
     let listed = up && ui.session.resources.tab().is_none();
     if app
         .cluster
@@ -94,8 +96,40 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out
 }
 
-/// When the Resources panel next changes on its own: a time cell turns, a pod's usage is due.
+/// The reads the Graphs mode wants while it shows: each chart on each context, when due.
+fn graphed(app: &AppState, ui: &Ui, now: groove_types::Timestamp) -> Vec<Command> {
+    let up = charting(ui);
+    let session = app.session.selected.as_ref().filter(|_| up);
+    let wanted = session.map(|one| groove_controllers::chart::wanted(app, one, now));
+    wanted.into_iter().flatten().map(Command::Chart).collect()
+}
+
+/// Settings › Clusters looks once for each context's metrics services.
+fn sought(app: &AppState, ui: &Ui) -> Vec<Command> {
+    let shown =
+        ui.settings.open && ui.settings.section == crate::views::settings::Section::Clusters;
+    let graphs = &app.cluster.store.graphs;
+    let unsought = |one: &&groove_types::ClusterConfig| {
+        graphs.sought(&one.context).is_none() && !graphs.seeking(&one.context)
+    };
+    let added = app
+        .config
+        .clusters()
+        .iter()
+        .filter(|_| shown)
+        .filter(unsought);
+    let ask = |one: &groove_types::ClusterConfig| groove_controllers::chart::Command::Services {
+        context: one.context.clone(),
+    };
+    added.map(|one| Command::Chart(ask(one))).collect()
+}
+
+/// When the Resources or the charts next change on their own: a time cell turns, a read is due.
 pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
+    if charting(ui) {
+        let session = app.session.selected.as_ref()?;
+        return groove_controllers::chart::due(app, session);
+    }
     let up = ui.session.mode == Mode::Kubernetes;
     let held = &ui.session.resources;
     let listed = held.tab().is_none().then(|| app.cluster.store.due());
@@ -195,4 +229,9 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
             })
         })
         .collect()
+}
+
+/// The Graphs mode in sight, no settings or board over it.
+fn charting(ui: &Ui) -> bool {
+    ui.session.mode == Mode::Graphs && !ui.settings.open && !ui.board.open
 }

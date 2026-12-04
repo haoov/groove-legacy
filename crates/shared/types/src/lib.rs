@@ -6,6 +6,7 @@ mod alert;
 mod approval;
 mod argo;
 mod cells;
+mod chart;
 pub mod chat;
 mod chord;
 mod cluster;
@@ -60,6 +61,11 @@ pub use argo::{
     sync_policy,
 };
 pub use cells::{cell_value, compare_cells};
+pub use chart::grid;
+pub use chart::{
+    COLUMNS, Chart, ChartOrigin, ChartRange, MetricsService, NewChart, POINTS, Place, SERIES_MAX,
+    Series, SeriesSummary, Trend, expression_of, tail,
+};
 pub use chord::{Chord, Stroke};
 pub use cluster::{
     Attached, Builtin, KindHeading, KubeAuth, KubeContext, KubeKind, Login, ObjectRow, SchemaField,

@@ -16,6 +16,8 @@ pub(super) enum Typed {
     ArgoSearch,
     /// A step's words on the PLAN card.
     Planning,
+    /// A chart's form on the Graphs mode.
+    Chart,
 }
 
 /// The field typed in, while it is drawn; a hidden one keeps its text.
@@ -42,6 +44,7 @@ pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
         _ if noting && mode == Mode::Overview && session.planning.is_some() => {
             Some(Typed::Planning)
         }
+        _ if mode == Mode::Graphs && session.graphs.form.is_some() => Some(Typed::Chart),
         _ => None,
     }
 }

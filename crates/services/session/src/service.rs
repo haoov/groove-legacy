@@ -1,6 +1,7 @@
 //! What the session capability asks of the store and the pool.
 
 mod bind;
+mod charts;
 mod children;
 mod clusters;
 mod log;
@@ -35,6 +36,8 @@ pub struct Contents {
     pub pins: Vec<groove_types::Pin>,
     pub plan: groove_types::Plan,
     pub drafts: Vec<(WorktreeId, groove_types::ReviewDraft)>,
+    pub charts: Vec<groove_types::Chart>,
+    pub chart_range: groove_types::ChartRange,
 }
 
 /// A worktree just made, with what the user should hear about it.
@@ -217,6 +220,8 @@ impl Service {
             pins: self.store.pins_of(id).await?,
             plan: self.store.plan_of(id).await?,
             drafts: self.store.drafts_of(id).await?,
+            charts: self.store.charts_of(id).await?,
+            chart_range: self.store.chart_range_of(id).await?,
             repos,
             worktrees,
             status,

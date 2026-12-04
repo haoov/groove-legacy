@@ -29,6 +29,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         Mode::Files => super::diff::moded::file(ctx, app, ui, middle),
         Mode::Mr => super::mr::draw(ctx, app, ui, middle),
         Mode::Kubernetes => super::resources::moded::draw(ctx, app, ui, middle),
+        Mode::Graphs => super::graphs::draw(ctx, app, ui, middle),
     }
     ctx.app.cushion = 0.0;
     super::working::draw(ctx, app, open);

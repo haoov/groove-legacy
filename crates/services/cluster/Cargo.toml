@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 groove-argo-client = { path = "../../modules/argo-client" }
 groove-kubectl = { path = "../../modules/kubectl" }
+groove-metrics = { path = "../../modules/metrics" }
 groove-text = { path = "../../modules/text" }
 groove-contexts = { path = "../../modules/contexts" }
 groove-objects = { path = "../../modules/objects" }

@@ -118,6 +118,7 @@ impl Ui {
         if session_left {
             (self.session.going, self.session.revealing) = (None, None);
             (self.agent.reading, self.agent.scroll) = (None, 0.0);
+            self.session.graphs = Default::default();
         }
         if session_left {
             self.swap_resources(was.0, now.0.clone());

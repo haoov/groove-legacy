@@ -49,7 +49,8 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::Diff
         | Action::Files
         | Action::MrTab
-        | Action::Resources => super::tabbed::tabbed(action, ui, app),
+        | Action::Resources
+        | Action::GraphsTab => super::tabbed::tabbed(action, ui, app),
         Action::Terminals => terminals(ui),
         Action::NewTerminal => return new_terminal(ui, selected),
         Action::Reload => return vec![Command::Workspace(workspace::Command::Load)],

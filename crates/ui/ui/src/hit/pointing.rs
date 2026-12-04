@@ -1,6 +1,7 @@
 //! What the pointer says over a target, and what answers the agent's ask.
 
 use super::{Cursor, Target};
+use crate::views::session::graphs::ChartHit;
 
 impl Target {
     /// What the pointer says over it: a row is a pointer, and these are not.
@@ -16,6 +17,9 @@ impl Target {
             | Target::Listing => Cursor::Default,
             Target::Map => Cursor::RowResize,
             Target::ResourceEdge(_) | Target::BoardEdge(_) => Cursor::ColResize,
+            Target::Chart(ChartHit::Grab(_)) => Cursor::Grab,
+            Target::Chart(ChartHit::Size(_)) => Cursor::Resize,
+            Target::Chart(ChartHit::Grid) => Cursor::Default,
             Target::Split(edge) => match edge.upright() {
                 true => Cursor::ColResize,
                 false => Cursor::RowResize,

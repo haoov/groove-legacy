@@ -33,6 +33,7 @@ pub enum Action {
     Files,
     MrTab,
     Resources,
+    GraphsTab,
     SelectNamespace,
     SelectKind,
     SelectWorktree,

@@ -88,6 +88,9 @@ fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     if open.holds_clusters() {
         out.push(act("Go", "Kubernetes", Act::Key(Action::Resources)));
     }
+    if crate::views::session::Mode::offered(app).contains(&crate::views::session::Mode::Graphs) {
+        out.push(act("Go", "Graphs", Act::Key(Action::GraphsTab)));
+    }
     out.extend([
         act("Go", "Terminals", Act::Key(Action::Terminals)),
         act("Go", "Keys to the rail", Act::Key(Action::FocusRail)),

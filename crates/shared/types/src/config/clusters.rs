@@ -1,5 +1,7 @@
 //! The kubeconfig contexts Groove knows, each with a configuration of its own.
 
+use crate::MetricsService;
+
 /// One context added to Groove. The credentials stay in the kubeconfig.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClusterConfig {
@@ -12,6 +14,9 @@ pub struct ClusterConfig {
     /// The Argo CD hub, whose Applications fan out to the other clusters.
     #[serde(default)]
     pub argo_hub: bool,
+    /// Where its charts read Prometheus or Thanos; none charts nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metrics: Option<MetricsService>,
 }
 
 impl ClusterConfig {
@@ -26,6 +31,7 @@ impl ClusterConfig {
             hue,
             read_only: false,
             argo_hub: false,
+            metrics: None,
         }
     }
 
@@ -34,6 +40,7 @@ impl ClusterConfig {
             ClusterChange::ReadOnly(on) => self.read_only = on,
             ClusterChange::ArgoHub(on) => self.argo_hub = on,
             ClusterChange::Hue(hue) => self.hue = hue,
+            ClusterChange::Metrics(metrics) => self.metrics = metrics,
         }
     }
 }
@@ -44,6 +51,7 @@ pub enum ClusterChange {
     ReadOnly(bool),
     ArgoHub(bool),
     Hue(Hue),
+    Metrics(Option<MetricsService>),
 }
 
 /// The colour a context is drawn in, wherever it appears.

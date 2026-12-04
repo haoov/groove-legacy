@@ -61,7 +61,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 52] = [
+pub const TABLE: [Spec; 53] = [
     spec(
         A::Palette,
         ("palette.open", "palette", "General"),
@@ -175,6 +175,7 @@ pub const TABLE: [Spec; 52] = [
         ("tab.resources", "kubernetes tab"),
         &["alt+6"],
     ),
+    pane(A::GraphsTab, ("tab.graphs", "graphs tab"), &["alt+7"]),
     pane(
         A::SelectNamespace,
         ("resources.select_namespace", "find a cluster"),

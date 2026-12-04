@@ -1,9 +1,12 @@
 //! A service inside the cluster, reached through the API server's service proxy.
 
 use futures_util::Stream;
+use k8s_openapi::api::authorization::v1::{
+    ResourceAttributes, SelfSubjectAccessReview, SelfSubjectAccessReviewSpec,
+};
 use k8s_openapi::api::core::v1::{ConfigMap, Service};
 use kube::Api;
-use kube::api::ListParams;
+use kube::api::{ListParams, PostParams};
 
 use crate::{Client, Error, Result};
 
@@ -12,34 +15,37 @@ use crate::{Client, Error, Result};
 pub struct Proxied {
     pub namespace: String,
     pub name: String,
-    pub scheme: &'static str,
-    pub port: i32,
+    pub scheme: String,
+    pub port: u16,
 }
 
-/// A service found: where it stands, and its ports by name.
+/// A service found: where it stands, its ports by name, and its labels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     pub namespace: String,
     pub name: String,
-    pub ports: Vec<(String, i32)>,
+    pub ports: Vec<(String, u16)>,
+    pub labels: Vec<(String, String)>,
 }
 
 fn found(service: Service) -> Found {
+    let metadata = service.metadata;
     let ports = service.spec.and_then(|spec| spec.ports).unwrap_or_default();
     Found {
-        namespace: service.metadata.namespace.unwrap_or_default(),
-        name: service.metadata.name.unwrap_or_default(),
+        namespace: metadata.namespace.unwrap_or_default(),
+        name: metadata.name.unwrap_or_default(),
         ports: ports
             .into_iter()
-            .map(|one| (one.name.unwrap_or_default(), one.port))
+            .filter_map(|one| Some((one.name.unwrap_or_default(), u16::try_from(one.port).ok()?)))
             .collect(),
+        labels: metadata.labels.unwrap_or_default().into_iter().collect(),
     }
 }
 
 impl Proxied {
     fn uri(&self, path: &str) -> String {
         let (namespace, name) = (&self.namespace, &self.name);
-        let (scheme, port) = (self.scheme, self.port);
+        let (scheme, port) = (&self.scheme, self.port);
         format!("/api/v1/namespaces/{namespace}/services/{scheme}:{name}:{port}/proxy{path}")
     }
 }
@@ -56,6 +62,32 @@ impl Client {
             })
             .await?;
         Ok(listed.items.into_iter().map(found).collect())
+    }
+
+    /// Whether the signed-in user may `get` the proxy of the service `name` in `namespace`.
+    pub async fn may_proxy(&self, namespace: &str, name: &str) -> Result<bool> {
+        let api: Api<SelfSubjectAccessReview> = Api::all(self.inner.clone());
+        let review = SelfSubjectAccessReview {
+            spec: SelfSubjectAccessReviewSpec {
+                resource_attributes: Some(ResourceAttributes {
+                    namespace: Some(namespace.to_string()),
+                    verb: Some("get".into()),
+                    resource: Some("services".into()),
+                    subresource: Some("proxy".into()),
+                    name: Some(name.to_string()),
+                    ..ResourceAttributes::default()
+                }),
+                ..SelfSubjectAccessReviewSpec::default()
+            },
+            ..SelfSubjectAccessReview::default()
+        };
+        let made = self
+            .answered(async {
+                let asked = api.create(&PostParams::default(), &review).await;
+                asked.map_err(|e| Error::of(&self.context, e))
+            })
+            .await?;
+        Ok(made.status.is_some_and(|status| status.allowed))
     }
 
     /// One key of a ConfigMap; none when the map or the key is missing.

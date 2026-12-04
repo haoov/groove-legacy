@@ -77,11 +77,12 @@ fn overlaid(
     ui.overlay.is_some() && !ui.prompting()
 }
 
-/// The column of cards the wheel stands over: the Overview's or the MR's.
+/// The column of cards the wheel stands over: the Overview's, the MR's or the charts.
 fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
     let cards = match ui.session.mode {
         Mode::Overview => Scroller::Overview,
         Mode::Mr if !ui.session.job => Scroller::Mr,
+        Mode::Graphs => Scroller::Graphs,
         _ => return None,
     };
     layout.agent.contains(x, y).then_some(cards)

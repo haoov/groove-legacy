@@ -288,8 +288,9 @@ The rail at the left, then the session: a bar of its title and its tabs, the
 **The bar picks the mode.** Its title stands at the left, then the worktree every mode
 follows, `repo · branch`, which a click opens the worktree picker on, as `alt+w` does; a long
 title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `AGENT`, `DIFF`,
-`FILES`, `MR` while the selected worktree has an MR, and `KUBERNETES` while the session holds
-a cluster. `alt+1` to `alt+6` pick them and refuse a tab not offered; `alt+]` and `alt+[`
+`FILES`, `MR` while the selected worktree has an MR, `KUBERNETES` while the session holds
+a cluster, and `GRAPHS` while it holds a chart or a cluster with a metrics service. `alt+1`
+to `alt+7` pick them and refuse a tab not offered; `alt+]` and `alt+[`
 step through them. The bar stands on nothing of its own. Enforced by
 `the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
@@ -879,6 +880,42 @@ click of something ordinary.
   ground. Enforced by `a_crd_stands_under_its_own_group_and_the_rbac_kinds_under_theirs`,
   `the_kind_listed_stands_on_a_square_held_ground` and
   `the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight`.
+
+### Graphs mode
+
+- **Band.** The range every chart shows: `last` 15m to 7d as glass tabs, or `From–to`, a
+  fixed window in UTC. Then the window, live or fixed, the marks' legend, and `+ Chart`.
+- **Grid.** The cards stand on 12 columns and rows one line tall, and rise to fill any gap
+  above them. A card's head moves it and its corner's grip resizes it, both snapped to the
+  cells; a card it lands on moves above or below it. A card is at least 3 columns and 8 rows.
+  Too narrow for two abreast, the cards stand one under another, full width, and do not move.
+- **Cards.** Each a pane on the ground: its title, its contexts each in
+  its hue, its unit, its last value and trend, then edit and remove. Under them its lines,
+  its values up the left and its times along the foot, then who added it and its query, or
+  why its read failed. One context draws its series through the hues; several draw each in its own hue.
+- **Marks.** The session's pushes and cluster writes stand on every time axis, dashed.
+- **Cursor.** The pointer over any chart moves one cursor across all of them; only the chart
+  under the pointer shows its tip on glass, reading its ten highest lines at it, highest
+  first, then how many more.
+- **Selection.** A click on a chart, or on its head without moving it, selects it: an accent
+  ring around it.
+- **Form.** `+ Chart`, the pencil and `From–to` open a form over the cards. Tab steps
+  through its fields, Enter sends it, Esc closes it.
+- **Chart this.** A click on a container's CPU, memory or restarts in describe charts it,
+  and the Graphs mode shows.
+- **Sidebar.** `GRAPHS · n`: the selected chart's lines, each valued at the cursor or else
+  its last point, highest first as the tip reads them, a line hovered there lit on the chart and the others dimmed; then the
+  session's pushes and cluster writes in the range.
+
+Enforced by `the_graphs_tab_draws_each_chart_under_the_range_they_share`,
+`a_preset_sets_the_one_range_of_every_chart`,
+`a_chart_is_typed_in_its_form_and_sent_once_whole`,
+`the_pointer_over_a_chart_moves_the_one_cursor_and_its_tip_reads_the_series`,
+`the_tip_reads_its_ten_highest_lines_over_every_card_and_the_sidebar_reads_them_in_the_same_order`,
+`a_card_carried_by_its_head_or_its_corner_lands_on_the_cells_under_the_pointer`,
+`a_click_selects_a_chart_whose_lines_the_sidebar_reads_and_a_line_hovered_there_is_lit`,
+`cards_rise_to_fill_the_gap_above_them` and
+`a_card_dropped_on_another_takes_its_place_and_the_other_moves_aside`.
 
 ### Review sheet
 

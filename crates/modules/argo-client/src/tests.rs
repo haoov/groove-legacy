@@ -31,6 +31,7 @@ fn the_token_goes_only_to_the_one_argocd_server_and_a_second_labelled_service_st
         namespace: namespace.into(),
         name: "argocd-server".into(),
         ports: vec![("https".into(), 443)],
+        labels: vec![],
     };
     assert_eq!(only(vec![service("argocd")]).unwrap().namespace, "argocd");
     let planted = only(vec![service("argocd"), service("aaa-team")]).unwrap_err();
