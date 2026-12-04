@@ -132,6 +132,21 @@ fn a_solve_keeps_the_rows_it_wrapped_for_the_next_frame() {
     });
 }
 
+#[test]
+fn a_word_wider_than_the_width_breaks_between_its_characters() {
+    with_ctx(|ctx| {
+        let style = ctx.styles.code(Role::Text);
+        let path = "/home/someone/a/very/long/path/with/no/space/in/it/at/all.rs";
+        let lines = wrapped(ctx, path, &style, 120.0);
+        assert!(lines.len() > 2, "{lines:?}");
+        assert!(
+            lines.iter().all(|one| ctx.measure(one, &style) <= 120.0),
+            "{lines:?}"
+        );
+        assert_eq!(lines.concat(), path, "nothing lost");
+    });
+}
+
 /// Run with `cargo test --release -p groove-ui-kit time_ -- --ignored --nocapture`.
 #[test]
 #[ignore]

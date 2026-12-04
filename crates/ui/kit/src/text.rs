@@ -7,6 +7,11 @@ use groove_gfx::{Rect, TextStyle};
 use crate::base::ctx::{App, Ctx};
 use crate::base::tokens::ELIDE_SLACK as SLACK;
 
+mod wrap;
+
+pub(crate) use wrap::words;
+pub use wrap::{rows, wrapped};
+
 const ELLIPSIS: char = '\u{2026}';
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
@@ -123,63 +128,6 @@ pub fn elide_start<A: App>(
         }
     }
     format!("{ELLIPSIS}{}", &text[cuts[low]..])
-}
-
-/// The text as lines that fit `width`, broken at spaces and at its own newlines.
-pub fn wrapped<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    text: &str,
-    style: &TextStyle,
-    width: f32,
-) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    let mut x = 0.0;
-    for word in words(text) {
-        let full = x > 0.0 && x + ctx.measure(word.trim_end(), style) > width;
-        if word == "\n" || full {
-            lines.push(String::new());
-            x = 0.0;
-        }
-        if word == "\n" || (x == 0.0 && word.trim().is_empty()) {
-            continue;
-        }
-        x += ctx.measure(word, style);
-        if let Some(line) = lines.last_mut() {
-            line.push_str(word);
-        }
-    }
-    for line in &mut lines {
-        line.truncate(line.trim_end().len());
-    }
-    lines
-}
-
-/// How many lines `wrapped` breaks the text into, as an earlier frame counted them when one did.
-pub fn rows<A: App>(ctx: &mut Ctx<'_, A>, text: &str, style: &TextStyle, width: f32) -> usize {
-    if let Some(rows) = ctx.kept_rows(text, style, width) {
-        return rows;
-    }
-    let rows = wrapped(ctx, text, style, width).len();
-    ctx.keep_rows(text, style, width, rows);
-    rows
-}
-
-/// The text cut after each space, a line break its own word.
-pub(crate) fn words(text: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    for (at, one) in text.char_indices() {
-        if one == '\n' {
-            out.extend((from < at).then(|| &text[from..at]));
-            out.push("\n");
-            from = at + 1;
-        } else if one == ' ' {
-            out.push(&text[from..=at]);
-            from = at + 1;
-        }
-    }
-    out.extend((from < text.len()).then(|| &text[from..]));
-    out
 }
 
 /// How long ago, in as few characters as it takes: `now`, `2m`, `6h`, `5d`, `3w`, `4mo`, `2y`.

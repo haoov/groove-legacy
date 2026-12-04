@@ -111,3 +111,38 @@ fn escape_on_an_empty_prompt_interrupts_the_agent_when_nothing_is_asked() {
         [Command::Agent(agent::Command::Interrupt { session })]
     );
 }
+
+#[test]
+fn a_long_ask_wraps_on_its_card_and_loses_no_word() {
+    let mut app = talking(Vec::new());
+    asked(&mut app, Vec::new());
+    let words: Vec<String> = (0..60).map(|at| format!("word{at}")).collect();
+    let long = words.join(" ");
+    app.agent.agents[0].1.permissions[0].detail = Some(long.clone());
+    let ui = chat_ui();
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let drawn = crate::tests::all_texts(&frame);
+    let held: Vec<&String> = drawn.iter().filter(|one| one.starts_with("word")).collect();
+    assert!(held.len() > 1, "broken over several lines: {held:?}");
+    let shown: Vec<&str> = held.iter().flat_map(|one| one.split(' ')).collect();
+    assert_eq!(shown, words, "every word, in order");
+    let allow = hits
+        .rect_of(&Target::Answer(Answering::Allow))
+        .expect("allow");
+    assert!(allow.y > 0.0, "the card still fits its answers");
+
+    let mut asking = talking(Vec::new());
+    let mut one = question(&["Keep", "Drop"]);
+    one.question = long.clone();
+    one.described = vec![long, String::new()];
+    asked(&mut asking, vec![one]);
+    let (frame, _) = crate::view(&asking, &ui, window(), &mut Fonts::embedded());
+    let words_drawn = crate::tests::all_texts(&frame)
+        .iter()
+        .filter(|one| one.contains("word59"))
+        .count();
+    assert_eq!(
+        words_drawn, 2,
+        "the question and the option's meaning, each whole"
+    );
+}
