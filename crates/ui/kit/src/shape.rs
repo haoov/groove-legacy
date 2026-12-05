@@ -118,6 +118,12 @@ pub fn after_mark<A: App>(ctx: &Ctx<'_, A>, indent: f32) -> f32 {
     indent + ctx.tokens.icon + ctx.tokens.sm
 }
 
+/// A hairline along the bottom edge of `rect`, inside it.
+pub fn bottom_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, color: Color) {
+    let under = rect.bottom() - ctx.tokens.hairline;
+    ctx.quad(Rect::new(rect.x, under, rect.w, ctx.tokens.hairline), color);
+}
+
 /// A hairline along the top edge of `rect`, inside it.
 pub fn top_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, color: Color) {
     ctx.quad(

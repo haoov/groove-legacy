@@ -197,8 +197,12 @@ fn line(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, entry: &Entry) {
         Entry::Session(open) => {
             let kids = item::kids_of(app, &ui.rail.parents, open);
             item::draw(ctx, app, rect, (open, kids));
+            groove_ui_kit::shape::bottom_rule(ctx, rect, ctx.styles.line());
         }
-        Entry::Child { open, .. } => item::draw_child(ctx, app, rect, open),
+        Entry::Child { open, .. } => {
+            item::draw_child(ctx, app, rect, open);
+            groove_ui_kit::shape::bottom_rule(ctx, rect, ctx.styles.line());
+        }
         Entry::Heading(section, count) => {
             let named = groove_ui_kit::widgets::Heading::new(label_of(*section))
                 .count(*count)
