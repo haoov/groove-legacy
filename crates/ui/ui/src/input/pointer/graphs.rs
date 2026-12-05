@@ -109,7 +109,7 @@ pub(in crate::input) fn this(target: Target, ui: &mut Ui, app: &AppState) -> Vec
         container: &container,
     };
     let new = metric.chart(&at);
-    ui.session.mode = crate::views::session::Mode::Graphs;
+    ui.session.pick(crate::views::session::Mode::Graphs);
     vec![Command::Chart(chart::Command::Add {
         session,
         chart: new,

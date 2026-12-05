@@ -16,8 +16,13 @@ use groove_ui_kit::widgets::Field;
 /// What the session surface remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SessionUi {
-    /// What the middle shows.
+    /// What the middle shows, or its half with the keys.
     pub mode: Mode,
+    /// The second half, while the middle is split.
+    pub halves: Option<super::halves::Halves>,
+    /// The split of each other session that was split when left, with its mode.
+    pub halves_of:
+        std::collections::BTreeMap<groove_types::SessionId, (Mode, super::halves::Halves)>,
     /// The mode shown when last settled.
     pub settled: Mode,
     /// The mode to bring up once the repo asked for is selected and read, and its commit shown when one.
@@ -159,7 +164,7 @@ impl SessionUi {
     /// A file or an object opened elsewhere brings its mode up; the Diff keeps the middle.
     pub fn bring(&mut self, mode: Mode) {
         if self.mode != Mode::Diff {
-            self.mode = mode;
+            self.pick(mode);
         }
     }
 }

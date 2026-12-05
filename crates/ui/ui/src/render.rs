@@ -67,7 +67,7 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
-    let up = ui.session.mode == Mode::Kubernetes;
+    let up = ui.session.shows(Mode::Kubernetes);
     out.extend(resources::wants(
         app,
         up,
@@ -126,15 +126,16 @@ fn sought(app: &AppState, ui: &Ui) -> Vec<Command> {
 
 /// When the Resources or the charts next change on their own: a time cell turns, a read is due.
 pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
-    if charting(ui) {
-        let session = app.session.selected.as_ref()?;
-        return groove_controllers::chart::due(app, session);
-    }
-    let up = ui.session.mode == Mode::Kubernetes;
+    let session = app.session.selected.as_ref();
+    let charts = session
+        .filter(|_| charting(ui))
+        .and_then(|one| groove_controllers::chart::due(app, one));
+    let up = ui.session.shows(Mode::Kubernetes);
     let held = &ui.session.resources;
     let listed = held.tab().is_none().then(|| app.cluster.store.due());
     let due = [listed.flatten(), resources::tab_due(app, held)];
-    up.then(|| due.into_iter().flatten().min()).flatten()
+    let resources = up.then(|| due.into_iter().flatten().min()).flatten();
+    [charts, resources].into_iter().flatten().min()
 }
 
 /// Whether the object's tab shown holds an Application syncing, whose mark turns.
@@ -147,7 +148,7 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
     if chat.is_some_and(Chat::sending) {
         return true;
     }
-    let up = ui.session.mode == Mode::Kubernetes;
+    let up = ui.session.shows(Mode::Kubernetes);
     let read = ui
         .session
         .resources
@@ -233,5 +234,5 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
 
 /// The Graphs mode in sight, no settings or board over it.
 fn charting(ui: &Ui) -> bool {
-    ui.session.mode == Mode::Graphs && !ui.settings.open && !ui.board.open
+    ui.session.shows(Mode::Graphs) && !ui.settings.open && !ui.board.open
 }

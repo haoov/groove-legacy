@@ -33,17 +33,17 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         Action::FocusLeft | Action::FocusRight => {
             ui.focus = beside(ui, action == Action::FocusRight);
         }
+        Action::SplitUnder
+        | Action::SplitBeside
+        | Action::HalfLeft
+        | Action::HalfRight
+        | Action::HalfUp
+        | Action::HalfDown => halved(action, ui, app),
         Action::FocusRail => rail(ui),
         Action::FocusAgent => super::prompt::toggled(ui, app),
         Action::FocusWorkspace => ui.focus = middle(ui),
         Action::FocusSidebar => aside(ui),
-        Action::NextTab | Action::PreviousTab => {
-            let forward = action == Action::NextTab;
-            if ui.focus == Focus::Terminal {
-                return terminal_tab(app, forward);
-            }
-            ui.session.mode = stepped(ui.session.mode, forward, &Mode::offered(app));
-        }
+        Action::NextTab | Action::PreviousTab => return tabbed(action == Action::NextTab, ui, app),
         Action::Overview
         | Action::AgentTab
         | Action::Diff
@@ -167,4 +167,32 @@ pub(super) fn terminal_tab(app: &AppState, forward: bool) -> Vec<Command> {
         session,
         tab: tab.id,
     })]
+}
+
+/// The middle split or joined; or the keys to the half that way, and past the split's edge
+/// across, to the pane that way.
+fn halved(action: Action, ui: &mut Ui, app: &AppState) {
+    if matches!(action, Action::SplitUnder | Action::SplitBeside) {
+        let offered = Mode::offered(app);
+        return ui.session.split(action == Action::SplitBeside, &offered);
+    }
+    let beside = matches!(action, Action::HalfLeft | Action::HalfRight);
+    let forward = matches!(action, Action::HalfRight | Action::HalfDown);
+    if ui.focus == Focus::Workspace && ui.session.step_half(beside, forward) {
+        return;
+    }
+    match beside {
+        true => ui.focus = self::beside(ui, forward),
+        false => ui.focus = Focus::Workspace,
+    }
+}
+
+/// The next or the previous terminal while one has the keys, else the next or previous mode.
+fn tabbed(forward: bool, ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    if ui.focus == Focus::Terminal {
+        return terminal_tab(app, forward);
+    }
+    let next = stepped(ui.session.mode, forward, &Mode::offered(app));
+    ui.session.pick(next);
+    Vec::new()
 }

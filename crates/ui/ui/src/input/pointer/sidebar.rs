@@ -14,7 +14,7 @@ pub(super) fn revealed(
         ui.session.unfolded.push(thread.to_string());
     }
     ui.focus = crate::Focus::Workspace;
-    ui.session.mode = crate::views::session::Mode::Diff;
+    ui.session.pick(crate::views::session::Mode::Diff);
     ui.session.revealing = Some((anchor.path.clone(), anchor.start_line));
     shown(ui, anchor.path)
 }

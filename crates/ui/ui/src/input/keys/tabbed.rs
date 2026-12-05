@@ -20,5 +20,6 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
     if !Mode::offered(app).contains(&mode) {
         return;
     }
-    (ui.session.mode, ui.aside) = (mode, 0.0);
+    ui.session.pick(mode);
+    ui.aside = 0.0;
 }

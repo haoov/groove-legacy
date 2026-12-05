@@ -9,6 +9,13 @@ pub const NOTE_COLS_FEWEST: usize = 20;
 pub const SPINNER_MS: u64 = 120;
 /// How far a text may overrun its width and still stand whole.
 pub const ELIDE_SLACK: f32 = 0.5;
+
+/// The share of the middle a half of a split takes when it opens.
+pub const HALF: f32 = 0.5;
+/// The share a half of a split never goes under.
+pub const HALF_LEAST: f32 = 0.2;
+/// How far a key moves the hairline of a split, as a share of the middle.
+pub const HALF_STEP: f32 = 0.05;
 pub const SCRIM_ALPHA: u8 = 120;
 pub const GLASS_ALPHA: (u8, u8) = (242, 175);
 /// A raised pane's glass, dark then light.

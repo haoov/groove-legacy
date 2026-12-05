@@ -170,6 +170,10 @@ pub fn cursor(ui: &Ui, hits: &Hits, x: f32, y: f32) -> Cursor {
         Some(Held::Edge(drag)) if drag.edge.upright() => Cursor::ColResize,
         Some(Held::Edge(_)) => Cursor::RowResize,
         Some(Held::Column(_)) => Cursor::ColResize,
+        Some(Held::HalfRule) => match ui.session.halves.is_some_and(|one| one.beside) {
+            true => Cursor::ColResize,
+            false => Cursor::RowResize,
+        },
         Some(Held::Chart) => match ui.session.graphs.drag.is_some_and(|one| one.sizing) {
             true => Cursor::Resize,
             false => Cursor::Grabbing,

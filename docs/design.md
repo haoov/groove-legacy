@@ -300,6 +300,20 @@ step through them. The bar stands on nothing of its own. Enforced by
 `alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
 `alt_6_opens_the_resources_tab_while_the_session_holds_a_cluster`.
 
+**The middle splits in two.** `alt+-` puts a second mode under the one standing, `alt+|`
+beside it; the same chord joins them, the other turns the split. A new half opens on the
+Agent, or the Overview when the Agent stands. Each half draws its mode as it stands alone,
+a hairline between them that drags; a thin accent bar tops the half with the keys, and the
+bar lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, and `ctrl+alt+hjkl`
+moves the hairline. A press in a half gives it the keys, and the wheel scrolls the half under
+the pointer. A tab of the other half takes the keys there; any other tab replaces the half
+with the keys. Diff, Files, Kubernetes and MR draw on one code surface, so two of them never
+share the middle: picking the second closes the split. A session keeps its split until it is
+selected again. Enforced by `alt_dash_splits_under_alt_bar_beside_and_the_same_chord_joins`,
+`alt_shift_hjkl_walks_the_keys_between_halves_and_ctrl_alt_moves_the_hairline`,
+`a_tab_of_the_other_half_takes_the_keys_and_two_code_modes_never_share` and
+`a_press_in_a_half_gives_it_the_keys_and_a_session_keeps_its_split`.
+
 **The MR tab follows the selected worktree.** It shows that worktree's MR, whoever opened it:
 a card with its state, title, author, branches and description, then its activity. Its sidebar
 holds the MR's facts and its pipeline's row, tinted in its state. Another worktree picked, the

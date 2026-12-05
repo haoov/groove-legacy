@@ -7,6 +7,7 @@ mod drag;
 mod focus;
 mod followed;
 mod graphs;
+mod halved;
 mod lifted;
 mod menu;
 mod mr;
@@ -22,6 +23,7 @@ mod synced;
 
 pub(super) use agent::read_out;
 pub(super) use graphs::{applied as graph_applied, pointed as graph_pointed};
+pub(crate) use halved::under as half_under;
 pub(super) use menu::asked;
 pub(super) use sidebar::act_on;
 pub(super) use surface::{at, middle};
@@ -55,8 +57,13 @@ pub(super) fn press(
 ) -> Vec<Command> {
     ui.clicked = Some(counted(ui.clicked, x, y, metrics));
     ui.agent.bypassed = mods.shift;
+    halved::keyed(ui, hits, (x, y));
     match hits.at(x, y) {
         Some(Target::Split(edge)) => grab(ui, edge, x, y, metrics),
+        Some(Target::HalfRule(_)) => {
+            halved::takes(ui);
+            Vec::new()
+        }
         Some(Target::ResourceEdge(label)) => resources::held(ui, app, hits, (label, x)),
         Some(Target::BoardEdge(at)) => board::held(ui, hits, (at, x)),
         Some(Target::ResourceCopy(_, Some(opens))) if mods.ctrl => resources::followed(ui, *opens),
@@ -113,6 +120,7 @@ pub(super) fn moved(
         Some(Held::Column(_)) => crate::columns::dragged(ui, x, metrics),
         Some(Held::Reading | Held::Prompt) => agent::dragged(ui, hits, (x, y), metrics),
         Some(Held::Chart) => lifted::carried(ui, hits, (x, y), metrics),
+        Some(Held::HalfRule) => halved::carried(ui, hits, (x, y)),
         None => {
             graphs::pointed(ui, app, hits, (x, y));
         }

@@ -9,7 +9,7 @@ use groove_ui_kit::base::ctx::Metrics;
 
 /// The landing let go once its file is focused, or once another view or mode shows.
 pub(super) fn landed(ui: &mut Ui, app: &AppState, _: Metrics) {
-    let shown = ui.session.mode == Mode::Kubernetes;
+    let shown = ui.session.shows(Mode::Kubernetes);
     let Some(tab) = ui.session.resources.tab_mut() else {
         return;
     };

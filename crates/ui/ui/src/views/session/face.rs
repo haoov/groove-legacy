@@ -20,7 +20,7 @@ impl Default for Face {
 impl SessionUi {
     /// What the surface shows: a buffer whole, in Files or an object's YAML, or the change.
     pub fn face(&self) -> Face {
-        match self.mode {
+        match self.code_mode() {
             Mode::Files => Face::File,
             Mode::Kubernetes if self.edits_object() => Face::File,
             Mode::Mr if self.job => Face::File,
@@ -30,7 +30,7 @@ impl SessionUi {
 
     /// Whether the surface draws the find bar: over a diff's rows or the editor's.
     pub fn finds(&self) -> bool {
-        match self.mode {
+        match self.code_mode() {
             Mode::Diff | Mode::Files => true,
             Mode::Kubernetes => self.edits_object() || self.shows_drift(),
             Mode::Mr => self.job,
@@ -50,7 +50,7 @@ impl SessionUi {
     /// How far the surface the mode shows is scrolled.
     pub fn scroll(&self) -> f32 {
         match self.face() {
-            Face::File if self.mode == Mode::Kubernetes => self.resources.scroll(),
+            Face::File if self.code_mode() == Mode::Kubernetes => self.resources.scroll(),
             Face::File => self.file,
             Face::Stream(_) => self.diff,
         }
@@ -58,7 +58,7 @@ impl SessionUi {
 
     pub fn scroll_mut(&mut self) -> &mut f32 {
         match self.face() {
-            Face::File if self.mode == Mode::Kubernetes => self.resources.scroll_mut(),
+            Face::File if self.code_mode() == Mode::Kubernetes => self.resources.scroll_mut(),
             Face::File => &mut self.file,
             Face::Stream(_) => &mut self.diff,
         }
@@ -67,7 +67,7 @@ impl SessionUi {
     /// How far the surface the mode shows is scrolled sideways.
     pub fn across(&self) -> f32 {
         match self.face() {
-            Face::File if self.mode == Mode::Kubernetes => self.resources.across(),
+            Face::File if self.code_mode() == Mode::Kubernetes => self.resources.across(),
             Face::File => self.file_across,
             Face::Stream(_) => self.diff_across,
         }
@@ -75,7 +75,7 @@ impl SessionUi {
 
     pub fn across_mut(&mut self) -> &mut f32 {
         match self.face() {
-            Face::File if self.mode == Mode::Kubernetes => self.resources.across_mut(),
+            Face::File if self.code_mode() == Mode::Kubernetes => self.resources.across_mut(),
             Face::File => &mut self.file_across,
             Face::Stream(_) => &mut self.diff_across,
         }

@@ -15,7 +15,9 @@ impl Target {
             | Target::Palette
             | Target::Overview
             | Target::Listing => Cursor::Default,
-            Target::Map => Cursor::RowResize,
+            Target::Map | Target::HalfRule(false) => Cursor::RowResize,
+            Target::HalfRule(true) => Cursor::ColResize,
+            Target::Half(_) => Cursor::Default,
             Target::ResourceEdge(_) | Target::BoardEdge(_) => Cursor::ColResize,
             Target::Chart(ChartHit::Grab(_)) => Cursor::Grab,
             Target::Chart(ChartHit::Size(_)) => Cursor::Resize,

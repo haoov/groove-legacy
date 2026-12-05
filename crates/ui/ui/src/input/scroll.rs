@@ -11,8 +11,27 @@ use crate::views::session::resources::View;
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::Tokens;
 
-/// The column under the pointer scrolls; wheel down is rows up.
+/// The column under the pointer scrolls, in whichever half of a split it stands.
 pub(super) fn scroll(
+    point: (f32, f32),
+    delta: Delta,
+    ui: &mut Ui,
+    app: &AppState,
+    hits: &Hits,
+    metrics: Metrics,
+) -> Vec<Command> {
+    let half = super::pointer::half_under(ui, hits, point);
+    let Some(mode) = half.filter(|one| *one != ui.session.mode) else {
+        return routed(point, delta, ui, app, hits, metrics);
+    };
+    let kept = std::mem::replace(&mut ui.session.mode, mode);
+    let out = routed(point, delta, ui, app, hits, metrics);
+    ui.session.mode = kept;
+    out
+}
+
+/// The column under the pointer scrolls; wheel down is rows up.
+fn routed(
     point: (f32, f32),
     delta: Delta,
     ui: &mut Ui,

@@ -91,6 +91,8 @@ pub enum Held {
     Reading,
     /// A chart card moved or resized; the Graphs mode holds where it lands.
     Chart,
+    /// The hairline between the halves of the middle.
+    HalfRule,
     /// Text of Groove's own prompt, being selected.
     Prompt,
 }

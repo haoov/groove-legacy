@@ -16,6 +16,7 @@ mod kubernetes;
 mod mr;
 mod overview;
 mod plan;
+mod split;
 
 fn moded() -> crate::Ui {
     chat_ui()

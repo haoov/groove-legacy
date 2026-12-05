@@ -86,7 +86,10 @@ fn toggled(target: &Target, ui: &mut Ui) -> bool {
                 shut.insert(key.clone());
             }
         }
-        Target::ModeTab(mode) => (ui.session.mode, ui.aside) = (*mode, 0.0),
+        Target::ModeTab(mode) => {
+            ui.session.pick(*mode);
+            ui.aside = 0.0;
+        }
         Target::ActivityShown(one) => ui.session.activity = *one,
         Target::StageFold(name) => {
             let flipped = &mut ui.session.stages;

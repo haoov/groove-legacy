@@ -5,20 +5,79 @@ use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 
+use super::halves::cut;
 use super::{Mode, agent_pane, header, manual};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, row_in};
+use groove_ui_kit::shape::{Panel, from_top, split_rule};
 use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let middle = under_bars(ctx);
-    ctx.app.cushion = middle.bottom() - ctx.app.layout.agent.bottom();
-    if super::working::works(app, open) {
+    let works = super::working::works(app, open);
+    match ui.session.order() {
+        None => one(ctx, (app, ui), (ui.session.mode, middle), works),
+        Some(order) => halved(ctx, (app, ui), order, (middle, works)),
+    }
+    super::working::draw(ctx, app, open);
+    ctx.layer();
+    bar(ctx, app, ui, open);
+    let (aside, shown) = (ctx.app.layout.sidebar, !ui.session.folded);
+    super::aside::draw(ctx, app, ui, open, (aside, shown));
+    manual::draw(ctx, app, ui, &open.session.id);
+    if crate::views::rail::over(app, ui) {
+        ctx.layer();
+        crate::views::rail::windows(ctx, app, ui);
+    }
+}
+
+/// The two halves, each drawn as its mode alone, the hairline between them, and a bar over
+/// the half with the keys.
+fn halved(
+    ctx: &mut Ctx,
+    (app, ui): (&AppState, &Ui),
+    (first, second): (Mode, Mode),
+    (middle, works): (Rect, bool),
+) {
+    let Some(split) = ui.session.halves else {
+        return;
+    };
+    let (top, rule, bottom) = cut(middle, &split, ctx.tokens.sm);
+    for (mode, rect) in [(first, top), (second, bottom)] {
+        ctx.hit(rect, Target::Half(mode));
+        let footed = works && rect.bottom() >= middle.bottom();
+        ctx.clipped(rect, |ctx| one(ctx, (app, ui), (mode, rect), footed));
+        if mode == ui.session.mode {
+            let mut room = rect;
+            let edge = from_top(&mut room, ctx.tokens.hairline * 2.0, 0.0);
+            ctx.layer();
+            Panel::default()
+                .ground(ctx.styles.color(Role::Accent))
+                .draw(ctx, edge);
+        }
+    }
+    let held = matches!(ui.held, Some(crate::Held::HalfRule));
+    let lit = held || matches!(ui.hover, Some(Target::HalfRule(_)));
+    split_rule(ctx, rule, split.beside, lit);
+    ctx.hit(rule, Target::HalfRule(split.beside));
+}
+
+/// One mode in `area`: the agent's own pane stands in it as it stands in the whole middle.
+fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (mode, middle): (Mode, Rect), works: bool) {
+    let kept = ctx.app.layout.agent;
+    let below = (middle.bottom() - kept.bottom()).max(0.0);
+    ctx.app.layout.agent = middle.pad(Edges {
+        bottom: below,
+        ..Edges::all(0.0)
+    });
+    ctx.app.cushion = below;
+    if works {
         ctx.app.cushion += super::working::tall(ctx);
     }
-    match ui.session.mode {
+    match mode {
         Mode::Agent => agent_pane::draw(ctx, app, ui),
         Mode::Overview => super::overview::moded::draw(ctx, app, ui, middle),
         Mode::Diff if ui.session.reviewing => {
@@ -32,16 +91,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         Mode::Graphs => super::graphs::draw(ctx, app, ui, middle),
     }
     ctx.app.cushion = 0.0;
-    super::working::draw(ctx, app, open);
-    ctx.layer();
-    bar(ctx, app, ui, open);
-    let (aside, shown) = (ctx.app.layout.sidebar, !ui.session.folded);
-    super::aside::draw(ctx, app, ui, open, (aside, shown));
-    manual::draw(ctx, app, ui, &open.session.id);
-    if crate::views::rail::over(app, ui) {
-        ctx.layer();
-        crate::views::rail::windows(ctx, app, ui);
-    }
+    ctx.app.layout.agent = kept;
 }
 
 /// The middle run on down to the floor, under the drawer and the folded rail's heads.
@@ -62,7 +112,7 @@ fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let tabs: Vec<Tab<'static, Target>> = Mode::offered(app)
         .into_iter()
         .map(|one| {
-            Tab::new(one.label(), Target::ModeTab(one), one == ui.session.mode)
+            Tab::new(one.label(), Target::ModeTab(one), ui.session.shows(one))
                 .text(groove_ui_kit::widgets::Text::Body)
         })
         .collect();

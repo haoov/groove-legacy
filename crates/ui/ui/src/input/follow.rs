@@ -42,7 +42,7 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
         return;
     }
     if ui.session.mode == Mode::Diff && app.workspace.changes.get(path).is_none() {
-        ui.session.mode = Mode::Files;
+        ui.session.pick(Mode::Files);
     }
     let (Some(rect), Some(row)) = (hits.rect_of(&Target::Code), row_of(ui, app, hits, *at)) else {
         return;

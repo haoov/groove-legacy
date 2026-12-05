@@ -21,9 +21,7 @@ impl Ui {
         self.kept_resources(app);
         self.moved(app);
         self.session.arrive(app);
-        if app.session.selected().is_some() && !Mode::offered(app).contains(&self.session.mode) {
-            self.session.mode = Mode::Agent;
-        }
+        self.offered(app);
         if self.session.folded && self.focus == crate::Focus::Sidebar {
             self.focus = crate::Focus::Workspace;
         }
@@ -56,7 +54,7 @@ impl Ui {
         if left.is_none() {
             self.session.left = Some((selected, self.session.mode));
         }
-        self.session.mode = Mode::Diff;
+        self.session.pick(Mode::Diff);
         self.close(|one| matches!(one, Overlay::Examining(asked) if *asked == id));
     }
 
@@ -121,7 +119,8 @@ impl Ui {
             self.session.graphs = Default::default();
         }
         if session_left {
-            self.swap_resources(was.0, now.0.clone());
+            self.swap_resources(was.0.clone(), now.0.clone());
+            self.swap_halves(was.0, now.0.clone());
         }
         let ends = |one: &Overlay| match one {
             Overlay::Losing(_) | Overlay::Menu(_) => true,
@@ -137,6 +136,8 @@ impl Ui {
     fn kept_resources(&mut self, app: &AppState) {
         let resources_of = &mut self.session.resources_of;
         resources_of.retain(|id, _| app.session.get(id).is_some());
+        let halves_of = &mut self.session.halves_of;
+        halves_of.retain(|id, _| app.session.get(id).is_some());
     }
 
     fn swap_resources(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
@@ -149,5 +150,34 @@ impl Ui {
         session.resources_of.insert(was, left);
         let back = now.and_then(|id| session.resources_of.remove(&id));
         session.resources = back.unwrap_or_default();
+    }
+
+    /// A mode no longer offered leaves the middle: the other half takes it whole, else the Agent.
+    fn offered(&mut self, app: &AppState) {
+        if app.session.selected().is_none() {
+            return;
+        }
+        let offered = Mode::offered(app);
+        let session = &mut self.session;
+        if session
+            .halves
+            .is_some_and(|one| !offered.contains(&one.other))
+        {
+            session.halves = None;
+        }
+        if !offered.contains(&session.mode) {
+            session.mode = session.halves.take().map_or(Mode::Agent, |one| one.other);
+        }
+    }
+
+    /// A split session keeps its split and its mode with the keys until it is selected again.
+    fn swap_halves(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
+        let session = &mut self.session;
+        if let (Some(was), Some(halves)) = (was, session.halves.take()) {
+            session.halves_of.insert(was, (session.mode, halves));
+        }
+        if let Some((mode, halves)) = now.and_then(|id| session.halves_of.remove(&id)) {
+            (session.mode, session.halves) = (mode, Some(halves));
+        }
     }
 }

@@ -4,6 +4,7 @@ use groove_gfx::{Align, Color, Rect};
 
 use crate::base::ctx::{App, Ctx};
 use crate::base::ground::Ground;
+use crate::base::style::Role;
 
 /// A box of `size` with its top-left at `at`, moved back inside `within` where it would leave it.
 /// A slot `width` wide at one side of `room`, which gives it up and `gap` past it.
@@ -128,6 +129,34 @@ pub fn top_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, color: Color) {
 /// A hairline down `rect`'s height, its left side at `x`.
 pub fn side_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, x: f32, color: Color) {
     ctx.quad(Rect::new(x, rect.y, ctx.tokens.hairline, rect.h), color);
+}
+
+/// A hairline down the middle of `rect` when `upright`, else across it.
+pub fn centre_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, upright: bool, color: Color) {
+    match upright {
+        true => side_rule(ctx, rect, rect.x + (rect.w / 2.0).floor(), color),
+        false => mid_rule(ctx, rect, color),
+    }
+}
+
+/// The rule between two halves: a hairline its whole length, and a grip at its middle that
+/// lights while `lit`.
+pub fn split_rule<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, upright: bool, lit: bool) {
+    centre_rule(ctx, rect, upright, ctx.styles.line());
+    let (long, thick) = (
+        ctx.tokens.icon * 2.0 + ctx.tokens.md,
+        ctx.tokens.hairline * 2.0,
+    );
+    let (x, y) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+    let grip = match upright {
+        true => Rect::new(x - thick / 2.0, y - long / 2.0, thick, long),
+        false => Rect::new(x - long / 2.0, y - thick / 2.0, long, thick),
+    };
+    let role = match lit {
+        true => Role::Accent,
+        false => Role::Muted,
+    };
+    ctx.quad(grip, ctx.styles.color(role));
 }
 
 /// A hairline above `rect` and one below it.

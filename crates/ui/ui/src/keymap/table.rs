@@ -61,7 +61,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 53] = [
+pub const TABLE: [Spec; 59] = [
     spec(
         A::Palette,
         ("palette.open", "palette", "General"),
@@ -119,6 +119,24 @@ pub const TABLE: [Spec; 53] = [
         A::FocusRight,
         ("pane.right", "pane to the right"),
         &["alt+shift+right"],
+    ),
+    pane(A::SplitUnder, ("split.under", "split under"), &["alt+-"]),
+    pane(
+        A::SplitBeside,
+        ("split.beside", "split beside"),
+        &["alt+|", "alt+shift+\\"],
+    ),
+    pane(
+        A::HalfLeft,
+        ("split.left", "half to the left"),
+        &["alt+shift+h"],
+    ),
+    pane(A::HalfDown, ("split.down", "half below"), &["alt+shift+j"]),
+    pane(A::HalfUp, ("split.up", "half above"), &["alt+shift+k"]),
+    pane(
+        A::HalfRight,
+        ("split.right", "half to the right"),
+        &["alt+shift+l"],
     ),
     pane(A::FocusRail, ("pane.rail", "the rail"), &["alt+r"]),
     pane(A::FocusAgent, ("pane.agent", "the agent"), &["alt+a"]),

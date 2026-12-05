@@ -227,6 +227,10 @@ pub enum Target {
     Agent,
     /// One tab of the session's bar.
     ModeTab(crate::views::session::Mode),
+    /// A half of the split middle, under whatever it draws.
+    Half(crate::views::session::Mode),
+    /// The hairline between the halves; true while they stand beside.
+    HalfRule(bool),
     /// The head of the session's sidebar, which folds it.
     AsideFold,
     /// A list's scrollbar, its thumb dragged along it.

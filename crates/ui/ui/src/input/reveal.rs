@@ -17,7 +17,8 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, path: &str, line: u32) -> Vec<
     let Some((worktree, inside)) = crate::views::session::agent_pane::within(open, path) else {
         return Vec::new();
     };
-    (ui.session.mode, ui.session.going) = (Mode::Diff, None);
+    ui.session.pick(Mode::Diff);
+    ui.session.going = None;
     ui.focus = crate::Focus::Workspace;
     ui.session.revealing = Some((inside, line));
     if open.state.selected_worktree.as_ref() == Some(&worktree.id) {
