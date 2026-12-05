@@ -104,7 +104,6 @@ fn the_sidebar_s_head_holds_the_whole_change_s_totals() {
     for one in ["DIFF · 2 files", "+4", "-2"] {
         assert!(said.iter().any(|text| text == one), "{one}: {said:?}");
     }
-    assert!(said.iter().any(|text| text == "FILES · 2"), "{said:?}");
 }
 
 #[test]

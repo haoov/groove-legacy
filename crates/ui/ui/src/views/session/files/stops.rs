@@ -3,8 +3,6 @@
 use groove_controllers::AppState;
 use groove_ui_kit::base::tokens::Tokens;
 
-use super::Pane;
-use super::notes::{Item, items};
 use crate::Ui;
 use crate::hit::Target;
 
@@ -35,17 +33,7 @@ pub(crate) fn stops(app: &AppState, ui: &Ui, tokens: &Tokens) -> Vec<Stop> {
     if !super::moded::diffing(ui) {
         return Vec::new();
     }
-    match ui.session.pane {
-        Pane::Notes => {
-            for item in items(app, ui.session.showing) {
-                match item {
-                    Item::Head(..) => rows.push(None, row),
-                    Item::Note(at) => rows.push(Some(Target::NoteAt(at)), row + tokens.line),
-                }
-            }
-        }
-        Pane::Files => moded(&mut rows, app, ui, row),
-    }
+    moded(&mut rows, app, ui, row);
     rows.out
 }
 

@@ -35,7 +35,7 @@ pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
 use self::menu::{chosen, lose, palette_row, select_worktree};
-use self::sidebar::{finding, note_at, paned, twisty};
+use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
 use super::selection;
 use crate::hit::{Hits, Target};
@@ -179,8 +179,6 @@ fn acted(
             Vec::new()
         }
         Some(Target::PaletteRow(at)) => palette_row(at, ui, app),
-        Some(target @ (Target::Pane(_) | Target::Showing(_))) => paned(ui, target),
-        Some(Target::NoteAt(at)) => note_at(ui, app, at),
         Some(Target::Commit(sha) | Target::Blamed(sha)) => blamed(ui, sha),
         Some(Target::MrAct(act)) => mr::acted(ui, app, act),
         Some(Target::Working) => one(workspace::Command::LeaveCommit),

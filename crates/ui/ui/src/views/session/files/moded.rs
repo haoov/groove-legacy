@@ -1,15 +1,12 @@
-//! The Diff's sidebar: the whole change's totals on its head, the strip
-//! that picks the list, then the changed files as a tree or flat, the MR's threads or the commits.
+//! The Diff's sidebar: the whole change's totals on its head, then the changed files as a tree or flat.
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::FileDiff;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Heading, changes, folder, glass_hoverable, marked_glass_tabs};
+use groove_ui_kit::widgets::{Heading, changes, folder, glass_hoverable};
 
-use super::super::state::Pane;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
@@ -38,39 +35,9 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
         .within(ctx, row, inner);
 }
 
-/// The strip that picks the list, then the list; returns its room and how far it scrolls.
+/// The changed files; returns their room and how far they scroll.
 pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> (Rect, f32) {
-    let tall = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
-    let [strip, body] = column_in(room, [tall, Spec::fill()]);
-    panes(ctx, strip, app, ui);
-    match ui.session.pane {
-        Pane::Notes => super::notes::draw(ctx, body, app, ui),
-        Pane::Files => (body, listed(ctx, body, app, ui)),
-    }
-}
-
-/// Files and threads: each counted, the one up lit.
-fn panes(ctx: &mut Ctx, rect: Rect, app: &AppState, ui: &Ui) {
-    let labels: Vec<String> = Pane::ALL
-        .iter()
-        .map(|pane| {
-            let name = match pane {
-                Pane::Files => "files",
-                Pane::Notes => "threads",
-            };
-            match super::counted(app, *pane) {
-                0 => name.to_string(),
-                n => format!("{name} · {n}"),
-            }
-        })
-        .collect();
-    let shown: Vec<(Option<_>, &str, Target)> = labels
-        .iter()
-        .zip(Pane::ALL)
-        .map(|(label, pane)| (None, label.as_str(), Target::Pane(pane)))
-        .collect();
-    let at = Pane::ALL.iter().position(|one| *one == ui.session.pane);
-    marked_glass_tabs(ctx, rect, &shown, at.unwrap_or(0));
+    (room, listed(ctx, room, app, ui))
 }
 
 /// The changed files, a right click on them switching tree and list; returns how far they scroll.

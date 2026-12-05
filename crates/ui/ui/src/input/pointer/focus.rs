@@ -18,15 +18,7 @@ pub(super) fn focused(target: &Option<Target>, ui: &mut Ui) {
 fn listed(target: &Option<Target>) -> bool {
     matches!(
         target,
-        Some(
-            Target::File(_)
-                | Target::Dir(_)
-                | Target::Group(_)
-                | Target::Commit(_)
-                | Target::NoteAt(_)
-                | Target::Pane(_)
-                | Target::Showing(_)
-        )
+        Some(Target::File(_) | Target::Dir(_) | Target::Group(_) | Target::Commit(_))
     )
 }
 

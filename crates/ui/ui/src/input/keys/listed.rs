@@ -6,7 +6,6 @@ use groove_controllers::{AppState, Command};
 use super::super::Key;
 use crate::hit::{Hits, Target};
 use crate::layout::Layout;
-use crate::views::session::Pane;
 use crate::views::session::files::{Stop, stops};
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
@@ -23,7 +22,6 @@ pub(super) fn in_list(
         .position(|one| ui.hover.as_ref() == Some(&one.target));
     match key {
         Key::Up | Key::Down => stepped(key, ui, app, (&rows, at), seen),
-        Key::Char('[') | Key::Char(']') => paned(ui, key == Key::Char(']')),
         Key::Enter => match at {
             Some(at) => entered(rows[at].target.clone(), ui, app, seen),
             None => {
@@ -124,22 +122,4 @@ fn folded(target: &Target, ui: &mut Ui, open: bool) {
     if wanted != has {
         groove_types::toggle(held, path.clone());
     }
-}
-
-/// The next or the previous of the lists the Diff's sidebar offers.
-fn paned(ui: &mut Ui, forward: bool) -> Vec<Command> {
-    let offered = &Pane::ALL;
-    let at = offered
-        .iter()
-        .position(|one| *one == ui.session.pane)
-        .unwrap_or(0);
-    let len = offered.len();
-    let next = match forward {
-        true => (at + 1) % len,
-        false => (at + len - 1) % len,
-    };
-    ui.session.pane = offered[next];
-    ui.session.files = 0.0;
-    ui.hover = None;
-    Vec::new()
 }

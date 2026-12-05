@@ -2,7 +2,6 @@
 
 pub(crate) mod explorer;
 pub(crate) mod moded;
-mod notes;
 mod rows;
 pub(crate) use rows::status_role;
 mod stops;
@@ -16,23 +15,9 @@ use groove_controllers::AppState;
 use groove_gfx::Rect;
 use groove_types::FileDiff;
 
-use super::state::Pane;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-
-/// What a pane's own name counts beside it.
-fn counted(app: &AppState, pane: Pane) -> usize {
-    match pane {
-        Pane::Files => changed(app).len(),
-        Pane::Notes => app
-            .delivery
-            .shown
-            .iter()
-            .filter(|one| !one.resolved)
-            .count(),
-    }
-}
 
 /// Whether the list is the whole worktree, which a query flattens back to matches.
 pub(crate) fn browsing(ui: &Ui) -> bool {

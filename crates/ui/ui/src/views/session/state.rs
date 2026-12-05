@@ -90,8 +90,6 @@ pub struct SessionUi {
     pub view: DiffView,
     /// The bar over the rows, while a search of them is live.
     pub find: Option<Finding>,
-    /// Which of the sidebar's lists is up.
-    pub pane: Pane,
     /// The explorer's own directories that stand open.
     pub opened: std::collections::BTreeSet<String>,
     /// The changed list's directories folded over their files.
@@ -104,8 +102,6 @@ pub struct SessionUi {
     pub noting: Option<Noting>,
     /// The resolved threads opened out of their fold.
     pub unfolded: Vec<String>,
-    /// Which notes the sidebar's list shows.
-    pub showing: Showing,
     pub resources: crate::views::session::resources::ResourcesUi,
     /// The Graphs mode's cursor and form.
     pub graphs: crate::views::session::graphs::GraphsUi,
@@ -152,49 +148,6 @@ pub enum Asked {
     Folder,
     Rename,
     Copy,
-}
-
-/// Which of the Diff sidebar's two lists is up.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Pane {
-    #[default]
-    Files,
-    Notes,
-}
-
-impl Pane {
-    /// Every list, in the order the Diff's sidebar offers them.
-    pub const ALL: [Pane; 2] = [Pane::Files, Pane::Notes];
-}
-
-/// Which of the session's notes the sidebar lists.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Showing {
-    #[default]
-    Open,
-    Resolved,
-    All,
-}
-
-impl Showing {
-    pub const ALL: [Showing; 3] = [Showing::Open, Showing::Resolved, Showing::All];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Showing::Open => "open",
-            Showing::Resolved => "resolved",
-            Showing::All => "all",
-        }
-    }
-
-    /// Whether a note this resolved stands in the list.
-    pub fn lists(self, resolved: bool) -> bool {
-        match self {
-            Showing::Open => !resolved,
-            Showing::Resolved => resolved,
-            Showing::All => true,
-        }
-    }
 }
 
 impl SessionUi {

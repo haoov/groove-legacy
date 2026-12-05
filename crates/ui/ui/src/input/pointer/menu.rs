@@ -102,8 +102,7 @@ fn selected(app: &AppState, path: &str) -> Option<(u32, u32)> {
 
 /// Whether the modes Diff's sidebar lists the changed files.
 fn listing(ui: &Ui) -> bool {
-    let files = ui.session.pane == crate::views::session::Pane::Files;
-    crate::views::session::files::moded::diffing(ui) && files
+    crate::views::session::files::moded::diffing(ui)
 }
 
 /// Whether the sidebar is browsing the worktree rather than listing its change.

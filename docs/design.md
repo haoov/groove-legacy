@@ -439,10 +439,10 @@ yet, one faint line says what UPDATE does. Enforced by
 picks another. One band over its rows holds the file's name, folder and counts, then the views,
 the modes and its read box. A thin map of that file stands beside the rows, all on the ground. A
 commit shown says so in a band over the file, with what puts the working tree back. Its sidebar
-heads on the whole change, its files and what it added and removed, then the strip of files
-and the MR's threads; the files stand as a tree whose directories fold, or as a list, a
-right click switching the two. An edit's link in the conversation opens `DIFF` on that file at
-its hunk, and a thread of the list opens it at its line. A cluster write takes the session to
+heads on the whole change, its files and what it added and removed, then the changed files;
+the MR's threads live on `MR`. The files stand as a tree whose directories fold, or as a list,
+a right click switching the two. An edit's link in the conversation opens `DIFF` on that file
+at its hunk. A cluster write takes the session to
 `DIFF` until it is answered, then back. Enforced by
 `the_middle_shows_the_first_file_alone_when_none_is_chosen`,
 `a_click_on_a_file_in_the_sidebar_shows_it_in_the_middle`,
@@ -453,8 +453,7 @@ its hunk, and a thread of the list opens it at its line. A cluster write takes t
 `the_file_s_head_and_its_switches_share_one_band_over_its_rows`,
 `a_commit_says_so_over_the_file_and_offers_the_working_tree_back`,
 `a_press_low_on_the_sidebar_s_scrollbar_takes_the_list_to_its_end`,
-`an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk`,
-`a_note_of_the_list_opens_the_line_it_stands_on` and
+`an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk` and
 `a_cluster_write_takes_the_session_to_diff_and_back_once_answered`.
 
 **`FILES` shows the open file on the ground under one band**: its path, then its unsaved dot,

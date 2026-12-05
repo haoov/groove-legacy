@@ -181,7 +181,7 @@ pub fn cursor(ui: &Ui, hits: &Hits, x: f32, y: f32) -> Cursor {
 /// What a palette row asks of the window, done as its chord or its click would.
 pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     use crate::palette::Act;
-    use crate::views::session::{Mode, Pane};
+    use crate::views::session::Mode;
     match act {
         Act::Key(action) => return keys::run(action, ui, app),
         Act::View(view) => {
@@ -192,11 +192,6 @@ pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Ve
             ui.session.bring(Mode::Diff);
             let set = groove_controllers::workspace::Command::SetMode { mode };
             return vec![Command::Workspace(set)];
-        }
-        Act::Notes(showing) => {
-            ui.session.pane = Pane::Notes;
-            ui.session.showing = showing;
-            ui.session.folded = false;
         }
         Act::Examine(id) => ui.examine(id),
         Act::Open(path) => {

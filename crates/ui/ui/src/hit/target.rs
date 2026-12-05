@@ -151,12 +151,6 @@ pub enum Target {
     Dir(String),
     /// A directory of the changed list, which a click folds over its files or opens.
     Group(String),
-    /// Which of the sidebar's lists is up.
-    Pane(crate::views::session::Pane),
-    /// Which notes the sidebar's list shows.
-    Showing(crate::views::session::Showing),
-    /// One note of the sidebar's list, which a click opens the line of.
-    NoteAt(usize),
     /// One commit of the sidebar's list, which a click shows the change of.
     Commit(String),
     /// The blame after a line, which a click shows the commit of.

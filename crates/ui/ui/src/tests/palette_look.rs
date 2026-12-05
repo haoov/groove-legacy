@@ -52,8 +52,8 @@ fn the_selected_row_shows_under_its_heading() {
     let rows = under("", &app);
     let at = rows
         .iter()
-        .position(|(group, _)| *group == "Notes")
-        .expect("notes");
+        .position(|(group, _)| *group == "Agent")
+        .expect("agent");
     for _ in 0..at {
         press(Key::Down, Modifiers::default(), &mut ui, &app);
     }
@@ -71,7 +71,7 @@ fn the_selected_row_shows_under_its_heading() {
         .iter()
         .map(|t| t.text.clone())
         .collect();
-    assert!(texts.iter().any(|t| t.starts_with("NOTES · ")), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("AGENT · ")), "{texts:?}");
     assert!(texts.contains(&rows[at].1), "{texts:?}");
     typed("pu", &mut ui, &app);
     let (frame, _) = view(
@@ -182,9 +182,9 @@ fn the_letters_the_query_matched_are_lit() {
         named.contains(&"Pu".to_string()) && !named.iter().any(|t| t.to_lowercase() == "git"),
         "{named:?}"
     );
-    let both = lit_under("show not");
+    let both = lit_under("turn auto");
     assert!(
-        both.contains(&"Show".to_string()) && both.contains(&"not".to_string()),
+        both.contains(&"Turn".to_string()) && both.contains(&"auto".to_string()),
         "{both:?}"
     );
 }

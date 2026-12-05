@@ -21,7 +21,7 @@ pub(crate) mod sheet;
 mod state;
 pub(crate) mod working;
 
-pub use state::{Asked, Drafted, Face, Mode, Naming, Noting, Pane, Prompt, SessionUi, Showing};
+pub use state::{Asked, Drafted, Face, Mode, Naming, Noting, Prompt, SessionUi};
 
 use groove_controllers::AppState;
 use groove_gfx::Edges;

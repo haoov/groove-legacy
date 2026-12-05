@@ -6,7 +6,6 @@ use super::*;
 use crate::Focus;
 use crate::input::Modifiers;
 use crate::tests::sidebar_ui;
-use crate::views::session::Pane;
 
 fn key(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     press(key, Modifiers::default(), ui, app)
@@ -53,16 +52,6 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
         opened.iter().any(|one| one.id() == "workspace.open_file"),
         "{opened:?}"
     );
-}
-
-#[test]
-fn the_lists_are_stepped_through_by_their_brackets() {
-    let app = with_files(&["a.rs"]);
-    let mut ui = sidebar_ui();
-    key(Key::Char(']'), &mut ui, &app);
-    assert_eq!(ui.session.pane, Pane::Notes);
-    key(Key::Char('['), &mut ui, &app);
-    assert_eq!(ui.session.pane, Pane::Files);
 }
 
 #[test]

@@ -174,19 +174,6 @@ fn the_band_says_what_the_change_is_read_against_and_picks_one() {
     );
 }
 
-/// What a pane's tab of the Diff's sidebar says, its count after its name; none when not drawn.
-fn tab_said(app: &AppState, ui: &Ui, pane: crate::views::session::Pane) -> Option<String> {
-    let (frame, hits) = view(app, ui, window(), &mut Fonts::embedded());
-    let tab = hits.rect_of(&Target::Pane(pane))?;
-    let said = frame
-        .layers()
-        .iter()
-        .flat_map(|layer| layer.texts.iter())
-        .find(|run| tab.contains(run.x, run.y + run.height / 2.0))
-        .map_or(String::new(), |run| run.text.clone());
-    Some(said)
-}
-
 #[test]
 fn a_row_under_the_pointer_and_the_open_one_read_apart() {
     let app = with_files(&["a.txt"]);

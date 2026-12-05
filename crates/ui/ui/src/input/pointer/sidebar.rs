@@ -1,30 +1,8 @@
 //! What a click on the sidebar's own rows does: its scope, its twisties, its bars.
 
-use groove_controllers::{AppState, Command};
+use groove_controllers::Command;
 
 use crate::Ui;
-
-/// One of the sidebar's lists up, or which notes its list shows; the frame reads what it shows.
-pub(super) fn paned(ui: &mut Ui, target: crate::hit::Target) -> Vec<Command> {
-    match target {
-        crate::hit::Target::Pane(pane) => ui.session.pane = pane,
-        crate::hit::Target::Showing(showing) => ui.session.showing = showing,
-        _ => return Vec::new(),
-    }
-    ui.session.files = 0.0;
-    Vec::new()
-}
-
-/// One note of the list: the Diff on its file at its line, a resolved one opened.
-pub(super) fn note_at(ui: &mut Ui, app: &AppState, at: usize) -> Vec<Command> {
-    let Some(note) = app.delivery.shown.get(at) else {
-        return Vec::new();
-    };
-    let Some(anchor) = note.anchor.clone() else {
-        return Vec::new();
-    };
-    revealed(ui, (&note.thread, note.resolved), anchor)
-}
 
 /// `DIFF` on the thread's file at its line, a resolved thread unfolded.
 pub(super) fn revealed(

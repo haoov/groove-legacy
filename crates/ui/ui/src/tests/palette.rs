@@ -64,7 +64,6 @@ fn the_every_day_actions_follow_the_session_too() {
         "New terminal",
         "Reload the agent",
         "Turn auto-approve on",
-        "Show open notes",
     ] {
         assert!(held.contains(&label.to_string()), "{label}: {held:?}");
     }
