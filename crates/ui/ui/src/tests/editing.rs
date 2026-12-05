@@ -6,7 +6,7 @@ use groove_types::{Edit, Motion};
 use crate::input::{Key, Modifiers};
 use crate::tests::diff::opened;
 use crate::tests::press;
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Ui};
 
 const PLAIN: Modifiers = Modifiers {
@@ -23,7 +23,7 @@ const CTRL: Modifiers = Modifiers {
 
 fn editing() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     ui.focus = Focus::Workspace;
     ui
 }
@@ -139,7 +139,7 @@ fn a_drag_over_the_file_holds_more_of_it() {
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
     let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).code_line;
-    let point = (hits.chars().left + 1.0, code.y + 1.0);
+    let point = (hits.chars(hits.laid()).left + 1.0, code.y + 1.0);
     let pressed = handle(
         Input::Press {
             x: point.0,
@@ -161,7 +161,7 @@ fn a_drag_over_the_file_holds_more_of_it() {
     );
     let dragged = handle(
         Input::Move {
-            x: point.0 + hits.chars().advance * 3.0,
+            x: point.0 + hits.chars(hits.laid()).advance * 3.0,
             y: point.1,
         },
         &mut ui,
@@ -227,7 +227,7 @@ fn clicks(times: usize, apart: u64) -> Vec<Command> {
     let (_, hits) = crate::view(&app, &ui, crate::tests::window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
     let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).code_line;
-    let point = (hits.chars().left + 1.0, code.y + 1.0);
+    let point = (hits.chars(hits.laid()).left + 1.0, code.y + 1.0);
     let mut commands = Vec::new();
     for at in 0..times {
         let mut window = metrics(1280, 800, 1.0);

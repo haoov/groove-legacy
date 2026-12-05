@@ -9,7 +9,7 @@ use groove_gfx::{Color, Fonts, Renderer, Size};
 use groove_types::{DiffView, Rgb, Screen, ScreenCell};
 
 use crate::tests::{full_app, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 
 pub(super) fn big(lines: usize) -> AppState {
@@ -93,7 +93,8 @@ fn noted(lines: usize) -> AppState {
 /// One frame at `width`: the notes wrap to it in that frame.
 fn resize(app: &AppState, ui: &Ui, width: u32, fonts: &mut Fonts) -> usize {
     let window = crate::tests::metrics(width, crate::tests::WINDOW.1, 1.0);
-    view(app, ui, window, fonts).1.wrap()
+    let hits = view(app, ui, window, fonts).1;
+    hits.wrap(hits.laid())
 }
 
 #[test]
@@ -249,8 +250,8 @@ fn time_a_frame_over_several_files() {
         for kind in [DiffView::Inline, DiffView::Split] {
             let mut app = several(files);
             let mut ui = Ui::default();
-            ui.session.mode = Mode::Diff;
-            ui.session.view = kind;
+            ui.session.view = View::Diff;
+            ui.session.layout = kind;
             ui.focus = crate::Focus::Workspace;
             let (frame, _) = view(&app, &ui, window(), renderer.fonts());
             renderer.render(&frame).expect("rendered");
@@ -380,9 +381,9 @@ fn spread(count: usize, tree: usize) -> AppState {
 fn time_a_frame_over_many_changed_files() {
     let mut fonts = Fonts::embedded();
     let app = spread(1354, 12_000);
-    for mode in [Mode::Files, Mode::Diff] {
+    for mode in [View::Files, View::Diff] {
         let mut ui = Ui::default();
-        ui.session.mode = mode;
+        ui.session.view = mode;
         let _ = view(&app, &ui, window(), &mut fonts);
         let runs = 20;
         let started = Instant::now();
@@ -399,7 +400,7 @@ fn time_the_file_lists_parts() {
     use crate::views::session::files::{changed, explorer};
     let app = spread(1354, 12_000);
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Files;
+    ui.session.view = View::Files;
     let runs = 20;
     let time = |label: &str, f: &dyn Fn()| {
         let started = Instant::now();

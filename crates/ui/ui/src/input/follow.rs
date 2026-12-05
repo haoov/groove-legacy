@@ -4,9 +4,9 @@ use groove_controllers::AppState;
 use groove_controllers::workspace_service::display_of;
 use groove_types::Caret;
 
-use crate::hit::{Hits, Target};
+use crate::hit::Hits;
 use crate::views::session::diff::{Inline, text_at};
-use crate::views::session::{Face, Mode};
+use crate::views::session::{Face, View};
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -18,7 +18,7 @@ pub fn follow(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     if ui.session.followed.replace(caret) == Some(caret) {
         return;
     }
-    let Some(rect) = hits.rect_of(&Target::Code) else {
+    let Some(rect) = hits.code_rect(ui.session.surface()) else {
         return;
     };
     let line = metrics.tokens().code_line;
@@ -41,10 +41,13 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     if !here || ui.session.centred == servers.landings {
         return;
     }
-    if ui.session.mode == Mode::Diff && app.workspace.changes.get(path).is_none() {
-        ui.session.pick(Mode::Files);
+    if ui.session.view == View::Diff && app.workspace.changes.get(path).is_none() {
+        ui.session.pick(View::Files);
     }
-    let (Some(rect), Some(row)) = (hits.rect_of(&Target::Code), row_of(ui, app, hits, *at)) else {
+    let (Some(rect), Some(row)) = (
+        hits.code_rect(ui.session.surface()),
+        row_of(ui, app, hits, *at),
+    ) else {
         return;
     };
     let line = metrics.tokens().code_line;
@@ -70,7 +73,7 @@ pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Opti
         (Face::Stream(_), _) => crate::views::session::diff::edited(app, ui)
             .and_then(|one| app.workspace.changes.row_of(&one.path, caret.line as u32)),
     };
-    Some(Inline::of(app, ui, face, hits.wrap()).shifted(code?) as f32)
+    Some(Inline::of(app, ui, face, hits.wrap(ui.session.surface())).shifted(code?) as f32)
 }
 
 /// The sideways offset that keeps `caret` in sight; none while lines wrap.
@@ -107,7 +110,7 @@ pub(crate) fn across_at(
         Some((text, width)) => across_to(
             across,
             display_of(&text, at.column, width),
-            (Target::Code, hits),
+            (ui.session.surface(), hits),
             metrics,
         ),
         None => across,
@@ -115,11 +118,16 @@ pub(crate) fn across_at(
 }
 
 /// The least change to `across` that shows display column `column` of the rows drawn at `rows`.
-fn across_to(across: f32, column: usize, (rows, hits): (Target, &Hits), metrics: Metrics) -> f32 {
-    let Some(rect) = hits.rect_of(&rows) else {
+fn across_to(
+    across: f32,
+    column: usize,
+    (surface, hits): (crate::views::session::Surface, &Hits),
+    metrics: Metrics,
+) -> f32 {
+    let Some(rect) = hits.code_rect(surface) else {
         return across;
     };
-    let chars = hits.chars();
+    let chars = hits.chars(surface);
     let room = rect.right() - (chars.left + across) - metrics.tokens().md;
     into_view(across, column as f32 * chars.advance, chars.advance, room)
 }

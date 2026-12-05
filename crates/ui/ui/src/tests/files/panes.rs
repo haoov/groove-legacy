@@ -19,7 +19,7 @@ fn no_mode_stands_while_a_commit_is_shown() {
     let mut ui = sidebar_ui();
     ui.settle(&app);
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let gone = Target::Mode(groove_types::DiffMode::Working);
+    let gone = Target::Against(groove_types::DiffMode::Working);
     assert!(hits.rect_of(&gone).is_none(), "{gone:?} is not offered");
     assert!(
         hits.rect_of(&Target::File("src/lib.rs".into())).is_some(),

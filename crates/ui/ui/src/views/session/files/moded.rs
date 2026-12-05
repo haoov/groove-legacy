@@ -142,17 +142,16 @@ pub(crate) fn focused(app: &AppState, ui: &Ui) -> Option<groove_controllers::Com
 
 /// Whether the middle is the Diff.
 pub(crate) fn diffing(ui: &Ui) -> bool {
-    ui.session.mode == crate::views::session::Mode::Diff
+    ui.session.view == crate::views::session::View::Diff
 }
 
 /// Whether the middle is the Kubernetes mode.
 pub(crate) fn kubing(ui: &Ui) -> bool {
-    ui.session.mode == crate::views::session::Mode::Kubernetes
+    ui.session.view == crate::views::session::View::KUBERNETES
 }
 
 /// Whether the middle is the Diff or Files, the code surface.
 pub(crate) fn coding(ui: &Ui) -> bool {
-    use crate::views::session::Mode;
-    matches!(ui.session.mode, Mode::Diff | Mode::Files)
-        || (ui.session.mode == Mode::Mr && ui.session.job)
+    use crate::views::session::View;
+    matches!(ui.session.view, View::Diff | View::Files) || ui.session.view == View::Job
 }

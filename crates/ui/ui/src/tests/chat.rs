@@ -14,7 +14,7 @@ use crate::input::{Key, Modifiers};
 use crate::tests::{
     all_texts, changed_files, click, drag_at, press, pressed, release, typed, window, with_repo,
 };
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Ui};
 
 mod asked;
@@ -188,7 +188,7 @@ fn a_click_on_an_edit_s_file_opens_its_hunk_in_the_diff() {
         click(rect, &mut ui, &app, &hits).is_empty(),
         "the worktree is already selected"
     );
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
 
     crate::input::reveal(&mut ui, &app, window());
     let row = app
@@ -327,7 +327,7 @@ fn an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk() {
         line: 30,
     };
     click(hits.rect_of(&link).expect("the link"), &mut ui, &app, &hits);
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Diff);
+    assert_eq!(ui.session.view, crate::views::session::View::Diff);
     let asked = crate::views::session::files::moded::focused(&app, &ui);
     let Some(Command::Workspace(workspace::Command::Focus { path })) = asked else {
         panic!("the edited file is shown: {asked:?}");

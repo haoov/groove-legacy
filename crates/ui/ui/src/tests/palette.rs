@@ -85,7 +85,7 @@ fn a_tab_picked_in_the_palette_is_the_tab_its_chord_opens() {
     let outcome = palette.key(Key::Enter, &app);
     assert!(outcome.act.is_some(), "a window act, not a service command");
     ui.closed_palette(outcome, &app);
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Files);
+    assert_eq!(ui.session.view, crate::views::session::View::Files);
 }
 
 #[test]

@@ -4,7 +4,7 @@ use groove_controllers::{AppState, Command, session, workspace};
 
 use crate::finder::{Finder, Outcome, Picked, Source};
 use crate::hit::Target;
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Overlay, Ui};
 
 /// The finder on `source`, or closed when it stands open on it.
@@ -79,7 +79,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
     match picked {
         Picked::Files(paths) => files(ui, paths),
         Picked::At(path, line) => {
-            ui.session.bring(Mode::Files);
+            ui.session.bring(View::Files);
             ui.focus = Focus::Workspace;
             let caret = groove_types::Caret::new(line.saturating_sub(1) as usize, 0);
             let at = Some(groove_types::Selection::at(caret));
@@ -89,7 +89,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             })]
         }
         Picked::Commit(sha) => {
-            ui.session.bring(Mode::Diff);
+            ui.session.bring(View::Diff);
             vec![Command::Workspace(workspace::Command::OpenCommit { sha })]
         }
         Picked::Session(session) => {
@@ -107,7 +107,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             let kind = open.and_then(|open| crate::palette::kind_chosen(app, open, &value));
             let held = &mut ui.session.resources;
             (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
-            ui.session.bring(Mode::Kubernetes);
+            ui.session.bring(View::KUBERNETES);
             ui.focus = Focus::Workspace;
             Vec::new()
         }
@@ -116,7 +116,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
 
 /// Each file opened in `FILES`, several kept as tabs rather than replacing one another.
 fn files(ui: &mut Ui, paths: Vec<String>) -> Vec<Command> {
-    ui.session.bring(Mode::Files);
+    ui.session.bring(View::Files);
     ui.focus = Focus::Workspace;
     let kept = paths.len() > 1;
     let opened = |path: String| {
@@ -162,7 +162,7 @@ fn scoped(
         return Vec::new();
     };
     let mut scoping = Scoping::new(crate::hit::Picks::Namespaces);
-    ui.session.bring(Mode::Kubernetes);
+    ui.session.bring(View::KUBERNETES);
     let listed = match &line {
         ScopeLine::Known(context) => Some(groove_controllers::cluster::Command::ListNamespaces {
             context: context.clone(),

@@ -156,7 +156,7 @@ fn the_rail_row_and_the_agent_s_sidebar_show_how_far_the_plan_went() {
         texts.iter().any(|one| one == "1/2"),
         "on the rail: {texts:?}"
     );
-    ui.session.mode = crate::views::session::Mode::Agent;
+    ui.session.view = crate::views::session::View::Agent;
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
     assert!(texts.iter().any(|one| one == "PLAN · 1 OF 2"), "{texts:?}");

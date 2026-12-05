@@ -16,7 +16,7 @@ fn the_file_view_marks_a_changed_line_and_grounds_nothing() {
         "one line went and one came in its place"
     );
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, _) = view_of(&app, &ui);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let grounds = frame.layers()[0]
@@ -86,7 +86,7 @@ fn split_hatches_the_side_with_no_line() {
             .collect::<Vec<groove_gfx::Rect>>()
     };
     assert!(hatched(&ui).is_empty(), "inline has no empty side");
-    ui.session.view = DiffView::Split;
+    ui.session.layout = DiffView::Split;
     let (_, hits) = view_of(&app, &ui);
     let new = hits.rect_of(&Target::Code).expect("the new side");
     let stripes = hatched(&ui);
@@ -145,10 +145,10 @@ fn a_tab_is_drawn_run_out_to_its_stop() {
 fn a_click_past_a_tab_lands_on_the_character_it_points_at() {
     let app = tabbed();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
-    let chars = hits.chars();
+    let chars = hits.chars(hits.laid());
     let tokens = Tokens::new(1.0);
     let point = (
         chars.left + chars.advance * 4.0 + 1.0,

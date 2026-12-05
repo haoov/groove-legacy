@@ -103,5 +103,5 @@ fn the_palette_reads_the_diff_against_the_base_or_the_local_changes() {
     let mode = groove_types::DiffMode::Working;
     let set = groove_controllers::workspace::Command::SetMode { mode };
     assert_eq!(asked, [groove_controllers::Command::Workspace(set)]);
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Diff);
+    assert_eq!(ui.session.view, crate::views::session::View::Diff);
 }

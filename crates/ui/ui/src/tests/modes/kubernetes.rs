@@ -10,13 +10,13 @@ use crate::input::{Delta, Input, Key, Modifiers};
 use crate::tests::resources::fixture::{crashing, lands, link};
 use crate::tests::resources::{key, kind, listing, pods, row as object_row};
 use crate::tests::{ALT, all_texts, click, handle, press, window};
-use crate::views::session::Mode;
-use crate::views::session::resources::{View, pins};
+use crate::views::session::View;
+use crate::views::session::resources::{ObjectView, pins};
 
 /// The listing of `staging` on `shop` and `cnpg`, with modes on `KUBERNETES`.
 fn kubed() -> (AppState, crate::Ui) {
     let (app, mut ui) = listing();
-    ui.session.mode = Mode::Kubernetes;
+    ui.session.view = View::KUBERNETES;
     ui.settle(&app);
     (app, ui)
 }
@@ -67,7 +67,7 @@ fn a_click_on_a_row_opens_the_object_under_open_and_the_middle_shows_it_with_its
     let (said, hits) = texts(&app, &ui);
     assert!(said.iter().any(|one| one == "OPEN · 1"), "{said:?}");
     assert!(hits.rect_of(&Target::ResourceTab(0)).is_some(), "its row");
-    for view in [View::Describe, View::Yaml] {
+    for view in [ObjectView::Describe, ObjectView::Yaml] {
         assert!(
             hits.rect_of(&Target::ResourceView(view)).is_some(),
             "{view:?}"
@@ -196,10 +196,10 @@ fn the_logs_second_row_holds_the_containers_the_run_and_the_range_under_the_band
     let (mut app, mut ui) = kubed();
     hit(&app, &mut ui, row("shop/api-0"));
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
-    hit(&app, &mut ui, Target::ResourceView(View::Logs));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Logs));
     let (_, hits) = texts(&app, &ui);
     let band = hits
-        .rect_of(&Target::ResourceView(View::Logs))
+        .rect_of(&Target::ResourceView(ObjectView::Logs))
         .expect("the band");
     let source = Target::LogSource(LogSource::Container("worker".into()));
     for target in [source, Target::LogPrevious(false), Target::LogRange] {

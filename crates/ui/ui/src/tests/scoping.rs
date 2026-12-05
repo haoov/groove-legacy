@@ -83,7 +83,7 @@ fn enter_on_a_namespace_shows_it_alone_and_space_adds_one() {
     typed("cnpg", &mut ui, &app);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert!(ui.overlay.is_none(), "shown alone, the box shuts");
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Kubernetes);
+    assert_eq!(ui.session.view, crate::views::session::View::KUBERNETES);
     assert_eq!(held(&app, &ui), ["staging/cnpg"]);
     press(Key::Char('n'), ALT, &mut ui, &app);
     typed("staging", &mut ui, &app);

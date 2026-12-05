@@ -28,7 +28,7 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
         Some(Target::Session(_) | Target::FeedLine(..)) => Focus::Rail,
         Some(Target::Agent | Target::Chat | Target::Prompt) => Focus::Agent,
         Some(Target::Shell(_)) => Focus::Terminal,
-        Some(Target::Code) | Some(Target::View(_)) | Some(Target::Mode(_)) => Focus::Workspace,
+        Some(Target::Code) | Some(Target::Layout(_)) | Some(Target::Against(_)) => Focus::Workspace,
         Some(
             Target::Overview
             | Target::Resume(_)

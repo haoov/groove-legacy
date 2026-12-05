@@ -8,7 +8,7 @@ use groove_types::{FollowKey, LogKey, Timestamp};
 
 use super::super::around::{helm_release, lineage};
 use super::super::opened::{Link, Opened};
-use super::super::{ResourcesUi, View, log_key};
+use super::super::{ObjectView, ResourcesUi, log_key};
 
 /// The one reader an object's tab holds its watchers under.
 pub const READER: &str = "resource";
@@ -28,7 +28,10 @@ pub fn wants(app: &AppState, up: bool, held: &ResourcesUi, now: Timestamp) -> Ve
         Some(tab) => {
             out.extend(schema_asked(app, tab));
             out.extend(asks(app, tab, now));
-            (keys(app, tab), (logged(app, tab), treed(app, tab)))
+            (
+                keys(app, tab),
+                (logged(app, tab, held.pinned), treed(app, tab)),
+            )
         }
         None => (Vec::new(), (None, None)),
     };
@@ -44,7 +47,7 @@ fn landing(app: &AppState, tab: &Opened) -> Option<Command> {
         .argo
         .landing
         .as_ref()
-        .filter(|_| tab.view == View::Diff)?;
+        .filter(|_| tab.view == ObjectView::Diff)?;
     let changes = &app.workspace.changes;
     let held = changes.get(path).is_some() && changes.focused() != Some(path.as_str());
     let focus = workspace::Command::Focus {
@@ -65,13 +68,13 @@ fn schema_asked(app: &AppState, tab: &Opened) -> Option<Command> {
         context: link.context.clone(),
         kind: link.kind.clone(),
     };
-    (tab.view == View::Schema && missing).then_some(Command::Cluster(read))
+    (tab.view == ObjectView::Schema && missing).then_some(Command::Cluster(read))
 }
 
 /// The drift read while an Application's diff shows and no cluster write waits; let go once it does not show.
 fn drift(app: &AppState, tab: Option<&Opened>) -> Option<Command> {
     let read = &app.workspace.drift_read;
-    if let Some(tab) = tab.filter(|one| one.view == View::Diff) {
+    if let Some(tab) = tab.filter(|one| one.view == ObjectView::Diff) {
         let free = super::off_hub(app, &tab.link.context).is_none();
         (free && app.workspace.reviewed().is_none()).then_some(())?;
         let (key, at) = (
@@ -91,14 +94,15 @@ fn drift(app: &AppState, tab: Option<&Opened>) -> Option<Command> {
 
 /// The Application whose resource health the tab reads while its resources show.
 fn treed(app: &AppState, tab: &Opened) -> Option<Named> {
-    let shown = tab.view == View::Resources && tab.link.read(app)?.app.is_some();
+    let shown = tab.view == ObjectView::Resources && tab.link.read(app)?.app.is_some();
     let on_hub = super::off_hub(app, &tab.link.context).is_none();
     (shown && on_hub).then(|| tab.link.pod())
 }
 
 /// The log stream the tab reads while its logs show.
-fn logged(app: &AppState, tab: &Opened) -> Option<LogKey> {
-    (tab.view == View::Logs).then(|| log_key(app, tab))?
+fn logged(app: &AppState, tab: &Opened, pinned: Option<ObjectView>) -> Option<LogKey> {
+    let shown = [Some(tab.view), pinned].contains(&Some(ObjectView::Logs));
+    shown.then(|| log_key(app, tab))?
 }
 
 fn keys(app: &AppState, tab: &Opened) -> Vec<FollowKey> {
@@ -132,7 +136,7 @@ fn asks(app: &AppState, tab: &Opened, now: Timestamp) -> Vec<Command> {
     let stale = follows
         .usage(&pod)
         .is_none_or(|(_, at)| due_at(*at, USAGE_EVERY, now));
-    let described = tab.view == View::Describe;
+    let described = tab.view == ObjectView::Describe;
     if object.pod.is_some() && described && stale && !follows.asking(&pod) {
         out.push(Command::Cluster(cluster::Command::Usage {
             pod: pod.clone(),
@@ -207,7 +211,7 @@ fn windows(app: &AppState, link: &Link, now: Timestamp) -> Option<Command> {
 
 /// When the tab shown next wants a pod's usage or an Application's windows read.
 pub fn due(app: &AppState, held: &ResourcesUi) -> Option<Timestamp> {
-    let tab = held.tab().filter(|tab| tab.view == View::Describe)?;
+    let tab = held.tab().filter(|tab| tab.view == ObjectView::Describe)?;
     let object = tab.link.read(app)?;
     let store = &app.cluster.store;
     let (at, every) = match (&object.pod, &object.app) {

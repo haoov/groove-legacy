@@ -1,25 +1,29 @@
-//! The chords that pick the session's mode.
+//! The chords that pick the session's view.
 
 use groove_controllers::AppState;
 
 use crate::Ui;
 use crate::keymap::Action;
 
-/// The mode `action` names.
+/// The view `action` names.
 pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
-    use crate::views::session::Mode;
-    let mode = match action {
-        Action::Overview => Mode::Overview,
-        Action::AgentTab => Mode::Agent,
-        Action::Diff => Mode::Diff,
-        Action::Files => Mode::Files,
-        Action::MrTab => Mode::Mr,
-        Action::GraphsTab => Mode::Graphs,
-        _ => Mode::Kubernetes,
+    use crate::views::session::{Mode, View};
+    let offered = View::offered(app);
+    let view = match action {
+        Action::Overview => View::Overview,
+        Action::AgentTab => View::Agent,
+        Action::Diff => match ui.session.brought(Mode::Change, &offered) {
+            Some(one) => one,
+            None => return,
+        },
+        Action::Files => View::Files,
+        Action::MrTab => View::Forge,
+        Action::GraphsTab => View::Graphs,
+        _ => View::KUBERNETES,
     };
-    if !Mode::offered(app).contains(&mode) {
+    if !view.stands(&offered) {
         return;
     }
-    ui.session.pick(mode);
+    ui.session.pick(view);
     ui.aside = 0.0;
 }

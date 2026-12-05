@@ -6,8 +6,8 @@ use super::Delta;
 use crate::Ui;
 use crate::hit::{Hits, Scroller, Target};
 use crate::layout::Layout;
-use crate::views::session::Mode;
-use crate::views::session::resources::View;
+use crate::views::session::View;
+use crate::views::session::resources::ObjectView;
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::Tokens;
 
@@ -21,12 +21,12 @@ pub(super) fn scroll(
     metrics: Metrics,
 ) -> Vec<Command> {
     let half = super::pointer::half_under(ui, hits, point);
-    let Some(mode) = half.filter(|one| *one != ui.session.mode) else {
+    let Some(mode) = half.filter(|one| *one != ui.session.view) else {
         return routed(point, delta, ui, app, hits, metrics);
     };
-    let kept = std::mem::replace(&mut ui.session.mode, mode);
+    let kept = std::mem::replace(&mut ui.session.view, mode);
     let out = routed(point, delta, ui, app, hits, metrics);
-    ui.session.mode = kept;
+    ui.session.view = kept;
     out
 }
 
@@ -98,10 +98,10 @@ fn overlaid(
 
 /// The column of cards the wheel stands over: the Overview's, the MR's or the charts.
 fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
-    let cards = match ui.session.mode {
-        Mode::Overview => Scroller::Overview,
-        Mode::Mr if !ui.session.job => Scroller::Mr,
-        Mode::Graphs => Scroller::Graphs,
+    let cards = match ui.session.view {
+        View::Overview => Scroller::Overview,
+        View::Forge => Scroller::Mr,
+        View::Graphs => Scroller::Graphs,
         _ => return None,
     };
     layout.agent.contains(x, y).then_some(cards)
@@ -111,8 +111,8 @@ fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
 fn in_tab(ui: &mut Ui, hits: &Hits, delta: Delta, tokens: &Tokens) {
     let pixels = |height: f32| delta.down(height);
     let listed = ui.session.face() != crate::views::session::Face::File;
-    match ui.session.mode {
-        Mode::Kubernetes if listed => ui.wheeled(Scroller::Resources, pixels(tokens.row), hits),
+    match ui.session.view {
+        View::Kubernetes(_) if listed => ui.wheeled(Scroller::Resources, pixels(tokens.row), hits),
         _ => coded(
             ui,
             hits,
@@ -132,21 +132,22 @@ fn beside(ui: &Ui) -> Scroller {
     if !middled(ui) {
         return Scroller::Aside;
     }
-    match ui.session.mode {
-        Mode::Kubernetes => Scroller::Kinds,
+    match ui.session.view {
+        View::Kubernetes(_) => Scroller::Kinds,
         _ => Scroller::Files,
     }
 }
 
 /// The wheel over the code surface, both ways; logs pause above their end and follow at it.
 fn coded(ui: &mut Ui, hits: &Hits, (down, across): (f32, f32)) {
-    let bottom = hits.extent(Scroller::Code);
+    let surface = ui.session.surface();
+    let bottom = hits.extent(Scroller::Code(surface));
     let logs = followed(ui);
     if logs == Some(true) {
         *ui.session.scroll_mut() = bottom;
     }
-    ui.wheeled(Scroller::Code, down, hits);
-    ui.wheeled(Scroller::Across, across, hits);
+    ui.wheeled(Scroller::Code(surface), down, hits);
+    ui.wheeled(Scroller::Across(surface), across, hits);
     if logs.is_some() && ui.session.scroll() >= bottom {
         follow(ui);
     }
@@ -158,8 +159,9 @@ fn followed(ui: &Ui) -> Option<bool> {
         .session
         .resources
         .tab()
-        .filter(|_| ui.session.mode == Mode::Kubernetes)?;
-    (tab.view == View::Logs).then_some(tab.logs.following)
+        .filter(|_| ui.session.view.kube())?;
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    (view == ObjectView::Logs).then_some(tab.logs.following)
 }
 
 /// The logs shown follow their last line again.

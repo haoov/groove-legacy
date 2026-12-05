@@ -5,7 +5,7 @@ use groove_gfx::Fonts;
 use crate::hit::Target;
 use crate::layout::Layout;
 use crate::tests::{full_app, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 
 /// The fixture's session with a terminal, its drawer's bar standing.
@@ -38,7 +38,7 @@ fn an_icon_alone_is_a_circle_under_the_pointer() {
 #[test]
 fn a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one() {
     let (app, mut ui) = with_a_terminal();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     let tokens = window().tokens();
     let worktree = app
         .session
@@ -62,11 +62,11 @@ fn a_tab_keeps_its_width_whether_open_or_not() {
     let mut ui = Ui::default();
     let width = |ui: &Ui| {
         let (_, hits) = view(&app, ui, window(), &mut Fonts::embedded());
-        let tab = hits.rect_of(&Target::ModeTab(Mode::Diff));
+        let tab = hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Change));
         tab.expect("the tab").w
     };
     let closed = width(&ui);
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     assert_eq!(
         width(&ui),
         closed,
@@ -78,7 +78,7 @@ fn a_tab_keeps_its_width_whether_open_or_not() {
 fn a_file_s_band_reads_from_the_left_its_counts_right_after_its_path() {
     let app = crate::tests::diff::opened();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Files;
+    ui.session.view = View::Files;
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let middle = Layout::of(window(), &ui).agent;
     let texts: Vec<_> = frame
@@ -105,7 +105,7 @@ fn a_file_s_band_reads_from_the_left_its_counts_right_after_its_path() {
 fn a_reply_being_written_stands_in_its_thread_s_card_as_a_read_note_does() {
     let mut app = crate::tests::diff::opened();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Files;
+    ui.session.view = View::Files;
     let anchor = groove_types::Anchor::line("src/lib.rs", 0);
     app.delivery.shown = vec![crate::tests::diff::thread_on(&anchor)];
     ui.session.noting = Some(crate::views::session::Noting::reply(anchor, "t1".into()));

@@ -1,56 +1,148 @@
-//! What the session's middle shows, picked from the bar's tabs.
+//! The session's modes, a tab each, and the views a pane shows of them.
 
 use groove_controllers::AppState;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+use super::resources::ObjectView;
+
+/// A tab of the bar: one of the session's domains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Overview,
-    #[default]
     Agent,
-    Diff,
-    Files,
-    Mr,
+    Change,
     Kubernetes,
     Graphs,
 }
 
+/// What a pane shows: one view of one mode.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    Overview,
+    #[default]
+    Agent,
+    /// The worktree's MR: its card, its activity.
+    Forge,
+    Diff,
+    Files,
+    /// A pipeline job's log, while one is open.
+    Job,
+    /// The cluster's list or the open object; on the object's own view, or on the one pinned.
+    Kubernetes(Option<ObjectView>),
+    Graphs,
+}
+
 impl Mode {
-    pub const ALL: [Mode; 7] = [
+    pub const ALL: [Mode; 5] = [
         Mode::Overview,
         Mode::Agent,
-        Mode::Diff,
-        Mode::Files,
-        Mode::Mr,
+        Mode::Change,
         Mode::Kubernetes,
         Mode::Graphs,
     ];
+
+    pub fn at(self) -> usize {
+        match self {
+            Mode::Overview => 0,
+            Mode::Agent => 1,
+            Mode::Change => 2,
+            Mode::Kubernetes => 3,
+            Mode::Graphs => 4,
+        }
+    }
 
     pub fn label(self) -> &'static str {
         match self {
             Mode::Overview => "Overview",
             Mode::Agent => "Agent",
-            Mode::Diff => "Diff",
-            Mode::Files => "Files",
-            Mode::Mr => "MR",
+            Mode::Change => "Change",
             Mode::Kubernetes => "Kubernetes",
             Mode::Graphs => "Graphs",
         }
     }
 
-    /// The modes the bar offers: MR with the worktree's MR, Kubernetes with a cluster held,
-    /// Graphs with a chart or a held cluster that has metrics.
-    pub fn offered(app: &AppState) -> Vec<Mode> {
+    /// The view its tab opens on before one was shown.
+    pub fn home(self) -> View {
+        match self {
+            Mode::Change => View::Diff,
+            other => other.views()[0],
+        }
+    }
+
+    /// Its views, in the order its strip shows them.
+    pub fn views(self) -> &'static [View] {
+        match self {
+            Mode::Overview => &[View::Overview],
+            Mode::Agent => &[View::Agent],
+            Mode::Change => &[View::Forge, View::Diff, View::Files, View::Job],
+            Mode::Kubernetes => &[View::KUBERNETES],
+            Mode::Graphs => &[View::Graphs],
+        }
+    }
+}
+
+impl View {
+    /// The cluster's list, or the open object on its own view.
+    pub const KUBERNETES: View = View::Kubernetes(None);
+
+    pub const ALL: [View; 8] = [
+        View::Overview,
+        View::Agent,
+        View::Forge,
+        View::Diff,
+        View::Files,
+        View::Job,
+        View::KUBERNETES,
+        View::Graphs,
+    ];
+
+    pub fn mode(self) -> Mode {
+        match self {
+            View::Overview => Mode::Overview,
+            View::Agent => Mode::Agent,
+            View::Forge | View::Diff | View::Files | View::Job => Mode::Change,
+            View::Kubernetes(_) => Mode::Kubernetes,
+            View::Graphs => Mode::Graphs,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            View::Overview => "Overview",
+            View::Agent => "Agent",
+            View::Forge => "Forge",
+            View::Diff => "Diff",
+            View::Files => "Files",
+            View::Job => "Job log",
+            View::Kubernetes(_) => "Kubernetes",
+            View::Graphs => "Graphs",
+        }
+    }
+
+    /// Whether `offered` holds it: a pinned Kubernetes view stands while Kubernetes does.
+    pub fn stands(self, offered: &[View]) -> bool {
+        offered.contains(&self) || (self.kube() && offered.contains(&View::KUBERNETES))
+    }
+
+    /// Whether it is a view of the Kubernetes mode.
+    pub fn kube(self) -> bool {
+        matches!(self, View::Kubernetes(_))
+    }
+
+    /// The views offered: the forge with a worktree, a job's log while one is open, Kubernetes
+    /// with a cluster held, Graphs with a chart or a held cluster that has metrics.
+    pub fn offered(app: &AppState) -> Vec<View> {
         let open = app.session.selected();
         let clusters = open.is_some_and(|one| one.holds_clusters());
         let graphs = open.is_some_and(|one| charted(app, one));
-        let mr = super::mr::held(app).is_some();
-        let up = |one: &Mode| match one {
-            Mode::Kubernetes => clusters,
-            Mode::Graphs => graphs,
-            Mode::Mr => mr,
+        let forge = app.session.selected_worktree().is_some();
+        let up = |one: &View| match one {
+            View::Kubernetes(_) => clusters,
+            View::Graphs => graphs,
+            View::Forge => forge,
+            View::Job => app.delivery.job.is_some(),
             _ => true,
         };
-        Mode::ALL.into_iter().filter(up).collect()
+        View::ALL.into_iter().filter(up).collect()
     }
 }
 

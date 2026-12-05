@@ -41,7 +41,7 @@ fn nested() -> AppState {
 fn the_scopes_above_the_first_row_stand_over_it() {
     let app = nested();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     *ui.session.scroll_mut() = Tokens::new(1.0).code_line * 20.0;
     let band = band(&app, &ui);
     for scope in ["mod one {", "impl Two {", "fn three() {"] {
@@ -56,7 +56,7 @@ fn the_scopes_above_the_first_row_stand_over_it() {
 fn a_scope_already_on_screen_does_not_stand_over_it_as_well() {
     let app = nested();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     assert_eq!(band(&app, &ui), "", "the scopes are in the rows themselves");
 }
 
@@ -64,7 +64,7 @@ fn a_scope_already_on_screen_does_not_stand_over_it_as_well() {
 fn a_scope_the_band_covers_is_pinned_at_once_and_not_a_scroll_later() {
     let app = nested();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let line = Tokens::new(1.0).code_line;
     *ui.session.scroll_mut() = 2.0 * line;
     let said = band(&app, &ui);
@@ -78,7 +78,7 @@ fn a_scope_the_band_covers_is_pinned_at_once_and_not_a_scroll_later() {
 fn a_scope_stands_over_the_rows_as_soon_as_its_line_leaves_the_top() {
     let app = nested();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     *ui.session.scroll_mut() = Tokens::new(1.0).code_line / 3.0;
     let said = band(&app, &ui);
     assert!(said.contains("mod one {"), "not a whole line later: {said}");

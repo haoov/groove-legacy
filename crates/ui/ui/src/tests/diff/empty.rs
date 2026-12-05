@@ -11,7 +11,7 @@ fn nothing() -> (AppState, Ui) {
         groove_controllers::workspace_service::from_text("src/new.rs", "", ""),
     );
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui.focus = crate::Focus::Workspace;
     (app, ui)
 }

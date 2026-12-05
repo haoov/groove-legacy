@@ -4,12 +4,12 @@ use groove_types::SessionId;
 use crate::hit::Target;
 use crate::input::Key;
 use crate::tests::{ALT_SHIFT, click, full_app, press, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Ui, view};
 
 fn on_diff(app: &groove_controllers::AppState) -> (Ui, crate::Hits) {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     let (_, hits) = view(app, &ui, window(), &mut Fonts::embedded());
     (ui, hits)
 }
@@ -115,7 +115,7 @@ fn a_click_on_another_pane_takes_the_keys_from_the_find_bar() {
 fn a_click_on_the_overview_takes_the_keys_from_the_agent() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let ground = hits.rect_of(&Target::Overview).expect("the overview");
     let (x, y) = (ground.x + ground.w / 2.0, ground.bottom() - 2.0);
@@ -134,7 +134,7 @@ fn a_click_on_the_overview_takes_the_keys_from_the_agent() {
 fn alt_and_a_region_s_letter_hand_it_the_keys() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     for (key, focus) in [
         ('r', Focus::Rail),
         ('a', Focus::Agent),
@@ -150,7 +150,7 @@ fn alt_and_a_region_s_letter_hand_it_the_keys() {
 fn a_second_press_folds_the_sidebar_away() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     press(Key::Char('e'), crate::tests::ALT, &mut ui, &app);
     assert!(!ui.session.folded && ui.focus == Focus::Sidebar);
     press(Key::Char('e'), crate::tests::ALT, &mut ui, &app);
@@ -187,7 +187,7 @@ fn on_the_rail_enter_hands_the_keys_to_the_middle_and_a_and_v_answer_the_ask() {
     ui.overlay = None;
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert_eq!(ui.focus, Focus::Agent, "the agent's middle");
-    (ui.focus, ui.session.mode) = (Focus::Rail, crate::views::session::Mode::Diff);
+    (ui.focus, ui.session.view) = (Focus::Rail, crate::views::session::View::Diff);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert_eq!(ui.focus, Focus::Workspace, "the code's");
 }
@@ -235,19 +235,21 @@ fn alt_brackets_step_through_the_terminal_tabs() {
 fn alt_brackets_step_through_the_modes_elsewhere() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Agent);
+    assert_eq!(ui.session.view, View::Agent);
     press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Diff);
-    press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Files);
+    assert_eq!(ui.session.view, View::Diff, "Change opens on the diff");
     press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
     assert_eq!(
-        ui.session.mode,
-        Mode::Overview,
+        ui.session.view,
+        View::Overview,
         "no cluster held: Kubernetes is skipped"
     );
     press(Key::Char('['), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Files);
+    assert_eq!(
+        ui.session.view,
+        View::Diff,
+        "back to Change, on the view last shown"
+    );
 }

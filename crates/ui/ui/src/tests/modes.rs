@@ -8,7 +8,7 @@ use crate::hit::Target;
 use crate::layout::Layout;
 use crate::tests::chat::{chat_ui, talking};
 use crate::tests::{all_texts, click, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 mod diff;
 mod files;
@@ -41,10 +41,13 @@ fn the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle() {
     );
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    for said in ["OVERVIEW", "AGENT", "DIFF", "FILES", "on it"] {
+    for said in ["OVERVIEW", "AGENT", "CHANGE", "on it"] {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
     }
-    assert!(hits.rect_of(&Target::ModeTab(Mode::Agent)).is_some());
+    assert!(
+        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Agent))
+            .is_some()
+    );
 }
 
 #[test]
@@ -59,17 +62,17 @@ fn a_tab_switches_the_middle_and_no_tab_says_it_comes_next() {
     let mut ui = moded();
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let kubernetes = hits
-        .rect_of(&Target::ModeTab(Mode::Kubernetes))
+        .rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
         .expect("the Kubernetes tab");
     click(kubernetes, &mut ui, &app, &hits);
-    assert_eq!(ui.session.mode, Mode::Kubernetes);
+    assert_eq!(ui.session.view, View::KUBERNETES);
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(
         !all_texts(&frame).iter().any(|one| one == "on it"),
         "the transcript is out of front"
     );
-    for mode in Mode::ALL {
-        ui.session.mode = mode;
+    for mode in View::ALL {
+        ui.session.view = mode;
         ui.settle(&app);
         let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
         let texts = all_texts(&frame);
@@ -87,9 +90,9 @@ fn alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags() {
     let app = talking(vec![Heard::Said("on it".into())]);
     let mut ui = moded();
     press(Key::Char('3'), ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
     press(Key::Char('2'), ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Agent);
+    assert_eq!(ui.session.view, View::Agent);
     let open = Layout::of(window(), &ui);
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let edge = Target::Split(crate::layout::Edge::Aside);
@@ -265,10 +268,10 @@ fn alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it() {
     ui.focus = crate::Focus::Rail;
     press(Key::Char('o'), ALT, &mut ui, &app);
     assert_eq!(ui.focus, crate::Focus::Agent);
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     press(Key::Char('o'), ALT, &mut ui, &app);
     assert_eq!(ui.focus, crate::Focus::Workspace, "on DIFF, the code");
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     press(Key::Char('e'), ALT, &mut ui, &app);
     ui.settle(&app);
     assert_eq!(
@@ -323,24 +326,24 @@ fn while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every
             .iter()
             .any(|one| one == "read src/dock.rs");
         (
-            said && hits.at(foot.0, foot.1) == Some(Target::ModeTab(Mode::Agent)),
+            said && hits.at(foot.0, foot.1) == Some(Target::ViewTab(View::Agent)),
             hits,
             foot,
         )
     };
     assert!(shown(&app, &ui).0, "on AGENT too");
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     let (bar, hits, foot) = shown(&app, &ui);
     assert!(bar, "a bar over the middle's foot");
     let spot = groove_gfx::Rect::new(foot.0, foot.1, 1.0, 1.0);
     click(spot, &mut ui, &app, &hits);
     assert_eq!(
-        ui.session.mode,
-        Mode::Agent,
+        ui.session.view,
+        View::Agent,
         "a click brings the conversation up"
     );
     app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Idle;
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     assert!(!shown(&app, &ui).0, "no bar once it rests");
 }
 
@@ -348,7 +351,7 @@ fn while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every
 fn every_mode_scrolls_its_last_rows_above_the_agent_s_bar() {
     let mut app = talking(vec![Heard::Look("src/dock.rs".into())]);
     let mut ui = moded();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     let short = crate::tests::metrics(1280, 220, 1.0);
     let far = |app: &groove_controllers::AppState| {
         let (_, hits) = crate::view(app, &ui, short, &mut Fonts::embedded());
@@ -359,4 +362,37 @@ fn every_mode_scrolls_its_last_rows_above_the_agent_s_bar() {
     app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Working;
     let tall = short.tokens().row + short.tokens().sm * 2.0;
     assert_eq!(far(&app), idle + tall, "the bar's room past the end");
+}
+
+#[test]
+fn change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown() {
+    use crate::views::session::Mode;
+    let app = talking(vec![Heard::Said("on it".into())]);
+    let mut ui = moded();
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let change = hits
+        .rect_of(&Target::ModeTab(Mode::Change))
+        .expect("the Change tab");
+    click(change, &mut ui, &app, &hits);
+    assert_eq!(ui.session.view, View::Diff, "Change opens on the diff");
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    for view in ["FORGE", "DIFF", "FILES"] {
+        assert!(
+            texts.iter().any(|one| one == view),
+            "{view} in the strip: {texts:?}"
+        );
+    }
+    let files = hits
+        .rect_of(&Target::ViewTab(View::Files))
+        .expect("FILES in the strip");
+    click(files, &mut ui, &app, &hits);
+    assert_eq!(ui.session.view, View::Files);
+    ui.session.pick(View::Overview);
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let change = hits
+        .rect_of(&Target::ModeTab(Mode::Change))
+        .expect("the Change tab");
+    click(change, &mut ui, &app, &hits);
+    assert_eq!(ui.session.view, View::Files, "back on the view last shown");
 }

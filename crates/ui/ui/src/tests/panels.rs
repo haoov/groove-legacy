@@ -7,7 +7,7 @@ use groove_ui_kit::base::tokens::Tokens;
 use crate::hit::Target;
 use crate::layout::Layout;
 use crate::tests::{full_app, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 
 /// Each quad of the frame in `color`, with its layer and its place in that layer.
@@ -54,16 +54,16 @@ fn every_open_panel_is_headed_by_its_band_ruled_off_under_it() {
 fn a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let at = |mode: Mode| hits.rect_of(&Target::ModeTab(mode)).expect("a tab");
-    let (overview, diff, files) = (at(Mode::Overview), at(Mode::Diff), at(Mode::Files));
-    let agent = at(Mode::Agent);
+    use crate::views::session::Mode;
+    let at = |group: Mode| hits.rect_of(&Target::ModeTab(group)).expect("a tab");
+    let (overview, agent, change) = (at(Mode::Overview), at(Mode::Agent), at(Mode::Change));
     assert!(
-        (overview.right() - agent.x).abs() < 0.5 && (agent.right() - diff.x).abs() < 0.5,
+        (overview.right() - agent.x).abs() < 0.5 && (agent.right() - change.x).abs() < 0.5,
         "no gap between them"
     );
-    assert!((diff.right() - files.x).abs() < 0.5);
+    let (diff, files) = (change, change);
     let styles = Styles::new(app.config.theme(), Tokens::new(1.0));
     let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
     let boxed = quads.clone().any(|quad| {
@@ -79,7 +79,7 @@ fn a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box() {
     assert_eq!(held.expect("the open one held").shape.radius, 0.0, "square");
     let texts = crate::tests::all_texts(&frame);
     assert!(
-        texts.iter().any(|one| one == "DIFF"),
+        texts.iter().any(|one| one == "CHANGE"),
         "a word in capitals: {texts:?}"
     );
 }

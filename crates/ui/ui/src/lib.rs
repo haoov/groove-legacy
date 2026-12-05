@@ -36,7 +36,7 @@ pub use render::{ages_due, fires, frame_commands, spins, view};
 pub use ui::{AgentUi, Click, Grid, Held, Losing, Overlay, Ui};
 pub use views::board::BoardUi;
 pub use views::rail::RailUi;
-pub use views::session::{Asked, Mode, Naming, SessionUi};
+pub use views::session::{Asked, Naming, SessionUi, View};
 
 /// Which pane the keyboard belongs to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

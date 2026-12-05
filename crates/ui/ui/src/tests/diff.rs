@@ -21,7 +21,7 @@ use crate::components::code_at;
 use crate::hit::Target;
 use crate::input::{Delta, Input};
 use crate::tests::{WINDOW, click, full_app, handle, shows, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 use groove_types::{DiffView, LineMark};
 use groove_ui_kit::base::tokens::Tokens;
@@ -66,13 +66,14 @@ fn with_files() -> AppState {
 
 fn on_diff() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     ui
 }
 
 /// How many characters a note row held in the frame `ui` draws.
 fn drawn_cols(app: &AppState, ui: &Ui) -> usize {
-    view(app, ui, window(), &mut Fonts::embedded()).1.wrap()
+    let hits = view(app, ui, window(), &mut Fonts::embedded()).1;
+    hits.wrap(hits.laid())
 }
 
 /// Every text the open file's rows drew.
@@ -130,7 +131,7 @@ fn numeral(text: &str) -> bool {
 /// The marks the file view drew, by colour.
 fn marks(app: &AppState) -> Vec<LineMark> {
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, _) = view_of(app, &ui);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let tokens = Tokens::new(1.0);

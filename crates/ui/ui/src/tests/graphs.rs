@@ -8,7 +8,7 @@ use crate::Ui;
 use crate::hit::Target;
 use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{app, drawn, hit, press, typed, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::views::session::graphs::ChartHit;
 
 fn up() -> Chart {
@@ -58,7 +58,7 @@ fn charted_with(pods: usize) -> AppState {
 
 fn on_graphs() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Graphs;
+    ui.session.view = View::Graphs;
     ui
 }
 

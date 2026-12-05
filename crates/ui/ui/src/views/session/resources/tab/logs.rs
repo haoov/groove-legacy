@@ -135,7 +135,7 @@ fn footer(ctx: &mut Ctx, line: Rect, (tab, log): (&Opened, Option<&Log>)) {
     let below = log
         .buffer()
         .lines()
-        .saturating_sub(ctx.app.hits.shown().end);
+        .saturating_sub(ctx.app.hits.shown(ctx.app.hits.laid()).end);
     match tab.logs.following {
         true => {
             let style = ctx.styles.small(Role::Ok);

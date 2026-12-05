@@ -77,7 +77,7 @@ const READS: [&str; 4] = [
 fn alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged() {
     let app = filled();
     let mut ui = Ui::default();
-    let before = (app.session.selected.clone(), ui.session.mode, ui.focus);
+    let before = (app.session.selected.clone(), ui.session.view, ui.focus);
     let opened = press(Key::Char('b'), ALT, &mut ui, &app);
     assert!(ui.board.open);
     assert_eq!(ids(&opened), READS, "its lists are read again");
@@ -89,7 +89,7 @@ fn alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_
     assert!(press(Key::Escape, Modifiers::default(), &mut ui, &app).is_empty());
     assert!(!ui.board.open);
     assert_eq!(
-        (app.session.selected.clone(), ui.session.mode, ui.focus),
+        (app.session.selected.clone(), ui.session.view, ui.focus),
         before
     );
 }

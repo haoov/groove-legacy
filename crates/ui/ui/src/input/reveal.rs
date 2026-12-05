@@ -3,7 +3,7 @@
 use groove_controllers::{AppState, Command, session};
 
 use crate::Ui;
-use crate::views::session::Mode;
+use crate::views::session::View;
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The rows kept above the hunk's first line.
@@ -17,7 +17,7 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, path: &str, line: u32) -> Vec<
     let Some((worktree, inside)) = crate::views::session::agent_pane::within(open, path) else {
         return Vec::new();
     };
-    ui.session.pick(Mode::Diff);
+    ui.session.pick(View::Diff);
     ui.session.going = None;
     ui.focus = crate::Focus::Workspace;
     ui.session.revealing = Some((inside, line));
@@ -36,7 +36,7 @@ pub fn reveal(ui: &mut Ui, app: &AppState, metrics: Metrics) {
     let Some((path, line)) = ui.session.revealing.as_ref() else {
         return;
     };
-    if ui.session.mode != Mode::Diff {
+    if ui.session.view != View::Diff {
         ui.session.revealing = None;
         return;
     }

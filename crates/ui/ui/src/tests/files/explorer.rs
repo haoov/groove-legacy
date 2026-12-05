@@ -1,7 +1,7 @@
 //! The explorer: what the tree shows, and what opening a directory adds to it.
 
 use super::*;
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 /// The worktree's own files, as the walk leaves them in the slice.
 pub(super) fn with_paths(app: &mut AppState, paths: &[&str]) {
@@ -24,7 +24,7 @@ pub(super) fn browsing(paths: &[&str]) -> (AppState, Ui) {
     let mut app = with_files(&[]);
     with_paths(&mut app, paths);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     (app, ui)
 }
 
@@ -86,7 +86,7 @@ fn a_file_of_the_tree_that_changed_keeps_its_marks() {
     let mut app = with_files(&["src/one/alpha.rs"]);
     with_paths(&mut app, &["src/one/alpha.rs"]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui.session.opened.insert("src".into());
     ui.session.opened.insert("src/one".into());
     let drawn = shown(&app, &ui);
@@ -101,7 +101,7 @@ fn picking_the_files_tab_shows_the_tree_and_the_frame_asks_for_the_walk() {
     let mut ui = on_diff();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let rect = hits
-        .rect_of(&Target::ModeTab(Mode::Files))
+        .rect_of(&Target::ViewTab(View::Files))
         .expect("the tab is there to pick");
     let asked = crate::input::handle(
         crate::input::Input::Press {
@@ -114,7 +114,7 @@ fn picking_the_files_tab_shows_the_tree_and_the_frame_asks_for_the_walk() {
         &hits,
         window(),
     );
-    assert_eq!(ui.session.mode, Mode::Files);
+    assert_eq!(ui.session.view, View::Files);
     assert!(asked.is_empty(), "the click itself asks nothing");
     assert!(
         crate::views::session::files::needs_walk(&app, &ui),

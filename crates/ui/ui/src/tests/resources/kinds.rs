@@ -103,8 +103,8 @@ fn alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     assert_eq!(listed, Some("Ingress"));
     assert!(ui.overlay.is_none(), "the finder shuts");
     assert_eq!(
-        (ui.session.mode, ui.focus),
-        (Mode::Kubernetes, crate::Focus::Workspace),
+        (ui.session.view, ui.focus),
+        (View::KUBERNETES, crate::Focus::Workspace),
         "the list takes the keys"
     );
 }

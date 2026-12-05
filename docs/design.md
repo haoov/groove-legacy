@@ -287,38 +287,51 @@ The rail at the left, then the session: a bar of its title and its tabs, the
 
 **The bar picks the mode.** Its title stands at the left, then the worktree every mode
 follows, `repo · branch`, which a click opens the worktree picker on, as `alt+w` does; a long
-title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `AGENT`, `DIFF`,
-`FILES`, `MR` while the selected worktree has an MR, `KUBERNETES` while the session holds
-a cluster, and `GRAPHS` while it holds a chart or a cluster with a metrics service. `alt+1`
-to `alt+7` pick them and refuse a tab not offered; `alt+]` and `alt+[`
-step through them. The bar stands on nothing of its own. Enforced by
+title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `AGENT`, `CHANGE`,
+`KUBERNETES` while the session holds a cluster, and `GRAPHS` while it holds a chart or a
+cluster with a metrics service. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
+`FILES`, a strip at the top of its pane picking them; its tab brings back the view last shown.
+`alt+1` to `alt+5` pick the tabs and refuse one not offered; `alt+]` and `alt+[` step through
+them. The bar stands on nothing of its own. Enforced by
+`change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown`,
 `the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
 `the_bar_names_the_worktree_after_the_title_and_a_click_picks_another`,
 `a_long_title_is_cut_so_the_worktree_stays_inside_the_header`,
 `alt_brackets_step_through_the_modes_elsewhere`,
 `alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
-`alt_6_opens_the_resources_tab_while_the_session_holds_a_cluster`.
+`alt_4_opens_the_kubernetes_tab_while_the_session_holds_a_cluster`.
 
-**The middle splits in two.** `alt+-` puts a second mode under the one standing, `alt+|`
+**The middle splits in two.** `alt+-` puts a second view under the one standing, `alt+|`
 beside it; the same chord joins them, the other turns the split. A new half opens on the
-Agent, or the Overview when the Agent stands. Each half draws its mode as it stands alone,
+Agent, or the Overview when the Agent stands. Each half draws its view as it stands alone,
 a hairline between them that drags; a thin accent bar tops the half with the keys, and the
 bar lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, and `ctrl+alt+hjkl`
 moves the hairline. A press in a half gives it the keys, and the wheel scrolls the half under
 the pointer. A tab of the other half takes the keys there; any other tab replaces the half
-with the keys. Diff, Files, Kubernetes and MR draw on one code surface, so two of them never
-share the middle: picking the second closes the split. A session keeps its split until it is
-selected again. Enforced by `alt_dash_splits_under_alt_bar_beside_and_the_same_chord_joins`,
+with the keys. Any two views share the middle, never one twice: each code surface (the diff,
+a file, an object's YAML or logs, a job's log) keeps its own scroll and lays out apart, so the
+diff and its file can stand side by side. A session keeps its split until it is selected again. Enforced by `alt_dash_splits_under_alt_bar_beside_and_the_same_chord_joins`,
 `alt_shift_hjkl_walks_the_keys_between_halves_and_ctrl_alt_moves_the_hairline`,
-`a_tab_of_the_other_half_takes_the_keys_and_two_code_modes_never_share` and
+`a_tab_of_the_other_half_takes_the_keys_and_any_other_replaces_the_half_with_them`,
+`the_diff_and_its_file_draw_side_by_side_each_on_its_own_surface` and
 `a_press_in_a_half_gives_it_the_keys_and_a_session_keeps_its_split`.
 
-**The MR tab follows the selected worktree.** It shows that worktree's MR, whoever opened it:
+**A pane shows one view of one mode, and a view opens in the other pane.** Change's views are
+`FORGE`, `DIFF`, `FILES` and, while a job is open, `JOB LOG`; Kubernetes shows its list or the
+open object, whose own views are `DESCRIBE`, `YAML`, `LOGS` and the rest. A job's menu in FORGE's
+pipeline opens its log in split, a changed file's or a tree file's menu the file, and an object's
+`LOGS` menu a second Kubernetes pane pinned to that view: the same object, the same band and
+views, `LOGS` lit; a view picked there moves that pane only. Two panes never show the same view.
+`← MR` closes a job log's pane. Enforced by `a_job_s_menu_opens_its_log_in_split_beside_the_forge`,
+`a_changed_file_s_menu_opens_it_in_split_beside_the_diff` and
+`the_logs_view_s_menu_pins_a_second_pane_of_the_object_to_its_logs`.
+
+**`FORGE` follows the selected worktree.** It shows that worktree's MR, whoever opened it:
 a card with its state, title, author, branches and description, then its activity. Its sidebar
-holds the MR's facts and its pipeline's row, tinted in its state. Another worktree picked, the
-tab follows it; one with no MR takes the tab away and the session goes back to `AGENT`.
-Enforced by `the_mr_tab_stands_only_while_the_selected_worktree_has_an_mr` and
+holds the MR's facts and its pipeline. Another worktree picked, the view follows it; one with
+no MR says so and offers a button that asks the agent to open it. Enforced by
+`forge_stands_in_change_and_with_no_mr_asks_the_agent_to_open_one` and
 `the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline`.
 
 **The activity draws every item one way.** Threads, pushes, rebases, reviews asked and given

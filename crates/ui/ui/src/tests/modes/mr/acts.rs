@@ -10,7 +10,7 @@ use super::super::moded;
 use crate::hit::Target;
 use crate::tests::overview::delivery::{showing, snapshot};
 use crate::tests::{click, press, typed, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::views::session::mr::MrAct;
 
 /// The user's own MR, its pipeline failed, its first thread theirs and on a line.
@@ -35,7 +35,7 @@ fn owned() -> groove_controllers::AppState {
 
 fn on_mr() -> crate::Ui {
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     ui
 }
 
@@ -75,7 +75,7 @@ fn show_opens_the_thread_s_line_on_diff_against_its_base() {
         mode: groove_types::DiffMode::Base,
     };
     assert_eq!(sent.first(), Some(&Command::Workspace(base)), "{sent:?}");
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
     assert_eq!(ui.session.revealing, Some(("src/lib.rs".into(), 12)));
 }
 

@@ -9,6 +9,7 @@ pub use note::{Composing, NoteButton};
 pub use pointing::Answering;
 pub use target::Target;
 
+use crate::views::session::Surface;
 use groove_gfx::Rect;
 
 /// Which of the header's pickers was asked.
@@ -58,9 +59,10 @@ pub struct Chars {
 pub enum Scroller {
     Rail,
     Files,
-    Code,
-    /// The code surface's text, sideways.
-    Across,
+    /// A code surface's rows, down.
+    Code(Surface),
+    /// A code surface's text, sideways.
+    Across(Surface),
     Overview,
     /// The MR tab's cards.
     Mr,
@@ -89,38 +91,48 @@ impl Scroller {
         match self {
             Scroller::Rail => 0,
             Scroller::Files => 1,
-            Scroller::Code => 2,
-            Scroller::Overview => 3,
-            Scroller::Feed => 4,
-            Scroller::Settings => 5,
-            Scroller::Across => 6,
-            Scroller::Resources => 7,
-            Scroller::Kinds => 8,
-            Scroller::Mr => 9,
-            Scroller::Chat => 10,
-            Scroller::Prompt => 11,
-            Scroller::Aside => 12,
-            Scroller::Board => 13,
-            Scroller::Graphs => 14,
+            Scroller::Overview => 2,
+            Scroller::Feed => 3,
+            Scroller::Settings => 4,
+            Scroller::Resources => 5,
+            Scroller::Code(surface) => SCROLLERS + surface.at(),
+            Scroller::Across(surface) => SCROLLERS + Surface::ALL.len() + surface.at(),
+            Scroller::Kinds => 6,
+            Scroller::Mr => 7,
+            Scroller::Chat => 8,
+            Scroller::Prompt => 9,
+            Scroller::Aside => 10,
+            Scroller::Board => 11,
+            Scroller::Graphs => 12,
         }
     }
 }
 
-/// How many scrollers there are.
-const SCROLLERS: usize = 15;
+/// How many scrollers there are, a code surface's two aside.
+const SCROLLERS: usize = 13;
+/// Every scroller, each code surface's two included.
+const EXTENTS: usize = SCROLLERS + 2 * Surface::ALL.len();
+
+/// What one code surface laid out this frame.
+#[derive(Debug, Default, Clone)]
+struct Coded {
+    rect: Option<Rect>,
+    shown: std::ops::Range<usize>,
+    wrap: usize,
+    chars: Chars,
+    caret: Option<(f32, f32)>,
+}
 
 /// Where everything was drawn this frame.
 #[derive(Debug, Default)]
 pub struct Hits {
     regions: Vec<(Rect, Target)>,
-    /// The rows the code surface drew.
-    shown: std::ops::Range<usize>,
-    wrap: usize,
     /// How far each column can scroll, one per `Scroller`.
-    extents: [f32; SCROLLERS],
-    chars: Chars,
-    /// Under the caret, where the code surface drew it.
-    caret: Option<(f32, f32)>,
+    extents: [f32; EXTENTS],
+    /// Each code surface drawn, by `Surface::at`.
+    coded: [Coded; 5],
+    /// The code surface laid out last.
+    laid: Option<Surface>,
     read: Vec<read::Line>,
     typed: read::Typed,
     /// Each subagent's card, by the conversation's scroll that shows it whole.
@@ -147,39 +159,53 @@ impl Hits {
         self.extents[which.at()]
     }
 
-    /// Which rows of the whole change the surface drew.
-    pub fn showing(&mut self, rows: std::ops::Range<usize>) {
-        self.shown = rows;
+    /// Where `surface` was drawn, which a click lands on.
+    pub fn code_at(&mut self, surface: Surface, rect: Rect) {
+        self.coded[surface.at()].rect = Some(rect);
     }
 
-    pub fn shown(&self) -> std::ops::Range<usize> {
-        self.shown.clone()
+    pub fn code_rect(&self, surface: Surface) -> Option<Rect> {
+        self.coded[surface.at()].rect
     }
 
-    /// How many characters a note row holds, as this frame measured it.
-    pub fn wraps(&mut self, cols: usize) {
-        self.wrap = cols;
+    /// Which rows `surface` drew.
+    pub fn showing(&mut self, surface: Surface, rows: std::ops::Range<usize>) {
+        self.coded[surface.at()].shown = rows;
     }
 
-    pub fn wrap(&self) -> usize {
-        self.wrap
+    pub fn shown(&self, surface: Surface) -> std::ops::Range<usize> {
+        self.coded[surface.at()].shown.clone()
     }
 
-    /// Where the open file's characters went, for the click that follows.
-    pub fn characters(&mut self, chars: Chars) {
-        self.chars = chars;
+    /// How many characters a note row of `surface` holds, as this frame measured it.
+    pub fn wraps(&mut self, surface: Surface, cols: usize) {
+        self.coded[surface.at()].wrap = cols;
     }
 
-    pub fn chars(&self) -> Chars {
-        self.chars
+    pub fn wrap(&self, surface: Surface) -> usize {
+        self.coded[surface.at()].wrap
     }
 
-    pub fn caret_at(&mut self, at: (f32, f32)) {
-        self.caret = Some(at);
+    /// Where `surface`'s characters went, for the click that follows.
+    pub fn characters(&mut self, surface: Surface, chars: Chars) {
+        self.coded[surface.at()].chars = chars;
+        self.laid = Some(surface);
     }
 
-    pub fn caret(&self) -> Option<(f32, f32)> {
-        self.caret
+    pub fn laid(&self) -> Surface {
+        self.laid.unwrap_or(Surface::Diff)
+    }
+
+    pub fn chars(&self, surface: Surface) -> Chars {
+        self.coded[surface.at()].chars
+    }
+
+    pub fn caret_at(&mut self, surface: Surface, at: (f32, f32)) {
+        self.coded[surface.at()].caret = Some(at);
+    }
+
+    pub fn caret(&self, surface: Surface) -> Option<(f32, f32)> {
+        self.coded[surface.at()].caret
     }
 
     /// The conversation's text, in reading order.

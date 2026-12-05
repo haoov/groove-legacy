@@ -22,7 +22,7 @@ fn a_file_in_the_sidebar_opens_on_a_click() {
 fn the_wheel_over_the_workspace_scrolls_the_file() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let workspace = crate::layout::Layout::of(window(), &ui).agent;
     let wheel = |pixels: f32, ui: &mut Ui| {
@@ -135,7 +135,7 @@ fn a_click_lands_on_the_character_it_points_at() {
     let ui = on_diff();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let rect = hits.rect_of(&Target::Code).expect("the rows are drawn");
-    let chars = hits.chars();
+    let chars = hits.chars(hits.laid());
     assert!(
         chars.left > rect.x + Tokens::new(1.0).sm,
         "the text starts past the gutter, not at the surface edge"
@@ -217,7 +217,7 @@ fn the_sidebar_says_which_file_is_open() {
 fn changing_the_view_keeps_the_same_line_in_view() {
     let app = long();
     let mut ui = on_diff();
-    ui.session.view = DiffView::Inline;
+    ui.session.layout = DiffView::Inline;
     let height = Tokens::new(1.0).code_line;
     ui.session.diff = height * 6.0;
     let (_, hits) = view_of(&app, &ui);
@@ -231,12 +231,16 @@ fn changing_the_view_keeps_the_same_line_in_view() {
         )
     };
     let before = top(&ui);
-    let split = hits.rect_of(&Target::View(DiffView::Split)).expect("split");
+    let split = hits
+        .rect_of(&Target::Layout(DiffView::Split))
+        .expect("split");
     assert!(click(split, &mut ui, &app, &hits).is_empty());
-    assert_eq!(ui.session.view, DiffView::Split);
+    assert_eq!(ui.session.layout, DiffView::Split);
     assert_eq!(top(&ui), before, "the same line stands at the top");
 
-    let inline = hits.rect_of(&Target::View(DiffView::Inline)).expect("back");
+    let inline = hits
+        .rect_of(&Target::Layout(DiffView::Inline))
+        .expect("back");
     assert!(click(inline, &mut ui, &app, &hits).is_empty());
     assert_eq!(
         ui.session.diff,
@@ -249,7 +253,7 @@ fn changing_the_view_keeps_the_same_line_in_view() {
 fn a_wheel_notch_over_the_file_moves_one_code_line() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let workspace = crate::layout::Layout::of(window(), &ui).agent;
     handle(
@@ -310,7 +314,7 @@ fn a_click_lands_when_the_scroll_sits_past_what_the_file_has() {
 fn the_files_tab_draws_from_where_it_is_scrolled() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui.session.file = Tokens::new(1.0).code_line * 50.0;
     let (frame, _) = view_of(&app, &ui);
     let workspace = crate::layout::Layout::of(window(), &ui).agent;

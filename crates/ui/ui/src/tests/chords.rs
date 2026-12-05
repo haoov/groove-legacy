@@ -50,7 +50,7 @@ fn ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way() {
     assert_eq!(kept, [Command::Config(keep)], "kept for the next run");
     press(Key::Char('h'), CTRL_ALT, &mut ui, &app);
     assert_eq!(ui.split.rail, rail, "and back left");
-    (ui.focus, ui.session.mode) = (Focus::Sidebar, crate::views::session::Mode::Diff);
+    (ui.focus, ui.session.view) = (Focus::Sidebar, crate::views::session::View::Diff);
     let sidebar = ui.split.sidebar;
     press(Key::Char('h'), CTRL_ALT, &mut ui, &app);
     assert!(

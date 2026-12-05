@@ -9,7 +9,7 @@ use super::argo_sync::{hit, opened_application};
 use super::fixture::runs;
 use crate::hit::Target;
 use crate::tests::window;
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 
 const SYNCED: &str = "e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0";
 const TARGET: &str = "d21b77a0c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0";
@@ -27,7 +27,7 @@ fn an_out_of_sync_source_asks_argo_cd_for_both_commits_and_shows_their_messages(
     part.sources[0].synced = Some(SYNCED.into());
     part.sources[0].compared = Some(TARGET.into());
     let (mut app, mut ui) = opened_application(object);
-    hit(&app, &mut ui, Target::ResourceView(View::Describe));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Describe));
     let asked = crate::frame_commands(&app, &ui, window());
     for sha in [TARGET, SYNCED] {
         let revised = Box::new(revised(sha));
@@ -67,7 +67,7 @@ fn a_source_at_its_target_shows_one_row_and_a_refusal_in_place_of_the_message() 
     part.sources[0].synced = Some(SYNCED.into());
     part.sources[0].compared = Some(SYNCED.into());
     let (mut app, mut ui) = opened_application(object);
-    hit(&app, &mut ui, Target::ResourceView(View::Describe));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Describe));
     let revisions = &mut app.cluster.store.revisions;
     revisions.begin(&revised(SYNCED));
     revisions.set(revised(SYNCED), Err("permission denied".into()));
@@ -89,7 +89,7 @@ fn the_sync_policy_holds_the_options_the_retry_and_the_windows_the_summary_not_a
         max: Some("3m".into()),
     });
     let (mut app, mut ui) = opened_application(object);
-    hit(&app, &mut ui, Target::ResourceView(View::Describe));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Describe));
     let named = (
         "staging".to_string(),
         "shop".to_string(),

@@ -6,7 +6,7 @@ use groove_ui_kit::base::tokens::Tokens;
 
 use crate::layout::Layout;
 use crate::tests::{full_app, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Ui, view};
 
 /// Where a region stands in the layout.
@@ -39,7 +39,7 @@ fn the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else() {
             focus: keys,
             ..Ui::default()
         };
-        ui.session.mode = Mode::Diff;
+        ui.session.view = View::Diff;
         ui.session.manual = true;
         let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
         let expected = around(&Layout::of(window(), &ui));

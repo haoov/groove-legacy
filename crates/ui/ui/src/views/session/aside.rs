@@ -7,7 +7,7 @@ use groove_gfx::{Edges, Rect};
 use groove_ui_kit::widgets::{Heading, Pane, flat_row, flowed, scrollbar};
 
 use super::mr::aside as mr;
-use super::{Mode, agent_pane, files, graphs, overview, resources};
+use super::{View, agent_pane, files, graphs, overview, resources};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
@@ -26,13 +26,13 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
 
 /// The head's words for the mode shown.
 fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, (row, shown): (Rect, bool)) {
-    match ui.session.mode {
-        Mode::Diff => files::moded::head(ctx, app, row, shown),
-        Mode::Files => files::moded::browsed::head(ctx, app, row, shown),
-        Mode::Kubernetes => resources::moded::aside::head(ctx, app, row, shown),
-        Mode::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
-        Mode::Mr => Heading::new("mr").fold(shown).draw(ctx, row),
-        Mode::Graphs => graphs::aside::head(ctx, app, row, shown),
+    match ui.session.view {
+        View::Diff => files::moded::head(ctx, app, row, shown),
+        View::Files => files::moded::browsed::head(ctx, app, row, shown),
+        View::Kubernetes(_) => resources::moded::aside::head(ctx, app, row, shown),
+        View::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
+        View::Forge | View::Job => Heading::new("mr").fold(shown).draw(ctx, row),
+        View::Graphs => graphs::aside::head(ctx, app, row, shown),
         _ => Heading::new(crate::about::about(app, open).name())
             .fold(shown)
             .draw(ctx, row),
@@ -40,26 +40,26 @@ fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, (row, shown): (
 }
 
 fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, room: Rect) {
-    let (which, body, extent) = match ui.session.mode {
-        Mode::Diff => {
+    let (which, body, extent) = match ui.session.view {
+        View::Diff => {
             let (body, extent) = files::moded::body(ctx, app, ui, room);
             (Scroller::Files, body, extent)
         }
-        Mode::Files => {
+        View::Files => {
             let extent = files::moded::browsed::body(ctx, app, ui, room);
             (Scroller::Files, room, extent)
         }
-        Mode::Kubernetes => {
+        View::Kubernetes(_) => {
             let extent = resources::moded::aside::body(ctx, app, ui, room);
             (Scroller::Kinds, room, extent)
         }
-        Mode::Agent => flow(ctx, ui, (room, room), |ctx, at| {
+        View::Agent => flow(ctx, ui, (room, room), |ctx, at| {
             agent_pane::aside::body(ctx, app, at);
         }),
-        Mode::Mr => flow(ctx, ui, (room, room), |ctx, at| {
+        View::Forge | View::Job => flow(ctx, ui, (room, room), |ctx, at| {
             mr::body(ctx, (app, ui), at)
         }),
-        Mode::Graphs => {
+        View::Graphs => {
             let side = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
             flow(ctx, ui, (room, side), |ctx, at| {
                 graphs::aside::body(ctx, (app, ui), open, at);

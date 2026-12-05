@@ -4,7 +4,7 @@ use groove_controllers::{AppState, Command, cluster, session, workspace};
 
 use crate::columns::{Columns, hold};
 use crate::hit::{Hits, Target};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::views::session::resources::{self, Opens, ResourcesUi};
 use crate::{Corner, Menu, Of};
 use crate::{Overlay, Ui};
@@ -16,6 +16,7 @@ pub(super) fn acted(
     hits: &Hits,
 ) -> Option<Vec<Command>> {
     logs(target, ui, hits)
+        .or_else(|| viewed(target, ui))
         .or_else(|| pinned(target, ui, app))
         .or_else(|| drafted(target, ui, app))
         .or_else(|| argo(target, ui, app))
@@ -79,7 +80,7 @@ fn argo(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     if write.immediate() {
         return Some(vec![written.command()]);
     }
-    (tab.view, tab.scroll) = (resources::View::Diff, 0.0);
+    (tab.view, tab.scroll) = (resources::ObjectView::Diff, 0.0);
     ui.overlay = Some(Overlay::Losing(crate::Losing::Row(Box::new(written))));
     Some(Vec::new())
 }
@@ -111,7 +112,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
         }
         Target::ResourceDrift(path, _) => {
             let tab = held.tab_mut()?;
-            (tab.view, tab.scroll) = (resources::View::Diff, 0.0);
+            (tab.view, tab.scroll) = (resources::ObjectView::Diff, 0.0);
             tab.argo.landing = Some(path.clone());
         }
         Target::ResourceRow(uid) => {
@@ -138,11 +139,11 @@ pub(super) fn followed(ui: &mut Ui, opens: Opens) -> Vec<Command> {
             Vec::new()
         }
         Opens::Repo { repo, target } => {
-            ui.session.going = Some((Mode::Files, None));
+            ui.session.going = Some((View::Files, None));
             shown(repo, target, None)
         }
         Opens::Revision { repo, target, sha } => {
-            ui.session.going = Some((Mode::Diff, Some(sha.clone())));
+            ui.session.going = Some((View::Diff, Some(sha.clone())));
             shown(repo, target, Some(sha))
         }
     }
@@ -247,4 +248,16 @@ pub(super) fn pruned(ui: &mut Ui) -> Vec<Command> {
         *prune = !*prune;
     }
     Vec::new()
+}
+
+/// A view picked in a pane pinned to one: the pane moves to it, the object's own view kept.
+fn viewed(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
+    let Target::ResourceView(view) = target else {
+        return None;
+    };
+    let View::Kubernetes(Some(_)) = ui.session.view else {
+        return None;
+    };
+    ui.session.view = View::Kubernetes(Some(*view));
+    Some(Vec::new())
 }

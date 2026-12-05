@@ -79,13 +79,13 @@ pub(super) fn switches(ctx: &mut Ctx, room: &mut Rect, app: &AppState, ui: &Ui) 
     let (right, gap) = (widgets::Side::Right, ctx.tokens.sm);
     if !app.workspace.readonly() {
         let mode = app.workspace.mode;
-        let tabs =
-            DiffMode::ALL.map(|one| widgets::Tab::new(one.label(), Target::Mode(one), one == mode));
+        let tabs = DiffMode::ALL
+            .map(|one| widgets::Tab::new(one.label(), Target::Against(one), one == mode));
         widgets::tab_group(ctx, room, tabs.into(), (right, gap));
     }
-    let view = ui.session.view;
+    let view = ui.session.layout;
     let tabs =
-        DiffView::ALL.map(|one| widgets::Tab::new(one.label(), Target::View(one), one == view));
+        DiffView::ALL.map(|one| widgets::Tab::new(one.label(), Target::Layout(one), one == view));
     widgets::tab_group(ctx, room, tabs.into(), (right, gap));
 }
 

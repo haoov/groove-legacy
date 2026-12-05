@@ -60,7 +60,7 @@ fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
     crate::tests::shows(&mut app, "a.rs", "a\n", "a\nb\n");
     crate::tests::shows(&mut app, "b.rs", "c\n", "c\nd\n");
     let mut ui = Ui::default();
-    (ui.session.mode, ui.focus) = (Mode::Files, Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, Focus::Workspace);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()

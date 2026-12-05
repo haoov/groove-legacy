@@ -47,18 +47,13 @@ fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
         MrAct::Redraft(part) => redraft(ui, app, part),
         MrAct::ShowAt(path, line) => on_base(ui, ("", false), Anchor::line(path, line)),
         MrAct::Review => fixed(app, "groove:co-review", |read| read.details.web_url.clone()),
-        MrAct::OpenJob(id, name) => {
-            (ui.session.job, ui.focus) = (true, crate::Focus::Workspace);
-            *ui.session.scroll_mut() = f32::MAX;
-            vec![Command::Delivery(delivery::Command::ReadJob { id, name })]
-        }
+        MrAct::Create => created(app),
+        MrAct::OpenJob(id, name) => job_opened(ui, (id, name), false),
+        MrAct::CloseJob => closed(ui),
         MrAct::JobSection(section) => {
-            *ui.session.scroll_mut() = f32::MAX;
+            *ui.session
+                .scroll_of_mut(crate::views::session::Surface::Job) = f32::MAX;
             vec![Command::Delivery(delivery::Command::JobSection { section })]
-        }
-        MrAct::CloseJob => {
-            ui.session.job = false;
-            vec![Command::Delivery(delivery::Command::CloseJob)]
         }
         MrAct::FixNotes => fixed(app, "groove:fix-notes", |read| read.details.web_url.clone()),
         MrAct::FixCi => fixed(app, "groove:fix-ci", |read| {
@@ -132,4 +127,36 @@ fn fixed(
         args: Some(aimed(read)).filter(|one| !one.is_empty()),
     };
     vec![Command::Agent(send)]
+}
+
+/// What the agent is told when the forge has no MR yet.
+const CREATE: &str = "Create the MR for this worktree's branch.";
+
+/// The agent asked to open the branch's MR.
+fn created(app: &AppState) -> Vec<Command> {
+    let Some(open) = app.session.selected() else {
+        return Vec::new();
+    };
+    let session = open.session.id.clone();
+    let text = CREATE.to_string();
+    vec![Command::Agent(agent::Command::Say { session, text })]
+}
+
+/// A job's log opened in place of the forge, or in the other half; it takes the keys.
+pub(super) fn job_opened(ui: &mut Ui, (id, name): (String, String), split: bool) -> Vec<Command> {
+    use crate::views::session::{Surface, View};
+    match split {
+        true => ui.session.beside(View::Job),
+        false => ui.session.pick(View::Job),
+    }
+    ui.focus = crate::Focus::Workspace;
+    *ui.session.scroll_of_mut(Surface::Job) = f32::MAX;
+    vec![Command::Delivery(delivery::Command::ReadJob { id, name })]
+}
+
+/// The job's log closed: its half goes back to the forge, or the split joins.
+fn closed(ui: &mut Ui) -> Vec<Command> {
+    use crate::views::session::View;
+    ui.session.close_view(View::Job, View::Forge);
+    vec![Command::Delivery(delivery::Command::CloseJob)]
 }

@@ -124,7 +124,7 @@ impl App {
 
     /// The rows the frame drew, so their files can take their colours.
     fn showing(&mut self) {
-        let rows = self.hits.shown();
+        let rows = self.hits.shown(self.ui.session.surface());
         if rows == self.state.workspace.showing {
             return;
         }

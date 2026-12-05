@@ -36,7 +36,7 @@ fn noted(notes: Vec<Note>) -> AppState {
 
 fn in_editor(app: &AppState) -> Vec<String> {
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     row_texts(app, &ui)
 }
 
@@ -55,7 +55,7 @@ fn a_note_draws_under_the_line_it_was_left_on() {
 fn a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint() {
     let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, hits) = view_of(&app, &ui);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let tokens = Tokens::new(1.0);
@@ -121,7 +121,7 @@ fn a_note_takes_a_row_of_the_surface() {
     let bare = opened();
     let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     assert_eq!(
         crate::views::session::diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
         crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 6,
@@ -136,7 +136,7 @@ fn a_thread_takes_a_header_and_a_row_for_every_comment_of_it() {
     let bare = opened();
     let app = noted(vec![one]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     assert_eq!(
         crate::views::session::diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
         crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 8,
@@ -169,7 +169,7 @@ fn a_note_on_another_file_draws_nothing_here() {
 fn a_note_beyond_the_file_draws_nothing() {
     let app = noted(vec![note(900, "reviewer", "issue: this leaks")]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     assert_eq!(
         crate::views::session::diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
         crate::views::session::diff::rows_of(&opened(), &ui, drawn_cols(&opened(), &ui))
@@ -234,12 +234,12 @@ fn a_note_s_header_starts_where_the_code_does_and_its_words_a_step_in() {
         .expect("the initials");
     assert_eq!(
         initials,
-        hits.chars().left,
+        hits.chars(hits.laid()).left,
         "the header on the code's own column"
     );
     assert_eq!(
         words,
-        hits.chars().left + Tokens::new(1.0).xl,
+        hits.chars(hits.laid()).left + Tokens::new(1.0).xl,
         "the words a step in, under the author"
     );
 }
@@ -252,7 +252,11 @@ fn the_buttons_start_where_the_words_do() {
     let first = hits
         .rect_of(&Target::Note("t1".into(), crate::hit::NoteButton::Reply))
         .expect("the reply field");
-    assert_eq!(first.x, hits.chars().left, "under the words themselves");
+    assert_eq!(
+        first.x,
+        hits.chars(hits.laid()).left,
+        "under the words themselves"
+    );
 }
 
 #[test]
@@ -350,7 +354,7 @@ fn a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop() {
     draft.thread = "draft:0".into();
     let app = noted(vec![draft]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, hits) = view_of(&app, &ui);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let tint = styles.row_tint(groove_ui_kit::base::style::Role::Accent);

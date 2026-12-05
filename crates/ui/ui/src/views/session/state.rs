@@ -2,8 +2,8 @@
 
 use groove_types::DiffView;
 
-pub use super::face::Face;
-pub use super::mode::Mode;
+pub use super::face::{Face, Surface};
+pub use super::mode::{Mode, View};
 pub use noting::{Drafted, Noting};
 pub use prompt::Prompt;
 
@@ -17,16 +17,18 @@ use groove_ui_kit::widgets::Field;
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SessionUi {
     /// What the middle shows, or its half with the keys.
-    pub mode: Mode,
+    pub view: View,
+    /// The view last shown in each mode, by `Mode::at`, which its tab brings back.
+    pub last: [Option<View>; 5],
     /// The second half, while the middle is split.
     pub halves: Option<super::halves::Halves>,
     /// The split of each other session that was split when left, with its mode.
     pub halves_of:
-        std::collections::BTreeMap<groove_types::SessionId, (Mode, super::halves::Halves)>,
+        std::collections::BTreeMap<groove_types::SessionId, (View, super::halves::Halves)>,
     /// The mode shown when last settled.
-    pub settled: Mode,
+    pub settled: View,
     /// The mode to bring up once the repo asked for is selected and read, and its commit shown when one.
-    pub going: Option<(Mode, Option<String>)>,
+    pub going: Option<(View, Option<String>)>,
     /// The file and line an edit's link opened, scrolled to once the diff holds them.
     pub revealing: Option<(String, u32)>,
     /// The session and the worktree selected when last settled.
@@ -49,7 +51,7 @@ pub struct SessionUi {
     /// The selected session waits on a cluster write, its change on the Diff under the ask.
     pub reviewing: bool,
     /// The mode the session stood on before a cluster write took it to the Diff.
-    pub left: Option<(groove_types::SessionId, Mode)>,
+    pub left: Option<(groove_types::SessionId, View)>,
     /// How far the stream is scrolled, in pixels.
     pub diff: f32,
     /// How far the active file is scrolled, in pixels.
@@ -57,6 +59,14 @@ pub struct SessionUi {
     /// How far the stream's text and the file's are scrolled sideways, in pixels.
     pub diff_across: f32,
     pub file_across: f32,
+    /// How far a job's log is scrolled, down and sideways, in pixels.
+    pub job_scroll: f32,
+    pub job_across: f32,
+    /// How far a pod's logs beside Kubernetes are scrolled, down and sideways, in pixels.
+    pub pod_scroll: f32,
+    pub pod_across: f32,
+    /// The mode of the pane being drawn, while one is.
+    pub drawn: std::cell::Cell<Option<View>>,
     /// The caret the file view last scrolled to.
     pub followed: Option<groove_types::Caret>,
     /// The landing of a definition the view last centred on.
@@ -79,8 +89,6 @@ pub struct SessionUi {
     pub mr: f32,
     /// The pipeline's stages the user folded or opened against their default.
     pub stages: std::collections::BTreeSet<String>,
-    /// A pipeline job's log stands in the MR tab in place of the MR.
-    pub job: bool,
     /// What the MR's activity shows.
     pub activity: crate::views::session::mr::Shown,
     /// The Overview's and the MR's cards the user folded, by key.
@@ -92,7 +100,7 @@ pub struct SessionUi {
     /// The alert unfolded on the Overview's alerts card, by its key.
     pub alert: Option<String>,
     /// Which of the two views the stream is drawn in.
-    pub view: DiffView,
+    pub layout: DiffView,
     /// The bar over the rows, while a search of them is live.
     pub find: Option<Finding>,
     /// The explorer's own directories that stand open.
@@ -162,9 +170,9 @@ impl SessionUi {
     }
 
     /// A file or an object opened elsewhere brings its mode up; the Diff keeps the middle.
-    pub fn bring(&mut self, mode: Mode) {
-        if self.mode != Mode::Diff {
-            self.pick(mode);
+    pub fn bring(&mut self, view: View) {
+        if self.view != View::Diff {
+            self.pick(view);
         }
     }
 }

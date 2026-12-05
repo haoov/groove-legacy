@@ -172,8 +172,10 @@ fn acted(
     match target {
         Some(Target::Worktree(worktree)) => select_worktree(app, worktree),
         Some(Target::File(path)) => opened(ui, app, path),
-        Some(Target::View(view)) => viewing(ui, app, view, (hits, metrics)),
-        Some(Target::Mode(mode)) => vec![Command::Workspace(workspace::Command::SetMode { mode })],
+        Some(Target::Layout(view)) => viewing(ui, app, view, (hits, metrics)),
+        Some(Target::Against(mode)) => {
+            vec![Command::Workspace(workspace::Command::SetMode { mode })]
+        }
         Some(Target::Code) => selecting(point, ui, app, hits, metrics),
         Some(Target::Read(path)) => one(workspace::Command::MarkRead { path }),
         Some(Target::Note(origin, button)) => surface::noted(ui, app, origin, button),

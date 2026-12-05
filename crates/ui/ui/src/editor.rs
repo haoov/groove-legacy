@@ -7,8 +7,8 @@ use groove_controllers::{AppState, Command, cluster, delivery, workspace};
 use groove_types::{Edit, FollowKey, LogKey, LogSource};
 
 use crate::Ui;
-use crate::views::session::Mode;
-use crate::views::session::resources::{View, log_key};
+use crate::views::session::View;
+use crate::views::session::resources::{ObjectView, log_key};
 
 /// Which buffer an editor shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,26 +40,29 @@ impl Editing {
     /// The buffer the keyboard edits: an object's YAML while its tab shows it, else the open file.
     /// None on the overview, which draws no buffer.
     pub fn keyed(app: &AppState, ui: &Ui) -> Option<Editing> {
-        if ui.session.mode == Mode::Mr {
-            let read = app
-                .delivery
-                .job
-                .as_ref()
-                .and_then(|one| one.buffer.as_ref());
-            return read.filter(|_| ui.session.job).map(|_| Editing::Job);
+        match ui.session.code_view() {
+            View::Job => {
+                let read = app
+                    .delivery
+                    .job
+                    .as_ref()
+                    .and_then(|one| one.buffer.as_ref());
+                read.map(|_| Editing::Job)
+            }
+            View::Overview | View::Agent | View::Graphs | View::Forge => None,
+            View::Kubernetes(_) => {
+                let tab = ui.session.resources.tab()?;
+                match ui.session.object_view()? {
+                    ObjectView::Yaml => Some(Editing::Object(tab.link.key())),
+                    ObjectView::Logs => log_key(app, tab).map(Editing::Log),
+                    ObjectView::Describe
+                    | ObjectView::Resources
+                    | ObjectView::Schema
+                    | ObjectView::Diff => None,
+                }
+            }
+            View::Diff | View::Files => app.workspace.active().map(|_| Editing::File),
         }
-        if matches!(ui.session.mode, Mode::Overview | Mode::Agent) {
-            return None;
-        }
-        if ui.session.mode == Mode::Kubernetes {
-            let tab = ui.session.resources.tab()?;
-            return match tab.view {
-                View::Yaml => Some(Editing::Object(tab.link.key())),
-                View::Logs => log_key(app, tab).map(Editing::Log),
-                View::Describe | View::Resources | View::Schema | View::Diff => None,
-            };
-        }
-        app.workspace.active().map(|_| Editing::File)
     }
 
     pub fn editor<'a>(&self, app: &'a AppState) -> Option<Editor<'a>> {

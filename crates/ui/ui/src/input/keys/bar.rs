@@ -4,7 +4,7 @@ use groove_controllers::{AppState, Command, workspace};
 use groove_types::{Caret, Edit, Motion, Selection};
 
 use super::super::{Key, Modifiers};
-use crate::hit::{Hits, Scroller, Target};
+use crate::hit::{Hits, Scroller};
 use crate::input::follow::across_at;
 use crate::keymap::{Action, Keymap};
 use crate::views::session::Face;
@@ -112,10 +112,11 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
     let wrapped = caret.filter(|_| holds && find.view == Face::File);
     let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, hits, one)) {
         Some(row) => row as usize,
-        None => Inline::of(app, ui, find.view, hits.wrap()).shifted(hit.row),
+        None => Inline::of(app, ui, find.view, hits.wrap(ui.session.surface())).shifted(hit.row),
     };
     let same = holds || find.view != Face::File;
-    *ui.session.scroll_mut() = centred(row, metrics.tokens().code_line, hits, same);
+    let surface = ui.session.surface();
+    *ui.session.scroll_mut() = centred(row, metrics.tokens().code_line, (hits, surface), same);
     let Some(at) = hit.line.map(|line| Caret::new(line, hit.range.start)) else {
         return Vec::new();
     };
@@ -142,11 +143,16 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
 }
 
 /// The scroll that puts `row` in the middle of the rows drawn, within them when they are the same.
-fn centred(row: usize, line: f32, hits: &Hits, same: bool) -> f32 {
-    let tall = hits.rect_of(&Target::Code).map_or(0.0, |rows| rows.h);
+fn centred(
+    row: usize,
+    line: f32,
+    (hits, surface): (&Hits, crate::views::session::Surface),
+    same: bool,
+) -> f32 {
+    let tall = hits.code_rect(surface).map_or(0.0, |rows| rows.h);
     let top = row as f32 * line - (tall - line) / 2.0;
     match same {
-        true => top.clamp(0.0, hits.extent(Scroller::Code).max(0.0)),
+        true => top.clamp(0.0, hits.extent(Scroller::Code(surface)).max(0.0)),
         false => top.max(0.0),
     }
 }

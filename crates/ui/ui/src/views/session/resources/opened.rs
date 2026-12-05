@@ -70,7 +70,7 @@ pub enum Section {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Opened {
     pub link: Link,
-    pub view: super::View,
+    pub view: super::ObjectView,
     pub logs: super::LogsUi,
     pub argo: super::ArgoUi,
     /// The column the rows of each group sort by, and whether descending.
@@ -90,7 +90,7 @@ impl Opened {
     pub fn new(link: Link) -> Self {
         Self {
             link,
-            view: super::View::Describe,
+            view: super::ObjectView::Describe,
             logs: super::LogsUi::default(),
             argo: super::ArgoUi::default(),
             sort: None,
@@ -168,7 +168,7 @@ impl super::ResourcesUi {
         match at {
             Some(at) => {
                 let tab = &mut self.opened[at];
-                tab.logs.following &= tab.view != super::View::Logs;
+                tab.logs.following &= tab.view != super::ObjectView::Logs;
                 &mut tab.scroll
             }
             None => &mut self.scroll,
@@ -178,7 +178,7 @@ impl super::ResourcesUi {
     /// How far down the panel shown is scrolled; past the end while its logs follow.
     pub fn scroll(&self) -> f32 {
         match self.tab() {
-            Some(one) if one.view == super::View::Logs && one.logs.following => f32::MAX,
+            Some(one) if one.view == super::ObjectView::Logs && one.logs.following => f32::MAX,
             Some(one) => one.scroll,
             None => self.scroll,
         }

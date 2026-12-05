@@ -24,9 +24,10 @@ pub struct Pointed {
 
 /// Under the caret's column of `line`, for a popup asked from the keyboard to stand at.
 pub(super) fn anchor(ctx: &mut Ctx, line: Rect, column: usize) {
-    let chars = ctx.app.hits.chars();
+    let surface = ctx.app.hits.laid();
+    let chars = ctx.app.hits.chars(surface);
     let x = chars.left + column as f32 * chars.advance;
-    ctx.app.hits.caret_at((x, line.bottom()));
+    ctx.app.hits.caret_at(surface, (x, line.bottom()));
 }
 
 /// The popup, while the spot it speaks of is still where the pointer or the caret rests.
@@ -48,7 +49,8 @@ fn place(ctx: &Ctx, app: &AppState, ui: &Ui, hovered: &Hovered) -> Option<(f32, 
     if hovered.caret {
         let open = app.workspace.active()?;
         let here = open.path == hovered.path && open.new.caret() == hovered.at;
-        return (here && ui.focus == Focus::Workspace).then(|| ctx.app.hits.caret())?;
+        return (here && ui.focus == Focus::Workspace)
+            .then(|| ctx.app.hits.caret(ui.session.surface()))?;
     }
     let here = Pointed {
         path: hovered.path.clone(),

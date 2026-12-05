@@ -9,7 +9,7 @@ use super::fixture::runs;
 use crate::Ui;
 use crate::hit::Target;
 use crate::tests::click;
-use crate::views::session::resources::{Filter, Link, View};
+use crate::views::session::resources::{Filter, Link, ObjectView};
 
 pub(super) fn managed(kind: &str, name: &str, sync: &str, wave: i64) -> AppResource {
     AppResource {
@@ -53,7 +53,7 @@ pub(super) fn opened_application(object: Described) -> (AppState, Ui) {
     let reset = Followed::Reset(vec![object]);
     app.cluster.store.follows.apply(&link.key(), reset);
     ui.session.resources.open(link);
-    hit(&app, &mut ui, Target::ResourceView(View::Resources));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
     (app, ui)
 }
 
@@ -277,7 +277,7 @@ fn a_narrow_pane_keeps_the_application_s_badges_clear_of_its_views() {
     for width in [1100, 1500] {
         let metrics = crate::tests::metrics(width, 800, 1.0);
         let (frame, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
-        let views = hits.rect_of(&Target::ResourceView(View::Describe));
+        let views = hits.rect_of(&Target::ResourceView(ObjectView::Describe));
         let views = views.expect("the views drawn");
         let mut texts = frame.layers().iter().flat_map(|layer| layer.texts.clone());
         let badge = texts.rfind(|one| one.text == "Degraded");
@@ -299,7 +299,7 @@ fn a_source_s_credentials_are_never_drawn() {
     let part = object.app.as_mut().expect("its part");
     part.sources[0].repo = "https://ci:s3cr3t@gitlab.example.com/billing-eu-deploy.git".into();
     let (app, mut ui) = opened_application(object);
-    ui.session.resources.opened[0].view = crate::views::session::resources::View::Describe;
+    ui.session.resources.opened[0].view = crate::views::session::resources::ObjectView::Describe;
     let shown = texts(&app, &ui);
     assert!(!shown.iter().any(|one| one.contains("s3cr3t")), "{shown:?}");
     assert!(

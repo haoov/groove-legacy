@@ -3,7 +3,7 @@
 use super::*;
 use crate::Focus;
 use crate::input::{Key, Modifiers};
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 
 fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {
     crate::tests::press(key, mods, ui, app);
@@ -18,9 +18,9 @@ fn the_list_s_rows_walk_and_open_on_describe_yaml_or_logs() {
     key(Key::Down, Modifiers::default(), &mut ui, &app);
     assert_eq!(ui.hover, Some(Target::ResourceRow(rows[1].clone())));
     for (pressed, view) in [
-        (Key::Enter, View::Describe),
-        (Key::Char('y'), View::Yaml),
-        (Key::Char('l'), View::Logs),
+        (Key::Enter, ObjectView::Describe),
+        (Key::Char('y'), ObjectView::Yaml),
+        (Key::Char('l'), ObjectView::Logs),
     ] {
         ui.session.resources.showing = None;
         key(pressed, Modifiers::default(), &mut ui, &app);

@@ -6,7 +6,7 @@ use groove_types::DiffView;
 
 use crate::input::{Key, Modifiers};
 use crate::tests::{changed_files, full_app, press, shows, typed, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Focus, Ui, view};
 use groove_ui_kit::base::tokens::Tokens;
 
@@ -30,7 +30,7 @@ fn app() -> AppState {
 
 fn on_code() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     ui.focus = Focus::Workspace;
     ui
 }
@@ -126,7 +126,7 @@ fn the_file_view_searches_only_the_file_it_shows() {
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     press(Key::Char('f'), ctrl(), &mut ui, &app);
     typed("one", &mut ui, &app);
     let find = ui.session.find.as_ref().expect("the bar");
@@ -147,7 +147,7 @@ fn the_match_stands_in_the_middle_of_the_rows_at_the_window_s_scale() {
     let after = before.replace("value_60 = 60", "value_60 = 61");
     shows(&mut app, "src/lib.rs", &before, &after);
     let mut ui = on_code();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let window = crate::tests::metrics(2560, 1600, 2.0);
     let (_, hits) = view(&app, &ui, window, &mut Fonts::embedded());
     let keys = std::iter::once((Key::Char('f'), ctrl())).chain(
@@ -201,7 +201,7 @@ fn split_marks_a_match_on_the_side_that_shows_it_and_not_the_other() {
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
-    ui.session.view = DiffView::Split;
+    ui.session.layout = DiffView::Split;
     press(Key::Char('f'), ctrl(), &mut ui, &app);
     typed("= 11", &mut ui, &app);
     assert_eq!(ui.session.find.as_ref().expect("the bar").count(), "1 / 1");
@@ -229,7 +229,7 @@ fn only_the_bar_shows_a_caret_while_it_has_the_keyboard() {
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let carets = |ui: &Ui| {
         let (frame, hits) = view(&app, ui, window(), &mut Fonts::embedded());
         let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
@@ -320,7 +320,7 @@ fn a_find_bar_not_drawn_takes_no_key_and_no_paste() {
     let mut ui = on_code();
     ui.settle(&app);
     press(Key::Char('f'), ctrl(), &mut ui, &app);
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     typed("x", &mut ui, &app);
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     crate::input::handle(

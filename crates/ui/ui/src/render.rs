@@ -8,7 +8,7 @@ use crate::Ui;
 use crate::ctx::{Ctx, Drawn};
 use crate::hit::Hits;
 use crate::layout::Layout;
-use crate::views::session::{Mode, resources};
+use crate::views::session::{View, resources};
 use crate::views::{board, overlays, rail, session, settings, splitter};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::style::Styles;
@@ -67,7 +67,9 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
-    let up = ui.session.shows(Mode::Kubernetes);
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     out.extend(resources::wants(
         app,
         up,
@@ -130,7 +132,9 @@ pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
     let charts = session
         .filter(|_| charting(ui))
         .and_then(|one| groove_controllers::chart::due(app, one));
-    let up = ui.session.shows(Mode::Kubernetes);
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     let held = &ui.session.resources;
     let listed = held.tab().is_none().then(|| app.cluster.store.due());
     let due = [listed.flatten(), resources::tab_due(app, held)];
@@ -148,7 +152,9 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
     if chat.is_some_and(Chat::sending) {
         return true;
     }
-    let up = ui.session.shows(Mode::Kubernetes);
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     let read = ui
         .session
         .resources
@@ -234,5 +240,5 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
 
 /// The Graphs mode in sight, no settings or board over it.
 fn charting(ui: &Ui) -> bool {
-    ui.session.shows(Mode::Graphs) && !ui.settings.open && !ui.board.open
+    ui.session.shows(View::Graphs) && !ui.settings.open && !ui.board.open
 }

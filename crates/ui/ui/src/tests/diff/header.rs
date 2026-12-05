@@ -7,7 +7,7 @@ use crate::tests::render;
 fn the_files_header_names_the_open_file() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let drawn = texts(&app, &ui);
     assert!(drawn.iter().any(|t| t == "src/lib.rs"), "{drawn:?}");
 }
@@ -32,13 +32,15 @@ fn the_switch_names_the_two_views_and_picks_one() {
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     for view in DiffView::ALL {
         assert!(
-            hits.rect_of(&Target::View(view)).is_some(),
+            hits.rect_of(&Target::Layout(view)).is_some(),
             "{view:?} can be picked"
         );
     }
-    let split = hits.rect_of(&Target::View(DiffView::Split)).expect("split");
+    let split = hits
+        .rect_of(&Target::Layout(DiffView::Split))
+        .expect("split");
     assert!(click(split, &mut ui, &app, &hits).is_empty());
-    assert_eq!(ui.session.view, DiffView::Split);
+    assert_eq!(ui.session.layout, DiffView::Split);
 
     let (texts, _) = render(&app, &ui, window());
     for named in ["INLINE", "SPLIT"] {
@@ -50,10 +52,10 @@ fn the_switch_names_the_two_views_and_picks_one() {
 fn the_files_tab_has_no_view_to_switch() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     for view in DiffView::ALL {
-        assert!(hits.rect_of(&Target::View(view)).is_none(), "{view:?}");
+        assert!(hits.rect_of(&Target::Layout(view)).is_none(), "{view:?}");
     }
 }
 
@@ -61,7 +63,7 @@ fn the_files_tab_has_no_view_to_switch() {
 fn the_header_says_when_the_file_owes_the_disk() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let band = crate::layout::Layout::of(window(), &ui).agent;
     let marks = |app: &AppState| {

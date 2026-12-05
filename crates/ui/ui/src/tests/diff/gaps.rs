@@ -88,7 +88,7 @@ fn the_arrows_stand_where_the_numbers_would() {
         "down where the old line would be, up after it"
     );
     assert!(
-        up.right() <= hits.chars().left,
+        up.right() <= hits.chars(hits.laid()).left,
         "both stand where the numbers do"
     );
 }

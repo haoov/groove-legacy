@@ -23,7 +23,10 @@ fn a_click_in_a_file_that_is_not_open_opens_it_where_it_was_clicked() {
     let (_, hits) = view_of(&app, &ui);
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
     let tokens = Tokens::new(1.0);
-    let point = (hits.chars().left + 1.0, code.y + tokens.code_line + 1.0);
+    let point = (
+        hits.chars(hits.laid()).left + 1.0,
+        code.y + tokens.code_line + 1.0,
+    );
     let commands = handle(
         Input::Press {
             x: point.0,
@@ -105,7 +108,7 @@ fn a_press_on_the_map_holds_the_rows_it_points_at() {
     );
     assert_eq!(
         ui.session.diff,
-        hits.extent(crate::hit::Scroller::Code),
+        hits.extent(crate::hit::Scroller::Code(hits.laid())),
         "the foot of the map is the end of the change"
     );
     release(&mut ui, &app, &hits);
@@ -116,7 +119,7 @@ fn a_press_on_the_map_holds_the_rows_it_points_at() {
 fn the_file_view_makes_the_map_the_file_s_own_scrollbar() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, hits) = view_of(&app, &ui);
     let column = hits.rect_of(&Target::Map).expect("the map is drawn");
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
@@ -157,7 +160,8 @@ fn the_band_names_the_focused_file_in_the_diff_and_the_active_one_in_files() {
     let row = Tokens::new(1.0).row;
     let band = |app: &AppState, ui: &Ui| {
         let (frame, _) = view_of(app, ui);
-        let top = middle.y + Tokens::new(1.0).sm;
+        let strip = Tokens::new(1.0).row + Tokens::new(1.0).sm;
+        let top = middle.y + strip + Tokens::new(1.0).sm;
         frame.layers()[0]
             .texts
             .iter()
@@ -171,7 +175,7 @@ fn the_band_names_the_focused_file_in_the_diff_and_the_active_one_in_files() {
 
     crate::tests::shows(&mut app, "src/b.rs", FILES[1].1, FILES[1].2);
     changed_files(&mut app, &FILES);
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let named = band(&app, &ui);
     assert!(
         named.iter().any(|text| text.ends_with("b.rs")),

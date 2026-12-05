@@ -8,7 +8,7 @@ use groove_types::{Attached, KubeKind, ObjectRow, SessionId, TableColumn, WatchK
 use super::drawn;
 use super::*;
 use crate::hit::Target;
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 mod argo;
 mod argo_actions;
@@ -118,7 +118,7 @@ pub(super) fn listing() -> (AppState, Ui) {
             .apply(&key, Batch::Reset { columns, rows });
     }
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Kubernetes;
+    ui.session.view = View::KUBERNETES;
     (app, ui)
 }
 
@@ -126,9 +126,15 @@ pub(super) fn listing() -> (AppState, Ui) {
 fn the_tab_stands_only_while_the_session_holds_a_cluster() {
     let (app, ui) = listing();
     let (_, hits) = drawn(&app, &ui);
-    assert!(hits.rect_of(&Target::ModeTab(Mode::Kubernetes)).is_some());
+    assert!(
+        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
+            .is_some()
+    );
     let (_, hits) = drawn(&full_app(), &Ui::default());
-    assert!(hits.rect_of(&Target::ModeTab(Mode::Kubernetes)).is_none());
+    assert!(
+        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
+            .is_none()
+    );
 }
 
 #[test]
@@ -252,14 +258,14 @@ fn a_lone_context_picked_wears_its_hue_in_its_picker() {
 
 /// The focus where a session opens it, then a click on the Resources tab, as the user gives it.
 fn clicked_in(app: &AppState, ui: &mut Ui) {
-    if ui.session.mode == Mode::Kubernetes {
+    if ui.session.view.kube() {
         ui.focus = crate::Focus::Workspace;
         return;
     }
     ui.focus = crate::Focus::Agent;
     let (_, hits) = drawn(app, ui);
     let tab = hits
-        .rect_of(&Target::ModeTab(Mode::Kubernetes))
+        .rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
         .expect("the Kubernetes tab");
     click(tab, ui, app, &hits);
 }

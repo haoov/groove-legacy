@@ -41,6 +41,12 @@ pub enum Of {
     LogRanges,
     /// An object open in the Kubernetes sidebar, by its place.
     Object(usize),
+    /// A pipeline job, by its id and its name: its log opened in place or in split.
+    Job { id: String, name: String },
+    /// The open pod's logs, from its LOGS view: opened in split.
+    Logs,
+    /// One of Diff's changed files, and whether the list stands flat.
+    Changed { path: String, flat: bool },
     /// The modes Diff's changed files, listed flat while `true`, else as a tree.
     Listing(bool),
     /// A session's row on the rail, with the section it stands in; none for a child.

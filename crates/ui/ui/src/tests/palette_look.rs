@@ -316,7 +316,7 @@ fn the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked() {
         .filter(|one| one.id() == "workspace.open_file")
         .collect();
     assert_eq!(opened.len(), 2, "both ticked files: {commands:?}");
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Files);
+    assert_eq!(ui.session.view, crate::views::session::View::Files);
 }
 
 #[test]

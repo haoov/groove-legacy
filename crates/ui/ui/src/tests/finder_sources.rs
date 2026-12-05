@@ -88,7 +88,7 @@ fn commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff() {
         sha: "bbbb2222".into(),
     };
     assert_eq!(opened, [Command::Workspace(open)]);
-    assert_eq!(ui.session.mode, crate::views::session::Mode::Diff);
+    assert_eq!(ui.session.view, crate::views::session::View::Diff);
 }
 
 #[test]

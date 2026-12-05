@@ -49,10 +49,10 @@ fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) {
 /// The buffer the editor shows, whole, in `body`: what an object's YAML tab draws.
 pub(crate) fn editor(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
     let cols = surface::note_cols(ctx, body, app, ui);
-    ctx.app.hits.wraps(cols);
+    ctx.app.hits.wraps(ui.session.surface(), cols);
     let inline = Inline::of(app, ui, ui.session.face(), cols);
     rows(ctx, body, app, ui, &inline);
-    let code = crate::hit::Scroller::Code;
+    let code = crate::hit::Scroller::Code(ui.session.surface());
     let extent = ctx.app.hits.extent(code);
     let offset = ui.session.scroll().min(extent);
     if let Some(track) = groove_ui_kit::widgets::scrollbar(ctx, body, (offset, extent)) {

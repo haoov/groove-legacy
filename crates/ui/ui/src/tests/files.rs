@@ -12,7 +12,7 @@ use crate::hit::Target;
 use crate::input::Key;
 use crate::layout::{Layout, Split};
 use crate::tests::{ALT_SHIFT, click, full_app, press, render, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 use groove_ui_kit::base::tokens::Tokens;
 
@@ -43,7 +43,7 @@ fn with_files(paths: &[&str]) -> AppState {
 
 fn on_diff() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     ui.split.sidebar = crate::tests::WIDE_SIDEBAR;
     ui
 }
@@ -158,11 +158,11 @@ fn the_band_says_what_the_change_is_read_against_and_picks_one() {
             drawn.iter().any(|one| *one == mode.label().to_uppercase()),
             "{mode:?}: {drawn:?}"
         );
-        assert!(hits.rect_of(&Target::Mode(mode)).is_some(), "{mode:?}");
+        assert!(hits.rect_of(&Target::Against(mode)).is_some(), "{mode:?}");
     }
 
     let base = hits
-        .rect_of(&Target::Mode(groove_types::DiffMode::Base))
+        .rect_of(&Target::Against(groove_types::DiffMode::Base))
         .expect("the base mode");
     assert_eq!(
         click(base, &mut ui, &app, &hits),

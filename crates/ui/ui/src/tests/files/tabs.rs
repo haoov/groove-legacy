@@ -22,7 +22,7 @@ fn tabbed() -> (AppState, Ui) {
         }
     }
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Files;
+    ui.session.view = View::Files;
     (app, ui)
 }
 

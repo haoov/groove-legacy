@@ -11,7 +11,7 @@ fn wrapping() -> (AppState, Ui) {
     let config = r#"{ "git": { "worktree_root": "~/code" }, "ui": { "wrap_code": true } }"#;
     app.config.config = Some(serde_json::from_str(config).expect("a config"));
     let mut ui = on_diff();
-    (ui.session.mode, ui.focus) = (Mode::Files, crate::Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, crate::Focus::Workspace);
     ui.split.sidebar = 700.0;
     (app, ui)
 }
@@ -36,7 +36,7 @@ fn a_long_line_wraps_into_rows_as_wide_as_the_view() {
     );
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     assert_eq!(
-        hits.extent(crate::hit::Scroller::Across),
+        hits.extent(crate::hit::Scroller::Across(hits.laid())),
         0.0,
         "nothing to scroll sideways"
     );

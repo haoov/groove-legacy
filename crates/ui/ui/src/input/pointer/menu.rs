@@ -10,52 +10,32 @@ use groove_ui_kit::base::ctx::Metrics;
 
 /// The right button on a file's row opens its actions; anywhere else closes them.
 pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
-    let menu = match hits.at(x, y) {
-        Some(Target::Listing | Target::File(_) | Target::Group(_)) if listing(ui) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: Of::Listing(ui.session.flat),
-        }),
-        Some(Target::Dir(path)) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: Of::Path { path, dir: true },
-        }),
-        Some(Target::File(path)) if browsing(ui) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: Of::Path { path, dir: false },
-        }),
-        Some(Target::OpenTab(path) | Target::CloseTab(path)) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: tab_of(app, path),
-        }),
-        Some(Target::Code) => lines(ui, app, hits, metrics, (x, y)).map(|of| Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of,
-        }),
-        Some(Target::Session(session)) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: session_of(app, session),
-        }),
-        Some(Target::ResourceTab(at) | Target::ResourceClose(at)) => Some(Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of: Of::Object(at),
-        }),
-        Some(
-            target @ (Target::ResourceRow(_) | Target::ResourceOpen(_) | Target::ResourceDrift(..)),
-        ) => super::skilled::menu(ui, app, &target, (x, y)),
-        Some(Target::BoardRow(at)) => super::board::menu(ui, app, at).map(|of| Menu {
-            at: (x, y),
-            corner: Corner::TopLeft,
-            of,
-        }),
+    let target = hits.at(x, y);
+    if let Some(
+        target @ (Target::ResourceRow(_) | Target::ResourceOpen(_) | Target::ResourceDrift(..)),
+    ) = target
+    {
+        ui.overlay = super::skilled::menu(ui, app, &target, (x, y)).map(Overlay::Menu);
+        return;
+    }
+    let of = splitting(target.clone(), ui).or_else(|| match target {
+        Some(Target::Listing | Target::Group(_)) if listing(ui) => {
+            Some(Of::Listing(ui.session.flat))
+        }
+        Some(Target::Dir(path)) => Some(Of::Path { path, dir: true }),
+        Some(Target::File(path)) if browsing(ui) => Some(Of::Path { path, dir: false }),
+        Some(Target::OpenTab(path) | Target::CloseTab(path)) => Some(tab_of(app, path)),
+        Some(Target::Code) => lines(ui, app, hits, metrics, (x, y)),
+        Some(Target::Session(session)) => Some(session_of(app, session)),
+        Some(Target::ResourceTab(at) | Target::ResourceClose(at)) => Some(Of::Object(at)),
+        Some(Target::BoardRow(at)) => super::board::menu(ui, app, at),
         _ => None,
-    };
+    });
+    let menu = of.map(|of| Menu {
+        at: (x, y),
+        corner: Corner::TopLeft,
+        of,
+    });
     ui.overlay = menu.map(Overlay::Menu);
 }
 
@@ -145,6 +125,9 @@ pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
         ui.session.resources.closed(open, act.copied());
         return Vec::new();
     }
+    if let Some(commands) = split_chosen(&menu.of, at, ui) {
+        return commands;
+    }
     if let Of::Board(rows) = menu.of {
         return super::board::offered(ui, rows.get(at).cloned());
     }
@@ -196,7 +179,56 @@ fn asked_sync(ui: &mut Ui, written: crate::views::session::resources::Written) -
     );
     let tab = ui.session.resources.tab_mut();
     if let Some(tab) = tab.filter(|one| synced && one.link == written.link) {
-        (tab.view, tab.scroll) = (crate::views::session::resources::View::Resources, 0.0);
+        (tab.view, tab.scroll) = (crate::views::session::resources::ObjectView::Resources, 0.0);
     }
     vec![written.command()]
+}
+
+/// The file opened in Files, in the other half of the middle.
+fn split_open(ui: &mut Ui, path: String) -> Vec<Command> {
+    ui.session.beside(crate::views::session::View::Files);
+    vec![Command::Workspace(workspace::Command::OpenFile {
+        path,
+        at: None,
+    })]
+}
+
+/// The menus that open a view in split: a changed file's, a job's, an object's logs.
+fn splitting(target: Option<Target>, ui: &Ui) -> Option<Of> {
+    use crate::views::session::{mr::MrAct, resources::ObjectView};
+    match target? {
+        Target::File(path) if listing(ui) => Some(Of::Changed {
+            path,
+            flat: ui.session.flat,
+        }),
+        Target::ResourceView(ObjectView::Logs) => Some(Of::Logs),
+        Target::MrAct(MrAct::OpenJob(id, name)) => Some(Of::Job { id, name }),
+        _ => None,
+    }
+}
+
+/// A row of a menu that opens a view in split, or of a file's menu: what it does.
+fn split_chosen(of: &Of, at: usize, ui: &mut Ui) -> Option<Vec<Command>> {
+    match (of, at) {
+        (Of::Logs, _) => {
+            ui.session
+                .beside(crate::views::session::View::Kubernetes(Some(
+                    crate::views::session::resources::ObjectView::Logs,
+                )));
+            Some(Vec::new())
+        }
+        (Of::Changed { path, .. }, 0) | (Of::Path { path, dir: false }, 0) => {
+            Some(split_open(ui, path.clone()))
+        }
+        (Of::Changed { flat, .. }, _) => {
+            ui.session.flat = !flat;
+            Some(Vec::new())
+        }
+        (Of::Job { id, name }, _) => Some(super::mr::job_opened(
+            ui,
+            (id.clone(), name.clone()),
+            at == 1,
+        )),
+        _ => None,
+    }
 }

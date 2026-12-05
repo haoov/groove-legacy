@@ -10,7 +10,7 @@ use super::pods;
 use crate::Ui;
 use crate::hit::Target;
 use crate::tests::{click, typed, window};
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 
 fn worker(previous: bool, range: LogRange) -> LogKey {
     LogKey {
@@ -27,7 +27,7 @@ fn worker(previous: bool, range: LogRange) -> LogKey {
 fn on_logs() -> (AppState, Ui) {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
-    hit(&app, &mut ui, Target::ResourceView(View::Logs));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Logs));
     (app, ui)
 }
 
@@ -120,4 +120,45 @@ fn a_range_picked_opens_the_stream_again_from_there() {
     assert!(asks(&app, &ui, worker(false, LogRange::Since(21_600))));
     let texts: Vec<String> = runs(&app, &ui).into_iter().map(|one| one.text).collect();
     assert!(texts.iter().any(|one| one == "LAST 6H ▾"), "{texts:?}");
+}
+
+#[test]
+fn the_logs_view_s_menu_pins_a_second_pane_of_the_object_to_its_logs() {
+    use crate::views::session::View;
+    let (app, mut ui) = on_logs();
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Describe));
+    let hits = seen(&app, &ui);
+    let logs = hits
+        .rect_of(&Target::ResourceView(ObjectView::Logs))
+        .expect("the LOGS view");
+    let menu = crate::input::Input::Menu {
+        x: logs.x + logs.w / 2.0,
+        y: logs.y + logs.h / 2.0,
+    };
+    let metrics = crate::tests::metrics(1920, 1080, 1.0);
+    crate::input::handle(menu, &mut ui, &app, &hits, metrics);
+    hit(&app, &mut ui, Target::MenuRow(0));
+    ui.settle(&app);
+    let pinned = View::Kubernetes(Some(ObjectView::Logs));
+    assert_eq!(ui.session.order(), Some((View::KUBERNETES, pinned)));
+    assert!(
+        asks(&app, &ui, worker(false, LogRange::Since(900))),
+        "the stream read while the pinned pane shows, the object on describe"
+    );
+    let texts: Vec<String> = runs(&app, &ui).into_iter().map(|one| one.text).collect();
+    let views = texts.iter().filter(|one| *one == "DESCRIBE").count();
+    assert_eq!(
+        views, 2,
+        "both panes draw the object with its views: {texts:?}"
+    );
+
+    hit(&app, &mut ui, Target::Half(View::KUBERNETES));
+    assert_eq!(ui.session.view, View::KUBERNETES);
+    ui.session.pick(pinned);
+    let hits = seen(&app, &ui);
+    let yaml = hits
+        .rect_of(&Target::Half(pinned))
+        .expect("the pinned pane");
+    crate::tests::pressed(yaml.x + 4.0, yaml.y + 4.0, &mut ui, &app, &hits);
+    assert_eq!(ui.session.view, pinned);
 }

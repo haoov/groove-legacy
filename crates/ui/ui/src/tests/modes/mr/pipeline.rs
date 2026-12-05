@@ -7,7 +7,7 @@ use super::super::moded;
 use crate::hit::Target;
 use crate::tests::overview::delivery::{showing, snapshot};
 use crate::tests::{all_texts, click, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::views::session::mr::MrAct;
 use groove_controllers::delivery_service::JobLog;
 
@@ -46,7 +46,7 @@ fn staged() -> groove_controllers::AppState {
 fn a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded() {
     let app = staged();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let shown = |ui: &crate::Ui| {
         let (frame, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
         (all_texts(&frame), hits)
@@ -74,7 +74,7 @@ fn a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded() {
 fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
     let mut app = staged();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     let sent = click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
@@ -83,7 +83,7 @@ fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
         name: "test macos".into(),
     };
     assert_eq!(sent, [groove_controllers::Command::Delivery(read)]);
-    assert!(ui.session.job);
+    assert_eq!(ui.session.view, View::Job, "the log in place of the forge");
 
     let mut log = JobLog::asked("test macos".into(), "test macos".into());
     log.read("$ cargo test\nerror: the band moved\n");
@@ -100,14 +100,14 @@ fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
     let sent = click(hits.rect_of(&back).expect("← MR"), &mut ui, &app, &hits);
     let close = groove_controllers::delivery::Command::CloseJob;
     assert_eq!(sent, [groove_controllers::Command::Delivery(close)]);
-    assert!(!ui.session.job, "the MR again");
+    assert_eq!(ui.session.view, View::Forge, "the forge again");
 }
 
 #[test]
 fn a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag() {
     let mut app = staged();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
@@ -122,7 +122,9 @@ fn a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag() {
         !texts.iter().any(|one| one == "line 1"),
         "the start is above"
     );
-    let thumb = Target::Thumb(crate::hit::Scroller::Code);
+    let thumb = Target::Thumb(crate::hit::Scroller::Code(
+        crate::views::session::Surface::Job,
+    ));
     assert!(hits.rect_of(&thumb).is_some(), "its scrollbar");
 }
 
@@ -130,7 +132,7 @@ fn a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag() {
 fn a_job_s_log_is_searched_as_a_pod_s_is() {
     let mut app = staged();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
@@ -168,7 +170,7 @@ fn a_match_on_a_wrapped_log_line_lands_in_sight() {
     let config = r#"{ "git": { "worktree_root": "~/code" }, "ui": { "wrap_code": true } }"#;
     app.config.config = Some(serde_json::from_str(config).expect("a config"));
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
@@ -207,7 +209,7 @@ fn a_match_on_a_wrapped_log_line_lands_in_sight() {
 fn a_log_s_sections_are_tabs_over_its_lines() {
     let mut app = staged();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     click(hits.rect_of(&open).expect("its row"), &mut ui, &app, &hits);
@@ -223,4 +225,60 @@ fn a_log_s_sections_are_tabs_over_its_lines() {
     let sent = click(hits.rect_of(&tab).expect("its tab"), &mut ui, &app, &hits);
     let shown = groove_controllers::delivery::Command::JobSection { section: Some(1) };
     assert_eq!(sent, [groove_controllers::Command::Delivery(shown)]);
+}
+
+#[test]
+fn a_job_s_menu_opens_its_log_in_split_beside_the_forge() {
+    let mut app = staged();
+    let mut ui = moded();
+    ui.session.view = View::Forge;
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    let row = hits.rect_of(&open).expect("its row");
+    let menu = crate::input::Input::Menu {
+        x: row.x + row.w / 2.0,
+        y: row.y + row.h / 2.0,
+    };
+    crate::tests::handle(menu, &mut ui, &app, &hits, window());
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    assert!(
+        texts.iter().any(|one| one == "Open the log in split"),
+        "{texts:?}"
+    );
+    let split = hits.rect_of(&Target::MenuRow(1)).expect("the second row");
+    let sent = click(split, &mut ui, &app, &hits);
+    assert!(
+        matches!(
+            sent.as_slice(),
+            [groove_controllers::Command::Delivery(
+                groove_controllers::delivery::Command::ReadJob { .. }
+            )]
+        ),
+        "{sent:?}"
+    );
+    assert_eq!(
+        ui.session.order(),
+        Some((View::Forge, View::Job)),
+        "the forge, then its log"
+    );
+    assert_eq!(ui.session.view, View::Job, "the log has the keys");
+
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read("$ cargo test\nerror: the band moved\n");
+    app.delivery.job = Some(log);
+    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = all_texts(&frame);
+    assert!(
+        texts.iter().any(|one| one == "$ cargo test"),
+        "the log: {texts:?}"
+    );
+    assert!(
+        hits.rect_of(&Target::Half(View::Forge)).is_some(),
+        "the forge stays in sight"
+    );
+    let back = Target::MrAct(MrAct::CloseJob);
+    click(hits.rect_of(&back).expect("← MR"), &mut ui, &app, &hits);
+    assert_eq!(ui.session.view, View::Forge);
+    assert_eq!(ui.session.halves, None, "the log's half closes");
 }

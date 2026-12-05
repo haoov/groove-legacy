@@ -74,20 +74,28 @@ fn surface(
     let numbers = numbers(app, ui, view);
     let across = across_of(ctx, (app, ui), numbers, rect, &rows);
     if clickable {
-        asks(ctx, rect, code_rows.clone(), numbers, (scroll, across));
+        let surface = ui.session.surface();
+        asks(
+            ctx,
+            (surface, rect),
+            code_rows.clone(),
+            numbers,
+            (scroll, across),
+        );
     }
     let laid = (&lines[..], window.start, numbers, across);
-    let drafted: Vec<bool> = app
-        .delivery
-        .shown
-        .iter()
-        .map(|one| one.drafted().is_some())
-        .collect();
+    let drafted = drafted(app);
     let drawn = super::cards::painted(ctx, rect, laid, (side, &slots, &drafted), scroll);
     if clickable {
         let at = (numbers, view, side, rect);
         super::offers::marks(ctx, &drawn, &slots, &rows, code_rows.start, at);
     }
+}
+
+/// Whether each of the MR's notes is a draft of the review.
+fn drafted(app: &AppState) -> Vec<bool> {
+    let notes = app.delivery.shown.iter();
+    notes.map(|one| one.drafted().is_some()).collect()
 }
 
 /// The words each slot of the window draws.
@@ -101,7 +109,9 @@ fn words_in(app: &AppState, ui: &Ui, slots: &[Slot], inline: &Inline) -> Vec<Wor
 /// How far the surface is scrolled down, inside what its `total` rows allow.
 fn scroll_of(ctx: &mut Ctx, ui: &Ui, rect: Rect, total: usize) -> f32 {
     let extent = (height(ctx, total) + ctx.app.cushion - rect.h).max(0.0);
-    ctx.app.hits.scrolls(Scroller::Code, extent);
+    ctx.app
+        .hits
+        .scrolls(Scroller::Code(ui.session.surface()), extent);
     ui.session.scroll().min(extent)
 }
 
@@ -119,7 +129,9 @@ fn across_of(
         true => 0.0,
         false => across_extent(ctx, numbers, rect, rows.iter().map(|row| row.text.as_str())),
     };
-    ctx.app.hits.scrolls(Scroller::Across, reach);
+    ctx.app
+        .hits
+        .scrolls(Scroller::Across(ui.session.surface()), reach);
     ui.session.across().min(reach)
 }
 
@@ -133,15 +145,16 @@ fn gutters_of(rows: &[Drawn]) -> Vec<Vec<&str>> {
 /// The rows in view, and where a caret can land in them.
 fn asks(
     ctx: &mut Ctx,
-    rect: Rect,
+    (surface, rect): (crate::views::session::Surface, Rect),
     rows: std::ops::Range<usize>,
     numbers: Gutters,
     (scroll, across): (f32, f32),
 ) {
-    ctx.app.hits.showing(rows);
+    ctx.app.hits.showing(surface, rows);
     ctx.hit(rect, Target::Code);
+    ctx.app.hits.code_at(surface, rect);
     let chars = chars_of(ctx, numbers, rect, (scroll, across));
-    ctx.app.hits.characters(chars);
+    ctx.app.hits.characters(surface, chars);
 }
 
 /// What the surface holds for the rows it is about to draw.

@@ -8,7 +8,7 @@ use crate::finder::Source;
 use crate::input::finding;
 use crate::keymap::Action;
 use crate::palette::Palette;
-use crate::views::session::Mode;
+use crate::views::session::{Mode, View};
 use crate::{Focus, Overlay, Ui};
 
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
@@ -173,7 +173,7 @@ pub(super) fn terminal_tab(app: &AppState, forward: bool) -> Vec<Command> {
 /// across, to the pane that way.
 fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     if matches!(action, Action::SplitUnder | Action::SplitBeside) {
-        let offered = Mode::offered(app);
+        let offered = View::offered(app);
         return ui.session.split(action == Action::SplitBeside, &offered);
     }
     let beside = matches!(action, Action::HalfLeft | Action::HalfRight);
@@ -192,7 +192,15 @@ fn tabbed(forward: bool, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if ui.focus == Focus::Terminal {
         return terminal_tab(app, forward);
     }
-    let next = stepped(ui.session.mode, forward, &Mode::offered(app));
-    ui.session.pick(next);
+    let offered = View::offered(app);
+    let tabs: Vec<(Mode, View)> = Mode::ALL
+        .into_iter()
+        .filter_map(|mode| Some((mode, ui.session.brought(mode, &offered)?)))
+        .collect();
+    let here: Vec<Mode> = tabs.iter().map(|(mode, _)| *mode).collect();
+    let next = stepped(ui.session.view.mode(), forward, &here);
+    if let Some((_, view)) = tabs.into_iter().find(|(mode, _)| *mode == next) {
+        ui.session.pick(view);
+    }
     Vec::new()
 }

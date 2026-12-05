@@ -5,8 +5,7 @@ use groove_controllers::{AppState, Command};
 use super::super::{Key, Modifiers};
 use crate::hit::Hits;
 use crate::keymap::{Action, Keymap};
-use crate::views::session::Mode;
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -21,7 +20,7 @@ pub(super) fn chord(
     let (open, true) = (app.session.selected()?, shown) else {
         return None;
     };
-    let up = ui.session.mode == Mode::Kubernetes && open.holds_clusters();
+    let up = ui.session.view.kube() && open.holds_clusters();
     let held = &mut ui.session.resources;
     if !up || !keymap.is(Action::Find, key, mods) {
         return None;
@@ -30,7 +29,9 @@ pub(super) fn chord(
         (held.finding, held.typing) = (true, true);
         return Some(Vec::new());
     }
-    let tab = held.tab_mut().filter(|one| one.view == View::Resources)?;
+    let tab = held
+        .tab_mut()
+        .filter(|one| one.view == ObjectView::Resources)?;
     tab.link.read(app)?.app.as_ref()?;
     (tab.argo.finding, tab.argo.typing) = (true, true);
     Some(Vec::new())
@@ -97,7 +98,7 @@ pub(super) fn in_table(
     (hits, metrics): (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
     let held = &ui.session.resources;
-    let listed = ui.session.mode == Mode::Kubernetes && held.showing.is_none() && !held.typing;
+    let listed = ui.session.view.kube() && held.showing.is_none() && !held.typing;
     if !listed || mods.ctrl || mods.alt {
         return None;
     }
@@ -116,9 +117,9 @@ pub(super) fn in_table(
             followed(ui, next, hits, metrics);
             return Some(Vec::new());
         }
-        Key::Enter => crate::views::session::resources::View::Describe,
-        Key::Char('y') => crate::views::session::resources::View::Yaml,
-        Key::Char('l') if pods(ui) => crate::views::session::resources::View::Logs,
+        Key::Enter => crate::views::session::resources::ObjectView::Describe,
+        Key::Char('y') => crate::views::session::resources::ObjectView::Yaml,
+        Key::Char('l') if pods(ui) => crate::views::session::resources::ObjectView::Logs,
         _ => return None,
     };
     let uid = rows.get(at?)?;

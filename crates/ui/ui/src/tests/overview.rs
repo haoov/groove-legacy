@@ -15,7 +15,7 @@ use crate::{Ui, view};
 /// The ui on the Overview mode.
 fn overviewed() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = crate::views::session::Mode::Overview;
+    ui.session.view = crate::views::session::View::Overview;
     ui
 }
 

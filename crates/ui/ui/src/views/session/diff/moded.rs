@@ -53,7 +53,7 @@ fn mapped(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
         [Spec::fill(), wide(ctx.tokens.sm), wide(ctx.tokens.map_thin)],
     );
     let cols = super::surface::note_cols(ctx, body, app, ui);
-    ctx.app.hits.wraps(cols);
+    ctx.app.hits.wraps(ui.session.surface(), cols);
     let inline = Inline::of(app, ui, ui.session.face(), cols);
     super::map::draw(ctx, (map, body), app, ui, &inline);
     super::rows(ctx, body, app, ui, &inline);

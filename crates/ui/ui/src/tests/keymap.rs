@@ -8,7 +8,7 @@ use super::*;
 use crate::hit::Target;
 use crate::keymap::{Action, Keymap};
 use crate::view;
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 fn chord(text: &str) -> Chord {
     Chord::parse(text).expect(text)
@@ -24,7 +24,7 @@ fn the_app_ring_is_heard_from_the_agent_pane_too() {
     let app = full_app();
     let mut ui = Ui::default();
     assert!(press(Key::Char('3'), ALT, &mut ui, &app).is_empty());
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
     press(Key::Char('\''), ALT, &mut ui, &app);
     assert!(ui.session.manual && ui.focus == crate::Focus::Terminal);
 }

@@ -135,11 +135,11 @@ fn picking_the_files_tab_fills_the_tree_it_draws() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, services) = working(home.path(), &spawner);
     let mut ui = Ui::default();
-    ui.session.mode = groove_ui::Mode::Diff;
+    ui.session.view = groove_ui::View::Diff;
 
     let (_, hits) = view(&state, &ui, window(), &mut groove_gfx::Fonts::embedded());
     let rect = hits
-        .rect_of(&groove_ui::Target::ModeTab(groove_ui::Mode::Files))
+        .rect_of(&groove_ui::Target::ViewTab(groove_ui::View::Files))
         .expect("the tab is on screen");
     handle(
         Input::Press {
@@ -152,7 +152,7 @@ fn picking_the_files_tab_fills_the_tree_it_draws() {
         &hits,
         window(),
     );
-    assert_eq!(ui.session.mode, groove_ui::Mode::Files);
+    assert_eq!(ui.session.view, groove_ui::View::Files);
 
     let asked = groove_ui::frame_commands(&state, &ui, window());
     assert!(
@@ -208,7 +208,7 @@ fn a_session_with_no_worktree_says_there_is_none_to_read() {
         &spawner,
     );
     let mut ui = Ui::default();
-    ui.session.mode = groove_ui::Mode::Files;
+    ui.session.view = groove_ui::View::Files;
 
     assert!(
         !groove_ui::frame_commands(&state, &ui, window())

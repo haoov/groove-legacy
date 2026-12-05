@@ -15,6 +15,8 @@ pub enum Act {
     Pause,
     Resume,
     MoveToTop,
+    /// A file opened in the other half of the middle.
+    OpenSplit,
 }
 
 impl Act {
@@ -33,6 +35,7 @@ impl Act {
             Act::Pause => "pause session",
             Act::Resume => "resume session",
             Act::MoveToTop => "move to top",
+            Act::OpenSplit => "open in split",
         }
     }
 }

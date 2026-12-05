@@ -17,7 +17,7 @@ fn the_yaml_view_reads_as_a_file_and_closing_the_tab_brings_the_list_back() {
     let (_, hits) = drawn(&app, &ui);
     let yaml = hits
         .rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("the yaml view");
     click(yaml, &mut ui, &app, &hits);
@@ -77,7 +77,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
     let (_, hits) = drawn(&app, &ui);
     click(
         hits.rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("the yaml view"),
         &mut ui,
@@ -159,7 +159,7 @@ fn a_long_yaml_line_scrolls_sideways_by_the_wheel_and_follows_the_caret() {
         }],
     );
     if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = crate::views::session::resources::View::Yaml;
+        tab.view = crate::views::session::resources::ObjectView::Yaml;
     }
     ui.focus = crate::Focus::Workspace;
     let metrics = crate::tests::metrics(1920, 1080, 1.0);
@@ -226,7 +226,7 @@ fn a_search_matching_often_in_a_long_line_draws_at_once() {
     let (_, hits) = drawn(&app, &ui);
     let yaml = hits
         .rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("yaml");
     click(yaml, &mut ui, &app, &hits);
@@ -248,7 +248,7 @@ fn the_word_the_caret_rests_in_is_grounded_in_the_yaml_too() {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     let (_, hits) = drawn(&app, &ui);
-    let yaml = Target::ResourceView(crate::views::session::resources::View::Yaml);
+    let yaml = Target::ResourceView(crate::views::session::resources::ObjectView::Yaml);
     click(
         hits.rect_of(&yaml).expect("the yaml view"),
         &mut ui,
@@ -274,7 +274,7 @@ fn the_yaml_stands_read_only_until_edit_is_pressed() {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = crate::views::session::resources::View::Yaml;
+        tab.view = crate::views::session::resources::ObjectView::Yaml;
     }
     let (texts, hits) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "EDIT"), "{texts:?}");

@@ -18,6 +18,7 @@ pub(super) fn acted(
 ) -> Option<Vec<Command>> {
     match target {
         Target::Agent => Some(Vec::new()),
+        Target::ModeTab(mode) => Some(moded(ui, app, *mode)),
         Target::Chat => Some(reading(ui, hits, point)),
         Target::Prompt => Some(typing(ui, hits, point, metrics)),
         Target::Subagent(id) => {
@@ -86,7 +87,7 @@ fn toggled(target: &Target, ui: &mut Ui) -> bool {
                 shut.insert(key.clone());
             }
         }
-        Target::ModeTab(mode) => {
+        Target::ViewTab(mode) => {
             ui.session.pick(*mode);
             ui.aside = 0.0;
         }
@@ -190,4 +191,14 @@ fn menu_over(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), but
         let menu = crate::Menu { at, corner, of };
         ui.overlay = Some(crate::Overlay::Menu(menu));
     }
+}
+
+/// A tab of the bar: its mode, on the view last shown in it.
+fn moded(ui: &mut Ui, app: &AppState, mode: crate::views::session::Mode) -> Vec<Command> {
+    let offered = crate::views::session::View::offered(app);
+    if let Some(view) = ui.session.brought(mode, &offered) {
+        ui.session.pick(view);
+        ui.aside = 0.0;
+    }
+    Vec::new()
 }

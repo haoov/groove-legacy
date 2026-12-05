@@ -11,7 +11,7 @@ use crate::hit::Target;
 use crate::tests::overview::delivery::{showing, snapshot};
 use crate::tests::{all_texts, click, press, typed, window};
 use crate::views::session::mr::MrAct;
-use crate::views::session::{Drafted, Mode};
+use crate::views::session::{Drafted, View};
 
 /// Someone else's MR on the fixture's worktree, a draft on it when `drafted`.
 fn reviewing(drafted: bool) -> groove_controllers::AppState {
@@ -41,7 +41,7 @@ fn reviewing(drafted: bool) -> groove_controllers::AppState {
 
 fn on_mr() -> crate::Ui {
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     ui
 }
 

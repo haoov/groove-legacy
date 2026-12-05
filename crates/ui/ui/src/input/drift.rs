@@ -3,13 +3,14 @@
 use groove_controllers::AppState;
 
 use crate::Ui;
-use crate::views::session::Mode;
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The landing let go once its file is focused, or once another view or mode shows.
 pub(super) fn landed(ui: &mut Ui, app: &AppState, _: Metrics) {
-    let shown = ui.session.shows(Mode::Kubernetes);
+    let shown = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     let Some(tab) = ui.session.resources.tab_mut() else {
         return;
     };
@@ -17,7 +18,7 @@ pub(super) fn landed(ui: &mut Ui, app: &AppState, _: Metrics) {
         return;
     };
     let focused = app.workspace.changes.focused() == Some(path.as_str());
-    if !shown || tab.view != View::Diff || focused {
+    if !shown || tab.view != ObjectView::Diff || focused {
         tab.argo.landing = None;
     }
 }

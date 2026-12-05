@@ -31,7 +31,7 @@ use groove_ui_kit::widgets::{Badge, Button};
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
 
-use super::View;
+use super::ObjectView;
 use super::health::{colour, status_colour};
 use super::opened::Opened;
 use crate::ctx::Ctx;
@@ -43,24 +43,24 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
         return standing(ctx, rest, app, tab);
     };
     let dragged = &ui.session.resources.tab_widths;
-    match tab.view {
-        View::Yaml => {
+    match ui.session.object_view().unwrap_or(tab.view) {
+        ObjectView::Yaml => {
             let bar = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
             let [bar, yaml] = column_in(rest, [bar, Spec::fill()]);
             written::draw(ctx, bar, app, &tab.link.key());
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
-        View::Logs => logs::draw(ctx, rest, app, (ui, tab)),
-        View::Schema => schema::draw(ctx, rest, app, tab),
-        View::Describe => describe::draw(ctx, rest, app, (tab, object), dragged),
-        View::Resources => match object.app.as_deref() {
+        ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
+        ObjectView::Schema => schema::draw(ctx, rest, app, tab),
+        ObjectView::Describe => describe::draw(ctx, rest, app, (tab, object), dragged),
+        ObjectView::Resources => match object.app.as_deref() {
             Some(part) => {
                 let rest = asked_sync(ctx, rest, ui, tab);
                 managed::draw(ctx, rest, (app, tab, part), dragged)
             }
             None => describe::draw(ctx, rest, app, (tab, object), dragged),
         },
-        View::Diff => drifted(ctx, rest, (app, ui), tab),
+        ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
     }
 }
 
@@ -80,17 +80,22 @@ pub(super) fn badges(ctx: &mut Ctx, room: Rect, object: Option<&Described>) {
 }
 
 /// The views the object offers, from the right.
-pub(super) fn views(object: Option<&Described>) -> &'static [View] {
+pub(super) fn views(object: Option<&Described>) -> &'static [ObjectView] {
     match object {
-        Some(one) if one.pod.is_some() => &[View::Schema, View::Logs, View::Yaml, View::Describe],
-        Some(one) if one.app.is_some() => &[
-            View::Schema,
-            View::Yaml,
-            View::Resources,
-            View::Diff,
-            View::Describe,
+        Some(one) if one.pod.is_some() => &[
+            ObjectView::Schema,
+            ObjectView::Logs,
+            ObjectView::Yaml,
+            ObjectView::Describe,
         ],
-        _ => &[View::Schema, View::Yaml, View::Describe],
+        Some(one) if one.app.is_some() => &[
+            ObjectView::Schema,
+            ObjectView::Yaml,
+            ObjectView::Resources,
+            ObjectView::Diff,
+            ObjectView::Describe,
+        ],
+        _ => &[ObjectView::Schema, ObjectView::Yaml, ObjectView::Describe],
     }
 }
 

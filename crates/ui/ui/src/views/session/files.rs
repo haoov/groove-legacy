@@ -21,7 +21,7 @@ use crate::hit::Target;
 
 /// Whether the list is the whole worktree, which a query flattens back to matches.
 pub(crate) fn browsing(ui: &Ui) -> bool {
-    ui.session.mode == super::Mode::Files
+    ui.session.view == super::View::Files
 }
 
 /// Whether the explorer still needs the worktree walked before it can draw a tree.

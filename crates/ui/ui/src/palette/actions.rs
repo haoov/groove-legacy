@@ -14,9 +14,9 @@ use crate::keymap::Action;
 pub enum Act {
     /// What the keymap action does from its chord.
     Key(Action),
-    View(DiffView),
+    Layout(DiffView),
     /// What the diff is read against: the base or the local changes.
-    Mode(DiffMode),
+    Against(DiffMode),
     /// The agent's ask, shown in its sheet.
     Examine(ApprovalId),
     /// A file of the selected worktree, opened in the Files mode.
@@ -27,10 +27,10 @@ impl Act {
     pub fn id(&self) -> &'static str {
         match self {
             Act::Key(action) => crate::keymap::id_of(*action),
-            Act::View(DiffView::Inline) => "diff.inline",
-            Act::View(DiffView::Split) => "diff.split",
-            Act::Mode(DiffMode::Base) => "diff.base",
-            Act::Mode(DiffMode::Working) => "diff.local",
+            Act::Layout(DiffView::Inline) => "diff.inline",
+            Act::Layout(DiffView::Split) => "diff.split",
+            Act::Against(DiffMode::Base) => "diff.base",
+            Act::Against(DiffMode::Working) => "diff.local",
             Act::Examine(_) => "agent.review",
             Act::Open(_) => "workspace.open_file",
         }
@@ -84,7 +84,7 @@ fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     if open.holds_clusters() {
         out.push(act("Go", "Kubernetes", Act::Key(Action::Resources)));
     }
-    if crate::views::session::Mode::offered(app).contains(&crate::views::session::Mode::Graphs) {
+    if crate::views::session::View::offered(app).contains(&crate::views::session::View::Graphs) {
         out.push(act("Go", "Graphs", Act::Key(Action::GraphsTab)));
     }
     out.extend([
@@ -110,10 +110,10 @@ fn diffing(app: &AppState) -> Vec<Entry> {
     }
     let restart = Command::Workspace(workspace::Command::RestartServers);
     vec![
-        act("Diff", "Inline view", Act::View(DiffView::Inline)),
-        act("Diff", "Split view", Act::View(DiffView::Split)),
-        act("Diff", "Against the base", Act::Mode(DiffMode::Base)),
-        act("Diff", "Local changes", Act::Mode(DiffMode::Working)),
+        act("Diff", "Inline view", Act::Layout(DiffView::Inline)),
+        act("Diff", "Split view", Act::Layout(DiffView::Split)),
+        act("Diff", "Against the base", Act::Against(DiffMode::Base)),
+        act("Diff", "Local changes", Act::Against(DiffMode::Working)),
         command("Code", "Restart the language servers", restart),
     ]
 }

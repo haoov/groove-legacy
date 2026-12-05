@@ -8,7 +8,7 @@ use groove_types::chat::{Chat, Entry, Glance};
 use groove_ui_kit::shape::{Panel, from_bottom};
 use groove_ui_kit::widgets::glass_hoverable;
 
-use super::Mode;
+use super::View;
 use super::agent_pane::steps::running;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -46,7 +46,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, open: &Open) {
     ctx.layer();
     Panel::default().ground(ctx.styles.ground()).draw(ctx, bar);
     running(ctx, bar, &glance);
-    glass_hoverable(ctx, bar, Target::ModeTab(Mode::Agent));
+    glass_hoverable(ctx, bar, Target::ViewTab(View::Agent));
 }
 
 fn place(ctx: &Ctx) -> Rect {

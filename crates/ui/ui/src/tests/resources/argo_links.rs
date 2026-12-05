@@ -8,8 +8,8 @@ use super::argo_sync::{hit, managed, opened_application};
 use super::kind;
 use crate::Ui;
 use crate::hit::Target;
-use crate::views::session::Mode;
-use crate::views::session::resources::{Filter, Link, Opens, View};
+use crate::views::session::View;
+use crate::views::session::resources::{Filter, Link, ObjectView, Opens};
 
 const SHA: &str = "e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0";
 const REPO: &str = "https://gitlab.example.com/billing-eu-deploy.git";
@@ -106,7 +106,7 @@ fn a_ctrl_click_on_a_git_source_shows_its_repo_and_on_its_revision_that_commit()
     let part = object.app.as_mut().expect("its part");
     part.sources[0].synced = Some(SHA.into());
     let (mut app, mut ui) = opened_application(object);
-    hit(&app, &mut ui, Target::ResourceView(View::Describe));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Describe));
     ui.settle(&app);
 
     let repo = Opens::Repo {
@@ -122,7 +122,7 @@ fn a_ctrl_click_on_a_git_source_shows_its_repo_and_on_its_revision_that_commit()
         })
     };
     assert_eq!(sent, [show(None)]);
-    let (diff, files, resources) = (Mode::Diff, Mode::Files, Mode::Kubernetes);
+    let (diff, files, resources) = (View::Diff, View::Files, View::KUBERNETES);
     app.workspace.revision = Some(groove_controllers::workspace_service::Revision {
         session: app.session.selected.clone().expect("a session"),
         slug: "gitlab.example.com/billing-eu-deploy".into(),
@@ -131,14 +131,14 @@ fn a_ctrl_click_on_a_git_source_shows_its_repo_and_on_its_revision_that_commit()
     });
     ui.settle(&app);
     assert_eq!(
-        ui.session.mode, resources,
+        ui.session.view, resources,
         "the Kubernetes tab until the repo is selected"
     );
     app.workspace.revision = None;
     ui.settle(&app);
-    assert_eq!(ui.session.mode, files, "then its files");
+    assert_eq!(ui.session.view, files, "then its files");
 
-    ui.session.mode = resources;
+    ui.session.view = resources;
     let revision = Opens::Revision {
         repo: REPO.into(),
         target: "main".into(),
@@ -154,7 +154,7 @@ fn a_ctrl_click_on_a_git_source_shows_its_repo_and_on_its_revision_that_commit()
     });
     ui.settle(&app);
     assert_eq!(
-        ui.session.mode, resources,
+        ui.session.view, resources,
         "the Kubernetes tab until the commit shows"
     );
     app.workspace.commit = Some(groove_types::CommitEntry {
@@ -167,7 +167,7 @@ fn a_ctrl_click_on_a_git_source_shows_its_repo_and_on_its_revision_that_commit()
     });
     app.workspace.revision = None;
     ui.settle(&app);
-    assert_eq!(ui.session.mode, diff, "then its diff");
+    assert_eq!(ui.session.view, diff, "then its diff");
 }
 
 #[test]

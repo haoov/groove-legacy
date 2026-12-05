@@ -7,11 +7,11 @@ use super::moded;
 use crate::hit::Target;
 use crate::tests::chat::talking;
 use crate::tests::{all_texts, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 pub(super) fn overview() -> crate::Ui {
     let mut ui = moded();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     ui
 }
 

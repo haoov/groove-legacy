@@ -26,7 +26,7 @@ fn a_note_draws_its_emphasis_code_and_links_without_their_marks() {
         "**issue (blocking):** **always** use `drop` [here](https://example.com/a)\n\n- [ ] then this",
     );
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let runs: Vec<&groove_gfx::TextRun> = frame
         .layers()
@@ -61,7 +61,7 @@ fn a_note_draws_its_emphasis_code_and_links_without_their_marks() {
 fn a_split_view_draws_a_note_once_on_its_new_side() {
     let app = noted("issue: said once");
     let mut ui = on_diff();
-    ui.session.view = groove_types::DiffView::Split;
+    ui.session.layout = groove_types::DiffView::Split;
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let runs: Vec<_> = frame
         .layers()

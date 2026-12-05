@@ -6,7 +6,7 @@ use crate::hit::{Cursor, Hits, Target};
 use crate::input::Key;
 use crate::layout::{Edge, Layout, Split};
 use crate::tests::{WINDOW, click, drag, full_app, metrics, press, release};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Ui, view};
 use groove_ui_kit::base::tokens::{MIDDLE_MIN, RAIL_MIN, Tokens};
 
@@ -33,7 +33,7 @@ fn a_click_on_a_rail_row_opens_that_session() {
 fn a_click_on_a_worktree_row_selects_it() {
     let app = full_app();
     let mut ui = Ui::default();
-    ui.session.mode = Mode::Overview;
+    ui.session.view = View::Overview;
     let hits = regions(&app, &ui);
     let rect = hits
         .rect_of(&Target::Worktree(WorktreeId::new("wt-1")))
@@ -63,7 +63,7 @@ fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
         rows(&ui),
         ["kiwi/explorer/alpha", "kiwi/fix/y", "pomme/main"]
     );
-    let mode = ui.session.mode;
+    let mode = ui.session.view;
     crate::tests::typed("po/ma", &mut ui, &app);
     assert_eq!(rows(&ui).first().map(String::as_str), Some("pomme/main"));
     let picked = press(Key::Enter, Default::default(), &mut ui, &app);
@@ -73,7 +73,7 @@ fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
     };
     assert_eq!(picked, [groove_controllers::Command::Session(select)]);
     assert!(ui.overlay.is_none(), "the finder shuts");
-    assert_eq!(ui.session.mode, mode, "the view stays: no trip to DIFF");
+    assert_eq!(ui.session.view, mode, "the view stays: no trip to DIFF");
 }
 
 /// The fixture's repo with a second worktree, and a second repo with one of its own.
@@ -107,10 +107,10 @@ fn a_click_on_a_tab_shows_it() {
     let mut ui = Ui::default();
     let hits = regions(&app, &ui);
     let rect = hits
-        .rect_of(&Target::ModeTab(Mode::Overview))
+        .rect_of(&Target::ModeTab(crate::views::session::Mode::Overview))
         .expect("the strip has one region per tab");
     assert!(click(rect, &mut ui, &app, &hits).is_empty());
-    assert_eq!(ui.session.mode, Mode::Overview);
+    assert_eq!(ui.session.view, View::Overview);
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn the_selected_tab_stands_on_a_rounded_ground_as_a_rail_row() {
     let mut ui = Ui::default();
     let hits = regions(&app, &ui);
     let diff = hits
-        .rect_of(&Target::ModeTab(Mode::Diff))
+        .rect_of(&Target::ModeTab(crate::views::session::Mode::Change))
         .expect("the diff tab");
     click(diff, &mut ui, &app, &hits);
     let (frame, hits) = view(&app, &ui, metrics(1280, 800, 1.0), &mut Fonts::embedded());
@@ -131,8 +131,14 @@ fn the_selected_tab_stands_on_a_rounded_ground_as_a_rail_row() {
             .into_iter()
             .any(|quad| quad.rect == at && quad.color == styles.glass_chosen())
     };
-    assert!(held(Target::ModeTab(Mode::Diff)), "the selected tab");
-    assert!(!held(Target::ModeTab(Mode::Overview)), "not the others");
+    assert!(
+        held(Target::ModeTab(crate::views::session::Mode::Change)),
+        "the selected tab"
+    );
+    assert!(
+        !held(Target::ModeTab(crate::views::session::Mode::Overview)),
+        "not the others"
+    );
 }
 
 #[test]

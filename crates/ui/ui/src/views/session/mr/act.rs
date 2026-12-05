@@ -23,6 +23,8 @@ pub enum MrAct {
     Post,
     /// The agent sent co-review again, aimed at this MR.
     Review,
+    /// The agent asked to open an MR for the worktree's branch.
+    Create,
     /// A pipeline job's log opened in the tab, by its id and its name.
     OpenJob(String, String),
     CloseJob,

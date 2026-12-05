@@ -2,7 +2,6 @@
 
 use super::super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
-use crate::views::session::Mode;
 use crate::{Focus, Overlay, Ui};
 
 /// The key as an arrow when a list has the keys and the key is bound to a step down or up it.
@@ -29,9 +28,7 @@ fn listing(ui: &Ui) -> bool {
     }
     match ui.focus {
         Focus::Rail | Focus::Sidebar => true,
-        Focus::Workspace => {
-            ui.session.mode == Mode::Kubernetes && ui.session.resources.tab().is_none()
-        }
+        Focus::Workspace => ui.session.view.kube() && ui.session.resources.tab().is_none(),
         Focus::Agent | Focus::Terminal => false,
     }
 }

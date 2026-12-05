@@ -66,14 +66,8 @@ pub(crate) fn read(app: &AppState) -> Option<&Snapshot> {
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let Some(read) = read(app) else {
-        let line = from_top(&mut cards::room(ctx, area), ctx.tokens.row, 0.0);
-        Label::new("Reading the MR…", ctx.styles.body(Role::Faint)).draw(ctx, line);
-        return;
+        return absent(ctx, app, area);
     };
-    let job = app.delivery.job.as_ref();
-    if ui.session.job && job.is_some_and(|one| job::holds(read, &one.id)) {
-        return job::draw(ctx, (app, ui), read, area);
-    }
     let wide = cards::room(ctx, area).w;
     let (card, listed) = (cards::shown(ui, MR), cards::shown(ui, ACTIVITY));
     let body = task::body_height(ctx, &read.details.description, wide + ctx.tokens.md * 2.0);
@@ -215,4 +209,46 @@ pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
     );
     let button = Button::new("FIX", Target::MrAct(act), Role::Accent, tint).edged(edge);
     button.right(ctx, room, ctx.tokens.sm);
+}
+
+/// No MR read yet: still on its way, or none on the branch.
+fn absent(ctx: &mut Ctx, app: &AppState, area: Rect) {
+    if held(app).is_some() {
+        let line = from_top(&mut cards::room(ctx, area), ctx.tokens.row, 0.0);
+        Label::new("Reading the MR…", ctx.styles.body(Role::Faint)).draw(ctx, line);
+        return;
+    }
+    none_yet(ctx, area);
+}
+
+/// No MR on the branch: one line, and the button that asks the agent to open it.
+fn none_yet(ctx: &mut Ctx, area: Rect) {
+    let mut room = cards::room(ctx, area);
+    let line = from_top(&mut room, ctx.tokens.row, 0.0);
+    Label::new("No MR on this branch yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
+    let mut act = from_top(&mut room, ctx.tokens.row + ctx.tokens.md, ctx.tokens.sm);
+    let (tint, edge) = (
+        ctx.styles.band_tint(Role::Accent),
+        ctx.styles.band_edge(Role::Accent),
+    );
+    Button::new(
+        "ASK THE AGENT TO OPEN IT",
+        Target::MrAct(MrAct::Create),
+        Role::Accent,
+        tint,
+    )
+    .edged(edge)
+    .left(ctx, &mut act, 0.0);
+}
+
+/// The open job's log, the Change view that stands while one is open.
+pub fn job_pane(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
+    let Some(read) = read(app) else {
+        return absent(ctx, app, area);
+    };
+    let job = app.delivery.job.as_ref();
+    match job.is_some_and(|one| job::holds(read, &one.id)) {
+        true => job::draw(ctx, (app, ui), read, area),
+        false => draw(ctx, app, ui, area),
+    }
 }

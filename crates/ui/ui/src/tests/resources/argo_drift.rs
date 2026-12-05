@@ -9,7 +9,7 @@ use super::argo_sync::{hit, opened_application};
 use super::fixture::runs;
 use crate::hit::Target;
 use crate::tests::window;
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 
 fn key() -> (String, String, String) {
     ("staging".into(), "shop".into(), "billing-acc".into())
@@ -22,7 +22,7 @@ fn texts(app: &groove_controllers::AppState, ui: &crate::Ui) -> Vec<String> {
 #[test]
 fn the_diff_view_reads_the_drift_and_draws_it_as_a_change() {
     let (mut app, mut ui) = opened_application(failing());
-    hit(&app, &mut ui, Target::ResourceView(View::Diff));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
     let asked = crate::frame_commands(&app, &ui, window());
     let show = Command::Workspace(Workspace::ShowDrift {
         app: key(),
@@ -52,7 +52,7 @@ fn the_diff_view_reads_the_drift_and_draws_it_as_a_change() {
         "a drift shown at its version is not read again"
     );
 
-    hit(&app, &mut ui, Target::ResourceView(View::Resources));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
     let asked = crate::frame_commands(&app, &ui, window());
     assert!(
         asked.contains(&Command::Workspace(Workspace::LeaveDrift)),
@@ -63,7 +63,7 @@ fn the_diff_view_reads_the_drift_and_draws_it_as_a_change() {
 #[test]
 fn an_application_with_nothing_differing_says_it_is_in_sync() {
     let (mut app, mut ui) = opened_application(failing());
-    hit(&app, &mut ui, Target::ResourceView(View::Diff));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
     app.workspace
         .drifted((key(), "1".into()), prepare(Vec::new()));
     let shown = texts(&app, &ui);
@@ -121,7 +121,7 @@ fn a_row_out_of_sync_opens_its_drift_and_lands_on_its_file() {
     let (mut app, mut ui, kind) = drifting();
     hit(&app, &mut ui, row(&kind, "billing-web"));
     let tab = ui.session.resources.tab().expect("its tab");
-    assert_eq!(tab.view, View::Diff);
+    assert_eq!(tab.view, ObjectView::Diff);
     let pairs = ["billing-api", "billing-web"].map(|name| {
         let path = groove_types::drift_path("Deployment", Some("billing-acc"), name);
         (
@@ -181,7 +181,7 @@ fn off_the_hub_the_views_say_so_and_read_nothing() {
             .any(|one| one == &format!("no health: {said}")),
         "{resources:?}"
     );
-    hit(&app, &mut ui, Target::ResourceView(View::Diff));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
     assert!(texts(&app, &ui).iter().any(|one| one == said));
     let asked = crate::frame_commands(&app, &ui, window());
     let reads = asked.iter().any(|one| {
@@ -204,7 +204,7 @@ fn a_cluster_write_waiting_keeps_the_diff_from_the_drift() {
     );
     let write = groove_types::ApprovalId::new("ap-1");
     app.workspace.review(&write, prepare(vec![pair]));
-    hit(&app, &mut ui, Target::ResourceView(View::Diff));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
     let said = "a cluster write waits on review in the Diff tab";
     assert!(texts(&app, &ui).iter().any(|one| one == said));
     let drift = |one: &Command| {
@@ -215,7 +215,7 @@ fn a_cluster_write_waiting_keeps_the_diff_from_the_drift() {
     };
     let asked = crate::frame_commands(&app, &ui, window());
     assert!(!asked.iter().any(drift), "{asked:?}");
-    hit(&app, &mut ui, Target::ResourceView(View::Resources));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
     let asked = crate::frame_commands(&app, &ui, window());
     assert!(
         !asked.iter().any(drift),

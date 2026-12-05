@@ -12,6 +12,7 @@ use groove_ui_kit::shape::hairline;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Search, Side, Tab, cap, tab_group};
 
+use super::ObjectView;
 use super::opened::Opened;
 use super::{list, pins, scope, tab};
 use crate::Ui;
@@ -92,21 +93,22 @@ fn chip(ctx: &mut Ctx, app: &AppState, room: &mut Rect, context: &str, pairs: &[
 
 /// The object's band over its view; the editor's search over the band while it shows.
 fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened) {
-    if one.view.edits() {
+    let view = ui.session.object_view().unwrap_or(one.view);
+    if view.edits() {
         crate::views::session::diff::finder::above(ctx, &mut column, ui);
     }
     let (band, body) = banded(ctx, column);
-    object_band(ctx, app, band, one);
+    object_band(ctx, app, band, (one, view));
     tab::shown(ctx, body, app, (ui, one));
 }
 
 /// `api-0  pod · staging · shop`, its badges, then its views at the right.
-fn object_band(ctx: &mut Ctx, app: &AppState, band: Rect, one: &Opened) {
+fn object_band(ctx: &mut Ctx, app: &AppState, band: Rect, (one, shown): (&Opened, ObjectView)) {
     let object = one.link.read(app).map(|one| &**one);
     let mut room = band.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
     let views: Vec<_> = tab::views(object)
         .iter()
-        .map(|view| Tab::new(view.label(), Target::ResourceView(*view), one.view == *view))
+        .map(|view| Tab::new(view.label(), Target::ResourceView(*view), shown == *view))
         .collect();
     tab_group(ctx, &mut room, views, (Side::Right, ctx.tokens.md));
     if object.is_some_and(|one| one.app.is_some()) {

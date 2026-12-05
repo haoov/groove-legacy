@@ -30,13 +30,13 @@ const COLUMNS: [Columned; 6] = [
 ];
 
 /// The resources of one kind that the filter keeps.
-struct Group<'a> {
+struct Mode<'a> {
     kind: &'a str,
     rows: Vec<&'a AppResource>,
 }
 
 enum Line<'a> {
-    Heading(&'a Group<'a>, bool),
+    Heading(&'a Mode<'a>, bool),
     Row(&'a AppResource),
 }
 
@@ -151,18 +151,18 @@ fn health_read((read, off): (Option<&Treed>, Option<&str>)) -> Option<(String, R
     Some((format!("no health: {first}"), Role::Warn))
 }
 
-fn groups<'a>((part, health): Held<'a>, (filter, argo): (Filter, &ArgoUi)) -> Vec<Group<'a>> {
+fn groups<'a>((part, health): Held<'a>, (filter, argo): (Filter, &ArgoUi)) -> Vec<Mode<'a>> {
     let mut by: BTreeMap<&str, Vec<&AppResource>> = BTreeMap::new();
     let kept = |one: &&AppResource| filter.holds(health, one) && argo.found(one);
     for one in part.resources.iter().filter(kept) {
         by.entry(&one.kind).or_default().push(one);
     }
     let first = |one: &&AppResource| (!part.notable(one, health), one.name.clone());
-    let mut out: Vec<Group> = by
+    let mut out: Vec<Mode> = by
         .into_iter()
         .map(|(kind, mut rows)| {
             rows.sort_by_key(first);
-            Group { kind, rows }
+            Mode { kind, rows }
         })
         .collect();
     out.sort_by_key(|group| !group.rows.iter().any(|one| part.notable(one, health)));
@@ -172,7 +172,7 @@ fn groups<'a>((part, health): Held<'a>, (filter, argo): (Filter, &ArgoUi)) -> Ve
 /// Each group's heading, then its rows unless folded; under all, a group with nothing to see starts folded.
 fn lines<'a>(
     (tab, (part, health)): (&Opened, Held),
-    groups: &'a [Group<'a>],
+    groups: &'a [Mode<'a>],
     filter: Filter,
 ) -> Vec<Line<'a>> {
     let mut out = Vec::new();
@@ -195,7 +195,7 @@ fn shown<'a>(held: Held<'a>, line: &Line<'a>) -> Shown<'a, Target> {
 }
 
 /// `Deployments 4 1 out of sync · 1 failed · 1 degraded`, after the fold caret.
-fn heading<'a>(held: Held<'a>, group: &Group<'a>, shut: bool) -> Shown<'a, Target> {
+fn heading<'a>(held: Held<'a>, group: &Mode<'a>, shut: bool) -> Shown<'a, Target> {
     let (said, role) = note(held, &group.rows);
     let cells = vec![
         Cell::small(group.kind, Role::Text),

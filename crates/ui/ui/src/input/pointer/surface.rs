@@ -14,7 +14,7 @@ use groove_types::{Caret, DiffView, Edit, Motion, Selection};
 use crate::components::code_at;
 use crate::editor::Editing;
 use crate::hit::{Hits, Scroller, Target};
-use crate::views::session::{Face, Mode, diff};
+use crate::views::session::{Face, View, diff};
 use crate::{Click, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 pub(crate) use tabs::middle;
@@ -28,9 +28,15 @@ pub(super) fn switch(
     (hits, metrics): (&Hits, Metrics),
 ) {
     let line = metrics.tokens().code_line;
-    let faces = (Face::Stream(ui.session.view), Face::Stream(view));
-    ui.session.diff = diff::scrolled(app, ui, faces, (ui.session.diff, line), hits.wrap());
-    ui.session.view = view;
+    let faces = (Face::Stream(ui.session.layout), Face::Stream(view));
+    ui.session.diff = diff::scrolled(
+        app,
+        ui,
+        faces,
+        (ui.session.diff, line),
+        hits.wrap(ui.session.surface()),
+    );
+    ui.session.layout = view;
 }
 
 /// Where a click in the open file puts the caret; a row with no new-side line takes none.
@@ -74,19 +80,19 @@ pub(super) fn lensed(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: 
     let Some(rect) = hits.rect_of(&Target::Map) else {
         return;
     };
-    let total = diff::rows_of(app, ui, hits.wrap());
+    let total = diff::rows_of(app, ui, hits.wrap(ui.session.surface()));
     if total == 0 {
         return;
     }
     let line = metrics.tokens().code_line;
     let at = ((y - rect.y) / rect.h).clamp(0.0, 1.0) * total as f32 * line;
-    let far = hits.extent(Scroller::Code);
+    let far = hits.extent(Scroller::Code(ui.session.surface()));
     *ui.session.scroll_mut() = (at - rect.h / 2.0).clamp(0.0, far);
 }
 
 /// The commit a blame or a list names, shown on DIFF as the change it made.
 pub(super) fn blamed(ui: &mut Ui, sha: String) -> Vec<Command> {
-    ui.session.bring(Mode::Diff);
+    ui.session.bring(View::Diff);
     vec![Command::Workspace(workspace::Command::OpenCommit { sha })]
 }
 
@@ -96,9 +102,13 @@ pub(super) fn holds(app: &AppState, ui: &Ui, path: &str) -> bool {
 }
 
 /// The row of the whole surface a point lands on, and the column in it.
-pub(super) fn row_at(hits: &Hits, metrics: Metrics, point: (f32, f32)) -> Option<(usize, usize)> {
-    let rect = hits.rect_of(&Target::Code)?;
-    code_at(&metrics.tokens(), hits.chars(), rect, point)
+pub(super) fn row_at(
+    (hits, surface): (&Hits, crate::views::session::Surface),
+    metrics: Metrics,
+    point: (f32, f32),
+) -> Option<(usize, usize)> {
+    let rect = hits.code_rect(surface)?;
+    code_at(&metrics.tokens(), hits.chars(surface), rect, point)
 }
 
 /// The file a click in the rows points at, and where the caret lands in it.
@@ -109,8 +119,13 @@ pub(in crate::input) fn at(
     metrics: Metrics,
     point: (f32, f32),
 ) -> Option<(String, Caret)> {
-    let (row, display) = row_at(hits, metrics, point)?;
-    let (path, line, from) = diff::line_at(app, ui, (ui.session.face(), hits.wrap()), row)?;
+    let (row, display) = row_at((hits, ui.session.surface()), metrics, point)?;
+    let (path, line, from) = diff::line_at(
+        app,
+        ui,
+        (ui.session.face(), hits.wrap(ui.session.surface())),
+        row,
+    )?;
     let (text, width) = diff::text_at((app, ui), &path, line)?;
     Some((
         path,

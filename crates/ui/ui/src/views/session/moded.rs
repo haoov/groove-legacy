@@ -6,7 +6,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 
 use super::halves::cut;
-use super::{Mode, agent_pane, header, manual};
+use super::{Mode, View, agent_pane, header, manual};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -19,7 +19,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let middle = under_bars(ctx);
     let works = super::working::works(app, open);
     match ui.session.order() {
-        None => one(ctx, (app, ui), (ui.session.mode, middle), works),
+        None => one(ctx, (app, ui), (ui.session.view, middle), works),
         Some(order) => halved(ctx, (app, ui), order, (middle, works)),
     }
     super::working::draw(ctx, app, open);
@@ -39,7 +39,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
 fn halved(
     ctx: &mut Ctx,
     (app, ui): (&AppState, &Ui),
-    (first, second): (Mode, Mode),
+    (first, second): (View, View),
     (middle, works): (Rect, bool),
 ) {
     let Some(split) = ui.session.halves else {
@@ -50,7 +50,7 @@ fn halved(
         ctx.hit(rect, Target::Half(mode));
         let footed = works && rect.bottom() >= middle.bottom();
         ctx.clipped(rect, |ctx| one(ctx, (app, ui), (mode, rect), footed));
-        if mode == ui.session.mode {
+        if mode == ui.session.view {
             let mut room = rect;
             let edge = from_top(&mut room, ctx.tokens.hairline * 2.0, 0.0);
             ctx.layer();
@@ -66,7 +66,7 @@ fn halved(
 }
 
 /// One mode in `area`: the agent's own pane stands in it as it stands in the whole middle.
-fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (mode, middle): (Mode, Rect), works: bool) {
+fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (view, middle): (View, Rect), works: bool) {
     let kept = ctx.app.layout.agent;
     let below = (middle.bottom() - kept.bottom()).max(0.0);
     ctx.app.layout.agent = middle.pad(Edges {
@@ -77,19 +77,26 @@ fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (mode, middle): (Mode, Rect),
     if works {
         ctx.app.cushion += super::working::tall(ctx);
     }
-    match mode {
-        Mode::Agent => agent_pane::draw(ctx, app, ui),
-        Mode::Overview => super::overview::moded::draw(ctx, app, ui, middle),
-        Mode::Diff if ui.session.reviewing => {
+    ui.session.drawn.set(Some(view));
+    let middle = match view.mode() {
+        Mode::Change => strip(ctx, app, (view, middle)),
+        _ => middle,
+    };
+    match view {
+        View::Agent => agent_pane::draw(ctx, app, ui),
+        View::Overview => super::overview::moded::draw(ctx, app, ui, middle),
+        View::Diff if ui.session.reviewing => {
             let gutter = Edges::xy(ctx.tokens.xl, ctx.tokens.sm);
             super::review::draw(ctx, app, ui, middle.pad(gutter))
         }
-        Mode::Diff => super::diff::moded::draw(ctx, app, ui, middle),
-        Mode::Files => super::diff::moded::file(ctx, app, ui, middle),
-        Mode::Mr => super::mr::draw(ctx, app, ui, middle),
-        Mode::Kubernetes => super::resources::moded::draw(ctx, app, ui, middle),
-        Mode::Graphs => super::graphs::draw(ctx, app, ui, middle),
+        View::Diff => super::diff::moded::draw(ctx, app, ui, middle),
+        View::Files => super::diff::moded::file(ctx, app, ui, middle),
+        View::Forge => super::mr::draw(ctx, app, ui, middle),
+        View::Job => super::mr::job_pane(ctx, app, ui, middle),
+        View::Kubernetes(_) => super::resources::moded::draw(ctx, app, ui, middle),
+        View::Graphs => super::graphs::draw(ctx, app, ui, middle),
     }
+    ui.session.drawn.set(None);
     ctx.app.cushion = 0.0;
     ctx.app.layout.agent = kept;
 }
@@ -109,11 +116,14 @@ pub(crate) fn under_bars(ctx: &Ctx) -> Rect {
 fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let line = ctx.app.layout.top;
     let mut room = line;
-    let tabs: Vec<Tab<'static, Target>> = Mode::offered(app)
+    let offered = View::offered(app);
+    let tabs: Vec<Tab<'static, Target>> = Mode::ALL
         .into_iter()
-        .map(|one| {
-            Tab::new(one.label(), Target::ModeTab(one), ui.session.shows(one))
-                .text(groove_ui_kit::widgets::Text::Body)
+        .filter_map(|mode| {
+            ui.session.brought(mode, &offered)?;
+            let on = ui.session.shows_mode(mode);
+            let tab = Tab::new(mode.label(), Target::ModeTab(mode), on);
+            Some(tab.text(groove_ui_kit::widgets::Text::Body))
         })
         .collect();
     tab_group(ctx, &mut room, tabs, (Side::Right, ctx.tokens.md));
@@ -132,4 +142,20 @@ fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     );
     let [_, tail] = row_in(room, [fixed(rest.x - room.x), Spec::fill()]);
     header::worktree_of(ctx, tail, open);
+}
+
+/// Change's views at the top of a pane, its mode lit; returns the room under them.
+fn strip(ctx: &mut Ctx, app: &AppState, (view, middle): (View, Rect)) -> Rect {
+    let mut rest = middle;
+    let line = from_top(&mut rest, ctx.tokens.row + ctx.tokens.sm, 0.0);
+    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+    let offered = View::offered(app);
+    let views: Vec<Tab<'static, Target>> = Mode::Change
+        .views()
+        .iter()
+        .filter(|one| offered.contains(one))
+        .map(|one| Tab::new(one.label(), Target::ViewTab(*one), *one == view))
+        .collect();
+    tab_group(ctx, &mut room, views, (Side::Left, ctx.tokens.sm));
+    rest
 }

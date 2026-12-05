@@ -232,7 +232,7 @@ fn changed_files(app: &mut AppState, files: &[(&str, &str, &str)]) {
 /// The Diff's sidebar with the keyboard, for its own clicks.
 fn sidebar_ui() -> Ui {
     let mut ui = Ui::default();
-    ui.session.mode = crate::views::session::Mode::Diff;
+    ui.session.view = crate::views::session::View::Diff;
     ui.focus = crate::Focus::Sidebar;
     ui.split.sidebar = WIDE_SIDEBAR;
     ui
@@ -266,7 +266,7 @@ fn on_file() -> Ui {
         focus: crate::Focus::Workspace,
         ..Ui::default()
     };
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui
 }
 
@@ -406,12 +406,12 @@ fn open_file(app: &mut AppState, file: groove_controllers::workspace_service::Op
 
 /// The session surface on the mode and view that draw this face.
 fn set_face(ui: &mut Ui, face: crate::views::session::Face) {
-    use crate::views::session::{Face, Mode};
+    use crate::views::session::{Face, View};
     match face {
-        Face::File => ui.session.mode = Mode::Files,
+        Face::File => ui.session.view = View::Files,
         Face::Stream(view) => {
-            ui.session.mode = Mode::Diff;
-            ui.session.view = view;
+            ui.session.view = View::Diff;
+            ui.session.layout = view;
         }
     }
 }

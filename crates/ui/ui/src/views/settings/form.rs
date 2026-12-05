@@ -54,7 +54,7 @@ pub(super) fn draw(ctx: &mut Ctx, area: Rect, app: &AppState, settings: &Setting
         ctx.tokens.row + ctx.tokens.md,
     );
     let height = |line: &Line| match line {
-        Line::Group(_) => heading,
+        Line::Mode(_) => heading,
         Line::Setting(..) => row,
     };
     let scroller = (Scroller::Settings, settings.scroll);
@@ -65,7 +65,7 @@ pub(super) fn draw(ctx: &mut Ctx, area: Rect, app: &AppState, settings: &Setting
         &lines,
         height,
         |ctx, rect, line| match line {
-            Line::Group(name) => group(ctx, rect, name),
+            Line::Mode(name) => group(ctx, rect, name),
             Line::Setting(one, ends) => carded(ctx, rect, (one, *ends), searching),
         },
     );
@@ -81,7 +81,7 @@ fn login_at(app: &AppState) -> Section {
 
 /// One line of the form: a group's heading, or a row.
 enum Line<'a> {
-    Group(&'static str),
+    Mode(&'static str),
     /// A row, and whether it opens and closes its group's card.
     Setting(&'a Row, (bool, bool)),
 }
@@ -94,7 +94,7 @@ fn lines(shown: &[Row], searching: bool) -> Vec<Line<'_>> {
         let opens = at == 0 || !searching && one.group != under;
         if !searching && one.group != under {
             under = one.group;
-            out.push(Line::Group(under));
+            out.push(Line::Mode(under));
         }
         let next = shown.get(at + 1);
         let closes = next.is_none_or(|next| !searching && next.group != one.group);

@@ -10,8 +10,8 @@ use groove_types::{CiState, Happened, MrEvent, MrState, Pushed, ReviewState, Tim
 use super::moded;
 use crate::hit::Target;
 use crate::tests::overview::delivery::{showing, snapshot};
-use crate::tests::{ALT, all_texts, full_app, press, window};
-use crate::views::session::Mode;
+use crate::tests::{all_texts, full_app, window};
+use crate::views::session::View;
 
 fn reviewed() -> groove_controllers::AppState {
     let mut read = snapshot(MrState::Open, Some(CiState::Failed));
@@ -38,32 +38,44 @@ fn reviewed() -> groove_controllers::AppState {
 }
 
 #[test]
-fn the_mr_tab_stands_only_while_the_selected_worktree_has_an_mr() {
+fn forge_stands_in_change_and_with_no_mr_asks_the_agent_to_open_one() {
     let mut ui = moded();
+    ui.session.view = View::Forge;
     let bare = full_app();
-    let (_, hits) = crate::view(&bare, &ui, window(), &mut Fonts::embedded());
+    let (frame, hits) = crate::view(&bare, &ui, window(), &mut Fonts::embedded());
+    let texts = crate::tests::all_texts(&frame);
     assert!(
-        hits.rect_of(&Target::ModeTab(Mode::Mr)).is_none(),
-        "no MR, no tab"
+        texts.iter().any(|one| one == "No MR on this branch yet."),
+        "{texts:?}"
     );
-    press(crate::input::Key::Char('5'), ALT, &mut ui, &bare);
-    assert_ne!(ui.session.mode, Mode::Mr, "nor its key");
+    assert!(
+        hits.rect_of(&Target::ViewTab(View::Forge)).is_some(),
+        "FORGE in Change's strip"
+    );
+    let ask = Target::MrAct(crate::views::session::mr::MrAct::Create);
+    let button = hits.rect_of(&ask).expect("the ask");
+    let asked = crate::tests::click(button, &mut ui, &bare, &hits);
+    assert!(
+        matches!(
+            asked.as_slice(),
+            [groove_controllers::Command::Agent(
+                groove_controllers::agent::Command::Say { .. }
+            )]
+        ),
+        "{asked:?}"
+    );
 
     let app = reviewed();
-    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    assert!(hits.rect_of(&Target::ModeTab(Mode::Mr)).is_some());
-    press(crate::input::Key::Char('5'), ALT, &mut ui, &app);
-    assert_eq!(ui.session.mode, Mode::Mr);
-
-    ui.settle(&bare);
-    assert_eq!(ui.session.mode, Mode::Agent, "the MR gone, the tab goes");
+    let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let texts = crate::tests::all_texts(&frame);
+    assert!(!texts.iter().any(|one| one == "No MR on this branch yet."));
 }
 
 #[test]
 fn the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline() {
     let app = reviewed();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let page = Target::MrPage("https://github.com/acme/groove/pull/7".into());
     let link = hits.rect_of(&page).expect("the MR's number in the sidebar");
@@ -95,7 +107,7 @@ fn the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline() {
 fn the_activity_runs_oldest_first_whatever_each_item_is() {
     let app = reviewed();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
     let place = |said: &str| texts.iter().position(|one| one.trim() == said);
@@ -108,7 +120,7 @@ fn the_activity_runs_oldest_first_whatever_each_item_is() {
 fn a_chip_keeps_the_threads_or_the_commits_and_all_brings_everything_back() {
     let app = reviewed();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let shown = |ui: &crate::Ui| {
         let (frame, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
         (all_texts(&frame), hits)
@@ -157,7 +169,7 @@ fn a_chip_keeps_the_threads_or_the_commits_and_all_brings_everything_back() {
 fn a_pushed_commit_opens_its_change_on_diff() {
     let app = reviewed();
     let mut ui = moded();
-    ui.session.mode = Mode::Mr;
+    ui.session.view = View::Forge;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let commit = Target::Commit("1a2b3c4".into());
     let sent = crate::tests::click(
@@ -166,7 +178,7 @@ fn a_pushed_commit_opens_its_change_on_diff() {
         &app,
         &hits,
     );
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
     let open = groove_controllers::workspace::Command::OpenCommit {
         sha: "1a2b3c4".into(),
     };

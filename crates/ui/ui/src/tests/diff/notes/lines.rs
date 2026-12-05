@@ -44,7 +44,7 @@ fn a_long_note_wraps_onto_rows_of_its_own_and_loses_no_word() {
                 and nothing ever closes it";
     let app = noted(vec![note(1, "reviewer", body)]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui.split.sidebar = 700.0;
     let drawn = row_texts(&app, &ui);
     let words = groove_types::labelled(body).expect("a label").rest;
@@ -79,7 +79,7 @@ fn a_note_wraps_to_the_width_of_the_frame_that_draws_it() {
                 and nothing ever closes it, so a long session runs out of handles";
     let app = noted(vec![note(1, "reviewer", body)]);
     let mut ui = on_diff();
-    ui.session.mode = crate::views::session::Mode::Files;
+    ui.session.view = crate::views::session::View::Files;
     let drawn_at = |width: u32| {
         let metrics = crate::tests::metrics(width, WINDOW.1, 1.0);
         let (frame, hits) = view(&app, &ui, metrics, &mut Fonts::embedded());
@@ -91,7 +91,7 @@ fn a_note_wraps_to_the_width_of_the_frame_that_draws_it() {
             .filter(|run| code.contains(run.x, run.y))
             .filter(|run| !run.text.trim().is_empty() && body.contains(run.text.trim()))
             .count();
-        (hits.wrap(), rows)
+        (hits.wrap(hits.laid()), rows)
     };
     let (narrow_cols, narrow) = drawn_at(WINDOW.0);
     let (wide_cols, wide) = drawn_at(WINDOW.0 * 3 / 2);

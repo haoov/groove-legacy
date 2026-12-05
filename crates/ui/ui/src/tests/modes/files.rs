@@ -12,7 +12,7 @@ use crate::input::{Input, Key, Modifiers};
 use crate::layout::Layout;
 use crate::tests::chat::talking;
 use crate::tests::{ALT, all_texts, click, handle, press, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 /// The modes layout on, the worktree walked, `src/a.rs` changed, and `src/a.rs` then `b.md` open.
 fn opened() -> AppState {
@@ -46,7 +46,7 @@ fn opened() -> AppState {
 /// The ui on `FILES`, settled.
 fn filing(app: &AppState) -> crate::Ui {
     let mut ui = moded();
-    ui.session.mode = Mode::Files;
+    ui.session.view = View::Files;
     ui.settle(app);
     ui
 }
@@ -90,7 +90,7 @@ fn a_click_on_a_file_of_the_tree_opens_it_in_the_middle() {
     let asked = click(row, &mut ui, &app, &hits);
     assert!(asked.contains(&open("b.md")), "{asked:?}");
     ui.settle(&app);
-    assert_eq!(ui.session.mode, Mode::Files);
+    assert_eq!(ui.session.view, View::Files);
 }
 
 #[test]

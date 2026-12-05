@@ -1,11 +1,11 @@
 //! The split middle under the pointer: a press gives its half the keys, the hairline drags.
 
 use crate::hit::{Hits, Target};
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Held, Ui};
 
 /// The half the point stands in, while the middle is split.
-pub(crate) fn under(ui: &Ui, hits: &Hits, (x, y): (f32, f32)) -> Option<Mode> {
+pub(crate) fn under(ui: &Ui, hits: &Hits, (x, y): (f32, f32)) -> Option<View> {
     let (first, second) = ui.session.order()?;
     [first, second].into_iter().find(|mode| {
         hits.rect_of(&Target::Half(*mode))
@@ -15,7 +15,7 @@ pub(crate) fn under(ui: &Ui, hits: &Hits, (x, y): (f32, f32)) -> Option<Mode> {
 
 /// A press in the half without the keys gives it them.
 pub(super) fn keyed(ui: &mut Ui, hits: &Hits, point: (f32, f32)) {
-    if let Some(mode) = under(ui, hits, point).filter(|one| *one != ui.session.mode) {
+    if let Some(mode) = under(ui, hits, point).filter(|one| *one != ui.session.view) {
         ui.session.pick(mode);
     }
 }
@@ -29,7 +29,7 @@ pub(super) fn carried(ui: &mut Ui, hits: &Hits, (x, y): (f32, f32)) {
     let Some((first, second)) = ui.session.order() else {
         return;
     };
-    let rect = |mode: Mode| hits.rect_of(&Target::Half(mode));
+    let rect = |view: View| hits.rect_of(&Target::Half(view));
     let (Some(one), Some(two)) = (rect(first), rect(second)) else {
         return;
     };

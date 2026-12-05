@@ -10,7 +10,7 @@ use crate::Ui;
 use crate::hit::Target;
 use crate::tests::drawn;
 use crate::tests::{click, window};
-use crate::views::session::resources::View;
+use crate::views::session::resources::ObjectView;
 
 /// The texts drawn on a wide screen, where the tab's columns have their room.
 fn wide(app: &AppState, ui: &Ui) -> Vec<String> {
@@ -234,7 +234,7 @@ fn the_wheel_scrolls_the_one_described_column() {
     let (_, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
     let middle = hits
         .rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Describe,
+            crate::views::session::resources::ObjectView::Describe,
         ))
         .map(|one| (one.x - 400.0, one.bottom() + 200.0))
         .expect("the panel");
@@ -427,7 +427,7 @@ fn the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one() {
     let (mut app, mut ui) = opened();
     let pod = link("api-0", pods());
     lands(&mut app, &pod.key(), vec![crashing()]);
-    super::argo_sync::hit(&app, &mut ui, Target::ResourceView(View::Schema));
+    super::argo_sync::hit(&app, &mut ui, Target::ResourceView(ObjectView::Schema));
     let asked = crate::frame_commands(&app, &ui, window());
     let read = Cluster::ReadSchema {
         context: pod.context.clone(),

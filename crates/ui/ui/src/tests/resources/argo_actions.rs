@@ -6,7 +6,7 @@ use groove_controllers::cluster::Command as Cluster;
 use super::argo::failing;
 use super::argo_sync::{hit, opened_application};
 use crate::hit::Target;
-use crate::views::session::resources::{View, Write};
+use crate::views::session::resources::{ObjectView, Write};
 use crate::{Losing, Overlay};
 
 fn app() -> (String, String, String) {
@@ -30,7 +30,7 @@ fn sync_is_asked_over_the_diff_prune_toggled_on_and_answered_on_the_resources() 
     let (app_state, mut ui) = opened_application(failing());
     hit(&app_state, &mut ui, Target::ArgoSync);
     let view = ui.session.resources.tab().map(|one| one.view);
-    assert_eq!(view, Some(View::Diff), "the diff it would apply");
+    assert_eq!(view, Some(ObjectView::Diff), "the diff it would apply");
     let asked = |ui: &crate::Ui| match &ui.overlay {
         Some(Overlay::Losing(Losing::Row(written))) => Some(written.write),
         _ => None,
@@ -48,7 +48,7 @@ fn sync_is_asked_over_the_diff_prune_toggled_on_and_answered_on_the_resources() 
     });
     assert_eq!(sent, [sync]);
     let view = ui.session.resources.tab().map(|one| one.view);
-    assert_eq!(view, Some(View::Resources), "the sync followed there");
+    assert_eq!(view, Some(ObjectView::Resources), "the sync followed there");
 }
 
 #[test]

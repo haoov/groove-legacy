@@ -3,7 +3,7 @@
 use groove_controllers::AppState;
 use groove_types::SessionId;
 
-use crate::views::session::Mode;
+use crate::views::session::View;
 use crate::{Overlay, Ui};
 
 impl Ui {
@@ -22,6 +22,7 @@ impl Ui {
         self.moved(app);
         self.session.arrive(app);
         self.offered(app);
+        self.session.resources.pinned = self.session.pinned();
         if self.session.folded && self.focus == crate::Focus::Sidebar {
             self.focus = crate::Focus::Workspace;
         }
@@ -46,15 +47,15 @@ impl Ui {
         let left = held.filter(|(one, _)| *one == selected);
         let Some(id) = waiting else {
             if let Some((_, mode)) = left {
-                self.session.mode = *mode;
+                self.session.view = *mode;
                 self.session.left = None;
             }
             return;
         };
         if left.is_none() {
-            self.session.left = Some((selected, self.session.mode));
+            self.session.left = Some((selected, self.session.view));
         }
-        self.session.pick(Mode::Diff);
+        self.session.pick(View::Diff);
         self.close(|one| matches!(one, Overlay::Examining(asked) if *asked == id));
     }
 
@@ -77,7 +78,7 @@ impl Ui {
     /// The find bar lets go of the keys on a mode change, and while no bar is drawn.
     fn unfound(&mut self) {
         let session = &mut self.session;
-        let moved = std::mem::replace(&mut session.settled, session.mode) != session.mode;
+        let moved = std::mem::replace(&mut session.settled, session.view) != session.view;
         let hidden = moved || !session.finds();
         if let Some(find) = session.find.as_mut().filter(|_| hidden) {
             find.typing = false;
@@ -157,27 +158,29 @@ impl Ui {
         if app.session.selected().is_none() {
             return;
         }
-        let offered = Mode::offered(app);
+        let offered = View::offered(app);
         let session = &mut self.session;
         if session
             .halves
-            .is_some_and(|one| !offered.contains(&one.other))
+            .is_some_and(|one| !one.other.stands(&offered))
         {
             session.halves = None;
         }
-        if !offered.contains(&session.mode) {
-            session.mode = session.halves.take().map_or(Mode::Agent, |one| one.other);
+        if !session.view.stands(&offered) {
+            session.view = session.halves.take().map_or(View::Agent, |one| one.other);
         }
     }
 
     /// A split session keeps its split and its mode with the keys until it is selected again.
     fn swap_halves(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
         let session = &mut self.session;
-        if let (Some(was), Some(halves)) = (was, session.halves.take()) {
-            session.halves_of.insert(was, (session.mode, halves));
+        if let Some(was) = was
+            && let Some(halves) = session.halves.take()
+        {
+            session.halves_of.insert(was, (session.view, halves));
         }
         if let Some((mode, halves)) = now.and_then(|id| session.halves_of.remove(&id)) {
-            (session.mode, session.halves) = (mode, Some(halves));
+            (session.view, session.halves) = (mode, Some(halves));
         }
     }
 }

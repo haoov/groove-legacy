@@ -18,7 +18,7 @@ pub(crate) struct Stop {
 pub(crate) fn stops(app: &AppState, ui: &Ui, tokens: &Tokens) -> Vec<Stop> {
     let mut rows = Rows::default();
     let row = tokens.row;
-    if ui.session.mode == crate::views::session::Mode::Files {
+    if ui.session.view == crate::views::session::View::Files {
         for one in super::moded::browsed::lines(app, ui) {
             rows.push(one.target(), row);
         }

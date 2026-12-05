@@ -18,6 +18,8 @@ pub const READER: &str = "resources";
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ResourcesUi {
+    /// The view a second pane pins the open object to.
+    pub pinned: Option<super::ObjectView>,
     /// What the pickers leave out; nothing left out is everything the session holds.
     pub hidden_contexts: BTreeSet<String>,
     /// The namespaces picked; a context with none picked shows all it holds.

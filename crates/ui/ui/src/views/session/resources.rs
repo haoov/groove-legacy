@@ -17,7 +17,7 @@ mod written;
 pub use argo::{ArgoUi, Filter};
 pub use around::row_link;
 pub use list::uids as row_uids;
-pub use logs::{LogsUi, RANGES, View, first as first_container, log_key};
+pub use logs::{LogsUi, ObjectView, RANGES, first as first_container, log_key};
 pub use opened::{Link, Opens, Section};
 pub use scope::{ResourcesUi, WHOLE_MARK, WHOLE_NAME, contexts, kind, shows, wants};
 pub use scoping::{How, ScopeLine, Scoping, choose, lines as scope_lines};

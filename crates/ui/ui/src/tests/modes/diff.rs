@@ -12,7 +12,7 @@ use crate::input::{Delta, Input};
 use crate::tests::agent::{ask, asking};
 use crate::tests::chat::talking;
 use crate::tests::{all_texts, click, handle, window};
-use crate::views::session::Mode;
+use crate::views::session::View;
 
 /// The modes layout switched on in the config, the change of `files` read for the session's worktree.
 fn changed(files: &[(&str, &str, &str)]) -> AppState {
@@ -37,7 +37,7 @@ fn changed(files: &[(&str, &str, &str)]) -> AppState {
 /// The ui on `DIFF`, settled, and the focus the frame asks for applied.
 fn diffing(app: &mut AppState) -> crate::Ui {
     let mut ui = moded();
-    ui.session.mode = Mode::Diff;
+    ui.session.view = View::Diff;
     ui.settle(app);
     settled(app, &ui);
     ui
@@ -125,7 +125,7 @@ fn the_list_switches_between_tree_and_list_by_its_right_click() {
     handle(menu, &mut ui, &app, &hits, window());
     let (said, _) = texts(&app, &ui);
     assert!(said.iter().any(|one| one == "Show as a list"), "{said:?}");
-    crate::tests::hit(&Target::MenuRow(0), &mut ui, &app);
+    crate::tests::hit(&Target::MenuRow(1), &mut ui, &app);
     assert!(ui.session.flat);
     let (said, _) = texts(&app, &ui);
     assert!(
@@ -192,7 +192,7 @@ fn a_cluster_write_takes_the_session_to_diff_and_back_once_answered() {
         .review(&ApprovalId::new("ap-1"), prepare(pairs));
     let mut ui = moded();
     ui.settle(&app);
-    assert_eq!(ui.session.mode, Mode::Diff);
+    assert_eq!(ui.session.view, View::Diff);
     settled(&mut app, &ui);
     let (said, hits) = texts(&app, &ui);
     assert!(
@@ -205,7 +205,7 @@ fn a_cluster_write_takes_the_session_to_diff_and_back_once_answered() {
     );
     app.agent = asking(Vec::new()).agent;
     ui.settle(&app);
-    assert_eq!(ui.session.mode, Mode::Agent, "back to the mode it stood on");
+    assert_eq!(ui.session.view, View::Agent, "back to the mode it stood on");
 }
 
 #[test]
@@ -217,7 +217,7 @@ fn the_file_s_head_and_its_switches_share_one_band_over_its_rows() {
         .rect_of(&Target::Read("src/a/alpha.rs".into()))
         .expect("its read box");
     let view = hits
-        .rect_of(&Target::View(groove_types::DiffView::Split))
+        .rect_of(&Target::Layout(groove_types::DiffView::Split))
         .expect("the views");
     let middle = |one: groove_gfx::Rect| one.y + one.h / 2.0;
     assert!(
@@ -303,5 +303,33 @@ fn the_arrows_walk_the_sidebar_s_rows_as_it_draws_them() {
             &Target::File("src/a/alpha.rs".into()),
             &Target::File("src/b/beta.rs".into())
         ]
+    );
+}
+
+#[test]
+fn a_changed_file_s_menu_opens_it_in_split_beside_the_diff() {
+    let mut app = two();
+    let mut ui = diffing(&mut app);
+    let (_, hits) = texts(&app, &ui);
+    let row = hits
+        .rect_of(&Target::File("src/a/alpha.rs".into()))
+        .expect("its row");
+    let menu = Input::Menu {
+        x: row.x + row.w / 2.0,
+        y: row.y + row.h / 2.0,
+    };
+    handle(menu, &mut ui, &app, &hits, window());
+    let (said, _) = texts(&app, &ui);
+    assert!(said.iter().any(|one| one == "Open in split"), "{said:?}");
+    let sent = crate::tests::hit(&Target::MenuRow(0), &mut ui, &app);
+    let open = workspace::Command::OpenFile {
+        path: "src/a/alpha.rs".into(),
+        at: None,
+    };
+    assert_eq!(sent, [Command::Workspace(open)]);
+    assert_eq!(
+        ui.session.order(),
+        Some((View::Diff, View::Files)),
+        "the diff, then its file"
     );
 }

@@ -13,7 +13,7 @@ pub enum Target {
     /// A rail row.
     Session(SessionId),
     /// What the change is read against.
-    Mode(groove_types::DiffMode),
+    Against(groove_types::DiffMode),
     /// One of the header's pickers.
     Picker(Picks),
     /// An overview row.
@@ -94,7 +94,7 @@ pub enum Target {
     /// An open object's row in the sidebar, the mark that closes it, and its view.
     ResourceTab(usize),
     ResourceClose(usize),
-    ResourceView(crate::views::session::resources::View),
+    ResourceView(crate::views::session::resources::ObjectView),
     /// A field of an object's SCHEMA view, by its path, folded or unfolded.
     SchemaField(String),
     /// The band's pin toggle, a pinned list's row, and its cross.
@@ -222,13 +222,15 @@ pub enum Target {
     /// The bar over the rows while a search of them is live.
     Finding,
     /// One of the three views of the open file.
-    View(DiffView),
+    Layout(DiffView),
     /// The agent's pane.
     Agent,
     /// One tab of the session's bar.
+    ViewTab(crate::views::session::View),
+    /// One tab of the session's bar, which brings up its mode or Change's view last shown.
     ModeTab(crate::views::session::Mode),
     /// A half of the split middle, under whatever it draws.
-    Half(crate::views::session::Mode),
+    Half(crate::views::session::View),
     /// The hairline between the halves; true while they stand beside.
     HalfRule(bool),
     /// The head of the session's sidebar, which folds it.

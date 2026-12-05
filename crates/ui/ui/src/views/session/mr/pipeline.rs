@@ -40,7 +40,11 @@ pub(super) fn draw(ctx: &mut Ctx, (app, ui, read): (&AppState, &Ui, &Snapshot), 
 
 /// The job whose log the tab shows.
 fn read_job<'a>(ui: &Ui, app: &'a AppState) -> Option<&'a str> {
-    let job = app.delivery.job.as_ref().filter(|_| ui.session.job)?;
+    let job = app
+        .delivery
+        .job
+        .as_ref()
+        .filter(|_| ui.session.shows(crate::views::session::View::Job))?;
     Some(job.id.as_str())
 }
 

@@ -58,7 +58,7 @@ fn editing(ui: &mut Ui, app: &AppState, step: Option<u32>) -> Vec<Command> {
 }
 
 fn on_card(ui: &Ui) -> bool {
-    ui.session.mode == crate::views::session::Mode::Overview
+    ui.session.view == crate::views::session::View::Overview
 }
 
 /// A press on a step takes hold of it.
