@@ -59,7 +59,7 @@ pub fn named(name: &str) -> Option<Tool> {
     all().into_iter().find(|tool| tool.name == name)
 }
 
-/// Whether the tool's write is approved only from the review sheet, whatever auto-approve says.
+/// Whether the tool's write waits for the user's review.
 pub fn reviewed(name: &str) -> bool {
     matches!(
         name,
@@ -69,11 +69,6 @@ pub fn reviewed(name: &str) -> bool {
 
 /// The user's own edit of an object's YAML, reviewed as the agent's cluster writes are.
 pub const APPLY_EDIT: &str = "apply_edit";
-
-/// Whether the tool acts on a worktree it may name.
-pub fn takes_worktree(name: &str) -> bool {
-    named(name).is_some_and(|tool| tool.schema["properties"].get("worktree_id").is_some())
-}
 
 /// A tool that only reads takes no object at all.
 pub(crate) fn nothing() -> serde_json::Value {

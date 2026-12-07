@@ -141,15 +141,14 @@ pub(crate) fn open_with(
     let now = Timestamp::now();
     let session = task_session(&task, now);
     let beside = start.beside;
-    let auto = session::begun_with(state, spawner, session.clone(), now, start);
+    session::begun_with(state, spawner, session.clone(), now, start);
     if !beside {
         follow(state, spawner);
     }
     status::set(state, spawner, &task.external_id, StatusIntent::InProgress);
     let service = services.session.clone();
     session::listed(spawner, async move {
-        service.create_task(&session, &task, now).await?;
-        service.set_auto_approve(&session.id, auto).await
+        service.create_task(&session, &task, now).await
     });
 }
 

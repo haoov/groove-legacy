@@ -54,10 +54,7 @@ fn a_repo_the_session_lacks_is_added_from_the_pool_and_selected() {
         title: Some("look".into()),
     };
     dispatch(Cmd::Session(open), &mut state, &services, &spawner);
-    let id = state.session.selected.clone().expect("a session");
-    until(&spawner, &services, &mut state, |s| {
-        s.agent.agent(&id).is_some()
-    });
+    until(&spawner, &services, &mut state, |_| spawner.idle());
 
     let show = workspace::Command::ShowRepo {
         repo: URL.into(),

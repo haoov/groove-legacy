@@ -8,7 +8,6 @@ mod keymap;
 mod mapping;
 mod preferences;
 mod providers;
-mod routines;
 mod servers;
 mod setup;
 pub use setup::{gaps as source_gaps, left as setup_left, no_source};
@@ -114,18 +113,6 @@ pub enum Value {
         said: String,
         deletes: bool,
         asking: bool,
-    },
-    /// A routine: on or off and what it does; an action routine's run button while on.
-    Routine {
-        id: String,
-        on: bool,
-        said: String,
-        runs: bool,
-    },
-    /// A word on or off, and what a click on it sets.
-    Switch {
-        on: bool,
-        target: Target,
     },
     /// What a source holds for one of Groove's slots, as its picker, and the gap's cost beside.
     Mapped {

@@ -2,7 +2,7 @@
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
-use groove_types::{Alert, AlertChild};
+use groove_types::{Alert, AlertSession};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{from_left, from_top};
 use groove_ui_kit::text::{Label, ago, rows, since, wrapped};
@@ -40,7 +40,7 @@ pub(super) fn draw(
     ctx: &mut Ctx,
     app: &AppState,
     rect: Rect,
-    (alert, child, unfolded): (&Alert, Option<&AlertChild>, Option<&str>),
+    (alert, child, unfolded): (&Alert, Option<&AlertSession>, Option<&str>),
 ) {
     let key = &alert.dedup_key;
     let open = unfolded == Some(key.as_str());
@@ -99,7 +99,12 @@ fn unfolded_part(ctx: &mut Ctx, mut room: Rect, alert: &Alert) {
 }
 
 /// The child's state and OPEN, or INVESTIGATE while the alert has no child.
-fn acts(ctx: &mut Ctx, app: &AppState, room: &mut Rect, (key, child): (&str, Option<&AlertChild>)) {
+fn acts(
+    ctx: &mut Ctx,
+    app: &AppState,
+    room: &mut Rect,
+    (key, child): (&str, Option<&AlertSession>),
+) {
     let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
     let target = Target::Investigate(key.to_string());
     let Some(child) = child else {

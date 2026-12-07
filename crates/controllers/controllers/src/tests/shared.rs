@@ -355,7 +355,7 @@ fn a_leave_whose_write_failed_forgets_the_copy_once_a_later_write_lands() {
     send(&mut state, &services, &spawner, Command::LeaveShared);
     assert!(copy.exists(), "the file still names it");
     std::fs::remove_dir(&blocker).unwrap();
-    let preference = groove_config_service::Preference::AutoApproveDefault(true);
+    let preference = groove_config_service::Preference::PollIntervalSecs(120);
     send(
         &mut state,
         &services,

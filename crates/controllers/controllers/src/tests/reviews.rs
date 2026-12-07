@@ -73,8 +73,8 @@ fn a_review_opens_a_session_of_its_own_on_the_mrs_branch() {
     );
     assert_eq!(head.trim(), "release/1.0", "checked out where the mr is");
     assert!(
-        state.agent.agent(&id).is_some(),
-        "its agent is started with it"
+        state.agent.agent(&id).is_none(),
+        "its agent waits for its first words"
     );
 }
 

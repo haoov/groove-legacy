@@ -39,11 +39,9 @@ pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, me
     ui.overlay = menu.map(Overlay::Menu);
 }
 
-/// A session's row: its section, or none for a child, which follows its parent.
+/// A session's row and the section it stands in.
 fn session_of(app: &AppState, session: groove_types::SessionId) -> Of {
-    let open = app.session.get(&session);
-    let top = open.filter(|one| !app.session.under_parent(one));
-    let section = top.map(|one| one.state.section);
+    let section = app.session.get(&session).map(|one| one.state.section);
     Of::Session { session, section }
 }
 

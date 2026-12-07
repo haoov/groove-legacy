@@ -4,7 +4,7 @@
 use groove_controllers::config_service::Preference;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, agent, config, task, workspace};
-use groove_types::{ApprovalId, DiffMode, DiffView, ThemeName};
+use groove_types::{DiffMode, DiffView, ThemeName};
 
 use super::{Entry, Run};
 use crate::keymap::Action;
@@ -17,8 +17,6 @@ pub enum Act {
     Layout(DiffView),
     /// What the diff is read against: the base or the local changes.
     Against(DiffMode),
-    /// The agent's ask, shown in its sheet.
-    Examine(ApprovalId),
     /// A file of the selected worktree, opened in the Files mode.
     Open(String),
 }
@@ -31,7 +29,6 @@ impl Act {
             Act::Layout(DiffView::Split) => "diff.split",
             Act::Against(DiffMode::Base) => "diff.base",
             Act::Against(DiffMode::Working) => "diff.local",
-            Act::Examine(_) => "agent.review",
             Act::Open(_) => "workspace.open_file",
         }
     }
@@ -63,7 +60,7 @@ pub(super) fn actions(app: &AppState) -> Vec<Entry> {
     out.extend(going(app, open));
     out.extend(diffing(app));
     out.extend(landing(app, open));
-    out.extend(agent(app, open));
+    out.extend(agent(open));
     out.extend(tasked(app, open));
     out.extend(super::maintenance::entries(open));
     out.extend(super::skills::entries(app, open));
@@ -132,43 +129,11 @@ fn landing(app: &AppState, open: &Open) -> Vec<Entry> {
     out
 }
 
-/// The agent's first ask answered or shown, the agent started again, its writes let through.
-fn agent(app: &AppState, open: &Open) -> Vec<Entry> {
-    let session = open.session.id.clone();
-    let mut out = Vec::new();
-    let ask = app
-        .agent
-        .activity(&session)
-        .and_then(|one| one.asks.first());
-    if let Some(ask) = ask {
-        let asks = crate::views::rail::asks_to(&ask.op);
-        if !ask.reviewed {
-            let approve = agent::Command::Approve { id: ask.id.clone() };
-            out.push(command(
-                "Agent",
-                format!("Approve: {asks}"),
-                Command::Agent(approve),
-            ));
-        }
-        out.push(act(
-            "Agent",
-            format!("Review: {asks}"),
-            Act::Examine(ask.id.clone()),
-        ));
-    }
+fn agent(open: &Open) -> Vec<Entry> {
     let reload = agent::Command::Reload {
-        session: session.clone(),
+        session: open.session.id.clone(),
     };
-    out.push(command("Agent", "Reload the agent", Command::Agent(reload)));
-    let on = !open.state.auto_approve;
-    let label = if on {
-        "Turn auto-approve on"
-    } else {
-        "Turn auto-approve off"
-    };
-    let switch = agent::Command::AutoApprove { session, on };
-    out.push(command("Agent", label, Command::Agent(switch)));
-    out
+    vec![command("Agent", "Reload the agent", Command::Agent(reload))]
 }
 
 /// The session deleted here alone; a task finished, or opened where it is filed.

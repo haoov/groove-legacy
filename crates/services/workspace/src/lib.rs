@@ -38,7 +38,7 @@ mod tests;
 pub use blame::{Blames, Read, blame};
 pub use buffers::Buffers;
 pub use drift::{DriftKey, DriftRead};
-pub use git::{UNPUSHED_MAX, commit, pull, push, unpushed};
+pub use git::{commit, pull, push};
 pub use paths::{PathOp, path_op};
 pub use read::{
     COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, base_rev, changes, commits, derived,

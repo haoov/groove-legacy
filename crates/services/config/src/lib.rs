@@ -32,12 +32,9 @@ pub enum Preference {
     /// In points; the file keeps it inside what a font can read as.
     FontSize(Font, f32),
     MonoFamily(FontFamily),
-    AutoApproveDefault(bool),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
     AlertsPollSecs(u64),
-    RoutineCap(u32),
-    RoutinesPaused(bool),
     WrapCode(bool),
     ReduceMotion(bool),
     /// The language server of this name, on or off.
@@ -135,11 +132,6 @@ impl State {
         self.preferences().stale_after_secs as i64
     }
 
-    /// Whether a new session's writes run without asking.
-    pub fn auto_approve_default(&self) -> bool {
-        self.preferences().auto_approve_default
-    }
-
     /// The chords rebound, whole; the config to write, or `None` before first run.
     pub fn rebind(&mut self, keymap: BTreeMap<String, Vec<String>>) -> Option<&Config> {
         let config = self.config.as_mut()?;
@@ -162,12 +154,9 @@ impl State {
                 }
             }
             Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
-            Preference::AutoApproveDefault(on) => held.auto_approve_default = on,
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
             Preference::AlertsPollSecs(secs) => held.alerts_poll_secs = secs.max(POLL_MIN),
-            Preference::RoutineCap(agents) => held.routine_cap = agents.max(1),
-            Preference::RoutinesPaused(paused) => held.routines_paused = paused,
             Preference::WrapCode(on) => ui.wrap_code = on,
             Preference::ReduceMotion(on) => ui.reduce_motion = on,
             Preference::Server(name, on) => {

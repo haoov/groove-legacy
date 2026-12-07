@@ -243,7 +243,6 @@ fn the_agent_writes_a_skill_of_the_users_own_and_reads_it_back() {
     let dir = worktree(&mut state, &services, &spawner);
     assert!(!dir.is_empty());
     let id = state.session.selected.clone().expect("a session");
-    crate::tests::fixture::auto_approve(&mut state, &id);
     crate::agent::skills::list(&mut state, &spawner);
     spawner.drain(&mut state, &services);
 

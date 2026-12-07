@@ -46,13 +46,11 @@ mod perf_editor;
 mod perf_moves;
 mod perf_servers;
 mod rail;
-mod rail_children;
 mod rail_drag;
 mod rail_fold;
 mod regions;
 mod resources;
 mod reviews;
-mod routines;
 mod scoping;
 mod settings;
 mod structure;
@@ -306,7 +304,6 @@ fn open(id: &str, title: &str) -> Open {
         status: Default::default(),
         read: Default::default(),
         clusters: vec![],
-        children: vec![],
         alerted: vec![],
         pins: vec![],
         plan: Default::default(),

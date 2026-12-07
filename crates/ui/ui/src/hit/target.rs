@@ -65,11 +65,6 @@ pub enum Target {
     SkillDelete(String),
     SkillDeleteSure(String),
     SkillDeleteKeep,
-    /// A routine switched on or off, or run; one trigger of it.
-    RoutineOn(String),
-    RoutineRun(String),
-    RoutineOff(String),
-    TriggerSwitch(String, groove_types::Trigger, bool),
     /// An action's chord waited for, or put back on its defaults.
     SettingsBind(crate::keymap::Action),
     SettingsUnbind(crate::keymap::Action),
@@ -161,8 +156,6 @@ pub enum Target {
     RailFold,
     /// The rail's FEED tab, or its SESSIONS one.
     RailTab(bool),
-    /// A parent on the rail, folded over its children or opened.
-    ParentFold(SessionId),
     /// A section's heading on the rail, which folds it to itself.
     SectionFold(groove_types::Section),
     /// A line of the feed: the session it belongs to, if any, and when it happened.
@@ -181,8 +174,6 @@ pub enum Target {
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.
     Approve(groove_types::ApprovalId),
-    /// The sheet itself, which keeps a click from what it covers.
-    Sheet,
     Refuse(groove_types::ApprovalId),
     /// An MR's number, a link to its page.
     MrPage(String),

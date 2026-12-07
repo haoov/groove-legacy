@@ -16,7 +16,6 @@ mod panes;
 mod plan;
 mod prompt;
 mod resources;
-mod sheet;
 mod tabbed;
 mod worded;
 
@@ -48,10 +47,7 @@ pub(super) fn key_input(
     if let Some(action) = ui.settings.binding {
         return bound(action, key, mods, ui, app);
     }
-    if let Some(commands) = sheet::answered((key, mods), ui) {
-        return commands;
-    }
-    let asking = ui.examining().is_some() || ui.menu().is_some() || ui.losing().is_some();
+    let asking = ui.menu().is_some() || ui.losing().is_some();
     if asking && key == Key::Escape {
         ui.overlay = None;
         return Vec::new();

@@ -1,8 +1,8 @@
-//! The agent's cluster tools: reads checked against the session, attach and detach through the queue.
+//! The agent's cluster tools: reads checked against the session, attach and detach.
 
 use serde_json::json;
 
-use super::{asked, waited, waiting};
+use super::asked;
 use crate::tests::fixture::{self, kubeconfig};
 use crate::{AppState, Command as Cmd, Services, SyncSpawner, dispatch};
 
@@ -51,22 +51,10 @@ fn a_read_takes_its_arguments_as_a_list() {
 }
 
 #[test]
-fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
+fn an_attach_runs_at_once_then_the_session_reads_the_cluster() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
     let attach = json!({ "context": "kind", "namespace": "api" });
-    let pending = waited(
-        &mut state,
-        &services,
-        &spawner,
-        &id,
-        "attach_cluster",
-        attach.clone(),
-    );
-    assert!(pending.is_none(), "the attach waits on the user");
-    assert_eq!(waiting(&state, &id).len(), 1);
-
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
     let answer = asked(
         &mut state,
         &services,
@@ -100,7 +88,6 @@ fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
 fn a_context_groove_does_not_know_is_never_attached() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
     let attach = json!({ "context": "elsewhere" });
     let answer = asked(
         &mut state,
@@ -121,7 +108,6 @@ fn a_context_groove_does_not_know_is_never_attached() {
 fn a_context_held_is_let_go_whole_and_one_not_held_is_refused() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
     let held = json!({ "context": "kind" });
     asked(
         &mut state,

@@ -28,15 +28,6 @@ pub(crate) fn about(app: &AppState, open: &Open) -> About {
     }
 }
 
-/// A session on the rail or off it: off it, only its task or the review queue tell.
-pub(crate) fn of(app: &AppState, session: &Session) -> About {
-    match app.session.get(&session.id) {
-        Some(open) => about(app, open),
-        None if session.task.is_some() => About::Task,
-        None => queued(app, session).unwrap_or(About::Explorer),
-    }
-}
-
 /// The review the queue asks of the user that this session was opened for.
 fn queued(app: &AppState, session: &Session) -> Option<About> {
     let mut queued = app.delivery.reviews.iter();

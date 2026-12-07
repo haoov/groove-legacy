@@ -165,7 +165,7 @@ fn a_second_press_folds_the_sidebar_away() {
 }
 
 #[test]
-fn on_the_rail_enter_hands_the_keys_to_the_middle_and_a_and_v_answer_the_ask() {
+fn on_the_rail_enter_hands_the_keys_to_the_middle() {
     use crate::input::Modifiers;
     let app =
         crate::tests::agent::asking(vec![crate::tests::agent::ask("w1", "write", "src/lib.rs")]);
@@ -173,18 +173,6 @@ fn on_the_rail_enter_hands_the_keys_to_the_middle_and_a_and_v_answer_the_ask() {
         focus: Focus::Rail,
         ..Default::default()
     };
-    let approved = press(Key::Char('a'), Modifiers::default(), &mut ui, &app);
-    assert!(matches!(
-        &approved[..],
-        [groove_controllers::Command::Agent(groove_controllers::agent::Command::Approve { id })]
-            if id.as_str() == "w1"
-    ));
-    press(Key::Char('v'), Modifiers::default(), &mut ui, &app);
-    assert!(
-        matches!(ui.overlay, Some(crate::Overlay::Examining(_))),
-        "the sheet shows it"
-    );
-    ui.overlay = None;
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert_eq!(ui.focus, Focus::Agent, "the agent's middle");
     (ui.focus, ui.session.view) = (Focus::Rail, crate::views::session::View::Diff);

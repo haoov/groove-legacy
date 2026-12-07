@@ -27,8 +27,7 @@ impl State {
     }
 
     /// The conversation read again from `path`, its last follower ended; what the new one listens to.
-    pub fn follow(&mut self, session: &SessionId, path: PathBuf) -> Option<Heeded> {
-        self.agent(session)?;
+    pub fn follow(&mut self, session: &SessionId, path: PathBuf) -> Heeded {
         self.unfollow(session);
         let (stop, heeded) = groove_transcript::stop();
         let followed = Followed {
@@ -37,7 +36,7 @@ impl State {
             chat: Chat::default(),
         };
         self.chats.push((session.clone(), followed));
-        Some(heeded)
+        heeded
     }
 
     pub(crate) fn unfollow(&mut self, session: &SessionId) {

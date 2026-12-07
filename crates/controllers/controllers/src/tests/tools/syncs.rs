@@ -30,7 +30,6 @@ fn session(
         }));
     }
     let id = fixture::explorer(state, services, spawner);
-    fixture::auto_approve(state, &id);
     let open = state.session.get_mut(&id).expect("the explorer");
     if held {
         open.clusters.push(Attached {

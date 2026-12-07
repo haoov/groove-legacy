@@ -22,13 +22,16 @@ pub fn hooked(state: &mut AppState, spawner: &dyn Spawner, post: Post) {
     }
 }
 
-fn follow(state: &mut AppState, spawner: &dyn Spawner, session: SessionId, path: PathBuf) {
+pub(super) fn follow(
+    state: &mut AppState,
+    spawner: &dyn Spawner,
+    session: SessionId,
+    path: PathBuf,
+) {
     if state.agent.transcript(&session) == Some(path.as_path()) {
         return;
     }
-    let Some(heeded) = state.agent.follow(&session, path.clone()) else {
-        return;
-    };
+    let heeded = state.agent.follow(&session, path.clone());
     let (sink, read) = (spawner.sink(), path.clone());
     let send = move |heard| {
         let (session, transcript) = (session.clone(), read.clone());
@@ -46,15 +49,13 @@ fn follow(state: &mut AppState, spawner: &dyn Spawner, session: SessionId, path:
     spawner.detach(Box::pin(groove_agent_service::follower(path, heeded, send)));
 }
 
-/// Words typed in Groove's own prompt, sent to the agent and shown waiting.
-pub(crate) fn say(state: &mut AppState, session: &SessionId, text: &str) {
+/// Words typed in Groove's own prompt, sent to the agent, started if it sleeps, and shown waiting.
+pub(crate) fn say(state: &mut AppState, spawner: &dyn Spawner, session: &SessionId, text: &str) {
     let text = text.trim();
     if text.is_empty() {
         return;
     }
-    if let Some(stream) = state.agent.stream(session) {
-        let _ = stream.say(text);
-    }
+    super::tell(state, spawner, session, text);
     let said = AgentEvent::Said {
         session: session.clone(),
         text: text.to_string(),

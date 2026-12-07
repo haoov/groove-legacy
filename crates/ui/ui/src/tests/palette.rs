@@ -63,7 +63,6 @@ fn the_every_day_actions_follow_the_session_too() {
         "Terminals",
         "New terminal",
         "Reload the agent",
-        "Turn auto-approve on",
     ] {
         assert!(held.contains(&label.to_string()), "{label}: {held:?}");
     }

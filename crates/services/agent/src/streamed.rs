@@ -35,6 +35,8 @@ impl State {
     }
 
     pub fn chose(&mut self, session: &SessionId, model: String) {
+        self.models.retain(|(id, _)| id != session);
+        self.models.push((session.clone(), model.clone()));
         if let Some(agent) = self.agent_mut(session) {
             agent.chosen = Some(model);
         }

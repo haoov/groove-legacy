@@ -12,7 +12,6 @@ fn a_write_naming_another_session_s_worktree_is_refused() {
     let (_theirs, worktree, dir) = changed(&mut state, &services, &spawner);
     stage(&dir);
     let ours = fixture::explorer(&mut state, &services, &spawner);
-    fixture::auto_approve(&mut state, &ours);
 
     let answer = waited(
         &mut state,

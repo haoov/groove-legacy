@@ -65,8 +65,7 @@ terminal.
 
 ## Agent
 
-The auto-approve default, which a new session takes; the shared repo; the skills with
-their switches; the routines, as [../shared.md](../shared.md) describes them.
+The shared repo; the skills with their switches, as [../shared.md](../shared.md) describes them.
 
 ## Appearance
 

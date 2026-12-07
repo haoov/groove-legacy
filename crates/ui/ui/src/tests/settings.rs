@@ -327,22 +327,6 @@ fn a_named_repo_says_its_plugins_and_goes_only_once_confirmed() {
     assert_eq!(asked, [Command::Config(config::Command::LeaveShared)]);
 }
 
-#[test]
-fn the_auto_approve_default_stands_in_the_agent_section() {
-    let (app, mut ui) = opened();
-    let app = crate::tests::agent::sourced(app, false, false);
-    let shown = |ui: &Ui| {
-        drawn(&app, ui)
-            .0
-            .iter()
-            .any(|t| t == "auto-approve default")
-    };
-    ui.settings.section = crate::views::settings::Section::Agent;
-    assert!(shown(&ui));
-    ui.settings.section = crate::views::settings::Section::Preferences;
-    assert!(!shown(&ui), "Preferences no longer holds it");
-}
-
 fn skill(id: &str, enabled: bool) -> groove_types::Skill {
     let (plugin, name) = id.split_once(':').expect("an id");
     groove_types::Skill {

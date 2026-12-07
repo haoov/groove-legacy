@@ -1,7 +1,7 @@
 //! A maintenance task's alerts card on the Overview.
 
 use groove_controllers::{AppState, Command, alert};
-use groove_types::{Alert, AlertChild, SessionId, Timestamp};
+use groove_types::{Alert, AlertSession, SessionId, Timestamp};
 
 use super::overviewed;
 use crate::hit::Target;
@@ -35,10 +35,10 @@ fn maintaining() -> AppState {
     app
 }
 
-fn child_of(key: &str) -> AlertChild {
-    AlertChild {
+fn alerted(key: &str) -> AlertSession {
+    AlertSession {
         session: SessionId::new("a"),
-        parent: SessionId::new("a"),
+        from: SessionId::new("a"),
         dedup_key: key.into(),
         title: format!("{key} is firing"),
         priority: None,
@@ -83,17 +83,17 @@ fn a_maintenance_task_s_overview_lists_its_alerts_the_worst_first_with_where_the
 }
 
 #[test]
-fn investigate_spawns_the_alert_s_child_and_once_it_has_one_open_goes_to_it() {
+fn investigate_opens_the_alert_s_session_and_once_it_has_one_open_goes_to_it() {
     let mut app = maintaining();
     let mut ui = overviewed();
     let asked = hit(&Target::Investigate("velero".into()), &mut ui, &app);
     let investigate = alert::Command::Investigate {
-        parent: SessionId::new("a"),
+        from: SessionId::new("a"),
         dedup_key: "velero".into(),
     };
     assert_eq!(asked, vec![Command::Alert(investigate)]);
 
-    app.session.get_mut(&SessionId::new("a")).unwrap().alerted = vec![child_of("velero")];
+    app.session.get_mut(&SessionId::new("a")).unwrap().alerted = vec![alerted("velero")];
     let (texts, _) = drawn(&app, &ui);
     assert!(says(&texts, "OPEN"), "{texts:?}");
 }

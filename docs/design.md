@@ -60,9 +60,9 @@ its row.
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do`. In the sidebar the arrows step through the rows, Enter
   does what a click does, Left and Right fold a folder, and `[` and `]` change the list.
   Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`.
-- **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle and
-  `a` and `v` approve or show the agent's ask. `alt+]` and `alt+[` step through the
-  session's tabs, or the terminals' tabs while they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle_and_a_and_v_answer_the_ask`.
+- **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
+  `alt+]` and `alt+[` step through the session's tabs, or the terminals' tabs while they have
+  the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** In the list the arrows walk the rows; Enter opens one on Describe, `y` on
   its YAML, `l` on its logs. `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or
   terminals, `ctrl+w` closes the one shown.
@@ -235,23 +235,15 @@ tint, a done one not yet seen on the done colour's; the rest are bare. Headings 
 padding. Enforced by
 `the_selected_row_stands_edge_to_edge_on_the_held_ground_and_the_hovered_one_lit`.
 
-A row carries no button. An ask's text is peach, and a click on its row opens the session
-with the review sheet on the first ask. Enforced by
-`a_click_on_a_row_that_asks_opens_the_session_on_its_review`. With auto-approve on for the
-session, nothing asks but a cluster write. A working status is blue and its glyph moves.
+A row carries no button. An ask's text is peach, and a click on its row opens the session,
+which stands on its Diff until the ask is answered. Enforced by
+`a_click_on_a_row_that_asks_opens_its_session`. A working status is blue and its glyph moves.
 
-Opening a session starts its agent. Closing a row ends the agent and removes the row; the
-session stays as it is on disk.
-
-**Children.** A [child session](glossary.md#child-session) stands right under its parent on the
-same two lines, set in. It has no section of its own: it moves with its parent, is never dragged
-alone, and only the parent counts under a heading. A parent's caret folds its children into its
-row, which then says what they do: `2 children · 1 working`. Enforced by
-`a_working_child_stands_under_its_idle_parent` and
-`a_parent_s_fold_hides_its_children_and_its_row_says_what_they_do`.
+Opening a session shows its conversation; its agent starts on the first words it is told.
+Closing a row ends the agent and removes the row; the session stays as it is on disk.
 
 **Feed.** The rail's FEED tab: what Groove did and heard for every opened session, newest
-first: commits, pushes, MR events, notes, routines, cluster reads and Groove's own errors and
+first: commits, pushes, MR events, notes, cluster reads and Groove's own errors and
 notes. The agent's turns and asks are never in the feed; asks live on the row. Enforced by
 `the_agent_s_turns_stay_out_of_the_feed`.
 It reads as a log: one mono line an event, in three columns — how long ago, a short code for its
@@ -428,7 +420,7 @@ on a card of its own: its name and remote, then a row for each worktree with its
 pipeline; a click on a card's head folds it, and the column keeps the conversation's gutter. Its
 sidebar holds the task's fields, the status in its colour, a missing one left out, or the
 review's MR threads and pipeline, then the clusters, each context in its hue with its
-namespaces, and a maintenance task's children. Enforced by
+namespaces. Enforced by
 `the_overview_shows_each_repo_apart_with_its_worktree_in_a_row`,
 `a_card_s_head_folds_the_card_on_the_overview`,
 `the_overview_s_sidebar_heads_on_the_session_s_kind_and_folds`,
@@ -438,10 +430,10 @@ namespaces, and a maintenance task's children. Enforced by
 **A maintenance task's ALERTS card stands under its task**, in the forge's colours. Its head
 holds how many fire, when the last read came back and how many fire at each rank. A row holds
 the priority, the title over the cluster in its hue, the namespace, the environment and the age,
-then `INVESTIGATE`, which spawns the alert's child, or the child's state and `OPEN`. A click
+then `INVESTIGATE`, which opens a session on the alert, or that session's state and `OPEN`. A click
 unfolds the row to the description, the source's link and the dedup key. A failed read says why
 with `LOG IN`. Enforced by `a_maintenance_task_s_overview_lists_its_alerts_the_worst_first_with_where_they_fire`,
-`investigate_spawns_the_alert_s_child_and_once_it_has_one_open_goes_to_it`,
+`investigate_opens_the_alert_s_session_and_once_it_has_one_open_goes_to_it`,
 `a_click_on_an_alert_unfolds_its_description_and_source_and_a_second_folds_it` and
 `a_failed_read_says_why_and_offers_the_login`.
 
@@ -943,29 +935,6 @@ Enforced by `the_graphs_tab_draws_each_chart_under_the_range_they_share`,
 `cards_rise_to_fill_the_gap_above_them` and
 `a_card_dropped_on_another_takes_its_place_and_the_other_moves_aside`.
 
-### Review sheet
-
-An ask opens a sheet over the middle's top, as tall as its text. It stands as the agent's own asks do: glass ringed in the
-ask's colour, a tinted head saying what it asks in small capitals with the session, the repo and
-the branch, the write in mono, then the answers. The rest of the middle stays visible. The sheet shows only an ask of the session
-selected: it opens on arriving at a session that asks, from its rail row or with `a` and `v`,
-never by itself while the user stays on a session, and never for another session's ask. One frame for every op: the repo and the branch, then the text of the
-write. No diff and no file list. A push goes to the worktree's own branch and nowhere else.
-
-| Op | Text shown |
-|---|---|
-| commit | the message: title and body |
-| push | each commit's title and body |
-| MR create, update, close | the MR's title and body |
-| task property | the task's title, the property, before → after |
-| task body | the task's title and the body |
-| task finish | the task's title and the worktrees torn down |
-
-**Approve** in peach on `ENTER`, **Refuse** on `ESC`. No editing in the sheet. Enforced by
-`escape_refuses_the_write_on_the_sheet_and_enter_approves_it`,
-`arriving_on_a_session_that_asks_opens_its_sheet_and_another_s_never_shows` and
-`the_sheet_floats_over_the_middle`.
-
 ### Cluster write
 
 **A session waiting on a cluster write answers it first, on its Diff.** The session stands on
@@ -978,14 +947,13 @@ of the worktree's, or of an Application's drift, until the write is decided, the
 worktree's is read again. Meanwhile an Application's diff view says a write waits and reads
 no drift. The object stands as `<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted
 resource stands as `argo/<namespace>/<Kind>/<name>.yaml`, both its YAML without status or
-server fields. No sheet
-stands over it: Esc, Enter, the `a` key and the palette decide nothing, and closing,
+server fields. Esc, Enter, the `a` key and the palette decide nothing, and closing,
 deleting or reloading the session is refused until it is answered. Another session can be
 selected meanwhile; back on this one, the change shows again. Once the write is answered,
 the session goes back to the mode it stood on. Enforced by
 `the_diff_holds_the_ask_then_the_change_whatever_tab_was_asked`,
 `once_the_write_is_answered_the_session_goes_back_to_the_mode_it_stood_on`,
-`a_on_the_rail_neither_approves_nor_opens_a_sheet_over_the_ask`,
+`a_on_the_rail_does_not_approve_the_ask`,
 `only_the_band_s_approve_button_lets_a_cluster_write_through`,
 `a_write_is_answered_only_once_its_change_is_shown`,
 `once_one_write_is_answered_the_next_one_s_change_is_shown`,
@@ -1061,7 +1029,7 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 | Providers | each task source, Notion or GitHub: its toggle with its gaps counted, where it is read from, then its fields, its status values and its priority values under their own headings, each a picker with what its gap costs beside it · forge tokens, gh and glab, present or missing |
 | Clusters | a table, not rows: each added context with its hue and name, its read-only and Argo hub toggles, its login and remove; only the toggles and buttons act · then the kubeconfig's other contexts, each with add |
 | Alerts | incident.io: the `inc` login as the last alerts read found it, with *log in*, which runs `inc auth login` on Settings' terminal · the poll interval |
-| Agent | auto-approve default · the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle · the routines — pause all, how many run at once, each routine and its triggers |
+| Agent | the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle |
 | Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · UI font: Inter · mono font: IBM Plex Mono, JetBrains Mono, Lilex · three sizes: interface, editor, terminal · reduce motion |
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |
 | Preferences | the forge poll's interval and its stale threshold |

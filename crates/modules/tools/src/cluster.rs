@@ -58,7 +58,7 @@ fn kube_patch() -> Tool {
         name: "kube_patch",
         description: "Patch one object of a cluster this session holds, with a JSON merge \
              patch. Groove tries it on the server first and shows the user the diff; it \
-             lands only once the user approves, even with auto-approve on. A context set \
+             lands only once the user approves. A context set \
              read-only refuses it. If the object changes before the user approves, the \
              patch is refused: read it again and ask again."
             .to_string(),
@@ -75,7 +75,7 @@ fn kube_delete() -> Tool {
         name: "kube_delete",
         description: "Delete one object of a cluster this session holds. Groove tries the \
              delete on the server first and shows the user the object's YAML going away; it \
-             lands only once the user approves, even with auto-approve on. A context set \
+             lands only once the user approves. A context set \
              read-only refuses it. If the object changes before the user approves, the \
              delete is refused: read it again and ask again."
             .to_string(),
@@ -118,7 +118,7 @@ fn kube_exec() -> Tool {
         name: "kube_exec",
         description: "Run one command in a pod's container of a cluster this session holds, \
              with no terminal and no input. The user sees the command and runs it only once \
-             they approve, even with auto-approve on. A context set read-only refuses it. \
+             they approve. A context set read-only refuses it. \
              The answer is the command's output, cut at 32 KiB, then its stderr."
             .to_string(),
         schema: takes(&["context", "namespace", "pod", "command"], named),
@@ -178,7 +178,7 @@ fn argo_health() -> Tool {
 fn argo_sync() -> Tool {
     Tool {
         name: "argo_sync",
-        description: "Sync one Argo CD Application, through Argo CD's own API on the user's              argocd login, with the Application's own sync options. Groove reads the drift              first and shows it to the user; the sync runs only once the user approves, even              with auto-approve on. Argo CD's RBAC decides what the login may sync, and a              destination set read-only in Groove refuses it. If the drift changes before the              user approves, the sync is refused: read it again and ask again. Follow the              sync with argo_health, or read the Application with kube."
+        description: "Sync one Argo CD Application, through Argo CD's own API on the user's              argocd login, with the Application's own sync options. Groove reads the drift              first and shows it to the user; the sync runs only once the user approves. Argo CD's RBAC decides what the login may sync, and a              destination set read-only in Groove refuses it. If the drift changes before the              user approves, the sync is refused: read it again and ask again. Follow the              sync with argo_health, or read the Application with kube."
             .to_string(),
         schema: takes(
             &["app"],

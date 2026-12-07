@@ -10,10 +10,8 @@ use crate::{Result, Store};
 struct StateRow {
     opened_at: Option<i64>,
     seen_at: Option<i64>,
-    auto_approve: bool,
     selected_worktree_id: Option<String>,
     maintenance: bool,
-    parent_id: Option<String>,
     section: String,
     rank: Option<i64>,
 }
@@ -23,10 +21,8 @@ impl From<StateRow> for SessionState {
         SessionState {
             opened_at: row.opened_at.map(Timestamp::new),
             seen_at: row.seen_at.map(Timestamp::new),
-            auto_approve: row.auto_approve,
             selected_worktree: row.selected_worktree_id.map(WorktreeId::new),
             maintenance: row.maintenance,
-            parent: row.parent_id.map(SessionId::new),
             section: Section::parse(&row.section),
             rank: row.rank,
         }
@@ -36,7 +32,7 @@ impl From<StateRow> for SessionState {
 impl Store {
     pub async fn state(&self, id: &SessionId) -> Result<SessionState> {
         let row: Option<StateRow> = sqlx::query_as(
-            "SELECT opened_at, seen_at, auto_approve, selected_worktree_id, maintenance, parent_id,
+            "SELECT opened_at, seen_at, selected_worktree_id, maintenance,
                     section, rank
              FROM session_state WHERE session_id = ?",
         )
@@ -80,26 +76,9 @@ impl Store {
             .await
     }
 
-    pub async fn set_auto_approve(&self, id: &SessionId, on: bool) -> Result<()> {
-        self.upsert_state(Column::AutoApprove, Some(i64::from(on)), id)
-            .await
-    }
-
     pub async fn set_maintenance(&self, id: &SessionId, on: bool) -> Result<()> {
         self.upsert_state(Column::Maintenance, Some(i64::from(on)), id)
             .await
-    }
-
-    pub async fn set_parent(&self, id: &SessionId, parent: &SessionId) -> Result<()> {
-        sqlx::query(
-            "INSERT INTO session_state (session_id, parent_id) VALUES (?, ?)
-             ON CONFLICT(session_id) DO UPDATE SET parent_id = excluded.parent_id",
-        )
-        .bind(id.as_str())
-        .bind(parent.as_str())
-        .execute(self.db.pool())
-        .await?;
-        Ok(())
     }
 
     pub async fn set_selected_worktree(
@@ -165,10 +144,6 @@ impl Store {
                 "INSERT INTO session_state (session_id, seen_at) VALUES (?, ?)
                  ON CONFLICT(session_id) DO UPDATE SET seen_at = excluded.seen_at"
             }
-            Column::AutoApprove => {
-                "INSERT INTO session_state (session_id, auto_approve) VALUES (?, ?)
-                 ON CONFLICT(session_id) DO UPDATE SET auto_approve = excluded.auto_approve"
-            }
             Column::Maintenance => {
                 "INSERT INTO session_state (session_id, maintenance) VALUES (?, ?)
                  ON CONFLICT(session_id) DO UPDATE SET maintenance = excluded.maintenance"
@@ -187,6 +162,5 @@ impl Store {
 enum Column {
     OpenedAt,
     SeenAt,
-    AutoApprove,
     Maintenance,
 }

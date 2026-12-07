@@ -52,7 +52,6 @@ pub(crate) fn height_of(tokens: &Tokens, entry: &Entry) -> f32 {
     match entry {
         Entry::Heading(..) => tokens.row,
         Entry::Session(_) => item::height(tokens),
-        Entry::Child { .. } => item::height(tokens),
     }
 }
 
@@ -61,7 +60,7 @@ fn gaps(tokens: &Tokens, app: &AppState, ui: &Ui) -> Vec<(f32, Slot)> {
     let lines = entries(app, true, &ui.rail);
     let (mut y, mut out, mut count) = (0.0, Vec::new(), 0);
     let mut section = Section::Active;
-    for (at, entry) in lines.iter().enumerate() {
+    for entry in &lines {
         y += height_of(tokens, entry);
         match entry {
             Entry::Heading(one, _) => {
@@ -70,13 +69,14 @@ fn gaps(tokens: &Tokens, app: &AppState, ui: &Ui) -> Vec<(f32, Slot)> {
                 continue;
             }
             Entry::Session(_) => count += 1,
-            Entry::Child { .. } => {}
         }
-        let next_is_child = matches!(lines.get(at + 1), Some(Entry::Child { .. }));
-        if !next_is_child {
-            let index = count;
-            out.push((y, Slot { section, index }));
-        }
+        out.push((
+            y,
+            Slot {
+                section,
+                index: count,
+            },
+        ));
     }
     out
 }
@@ -155,6 +155,5 @@ pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
     let lifted = band(rows, top, tall);
     ctx.layer();
     Pane::new().depth(Depth::Floating).draw(ctx, lifted);
-    let kids = item::kids_of(app, &ui.rail.parents, open);
-    item::draw(ctx, app, lifted, (open, kids));
+    item::draw(ctx, app, lifted, open);
 }

@@ -229,9 +229,9 @@ impl App {
         self.redraw();
     }
 
-    /// The routines told of what changed.
+    /// The agents idle too long ended.
     pub(super) fn watch(&mut self) {
-        groove_controllers::routine::watch(&mut self.state, &self.services, &self.spawner);
+        groove_controllers::agent::rest(&mut self.state, Timestamp::now());
     }
 }
 

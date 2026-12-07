@@ -154,7 +154,6 @@ fn code_of(kind: TimelineKind) -> &'static str {
         | TimelineKind::MrMerged
         | TimelineKind::MrClosed => "mr",
         TimelineKind::Review | TimelineKind::Note => "note",
-        TimelineKind::RoutineRan | TimelineKind::RoutineEnded => "rtn",
         TimelineKind::ClusterRead | TimelineKind::ClusterWrite => "kube",
     }
 }

@@ -19,7 +19,7 @@ pub(crate) fn dirs(state: &AppState) -> Dirs {
     listing::dirs(at, off, plugins, state.config.shared())
 }
 
-/// The shared copy followed and every plugin written, then every skill and routine onto the slice.
+/// The shared copy followed and every plugin written, then every skill onto the slice.
 pub fn list(state: &mut AppState, spawner: &dyn Spawner) {
     if state.skill.listing {
         state.skill.again = true;
@@ -36,11 +36,10 @@ pub fn list(state: &mut AppState, spawner: &dyn Spawner) {
     state.skill.listing = true;
     let generation = state.skill.generation;
     let dirs = dirs(state);
-    let at = (state.env.data_dir.clone(), state.env.config_dir.clone());
+    let data = state.env.data_dir.clone();
     let shared = state.config.shared().cloned();
-    let held = state.skill.shared.as_ref().map(|one| one.path.clone());
     spawner.spawn(Box::pin(async move {
-        let found = listing::listing(dirs, at, shared, held).await;
+        let found = listing::listing(dirs, data, shared).await;
         Box::new(
             move |state: &mut AppState, services: &Services, spawner: &dyn Spawner| {
                 listed(state, (services, spawner), generation, found)
@@ -64,7 +63,6 @@ fn listed(
                 state.failed(e);
             }
             relisted(state, found.skills);
-            state.routine.routines = found.routines;
             state.skill.listed = true;
         }
         false => state.skill.again = true,
@@ -85,19 +83,16 @@ pub(crate) fn relisted(state: &mut AppState, read: groove_types::Result<Vec<Skil
     }
 }
 
-/// Words said to the agent, as its prompt.
-pub(crate) fn typed(state: &mut AppState, session: &SessionId, words: &str) {
-    if let Some(stream) = state.agent.stream(session) {
-        let _ = stream.say(words);
-    }
-}
-
-/// One skill sent to the agent as its prompt.
-pub fn send(state: &mut AppState, session: &SessionId, id: &str, args: Option<&str>) {
+/// One skill sent to the agent as its prompt, the agent started if it sleeps.
+pub fn send(
+    state: &mut AppState,
+    spawner: &dyn Spawner,
+    session: &SessionId,
+    id: &str,
+    args: Option<&str>,
+) {
     let said = format!("/{id} {}", args.unwrap_or_default());
-    if let Some(stream) = state.agent.stream(session) {
-        let _ = stream.say(said.trim_end());
-    }
+    super::tell(state, spawner, session, said.trim_end());
 }
 
 /// One skill of the user's own written, and the list read again.

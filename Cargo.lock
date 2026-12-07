@@ -1463,7 +1463,6 @@ dependencies = [
  "groove-cluster-service",
  "groove-config-service",
  "groove-delivery-service",
- "groove-routine-service",
  "groove-session-service",
  "groove-shell-service",
  "groove-skill-service",
@@ -1751,23 +1750,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "groove-routine-service"
-version = "1.0.0-beta.2"
-dependencies = [
- "groove-routines",
- "groove-types",
-]
-
-[[package]]
-name = "groove-routines"
-version = "1.0.0-beta.2"
-dependencies = [
- "groove-types",
- "tempfile",
- "tokio",
-]
-
-[[package]]
 name = "groove-session-service"
 version = "1.0.0-beta.2"
 dependencies = [
@@ -1807,7 +1789,6 @@ name = "groove-skill-service"
 version = "1.0.0-beta.2"
 dependencies = [
  "groove-git",
- "groove-routines",
  "groove-skills",
  "groove-types",
  "serde_json",

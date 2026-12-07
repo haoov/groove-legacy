@@ -4,7 +4,6 @@ use groove_config_service::Preference;
 use groove_types::{FontFamily, ProviderId, Secret, ThemeName};
 
 use crate::config::Command;
-use crate::session::Command as SessionCommand;
 use crate::{Command as Cmd, dispatch};
 
 #[test]
@@ -107,17 +106,6 @@ fn a_mono_family_picked_is_read_and_written() {
     let written = groove_config_service::load(&home.path().join("config")).unwrap();
     let ui = written.expect("the file is there").ui;
     assert_eq!(ui.mono_font_family, "Lilex");
-}
-
-#[test]
-fn a_new_session_takes_the_auto_approve_default() {
-    let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    let set = Command::SetPreference(Preference::AutoApproveDefault(true));
-    dispatch(Cmd::Config(set), &mut state, &services, &spawner);
-    let explorer = SessionCommand::OpenExplorer { title: None };
-    dispatch(Cmd::Session(explorer), &mut state, &services, &spawner);
-    let open = state.session.selected().expect("the explorer is open");
-    assert!(open.state.auto_approve);
 }
 
 #[test]

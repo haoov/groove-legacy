@@ -1,21 +1,18 @@
 //! The agent capability: each session's agent, its conversation and its asks.
 
+mod asks;
 mod chat;
 mod files;
 mod hooked;
 pub(crate) mod launch;
-mod listed;
 mod streamed;
 
 #[cfg(test)]
 mod tests;
 
-use groove_types::{
-    AgentStatus, Approval, ApprovalId, Error, HookKind, SessionActivity, SessionId, Timestamp,
-    ToolCall,
-};
+use groove_types::{AgentStatus, Error, HookKind, SessionActivity, SessionId, Timestamp, ToolCall};
 
-pub use groove_agent_launch::{forget, fresh};
+pub use groove_agent_launch::{forget, fresh, transcript};
 pub use groove_approvals::{New as NewAsk, Queue};
 pub use groove_hooks::{Post, Receiver};
 pub use groove_mcp::{Answer, Call, Reply, Server};
@@ -65,6 +62,8 @@ pub struct State {
     asks: Queue<Reply>,
     writes: Vec<files::Line>,
     chats: Vec<(SessionId, chat::Followed)>,
+    /// The model each session's agent was switched to, kept while it sleeps.
+    models: Vec<(SessionId, String)>,
 }
 
 impl State {
@@ -77,6 +76,11 @@ impl State {
 
     pub fn activity(&self, session: &SessionId) -> Option<&SessionActivity> {
         self.agent(session).map(|a| &a.activity)
+    }
+
+    /// The status `id`'s agent stands in, when it has one.
+    pub fn status(&self, id: &SessionId) -> Option<AgentStatus> {
+        self.activity(id).map(|one| one.status.clone())
     }
 
     /// The number the next launch of `session` goes by, which its exit carries; the one it waits on.
@@ -124,40 +128,26 @@ impl State {
 
     /// Removes the agent and any launch it waits on; the caller ends its stream.
     pub fn end(&mut self, session: &SessionId) -> Option<Agent> {
-        self.pending.retain(|(id, _)| id != session);
         self.unfollow(session);
+        self.sleep(session)
+    }
+
+    /// Removes the agent but keeps its conversation on screen; the caller ends its stream.
+    pub fn sleep(&mut self, session: &SessionId) -> Option<Agent> {
+        self.pending.retain(|(id, _)| id != session);
         let at = self.agents.iter().position(|(id, _)| id == session)?;
         Some(self.agents.remove(at).1)
     }
 
-    /// One write on the queue, and on the row that asks for it.
-    pub fn asked(&mut self, new: NewAsk, reply: Reply) -> Approval {
-        let session = new.session.clone();
-        let approval = self.asks.queue(new, reply);
-        self.told(&session);
-        approval
+    /// Whether a launch of the session's agent is on its way.
+    pub fn launching(&self, session: &SessionId) -> bool {
+        self.pending.iter().any(|(id, _)| id == session)
     }
 
-    /// The cluster write that session waits on, which it answers before anything else.
-    pub fn reviewed(&self, session: &SessionId) -> Option<&Approval> {
-        self.asks
-            .waiting(session)
-            .find(|one| groove_tools::reviewed(&one.op))
-    }
-
-    /// The write one id names, taken off the queue and off the row.
-    pub fn resolved(&mut self, id: &ApprovalId) -> Option<(Approval, Reply)> {
-        let taken = self.asks.resolve(id)?;
-        let session = taken.0.session.clone();
-        self.told(&session);
-        Some(taken)
-    }
-
-    /// Every write of a session, taken off the queue for the caller to refuse.
-    pub fn forget_asks(&mut self, session: &SessionId) -> Vec<(Approval, Reply)> {
-        let dropped = self.asks.forget(session);
-        self.told(session);
-        dropped
+    /// The model the session's agent was last switched to.
+    pub fn model(&self, session: &SessionId) -> Option<&str> {
+        let kept = self.models.iter().find(|(id, _)| id == session);
+        kept.map(|(_, model)| model.as_str())
     }
 
     /// The user looked at the session: a finished turn is no longer news.
@@ -169,21 +159,6 @@ impl State {
             activity.status = AgentStatus::Done { seen: true };
         }
         activity.seen_at = Some(now);
-    }
-
-    /// The row says what the queue holds.
-    fn told(&mut self, session: &SessionId) {
-        let asks = self.asks.asks(session, ask_of);
-        if let Some(activity) = self.activity_mut(session) {
-            activity.asks = asks;
-        }
-    }
-
-    fn activity_mut(&mut self, session: &SessionId) -> Option<&mut SessionActivity> {
-        self.agents
-            .iter_mut()
-            .find(|(id, _)| id == session)
-            .map(|(_, a)| &mut a.activity)
     }
 }
 
@@ -268,17 +243,5 @@ pub fn apply(state: &mut State, event: Event) {
             heard,
             at,
         } => streamed::heard(state, (&session, launch), heard, at),
-    }
-}
-
-/// A queued write as the rail and the review sheet say it.
-fn ask_of(one: &groove_types::Approval) -> groove_types::Ask {
-    groove_types::Ask {
-        id: one.id.clone(),
-        op: one.op.clone(),
-        subject: groove_tools::subject(&one.op, &one.payload),
-        text: groove_tools::said(&one.op, &one.payload),
-        worktree: groove_tools::acts_in(&one.payload).map(groove_types::WorktreeId::new),
-        reviewed: groove_tools::reviewed(&one.op),
     }
 }

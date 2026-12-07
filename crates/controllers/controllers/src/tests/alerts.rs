@@ -1,9 +1,9 @@
-//! A maintenance task reads the firing alerts, and spawns one child per alert.
+//! A maintenance task reads the firing alerts and opens one session per alert.
 
 use groove_types::{Alert, ClusterConfig, SessionId, Timestamp};
 
 use crate::tests::fixture::until;
-use crate::tests::tools::children::{Maintaining, maintaining};
+use crate::tests::maintenance::{Maintaining, maintaining};
 use crate::{Command, alert, dispatch};
 
 fn firing(key: &str, cluster: &str) -> Alert {
@@ -45,7 +45,7 @@ fn alerted(alerts: Vec<Alert>) -> Maintaining {
 
 fn investigate(at: &mut Maintaining, key: &str) {
     let asked = alert::Command::Investigate {
-        parent: at.parent.clone(),
+        from: at.parent.clone(),
         dedup_key: key.into(),
     };
     dispatch(
@@ -59,9 +59,9 @@ fn investigate(at: &mut Maintaining, key: &str) {
     });
 }
 
-fn children(at: &Maintaining) -> Vec<SessionId> {
-    let parent = at.state.session.get(&at.parent).expect("the parent");
-    parent.children.iter().map(|one| one.id.clone()).collect()
+fn opened(at: &Maintaining) -> Vec<SessionId> {
+    let from = at.state.session.get(&at.parent).expect("the task");
+    from.alerted.iter().map(|one| one.session.clone()).collect()
 }
 
 #[test]
@@ -72,27 +72,27 @@ fn a_task_marked_as_maintenance_reads_the_firing_alerts() {
 }
 
 #[test]
-fn investigate_spawns_one_child_per_alert_on_the_alert_s_cluster() {
+fn investigate_opens_one_session_per_alert_on_the_alert_s_cluster() {
     let mut at = alerted(vec![firing("a", "prod-eu")]);
     investigate(&mut at, "a");
-    let spawned = children(&at);
+    let spawned = opened(&at);
     assert_eq!(spawned.len(), 1);
     let child = at
         .state
         .session
         .get(&spawned[0])
-        .expect("the child on the rail");
+        .expect("the session on the rail");
     assert_eq!(child.session.title, "VeleroBackupFailed a");
     assert_eq!(child.clusters[0].context, "prod-eu");
     assert_eq!(child.clusters[0].namespace.as_deref(), Some("velero"));
     assert_eq!(at.state.session.selected.as_ref(), Some(&spawned[0]));
 
     investigate(&mut at, "a");
-    assert_eq!(children(&at), spawned, "the same child, opened again");
+    assert_eq!(opened(&at), spawned, "the same session, opened again");
     let store = at.services.session.store();
     let kept = at
         .spawner
-        .block_on(store.alert_children(&at.parent))
+        .block_on(store.alert_sessions(&at.parent))
         .expect("a read");
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].session, spawned[0]);
@@ -103,7 +103,7 @@ fn investigate_spawns_one_child_per_alert_on_the_alert_s_cluster() {
     assert_eq!(
         clusters.len(),
         1,
-        "the cluster written after the child's row"
+        "the cluster written after the session's row"
     );
 }
 
@@ -111,12 +111,12 @@ fn investigate_spawns_one_child_per_alert_on_the_alert_s_cluster() {
 fn an_alert_on_a_cluster_groove_does_not_know_attaches_none() {
     let mut at = alerted(vec![firing("a", "unknown-cluster")]);
     investigate(&mut at, "a");
-    let child = children(&at)[0].clone();
+    let child = opened(&at)[0].clone();
     assert!(
         at.state
             .session
             .get(&child)
-            .expect("the child")
+            .expect("the session")
             .clusters
             .is_empty()
     );
@@ -124,7 +124,7 @@ fn an_alert_on_a_cluster_groove_does_not_know_attaches_none() {
 }
 
 #[test]
-fn an_alert_s_child_starts_with_a_chart_of_its_expression() {
+fn an_alert_s_session_starts_with_a_chart_of_its_expression() {
     let mut alert = firing("a", "prod-eu");
     alert.source_url =
         Some("https://thanos.example.com/graph?g0.expr=up%20%3D%3D%200&g0.tab=1".into());
@@ -141,8 +141,8 @@ fn an_alert_s_child_starts_with_a_chart_of_its_expression() {
         port: 9090,
     });
     investigate(&mut at, "a");
-    let child = children(&at)[0].clone();
-    let charts = &at.state.session.get(&child).expect("the child").charts;
+    let child = opened(&at)[0].clone();
+    let charts = &at.state.session.get(&child).expect("the session").charts;
     assert_eq!(charts.len(), 1);
     assert_eq!(charts[0].promql, "up == 0");
     assert_eq!(charts[0].contexts, ["prod-eu"]);
@@ -151,6 +151,6 @@ fn an_alert_s_child_starts_with_a_chart_of_its_expression() {
     assert_eq!(
         kept.expect("contents").charts.len(),
         1,
-        "the chart written after the child"
+        "the chart written after the session"
     );
 }

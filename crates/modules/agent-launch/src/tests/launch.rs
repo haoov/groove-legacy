@@ -171,7 +171,7 @@ async fn the_token_reaches_the_files_and_never_the_command_line() {
 #[test]
 fn the_core_prompt_keeps_its_rules() {
     let text = core_prompt(&explorer(), None);
-    assert!(text.contains("A write waits for a human"));
+    assert!(text.contains("A cluster write waits for a human"));
     assert!(text.contains("Never write in a clone"));
     assert!(!text.contains("{{"));
     assert!(

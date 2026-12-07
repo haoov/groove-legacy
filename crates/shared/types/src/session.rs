@@ -26,14 +26,10 @@ impl Session {
 pub struct SessionState {
     pub opened_at: Option<Timestamp>,
     pub seen_at: Option<Timestamp>,
-    pub auto_approve: bool,
     pub selected_worktree: Option<WorktreeId>,
     /// The user marked this task as maintenance.
     #[serde(default)]
     pub maintenance: bool,
-    /// The maintenance task that spawned this session.
-    #[serde(default)]
-    pub parent: Option<SessionId>,
     #[serde(default)]
     pub section: Section,
     /// Its place in that section, smallest first; none stands above every ranked one.

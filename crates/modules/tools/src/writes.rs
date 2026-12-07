@@ -40,7 +40,6 @@ pub(crate) fn all() -> Vec<Tool> {
     out.extend(repos());
     out.extend(skills());
     out.extend(rows());
-    out.extend(children());
     out
 }
 
@@ -182,26 +181,4 @@ fn rows() -> Vec<Tool> {
             ),
         ),
     ]
-}
-
-/// What a maintenance task spawns.
-fn children() -> Vec<Tool> {
-    vec![write(
-        does("spawn_session", "spawn a child", &["title"]),
-        "Spawn a child session from this maintenance task: an explorer with a clean \
-             agent, which starts from your brief. Only a task marked as maintenance spawns.",
-        takes(
-            &["title", "brief"],
-            vec![
-                ("title", text("The child's title, a few words.")),
-                (
-                    "brief",
-                    text(
-                        "All the child gets: the goal, what is known, the limits. A link \
-                             and a description when it comes from an alert.",
-                    ),
-                ),
-            ],
-        ),
-    )]
 }

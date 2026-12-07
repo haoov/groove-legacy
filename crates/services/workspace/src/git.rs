@@ -28,21 +28,6 @@ pub async fn push(dir: &Path, branch: &str) -> Result<()> {
     Ok(())
 }
 
-/// The commits a push would send.
-pub async fn unpushed(
-    dir: &Path,
-    branch: &str,
-    base: Option<&str>,
-) -> Result<Vec<groove_types::CommitEntry>> {
-    let git = groove_git::Git::at(dir);
-    let against = git.pushed_point(branch, base).await?;
-    let log = git.log(Some(&against), UNPUSHED_MAX).await?;
-    Ok(log.into_iter().filter(|one| !one.is_base).collect())
-}
-
-/// How many of them a push ask lists.
-pub const UNPUSHED_MAX: usize = 20;
-
 pub async fn pull(dir: &Path) -> Result<()> {
     groove_git::Git::at(dir).pull().await?;
     Ok(())

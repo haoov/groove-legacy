@@ -1,4 +1,4 @@
-//! A task marked as maintenance or no longer, and the child it spawns, from the palette.
+//! A task marked as maintenance or no longer, from the palette.
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{Command, session};
@@ -15,18 +15,6 @@ pub(super) fn entries(open: &Open) -> Vec<Entry> {
         true => "Mark as maintenance task",
         false => "Unmark maintenance task",
     };
-    let mark = session::Command::SetMaintenance {
-        session: id.clone(),
-        on,
-    };
-    let mut out = vec![Entry::command("Session", label, Command::Session(mark))];
-    if open.state.maintenance {
-        let spawn = session::Command::SpawnChild { parent: id };
-        out.push(Entry::command(
-            "Session",
-            "Spawn a child session",
-            Command::Session(spawn),
-        ));
-    }
-    out
+    let mark = session::Command::SetMaintenance { session: id, on };
+    vec![Entry::command("Session", label, Command::Session(mark))]
 }

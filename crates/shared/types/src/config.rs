@@ -32,8 +32,6 @@ pub struct Config {
     /// The user's own skills not given to sessions, by id; any other is on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills_off: Vec<String>,
-    #[serde(default, skip_serializing_if = "RoutinesConfig::is_empty")]
-    pub routines: RoutinesConfig,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clusters: Vec<ClusterConfig>,
     /// The language servers to start; the defaults when absent.
@@ -41,21 +39,6 @@ pub struct Config {
     pub language_servers: Option<Vec<LanguageServer>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alerts: Option<crate::AlertsConfig>,
-}
-
-/// The routines switched on, and the triggers the user turned off on each.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RoutinesConfig {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub on: Vec<String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub quiet: BTreeMap<String, Vec<crate::Trigger>>,
-}
-
-impl RoutinesConfig {
-    pub fn is_empty(&self) -> bool {
-        self.on.is_empty() && self.quiet.is_empty()
-    }
 }
 
 /// The repo a team shares its skills through, and the branch Groove follows in it.
@@ -200,38 +183,23 @@ pub struct GitConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Preferences {
-    #[serde(default)]
-    pub auto_approve_default: bool,
     #[serde(default = "default_poll_interval")]
     pub poll_interval_secs: u64,
     #[serde(default = "default_stale_after")]
     pub stale_after_secs: u64,
-    /// How many agents run routines at once; a run past it waits its turn.
-    #[serde(default = "default_routine_cap")]
-    pub routine_cap: u32,
     /// How long the alerts wait between two reads of incident.io, in seconds.
     #[serde(default = "default_alerts_poll")]
     pub alerts_poll_secs: u64,
-    /// Every routine paused, whatever each one is switched to.
-    #[serde(default)]
-    pub routines_paused: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            auto_approve_default: false,
             poll_interval_secs: default_poll_interval(),
             stale_after_secs: default_stale_after(),
-            routine_cap: default_routine_cap(),
             alerts_poll_secs: default_alerts_poll(),
-            routines_paused: false,
         }
     }
-}
-
-fn default_routine_cap() -> u32 {
-    5
 }
 
 fn default_alerts_poll() -> u64 {

@@ -20,7 +20,6 @@ fn session(home: &std::path::Path, parts: (&mut AppState, &Services, &SyncSpawne
         context: "kind".into(),
     }));
     let id = fixture::explorer(state, services, spawner);
-    fixture::auto_approve(state, &id);
     let open = state.session.get_mut(&id).expect("the explorer");
     open.clusters.push(Attached {
         context: "kind".into(),
@@ -35,13 +34,12 @@ fn psql() -> Value {
 }
 
 #[test]
-fn a_command_waits_with_what_it_runs_under_auto_approve() {
+fn a_command_waits_with_what_it_runs() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = session(home.path(), (&mut state, &services, &spawner));
     let none = waited(&mut state, &services, &spawner, &id, "kube_exec", psql());
     assert!(none.is_none(), "nothing runs before the user approves");
     let ask = waiting(&state, &id)[0].clone();
-    assert!(ask.reviewed, "approved only from the band");
     assert_eq!(ask.subject, "kind · paxone/pods/db-0");
     let shown = ask.text.contains(r"psql -c 'select '\''a'\'''");
     assert!(shown, "{}", ask.text);

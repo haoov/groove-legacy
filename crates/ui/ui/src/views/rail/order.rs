@@ -1,4 +1,4 @@
-//! The rail's order: each section as the user sorted it, each child right under its parent.
+//! The rail's order: each section as the user sorted it.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
@@ -34,14 +34,10 @@ pub(crate) enum Entry<'a> {
     /// A section's heading and how many sessions stand at its top level.
     Heading(Section, usize),
     Session(&'a Open),
-    /// A session spawned by the one above it.
-    Child {
-        open: &'a Open,
-    },
 }
 
 /// The rail's lines: a heading over each section that holds sessions, or over both while
-/// `dragging`, each session followed by its children; a shut section its heading alone.
+/// `dragging`; a shut section its heading alone.
 pub(crate) fn entries<'a>(app: &'a AppState, dragging: bool, rail: &RailUi) -> Vec<Entry<'a>> {
     let shut = rail.shut;
     let mut out = Vec::new();
@@ -54,14 +50,7 @@ pub(crate) fn entries<'a>(app: &'a AppState, dragging: bool, rail: &RailUi) -> V
         if shut.holds(section) {
             continue;
         }
-        for top in tops {
-            out.push(Entry::Session(top));
-            if rail.parents.contains(&top.session.id) {
-                continue;
-            }
-            let children = app.session.children_of(&top.session.id);
-            out.extend(children.into_iter().map(|open| Entry::Child { open }));
-        }
+        out.extend(tops.into_iter().map(Entry::Session));
     }
     out
 }
@@ -72,7 +61,7 @@ pub(crate) fn shown<'a>(app: &'a AppState, rail: &RailUi) -> Vec<&'a Open> {
         .into_iter()
         .filter_map(|entry| match entry {
             Entry::Heading(..) => None,
-            Entry::Session(open) | Entry::Child { open, .. } => Some(open),
+            Entry::Session(open) => Some(open),
         })
         .collect()
 }

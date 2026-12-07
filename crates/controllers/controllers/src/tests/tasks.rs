@@ -156,11 +156,7 @@ fn opening_a_task_starts_a_session_that_works_it() {
         &services,
         &spawner,
     );
-    until(&spawner, &services, &mut state, |s| {
-        s.agent
-            .agent(&groove_types::SessionId::new("gh-haoov-groove-50"))
-            .is_some()
-    });
+    until(&spawner, &services, &mut state, |_| spawner.idle());
     let open = state.session.open.first().expect("a session on the rail");
     assert_eq!(open.session.title, "Harden Groove");
     assert!(

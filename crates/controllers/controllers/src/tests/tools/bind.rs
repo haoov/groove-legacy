@@ -30,11 +30,6 @@ fn exploring() -> Exploring {
         Some(serde_json::from_value(crate::tests::tasks::source(&host)).expect("the source"));
     worktree(&mut state, &services, &spawner);
     let id = state.session.selected.clone().expect("the explorer");
-    let on = crate::agent::Command::AutoApprove {
-        session: id.clone(),
-        on: true,
-    };
-    crate::dispatch(crate::Command::Agent(on), &mut state, &services, &spawner);
     Exploring {
         _home: home,
         _runtime: runtime,

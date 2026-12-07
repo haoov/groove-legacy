@@ -56,13 +56,13 @@ pub(super) fn acted(
     }
 }
 
-/// The alert's child opened, or spawned on it, under the selected session.
+/// The alert's session opened, or started on it, from the selected session.
 fn investigated(app: &AppState, key: &str) -> Vec<Command> {
-    let Some(parent) = app.session.selected.clone() else {
+    let Some(from) = app.session.selected.clone() else {
         return Vec::new();
     };
     let dedup_key = key.to_string();
-    let investigate = groove_controllers::alert::Command::Investigate { parent, dedup_key };
+    let investigate = groove_controllers::alert::Command::Investigate { from, dedup_key };
     vec![Command::Alert(investigate)]
 }
 

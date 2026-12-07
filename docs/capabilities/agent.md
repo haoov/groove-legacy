@@ -5,6 +5,16 @@ rail, as [../design.md](../design.md#rail--mid-scope) draws it.
 
 ## Multi-agent
 
+**An agent runs only while it has work.** Opening a session starts no agent: the first words
+the agent is told start it, from the prompt, a skill, a resume or a session started on a
+task. An agent idle or done for 15 minutes, with nothing waiting on the user, is ended. Its
+conversation stays on screen, read from its transcript, and the next start resumes the same
+thread with the model the user picked. Enforced by
+`opening_an_explorer_adds_a_row_and_its_agent_starts_on_its_first_words`,
+`an_agent_idle_too_long_is_ended_and_a_busy_one_is_not`,
+`resume_wakes_a_sleeping_agent_and_waits_on_it` and
+`an_ended_agent_forgets_its_conversation_and_a_sleeping_one_keeps_it`.
+
 **One status per session's agent**, read from its hooks and its exit:
 
 | Status | From | Until |
@@ -22,19 +32,16 @@ The done row says what changed since the user last looked: commits and files, fr
 you look — done unseen; moving — working; quiet — idle. Colour and motion follow
 [../design.md](../design.md#rules).
 
-**Every write the agent sends waits as an [ask](../glossary.md#ask)**, shown on its rail
-row: the op and its subject, Approve and Review. With
-[auto-approve](../glossary.md#auto-approve) on, the write is approved as it arrives and
-recorded, except a cluster write, which always waits. The switch is per session; a new session takes the default from
-Settings › Agent.
+**Only a cluster write waits, as an [ask](../glossary.md#ask)**, shown on its rail row.
+Every other write the agent sends runs as it arrives. Enforced by
+`a_write_runs_at_once_and_answers_its_agent`.
 
 ## MCP tools
 
-**A tool is a controller function.** A read answers from the state; a write goes through
-the approvals queue, and the call blocks until the user decides.
+**A tool is a controller function.** A read answers from the state; a write runs, and a
+cluster write blocks the call until the user decides.
 
-**`update_plan` is the one write that does not wait.** It changes only Groove's own state,
-the session's plan, so it runs at once, with no ask: steps added before another or at the end,
+**`update_plan` changes only Groove's own state**, the session's plan: steps added before another or at the end,
 ticked, started, edited, moved or removed, all or none. `get_plan` reads it. Enforced by
 `the_plan_is_read_and_changed_with_no_human_deciding_and_write_resume_is_gone` and
 `update_plan_adds_a_step_before_another_and_keeps_the_plan_in_the_store`.
@@ -50,7 +57,7 @@ launch denies it in Bash. Of `helm` it runs only `helm template`: the launch den
 other subcommand and alias, a flag before the subcommand, and the plugins that write. It asks the `kube` tool, and Groove checks the arguments before it
 runs the binary as an argument list, never through a shell. A read names a context the
 session holds and a namespace it holds, takes only read verbs and flags, and never prints
-a secret's data. Attaching or letting go of a cluster is a write, through the queue.
+a secret's data. Attaching or letting go of a cluster is a write.
 
 **The agent charts metrics through Groove, and asks nobody.** `chart_add`, `chart_read`,
 `chart_remove` and `chart_range` are reads. `chart_read` answers numbers, not pixels: each
@@ -62,9 +69,9 @@ range. A context with no metrics service is refused. Enforced by
 **The agent writes to a cluster only through `kube_patch`, `kube_delete` and `argo_sync`.** Groove reads
 the object, tries the patch or the delete on that version with a server dry run, and queues
 it with the diff of the object's YAML; a delete shows the whole object going. It waits for
-the user even with auto-approve on. Once approved, it lands on the version shown, and an
+the user. Once approved, it lands on the version shown, and an
 object that moved since is refused. Enforced by
-`a_patch_waits_with_its_diff_under_auto_approve_and_lands_once_approved`,
+`a_patch_waits_with_its_diff_and_lands_once_approved`,
 `a_delete_waits_with_the_object_going_and_lands_on_the_version_shown` and
 `an_object_that_moved_before_the_approval_is_not_overwritten`.
 
@@ -78,11 +85,11 @@ Enforced by `a_read_only_hub_refuses_the_agent_s_sync_before_it_waits` and
 **The agent runs a command in a pod only through `kube_exec`.** It names the pod, its
 container and the command as an argument list; Groove runs `kubectl exec` with no shell,
 no terminal and no input, 60 seconds unless the agent asks up to 300. The command waits for
-the user as a cluster write does, shown on the Diff as a shell file, even with
-auto-approve on, and a context set read-only refuses it. A character that does not print
+the user as a cluster write does, shown on the Diff as a shell file, and a context set
+read-only refuses it. A character that does not print
 shows escaped. The answer is its output, cut at 32 KiB, then its stderr; at its timeout
 kubectl stops, and the answer says the command may still run in the pod. Enforced by
-`a_command_waits_with_what_it_runs_under_auto_approve`,
+`a_command_waits_with_what_it_runs`,
 `a_read_only_context_refuses_a_command_before_it_waits`,
 `a_command_runs_in_its_pod_s_container_after_a_double_dash` and
 `what_does_not_print_shows_escaped`.
@@ -131,6 +138,6 @@ on, `*` for every one. It then leaves the session's menus and stands on the righ
 resource's row of those kinds, in the list or in an Application, sent with the resource's
 context, namespace, kind and name.
 
-## Shared skills, knowledge, routines
+## Shared skills and knowledge
 
 As [../shared.md](../shared.md) describes them.

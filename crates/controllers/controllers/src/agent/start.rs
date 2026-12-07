@@ -87,11 +87,84 @@ fn stored((id, launched): (SessionId, u64), result: Result<Stream, Error>) -> Co
             if let Some(orphan) = orphan {
                 let _ = orphan.terminate();
             }
-            if let Some(prompt) = held {
-                asking(state, spawner, id, prompt);
+            chose_again(state, &id);
+            match (held, state.agent.stream(&id)) {
+                (Some(Some(words)), Some(stream)) => drop(stream.say(&words)),
+                (Some(None), Some(_)) | (None, _) => {}
+                (Some(prompt), None) => asking(state, spawner, id, prompt),
             }
         },
     )
+}
+
+/// The model the user switched to before the agent slept, set again on its new launch.
+fn chose_again(state: &mut AppState, id: &SessionId) {
+    let Some(model) = state.agent.model(id).map(str::to_string) else {
+        return;
+    };
+    let fresh = state
+        .agent
+        .agent(id)
+        .is_some_and(|one| one.chosen.is_none());
+    let set = state
+        .agent
+        .stream(id)
+        .filter(|_| fresh)
+        .map(|one| one.set_model(&model));
+    if let Some(Ok(())) = set {
+        state.agent.chose(id, model);
+    }
+}
+
+/// Words for the agent: said on its stream, or its first message once it starts.
+pub(crate) fn tell(state: &mut AppState, spawner: &dyn Spawner, id: &SessionId, words: &str) {
+    match state.agent.stream(id) {
+        Some(stream) => drop(stream.say(words)),
+        None => asking(state, spawner, id.clone(), Some(words.to_string())),
+    }
+}
+
+/// The conversation of a session whose agent sleeps, read from its transcript.
+pub(crate) fn show(state: &mut AppState, spawner: &dyn Spawner, id: SessionId) {
+    let home = state.env.home.clone();
+    let (dir, cwd) = (launch_dir(state), state.config.worktree_root(&home));
+    spawner.spawn(Box::pin(async move {
+        let found = groove_agent_service::transcript(&home, &dir, &cwd, id.as_str()).await;
+        Box::new(
+            move |state: &mut AppState, _: &Services, spawner: &dyn Spawner| {
+                if let Some(path) = found {
+                    super::chat::follow(state, spawner, id, path);
+                }
+            },
+        ) as Continuation
+    }));
+}
+
+/// How long an agent waits with nothing to do before it is ended.
+const IDLE: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
+/// The agents idle past `IDLE` ended; their conversations stay on screen.
+pub fn rest(state: &mut AppState, now: Timestamp) {
+    let resting = |agent: &groove_agent_service::Agent| {
+        let quiet = matches!(
+            agent.activity.status,
+            groove_types::AgentStatus::Idle | groove_types::AgentStatus::Done { .. }
+        );
+        let waits = !agent.activity.asks.is_empty() || !agent.permissions.is_empty();
+        quiet && !waits && agent.activity.changed_at.age_at(now) >= IDLE
+    };
+    let idle: Vec<SessionId> = state
+        .agent
+        .agents
+        .iter()
+        .filter(|(_, agent)| resting(agent))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for id in idle {
+        if let Some(stream) = state.agent.sleep(&id).and_then(|one| one.stream) {
+            let _ = stream.terminate();
+        }
+    }
 }
 
 fn paths(state: &AppState) -> LaunchPaths {

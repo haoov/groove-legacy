@@ -66,7 +66,7 @@ pub(super) fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
 }
 
 /// The rail's own targets; anything else is not its to answer.
-pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+pub(super) fn acted(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     if folded(target, ui) {
         return Some(Vec::new());
     }
@@ -83,23 +83,15 @@ pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<
             ui.rail.open = (ui.rail.open != Some(*key)).then_some(*key);
             Some(Vec::new())
         }
-        Target::RoutineRun(id) => {
-            let run = agent::Command::RunRoutine { id: id.clone() };
-            Some(vec![Command::Agent(run)])
-        }
-        Target::Session(session) => {
-            let opened = super::opened_session(session.clone());
-            let ask = app.agent.activity(session).and_then(|one| one.asks.first());
-            if let Some(ask) = ask {
-                ui.examine(ask.id.clone());
-            }
-            Some(opened)
-        }
+        Target::Session(session) => Some(super::opened_session(session.clone())),
         Target::FeedLine(Some(session), _) => Some(super::opened_session(session.clone())),
         Target::FeedLine(None, _) => Some(Vec::new()),
-        Target::Approve(id) => Some(answered(ui, agent::Command::Approve { id: id.clone() })),
-        Target::Refuse(id) => Some(answered(ui, agent::Command::Refuse { id: id.clone() })),
-        Target::Sheet => Some(Vec::new()),
+        Target::Approve(id) => Some(vec![Command::Agent(agent::Command::Approve {
+            id: id.clone(),
+        })]),
+        Target::Refuse(id) => Some(vec![Command::Agent(agent::Command::Refuse {
+            id: id.clone(),
+        })]),
         _ => None,
     }
 }
@@ -112,20 +104,7 @@ fn folded(target: &Target, ui: &mut Ui) -> bool {
             ui.rail.stowed = !ui.rail.stowed && ui.rail.feeding == *feeding;
             ui.rail.feeding = *feeding;
         }
-        Target::ParentFold(id) => {
-            let parents = &mut ui.rail.parents;
-            match parents.iter().position(|one| one == id) {
-                Some(at) => drop(parents.remove(at)),
-                None => parents.push(id.clone()),
-            }
-        }
         _ => return false,
     }
     true
-}
-
-/// A write decided, and the sheet that showed it put away.
-fn answered(ui: &mut Ui, answer: agent::Command) -> Vec<Command> {
-    ui.close(|one| matches!(one, crate::Overlay::Examining(_)));
-    vec![Command::Agent(answer)]
 }

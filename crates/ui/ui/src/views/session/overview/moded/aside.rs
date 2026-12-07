@@ -1,4 +1,4 @@
-//! The Overview's sidebar: the task's fields, the clusters the session holds, the children it spawned.
+//! The Overview's sidebar: the task's fields, the clusters the session holds.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
@@ -6,7 +6,7 @@ use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::from_top;
 
-use super::super::{children, clusters, task};
+use super::super::{clusters, task};
 use crate::ctx::Ctx;
 use crate::views::session::cards;
 
@@ -39,12 +39,5 @@ fn held(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
         let names: Vec<Option<&str>> = on.map(|one| one.namespace.as_deref()).collect();
         let line = from_top(room, ctx.tokens.row, 0.0);
         clusters::draw(ctx, line, (context, hue), &names);
-    }
-    if !open.children.is_empty() {
-        cards::heading(ctx, room, &format!("children · {}", open.children.len()));
-    }
-    for one in &open.children {
-        let line = from_top(room, ctx.tokens.row, 0.0);
-        children::child(ctx, app, line, one);
     }
 }

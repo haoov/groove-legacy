@@ -197,7 +197,6 @@ pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Ve
             let set = groove_controllers::workspace::Command::SetMode { mode };
             return vec![Command::Workspace(set)];
         }
-        Act::Examine(id) => ui.examine(id),
         Act::Open(path) => {
             ui.session.bring(View::Files);
             ui.focus = crate::Focus::Workspace;

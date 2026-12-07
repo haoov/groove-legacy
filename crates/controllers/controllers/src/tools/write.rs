@@ -1,4 +1,4 @@
-//! A write the agent asks for: it waits for a human, then it runs.
+//! A write the agent asks for: a cluster write waits for the user's review, any other runs.
 
 use groove_agent_service::tools::Arguments;
 use groove_agent_service::{Call, NewAsk, Reply};
@@ -8,7 +8,6 @@ use crate::workspace::git::Remote;
 use crate::{AppState, Services, Spawner};
 use groove_delivery_service::MrAct;
 
-mod children;
 mod clusters;
 mod execs;
 mod forge;
@@ -62,41 +61,15 @@ impl Write {
     }
 }
 
-/// A write waits for a human, unless the session approves its own; a cluster write always waits.
 pub(super) fn asked(state: &mut AppState, services: &Services, spawner: &dyn Spawner, call: Call) {
-    if call.tool == "kube_exec" {
-        return execs::asked(state, spawner, Write::of(call));
-    }
-    if call.tool == "argo_sync" {
-        return syncs::asked(state, spawner, Write::of(call));
-    }
-    if groove_agent_service::tools::reviewed(&call.tool) {
-        return patches::asked(state, spawner, Write::of(call));
-    }
-    let session = super::session(&call);
-    let auto = state
-        .session
-        .get(&session)
-        .is_some_and(|open| open.state.auto_approve);
-    if auto {
-        return run(state, services, spawner, Write::of(call));
-    }
-    if call.tool == "git_push" {
-        return git::push_asked(state, spawner, Write::of(call));
-    }
-    let mut write = Write::of(call);
-    pinned(state, &mut write);
-    queued(state, write);
-}
-
-/// The worktree a write acts on, named in it while it waits.
-fn pinned(state: &AppState, write: &mut Write) {
-    let named = write.text("worktree_id").is_some();
-    if named || !groove_agent_service::tools::takes_worktree(&write.tool) {
-        return;
-    }
-    if let Some(one) = worktree_of(state, write) {
-        write.arguments["worktree_id"] = one.id.as_str().into();
+    let write = Write::of(call);
+    match write.tool.as_str() {
+        "kube_exec" => execs::asked(state, spawner, write),
+        "argo_sync" => syncs::asked(state, spawner, write),
+        tool if groove_agent_service::tools::reviewed(tool) => {
+            patches::asked(state, spawner, write)
+        }
+        _ => run(state, services, spawner, write),
     }
 }
 
@@ -174,7 +147,6 @@ fn run(state: &mut AppState, services: &Services, spawner: &dyn Spawner, write: 
         "log_task_hours" => task::log_hours(state, services, spawner, write),
         "finish_task" => task::finish(state, services, spawner, write),
         "bind_task" => task::bind(state, spawner, write),
-        "spawn_session" => children::spawn(state, services, spawner, write),
         "save_user_skill" => skills::save(state, spawner, write),
         "attach_cluster" => clusters::attach(state, services, spawner, write),
         "detach_cluster" => clusters::detach(state, services, spawner, write),

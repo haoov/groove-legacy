@@ -2,9 +2,9 @@
 
 mod bind;
 mod charts;
-mod children;
 mod clusters;
 mod log;
+mod maintenance;
 mod plan;
 mod repos;
 
@@ -31,8 +31,7 @@ pub struct Contents {
     /// The files marked read, by the worktree they belong to.
     pub read: Vec<(WorktreeId, String)>,
     pub clusters: Vec<groove_types::Attached>,
-    pub children: Vec<Session>,
-    pub alerted: Vec<groove_types::AlertChild>,
+    pub alerted: Vec<groove_types::AlertSession>,
     pub pins: Vec<groove_types::Pin>,
     pub plan: groove_types::Plan,
     pub drafts: Vec<(WorktreeId, groove_types::ReviewDraft)>,
@@ -164,10 +163,6 @@ impl Service {
         Ok(self.store.set_selected_worktree(id, worktree).await?)
     }
 
-    pub async fn set_auto_approve(&self, id: &SessionId, on: bool) -> Result<(), Error> {
-        Ok(self.store.set_auto_approve(id, on).await?)
-    }
-
     /// Every session on disk, with its repos and worktrees.
     pub async fn living(&self) -> Result<Vec<Living>, Error> {
         let mut out = Vec::new();
@@ -215,8 +210,7 @@ impl Service {
         Ok(Contents {
             read: self.store.reads_of(id).await?,
             clusters: self.store.clusters_of(id).await?,
-            children: self.store.children(id).await?,
-            alerted: self.store.alert_children(id).await?,
+            alerted: self.store.alert_sessions(id).await?,
             pins: self.store.pins_of(id).await?,
             plan: self.store.plan_of(id).await?,
             drafts: self.store.drafts_of(id).await?,

@@ -14,7 +14,7 @@ use crate::prompt::core_prompt;
 use groove_exec::pty::PtySpec;
 use groove_types::{Result, Session};
 pub use loopback::{Loopback, Tools};
-pub use session::{forget, fresh};
+pub use session::{forget, fresh, transcript};
 
 /// Where a launch reads and writes.
 pub struct Paths<'a> {

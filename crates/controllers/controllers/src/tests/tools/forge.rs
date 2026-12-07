@@ -55,7 +55,6 @@ impl OnForge {
             )?))
         });
         let session = state.session.selected.clone().expect("a session");
-        crate::tests::fixture::auto_approve(&mut state, &session);
         let session = session.to_string();
         Self {
             _runtime: runtime,

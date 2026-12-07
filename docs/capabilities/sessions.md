@@ -81,24 +81,15 @@ most 20 series a context, those that reach highest, and downsampled data past tw
 `a_long_range_reads_downsampled_data_and_the_series_stop_at_the_cap` and
 `past_the_cap_the_series_that_reach_highest_are_kept_highest_first`.
 
-**An alert's child starts with the alert's chart.** Groove reads the expression from the
+**An alert's session starts with the alert's chart.** Groove reads the expression from the
 `g0.expr` of the alert's graph link, on the alert's cluster. Enforced by
-`an_alert_s_child_starts_with_a_chart_of_its_expression` and
+`an_alert_s_session_starts_with_a_chart_of_its_expression` and
 `an_alert_s_graph_link_gives_up_its_expression`.
 
 ## Maintenance tasks
 
 **The user marks a task as [maintenance](../glossary.md#maintenance-task) in Groove**, from the palette; nothing reads it off the
 title. Only a task is marked. Enforced by `only_a_task_is_marked_as_maintenance`.
-
-**Only a maintenance task spawns [children](../glossary.md#child-session).** A child is an explorer whose agent starts from
-the parent's brief, and the brief is all it gets. The agent spawns with `spawn_session`, the
-user from the palette. Enforced by `a_task_not_marked_as_maintenance_spawns_no_child` and
-`a_maintenance_task_spawns_a_child_beside_it_and_remembers_it`.
-
-**A child keeps its parent**, a task bound or not; a parent deleted leaves it without
-one. Enforced by `a_child_bound_to_a_task_keeps_its_parent` and
-`a_deleted_parent_leaves_its_children_without_one`.
 
 **A maintenance task reads the Platform team's firing alerts** from incident.io's API, at the
 interval Settings › Alerts gives. incident.io filters them on the `Team` attribute's Platform entry, whose
@@ -110,12 +101,12 @@ namespace, priority and environment. Enforced by
 `incident_io_is_asked_for_the_platform_team_s_firing_alerts_alone`, `a_read_follows_every_page` and
 `alerts_show_the_inc_login_and_its_poll_and_log_in_runs_inc_auth_login`.
 
-**An alert has one child.** Investigate opens the child the alert already has, or spawns one:
-the alert as its brief, `groove:investigate` started, the alert's cluster and namespace attached
+**An alert has one session.** Investigate opens the session the alert already has, or an
+explorer: `groove:investigate` started on the alert, the alert's cluster and namespace attached
 when Settings knows the cluster. Enforced by
-`investigate_spawns_one_child_per_alert_on_the_alert_s_cluster`,
+`investigate_opens_one_session_per_alert_on_the_alert_s_cluster`,
 `an_alert_on_a_cluster_groove_does_not_know_attaches_none` and
-`a_task_remembers_one_child_per_alert`.
+`a_task_remembers_one_session_per_alert`.
 
 ## Overview
 
@@ -131,15 +122,12 @@ summary and the steps it ticked and added; `plan.undo` puts back the steps as th
 before. The wait ends when the summary lands, on an interrupt, or when the agent ends.
 `/groove:start-task` fills the first steps from the task's body. Enforced by
 `resume_sends_the_skill_to_the_agent_and_waits_until_an_interrupt`,
-`resume_with_no_agent_running_says_so_and_waits_on_nothing`,
+`resume_wakes_a_sleeping_agent_and_waits_on_it`,
 `resume_s_summary_ends_the_wait_and_its_change_to_the_steps_undoes` and
 `a_session_keeps_its_plan_with_resume_s_undo_and_lets_it_go_with_itself`.
 
 A worktree row joins its git status to its MR. Its skill button sends the skill that
 fits the row's state, with `agent.send_skill`. Finish is a palette row.
-
-A maintenance task adds its children, each with its agent's state or `closed`.
-Enforced by `a_maintenance_task_lists_its_children` and `a_task_not_marked_shows_no_children`.
 
 The clusters name what is attached and nothing else: each context once, in its hue, its
 namespaces under it. No health, no counts. A session with none has no clusters section.
@@ -150,7 +138,7 @@ A maintenance task's firing alerts are read and kept, and none is drawn yet.
 
 **The pane draws the agent's conversation**; the agent runs headless, and `alt+a` opens
 Groove's own prompt over the window. A skill is sent from the prompt's `/` or from the palette.
-Auto-approve is a setting. An ask stands on the rail row and at the conversation's foot.
+An ask stands on the rail row and at the conversation's foot.
 
 **Skills are scoped per launch**: the `/` offers and the palette list exactly what this agent
 was started with. A skill saved later shows after a reload, from the palette.

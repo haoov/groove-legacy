@@ -1,7 +1,7 @@
 //! The `session` controller: one function per user action on the `session` service.
 
-mod children;
 mod clusters;
+mod maintenance;
 
 pub(crate) use clusters::{attach as attach_cluster, detach as detach_cluster};
 mod delete;
@@ -17,14 +17,14 @@ use groove_types::{Attached, RepoId, Section, SessionId, WorktreeId, WorktreeSpe
 
 use crate::asker::Asker;
 
-pub use children::set_maintenance;
-pub(crate) use children::{Child, spawn_child};
 pub use delete::{delete, delete_local, force_delete};
+pub use maintenance::set_maintenance;
+pub(crate) use maintenance::{Investigated, investigated};
 pub(crate) use open::{Start, begun_with};
 pub use open::{close, open, open_beside, open_explorer, restore, select};
 pub use place::place;
+pub(crate) use rail::listed;
 pub use rail::{list, refresh_status, rename_explorer};
-pub(crate) use rail::{listed, set_auto_approve};
 pub(crate) use repos::added;
 pub use repos::{
     add_repo, add_repo_at, add_worktree, close_worktree, list_branches, list_repos, remove_repo,
@@ -157,8 +157,6 @@ pub enum Command {
     Resume { session: SessionId },
     /// `session.set_maintenance`: a task marked as maintenance, or no longer.
     SetMaintenance { session: SessionId, on: bool },
-    /// `session.spawn_child`: an explorer spawned from a maintenance task, selected.
-    SpawnChild { parent: SessionId },
     /// `session.place`: a session put at `index` of a rail section.
     Place {
         session: SessionId,
@@ -198,7 +196,6 @@ impl Command {
             Command::Unpin { .. } => "session.unpin",
             Command::Resume { .. } => "session.resume",
             Command::SetMaintenance { .. } => "session.set_maintenance",
-            Command::SpawnChild { .. } => "session.spawn_child",
             Command::Place { .. } => "session.place",
         }
     }
@@ -240,7 +237,7 @@ pub fn dispatch(
         Command::OpenBeside { session } => open_beside(state, services, spawner, &session),
         Command::List => list(services, spawner),
         Command::Close { session } => close(state, services, spawner, &session),
-        Command::Resume { session } => resume(state, &session),
+        Command::Resume { session } => resume(state, spawner, &session),
         Command::AddRepo {
             session,
             name,
@@ -278,7 +275,7 @@ fn worktrees(command: Command, state: &mut AppState, services: &Services, spawne
             section,
             index,
         } => place(state, services, spawner, &session, section, index),
-        other => children::dispatch(other, state, services, spawner),
+        other => maintenance::dispatch(other, state, services, spawner),
     }
 }
 

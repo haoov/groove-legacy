@@ -5,7 +5,7 @@ mod row;
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_types::{Alert, AlertChild};
+use groove_types::{Alert, AlertSession};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::from_top;
 use groove_ui_kit::text::{Label, rows, since};
@@ -17,7 +17,7 @@ use crate::views::session::cards::card;
 
 pub(super) const KEY: &str = "alerts";
 
-fn lines<'a>(app: &'a AppState, open: &'a Open) -> Vec<(&'a Alert, Option<&'a AlertChild>)> {
+fn lines<'a>(app: &'a AppState, open: &'a Open) -> Vec<(&'a Alert, Option<&'a AlertSession>)> {
     let child = |key: &str| open.alerted.iter().find(|one| one.dedup_key == key);
     let firing = app.alert.firing.iter();
     firing.map(|one| (one, child(&one.dedup_key))).collect()

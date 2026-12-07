@@ -181,8 +181,7 @@ fn the_wheel_over_the_middle_scrolls_the_code() {
 
 #[test]
 fn a_cluster_write_takes_the_session_to_diff_and_back_once_answered() {
-    let mut one = ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
-    one.reviewed = true;
+    let one = ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
     let mut app = asking(vec![one]);
     crate::tests::chat::configured(&mut app);
     let before = "spec:\n  replicas: 1\n".to_string();

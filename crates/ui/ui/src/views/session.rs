@@ -18,7 +18,6 @@ pub mod overview;
 pub(crate) mod plan;
 pub mod resources;
 mod review;
-pub(crate) mod sheet;
 mod state;
 pub(crate) mod working;
 
@@ -49,7 +48,6 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     };
     moded::draw(ctx, app, ui, open);
     crate::views::focus::draw(ctx, app, ui);
-    sheet::draw(ctx, app, ui);
 }
 
 /// Nothing open: how to start.

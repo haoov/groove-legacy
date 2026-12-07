@@ -18,7 +18,6 @@ fn with(font_size: f32, code_font_size: f32) -> State {
         keymap: Default::default(),
         shared: None,
         skills_off: Vec::new(),
-        routines: Default::default(),
         clusters: Vec::new(),
         language_servers: None,
         alerts: None,
@@ -73,9 +72,7 @@ fn the_terminal_takes_the_code_size_until_it_has_its_own() {
 fn a_preference_changed_is_what_its_readers_answer_after() {
     let mut state = with(13.0, 12.5);
     assert!(state.set(Preference::PollIntervalSecs(120)).is_some());
-    assert!(state.set(Preference::AutoApproveDefault(true)).is_some());
     assert_eq!(state.poll_interval(), 120);
-    assert!(state.auto_approve_default());
 }
 
 #[test]

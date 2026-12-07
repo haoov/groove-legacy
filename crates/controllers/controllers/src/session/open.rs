@@ -6,7 +6,7 @@ use super::rail::{list, listed};
 use crate::spawn::record;
 use crate::{AppState, Continuation, Services, Spawner, agent};
 
-/// Reads the opened rows; the continuation puts them on the rail, loads each, starts each agent.
+/// Reads the opened rows; the continuation puts them on the rail, loads each, shows each conversation.
 pub fn restore(services: &Services, spawner: &dyn Spawner) {
     let service = services.session.clone();
     spawner.spawn(Box::pin(async move {
@@ -25,7 +25,7 @@ pub fn restore(services: &Services, spawner: &dyn Spawner) {
                     let id = session.id.clone();
                     state.session.restore(session, session_state);
                     load_contents(services, spawner, &id);
-                    agent::start(state, spawner, id);
+                    agent::show(state, spawner, id);
                 }
                 state.session.selected = last_seen;
                 state.session.restored = true;
@@ -54,14 +54,9 @@ fn load_contents(services: &Services, spawner: &dyn Spawner, id: &SessionId) {
     }));
 }
 
-/// A new session on the rail, its agent started; returns whether its writes run unasked.
-pub(crate) fn begun(
-    state: &mut AppState,
-    spawner: &dyn Spawner,
-    session: Session,
-    now: Timestamp,
-) -> bool {
-    begun_with(state, spawner, session, now, Start::default())
+/// A new session on the rail; its agent starts with the first words it is told.
+pub(crate) fn begun(state: &mut AppState, spawner: &dyn Spawner, session: Session, now: Timestamp) {
+    begun_with(state, spawner, session, now, Start::default());
 }
 
 /// How a new session starts: its agent's first message, and whether the selection stays put.
@@ -78,21 +73,18 @@ pub(crate) fn begun_with(
     session: Session,
     now: Timestamp,
     start: Start,
-) -> bool {
+) {
     let id = session.id.clone();
-    let auto = state.config.auto_approve_default();
     match start.beside {
         true => state.session.open_beside(session, now),
         false => state.session.open(session, now),
     }
-    if let Some(open) = state.session.get_mut(&id) {
-        open.state.auto_approve = auto;
-    }
     if !start.beside {
         crate::workspace::follow(state, spawner);
     }
-    agent::asking(state, spawner, id, start.prompt);
-    auto
+    if let Some(prompt) = start.prompt {
+        agent::asking(state, spawner, id, Some(prompt));
+    }
 }
 
 pub fn open_explorer(
@@ -103,11 +95,10 @@ pub fn open_explorer(
 ) {
     let now = Timestamp::now();
     let session = groove_session_service::explorer(title, now);
-    let auto = begun(state, spawner, session.clone(), now);
+    begun(state, spawner, session.clone(), now);
     let service = services.session.clone();
     listed(spawner, async move {
-        service.create_explorer(&session, now).await?;
-        service.set_auto_approve(&session.id, auto).await
+        service.create_explorer(&session, now).await
     });
 }
 
@@ -131,7 +122,7 @@ pub fn open_beside(
     }
 }
 
-/// A closed session back on the rail with its agent, selected unless `beside`.
+/// A closed session back on the rail with its conversation, selected unless `beside`.
 fn brought(
     state: &mut AppState,
     services: &Services,
@@ -154,7 +145,7 @@ fn brought(
     }
     super::feed::read(state, services, spawner);
     load_contents(services, spawner, id);
-    agent::start(state, spawner, id.clone());
+    agent::show(state, spawner, id.clone());
     if !beside {
         select(state, services, spawner, id);
     }

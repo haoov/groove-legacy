@@ -1,4 +1,4 @@
-//! A firing alert, as incident.io reports it, and the child Groove spawned for one.
+//! A firing alert, as incident.io reports it, and the session Groove opened for one.
 
 use crate::{SessionId, Timestamp};
 
@@ -41,9 +41,10 @@ impl Alert {
 
 /// The child spawned for an alert, with the alert as it stood then.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct AlertChild {
+pub struct AlertSession {
     pub session: SessionId,
-    pub parent: SessionId,
+    /// The maintenance task whose alerts card it was opened from.
+    pub from: SessionId,
     pub dedup_key: String,
     pub title: String,
     pub priority: Option<String>,

@@ -35,7 +35,6 @@ fn acted(act: &Act) -> Option<Mark> {
         Act::Layout(DiffView::Inline) => Mark::Inline,
         Act::Layout(DiffView::Split) => Mark::Split,
         Act::Against(_) => Mark::Review,
-        Act::Examine(_) => Mark::Agent,
         Act::Open(_) => Mark::File,
     };
     Some(mark)

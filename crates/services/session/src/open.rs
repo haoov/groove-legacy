@@ -16,10 +16,8 @@ pub struct Open {
     /// The files read, per worktree, as the session remembers them.
     pub read: BTreeMap<WorktreeId, BTreeSet<String>>,
     pub clusters: Vec<groove_types::Attached>,
-    /// The sessions it spawned, the oldest first.
-    pub children: Vec<Session>,
-    /// The children it spawned for alerts, by the alert as it stood then.
-    pub alerted: Vec<groove_types::AlertChild>,
+    /// The sessions opened for its alerts, by the alert as it stood then.
+    pub alerted: Vec<groove_types::AlertSession>,
     /// The lists it pins, in the order pinned.
     pub pins: Vec<groove_types::Pin>,
     /// Its steps and RESUME's summary.

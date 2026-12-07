@@ -54,9 +54,7 @@ pub fn session(
 ) -> Value {
     json!({
         "session": one,
-        "auto_approve": state.auto_approve,
         "maintenance": state.maintenance,
-        "parent": state.parent,
         "repos": repos.iter().map(repo).collect::<Vec<Value>>(),
         "worktrees": worktrees.iter().map(|w| worktree(w, json!({}))).collect::<Vec<Value>>(),
     })

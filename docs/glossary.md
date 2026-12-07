@@ -17,10 +17,7 @@ A session with no task bound yet. Binding one makes it that task's session, in p
 An explorer holding someone else's MR, checked out to read and review.
 
 ### Maintenance task
-A task the user marked as maintenance in Groove. It spawns children.
-
-### Child session
-An explorer a maintenance task spawned, which starts from a brief. It keeps its parent once a task is bound.
+A task the user marked as maintenance in Groove. Its Overview reads the firing alerts.
 
 ### Worktree
 A git worktree cut from a repo's clone for one session, at `<root>/worktrees/<session>/<project>/<branch>`.
@@ -40,19 +37,16 @@ Where MRs live: GitLab or GitHub. Its host decides which one.
 One of the five top-level parts of Groove: Tasks, Agent, Sessions, Workspace, Config.
 
 ### Tool set
-A feature of a capability the user can name, such as Diff or Routines. Never a surface, never a module.
+A feature of a capability the user can name, such as Diff or Graphs. Never a surface, never a module.
 
 ### Surface
-A region the user sees: the board, the rail, the session, the review sheet, settings.
+A region the user sees: the board, the rail, the session, settings.
 
 ### Mode
 What a session's middle shows, picked from its bar's tabs: Overview, Agent, Diff, Files or Kubernetes.
 
 ### Ask
-A write from the agent that waits for the user to approve, review or refuse it.
-
-### Auto-approve
-A per-session switch: when it is on, an ask is approved as it arrives. A cluster write still waits.
+A cluster write from the agent that waits for the user to review, then approve or refuse it.
 
 ### Chart
 One PromQL query a session reads on one or more of its contexts, drawn over the range all its charts share.

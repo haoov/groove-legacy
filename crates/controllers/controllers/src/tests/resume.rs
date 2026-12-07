@@ -48,15 +48,17 @@ fn resume_sends_the_skill_to_the_agent_and_waits_until_an_interrupt() {
 }
 
 #[test]
-fn resume_with_no_agent_running_says_so_and_waits_on_nothing() {
+fn resume_wakes_a_sleeping_agent_and_waits_on_it() {
     let (_home, spawner, services, mut state) = fixture::with_explorer();
     let id = SessionId::new("explorer-1");
     let ask = session::Command::Resume {
         session: id.clone(),
     };
     dispatch(Command::Session(ask), &mut state, &services, &spawner);
-    assert!(!resuming(&state, &id));
-    assert!(!state.errors.is_empty(), "the user hears why");
+    assert!(resuming(&state, &id));
+    until(&spawner, &services, &mut state, |s| {
+        s.agent.stream(&id).is_some()
+    });
 }
 
 fn planned(

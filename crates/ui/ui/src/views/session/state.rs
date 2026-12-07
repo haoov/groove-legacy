@@ -44,8 +44,6 @@ pub struct SessionUi {
     pub manual: bool,
     /// The selected session has a terminal open.
     pub terminals: bool,
-    /// The session the review sheet last settled on.
-    pub sheeted: Option<groove_types::SessionId>,
     /// A commit is shown in place of the working tree.
     pub reading: bool,
     /// The selected session waits on a cluster write, its change on the Diff under the ask.

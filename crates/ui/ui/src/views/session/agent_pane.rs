@@ -26,7 +26,7 @@ use groove_gfx::{Align, Edges, Rect};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::row;
 
-/// The agent's conversation, or why there is none.
+/// The agent's conversation, or why its agent did not start.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let Some(open) = app.session.selected() else {
         return;
@@ -34,22 +34,26 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let pane = ctx.app.layout.agent;
     ctx.hit(pane, Target::Agent);
 
-    let Some(agent) = app.agent.agent(&open.session.id) else {
-        return note(ctx, "starting the agent…");
-    };
-    match (&agent.stream, &agent.activity.status) {
-        (Some(_), _) => conversation(ctx, (app, ui), (open, agent)),
-        (None, AgentStatus::Error { message }) => note(ctx, message),
-        (None, _) => note(ctx, "starting the agent…"),
+    let agent = app.agent.agent(&open.session.id);
+    match agent
+        .filter(|one| one.stream.is_none())
+        .map(|one| &one.activity.status)
+    {
+        Some(AgentStatus::Error { message }) => note(ctx, message),
+        _ => conversation(ctx, (app, ui), (open, agent)),
     }
 }
 
-/// The conversation, and over it what the agent asks.
-fn conversation(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (open, agent): (&Open, &Agent)) {
+/// The conversation, and over it what the agent asks; a sleeping agent's as it stood.
+fn conversation(
+    ctx: &mut Ctx,
+    (app, ui): (&AppState, &Ui),
+    (open, agent): (&Open, Option<&Agent>),
+) {
     let chat = app.agent.chat(&open.session.id);
-    let working = agent.activity.status == AgentStatus::Working;
+    let working = agent.is_some_and(|one| one.activity.status == AgentStatus::Working);
     let foot = foot(ctx, super::working::works(app, open));
-    let first = agent.permissions.first();
+    let first = agent.and_then(|one| one.permissions.first());
     let asked = first.map(|one| (one, ui.agent.picked(&one.id).len()));
     let place = placed(open);
     let ends = asked::ends(ctx, asked, foot);

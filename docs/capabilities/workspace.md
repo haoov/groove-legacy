@@ -166,7 +166,7 @@ palette holds push and pull.
 **A push goes to the branch's own name on origin**, and nowhere else. A pull is
 fast-forward only. [../trace.md](../trace.md) follows a push end to end.
 
-**From the agent, every one of these is an ask** unless auto-approve is on.
+**From the agent, each of these runs at once**, with no ask.
 
 ## Forge
 

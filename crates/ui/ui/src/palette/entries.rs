@@ -34,7 +34,7 @@ pub fn entries(app: &AppState) -> Vec<Entry> {
     out.extend(worktrees(open));
     out.extend(clusters(app, open));
     out.extend(explorer(open));
-    out.extend(sessions(app, open));
+    out.extend(sessions(open));
     out.extend(super::actions::actions(app));
     out
 }
@@ -104,7 +104,7 @@ fn explorer(open: &Open) -> Vec<Entry> {
 }
 
 /// Closing this session, and switching to another open one.
-fn sessions(app: &AppState, open: &Open) -> Vec<Entry> {
+fn sessions(open: &Open) -> Vec<Entry> {
     let id = open.session.id.clone();
     let mut out = vec![Entry::command(
         "Session",
@@ -113,15 +113,12 @@ fn sessions(app: &AppState, open: &Open) -> Vec<Entry> {
             session: id.clone(),
         }),
     )];
-    out.extend(placed(app, open));
+    out.extend(placed(open));
     out
 }
 
-/// Pausing or resuming the session, and putting it on top of its section; a child follows its parent.
-fn placed(app: &AppState, open: &Open) -> Vec<Entry> {
-    if app.session.under_parent(open) {
-        return Vec::new();
-    }
+/// Pausing or resuming the session, and putting it on top of its section.
+fn placed(open: &Open) -> Vec<Entry> {
     let place = |section, index| {
         Command::Session(session::Command::Place {
             session: open.session.id.clone(),

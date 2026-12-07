@@ -2,7 +2,6 @@
 
 mod bind;
 mod charts;
-pub(crate) mod children;
 mod clusters;
 mod execs;
 mod forge;

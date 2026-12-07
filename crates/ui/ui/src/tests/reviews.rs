@@ -20,8 +20,7 @@ fn pairs() -> Vec<(String, String, String)> {
 
 /// A patch waiting on the selected session, its change shown in place of the worktree's.
 fn patching() -> AppState {
-    let mut one = ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
-    one.reviewed = true;
+    let one = ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
     let mut app = asking(vec![one]);
     app.workspace
         .review(&ApprovalId::new("ap-1"), prepare(pairs()));
@@ -51,7 +50,7 @@ fn the_diff_holds_the_ask_then_the_change_whatever_tab_was_asked() {
 }
 
 #[test]
-fn a_on_the_rail_neither_approves_nor_opens_a_sheet_over_the_ask() {
+fn a_on_the_rail_does_not_approve_the_ask() {
     let app = patching();
     let mut ui = settled(
         &app,
@@ -62,8 +61,6 @@ fn a_on_the_rail_neither_approves_nor_opens_a_sheet_over_the_ask() {
     );
     let acted = press(Key::Char('a'), Modifiers::default(), &mut ui, &app);
     assert!(acted.is_empty(), "nothing approved: {acted:?}");
-    ui.settle(&app);
-    assert_eq!(ui.examining(), None, "the Diff tab holds the ask");
 }
 
 #[test]
@@ -92,8 +89,7 @@ fn once_the_write_is_answered_the_session_goes_back_to_the_mode_it_stood_on() {
 
 #[test]
 fn a_write_is_answered_only_once_its_change_is_shown() {
-    let mut one = ask("ap-1", "kube_exec", "kind · paxone/pods/db-0");
-    one.reviewed = true;
+    let one = ask("ap-1", "kube_exec", "kind · paxone/pods/db-0");
     let app = asking(vec![one]);
     let ui = settled(&app, session_ui());
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());

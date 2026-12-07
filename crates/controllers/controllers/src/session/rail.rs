@@ -61,20 +61,6 @@ pub fn list(services: &Services, spawner: &dyn Spawner) {
     }));
 }
 
-/// Writes the session's auto-approve flag to its leaf.
-pub(crate) fn set_auto_approve(
-    services: &Services,
-    spawner: &dyn Spawner,
-    id: &SessionId,
-    on: bool,
-) {
-    let (service, id) = (services.session.clone(), id.clone());
-    record(
-        spawner,
-        async move { service.set_auto_approve(&id, on).await },
-    );
-}
-
 /// Writes the row's selected worktree to its leaf.
 pub(crate) fn persist_selection(
     state: &AppState,

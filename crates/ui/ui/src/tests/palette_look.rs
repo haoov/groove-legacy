@@ -182,9 +182,9 @@ fn the_letters_the_query_matched_are_lit() {
         named.contains(&"Pu".to_string()) && !named.iter().any(|t| t.to_lowercase() == "git"),
         "{named:?}"
     );
-    let both = lit_under("turn auto");
+    let both = lit_under("reload agent");
     assert!(
-        both.contains(&"Turn".to_string()) && both.contains(&"auto".to_string()),
+        both.contains(&"Reload".to_string()) && both.contains(&"agent".to_string()),
         "{both:?}"
     );
 }

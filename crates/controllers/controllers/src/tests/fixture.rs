@@ -100,7 +100,6 @@ pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
         status: Default::default(),
         read: Default::default(),
         clusters: vec![],
-        children: vec![],
         alerted: vec![],
         pins: vec![],
         plan: Default::default(),
@@ -198,6 +197,20 @@ pub fn sh(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+/// The session's agent started, and on its stream.
+pub fn started(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &SyncSpawner,
+    id: &groove_types::SessionId,
+) {
+    let start = crate::agent::Command::Start {
+        session: id.clone(),
+    };
+    dispatch(Cmd::Agent(start), state, services, spawner);
+    until(spawner, services, state, |s| s.agent.stream(id).is_some());
+}
+
 /// An explorer open, its agent started; returns its id.
 pub fn explorer(
     state: &mut AppState,
@@ -213,7 +226,7 @@ pub fn explorer(
         spawner,
     );
     let id = state.session.selected.clone().expect("a session");
-    until(spawner, services, state, |s| s.agent.agent(&id).is_some());
+    started(state, services, spawner, &id);
     id
 }
 
@@ -304,13 +317,6 @@ pub fn until(
             state.errors
         );
         spawner.settle(Duration::from_millis(10), state, services);
-    }
-}
-
-/// The session's writes run without asking.
-pub fn auto_approve(state: &mut AppState, session: &groove_types::SessionId) {
-    if let Some(open) = state.session.get_mut(session) {
-        open.state.auto_approve = true;
     }
 }
 

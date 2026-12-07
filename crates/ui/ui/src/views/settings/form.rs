@@ -10,7 +10,7 @@ mod agent;
 mod clusters;
 mod metrics;
 
-use self::agent::{routine, skill};
+use self::agent::{skill, source};
 use super::SettingsUi;
 use super::rows::{Row, Section, Value, rows};
 use crate::ctx::Ctx;
@@ -192,9 +192,7 @@ fn value(ctx: &mut Ctx, mut room: Rect, value: &Value) {
             asking,
         } => skill(ctx, room, (id, *on, said), (*deletes, *asking)),
         Value::Mapped { .. } => noted(ctx, room, value),
-        Value::Routine { .. } | Value::Switch { .. } | Value::Source { .. } => {
-            routine(ctx, room, value)
-        }
+        Value::Source { .. } => source(ctx, room, value),
     }
 }
 

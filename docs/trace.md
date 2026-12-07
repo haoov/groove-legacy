@@ -105,7 +105,6 @@ push succeeded. It reads the state.
 
 ## The same push from the agent
 
-The agent calls the `git_push` tool. `push_asked` in
-`crates/controllers/controllers/src/tools/write/git.rs` reads the commits the push would
-send and queues an ask. When the user approves it, or at once with auto-approve on, the
-same `remote` runs with `Asker::Agent`. From step 3 on, nothing differs.
+The agent calls the `git_push` tool. `remote` in
+`crates/controllers/controllers/src/tools/write/git.rs` runs the same push at once, with
+`Asker::Agent`. From step 3 on, nothing differs.

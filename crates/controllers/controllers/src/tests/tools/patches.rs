@@ -104,7 +104,6 @@ fn session(
         context: "kind".into(),
     }));
     let id = fixture::explorer(state, services, spawner);
-    fixture::auto_approve(state, &id);
     let open = state.session.get_mut(&id).expect("the explorer");
     open.clusters.push(Attached {
         context: "kind".into(),
@@ -147,7 +146,7 @@ fn asking(
 }
 
 #[test]
-fn a_patch_waits_with_its_diff_under_auto_approve_and_lands_once_approved() {
+fn a_patch_waits_with_its_diff_and_lands_once_approved() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let server = server(&spawner, 200);
     let id = session(home.path(), &server, (&mut state, &services, &spawner));
@@ -160,7 +159,6 @@ fn a_patch_waits_with_its_diff_under_auto_approve_and_lands_once_approved() {
         ask.text
     );
 
-    assert!(ask.reviewed, "approved only from the band");
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
@@ -264,7 +262,7 @@ fn a_delete_waits_with_the_object_going_and_lands_on_the_version_shown() {
     let mut answered = asking(asked, &id, ("kube_delete", named));
     let ask = waiting(&state, &id)[0].clone();
     let going = ask.text.contains("-  replicas: 1");
-    assert!(ask.reviewed && going, "{}", ask.text);
+    assert!(going, "{}", ask.text);
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
@@ -350,7 +348,6 @@ fn an_edit_of_the_yaml_is_reviewed_then_lands_on_its_version_and_ends_the_draft(
     });
     let ask = waiting(&state, &id)[0].clone();
     assert_eq!(ask.op, "apply_edit");
-    assert!(ask.reviewed, "{:?}", state.errors);
     crate::tools::allow(&mut state, &services, &spawner, &ask.id);
     fixture::until(&spawner, &services, &mut state, |s| {
         s.cluster.store.follows.yamls.draft(&key).is_none()

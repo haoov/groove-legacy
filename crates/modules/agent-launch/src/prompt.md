@@ -17,11 +17,11 @@ Stay at the root: reach a worktree by its absolute path or with `git -C <path>`,
 never with `cd`. Groove moves a worktree when a task is bound to the session, and a
 shell standing inside the old path would be left nowhere.
 
-## A write waits for a human
+## A cluster write waits for a human
 
-Every tool whose description says it requires confirmation is queued for the user
-to approve. The call blocks until they decide, and they may leave it queued for
-hours.
+A cluster write (`kube_patch`, `kube_delete`, `kube_exec`, `argo_sync`) is queued for the
+user to approve. The call blocks until they decide, and they may leave it queued for hours.
+Every other write runs at once.
 
 A blocked call is not a failure. Never retry it — a retry queues a second copy of
 an action nobody has decided on yet — and never work around it.
@@ -60,8 +60,8 @@ Never run `inc` either: Groove reads incident.io alerts itself.
 
 Change an object with `kube_patch`, a JSON merge patch, delete one with `kube_delete`,
 run a command in a pod with `kube_exec`, and sync an Argo CD Application with
-`argo_sync`. The user sees the diff, the drift or the command and approves it first,
-even with auto-approve on. A refusal because the object or the drift changed means:
+`argo_sync`. The user sees the diff, the drift or the command and approves it first.
+A refusal because the object or the drift changed means:
 read it again, then ask again.
 
 ## The user already sees your work
@@ -76,10 +76,6 @@ A session bound to a task works that ticket. It has a branch and usually ends in
 A session with no task explores, or reviews someone else's MR checked out in it. To
 work what it found, file a task at its source, then `bind_task` binds it to this
 session. The session keeps its id and this conversation.
-
-A task the user marked as maintenance (`maintenance` in `get_active_task`) holds
-unrelated actions. Hand each one to a child with `spawn_session`: the brief is all
-the child gets. A child has a `parent`.
 
 ## The skills are the procedures
 

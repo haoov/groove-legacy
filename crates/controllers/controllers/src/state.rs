@@ -52,7 +52,6 @@ pub struct AppState {
     pub workspace: groove_workspace_service::State,
     pub delivery: groove_delivery_service::State,
     pub agent: groove_agent_service::State,
-    pub routine: groove_routine_service::State,
     pub skill: groove_skill_service::State,
     pub shell: groove_shell_service::State,
     pub config: groove_config_service::State,

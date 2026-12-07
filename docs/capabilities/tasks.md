@@ -10,9 +10,8 @@ provider is a new arm of that enum, and the compiler asks for it everywhere at o
 
 **Groove reads a task; it writes only what it did.** Opening a session sets the status
 in progress, finishing sets it done, and `task.log_hours` adds the hours Groove measured.
-A new task, a changed body, any other property: the agent asks for it as an
-[ask](../glossary.md#ask), and the review sheet shows it. The board and the overview
-never edit.
+A new task, a changed body, any other property: the agent writes it through its tools.
+The board and the overview never edit.
 
 **Six properties, named per source** in the config: status, priority, start, due,
 estimate, and the one hours are logged to. A name left out is a gap, not an error —
@@ -48,7 +47,7 @@ lands on. The
 shown order: the placed tasks, then the ones no order names.
 
 **`task.start`** opens a task's session beside the selection and sends its agent the
-`start-task` skill as its first message, as a maintenance task's child is sent its brief.
+`start-task` skill as its first message.
 `session.co_review` does the same for a review, with the `co-review` skill.
 
 **Time is two counters, never one.** `tracked_seconds` is what Groove measured,

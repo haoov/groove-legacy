@@ -76,3 +76,24 @@ fn a_start_for_an_unknown_session_does_nothing() {
     spawner.drain(&mut state, &services);
     assert!(state.agent.agent(&id).is_none());
 }
+
+#[test]
+fn an_agent_idle_too_long_is_ended_and_a_busy_one_is_not() {
+    let (_home, spawner, services, mut state) = fixture::with_explorer();
+    let id = SessionId::new("explorer-1");
+    fixture::started(&mut state, &services, &spawner, &id);
+    let now = groove_types::Timestamp::now();
+    crate::agent::rest(&mut state, now);
+    assert!(state.agent.stream(&id).is_some(), "idle only a moment");
+
+    let later = groove_types::Timestamp::new(now.seconds() + 16 * 60);
+    let agent = state.agent.agents.iter_mut().find(|(one, _)| one == &id);
+    agent.expect("its agent").1.activity.status = AgentStatus::Working;
+    crate::agent::rest(&mut state, later);
+    assert!(state.agent.agent(&id).is_some(), "at work, it stays");
+
+    let agent = state.agent.agents.iter_mut().find(|(one, _)| one == &id);
+    agent.expect("its agent").1.activity.status = AgentStatus::Idle;
+    crate::agent::rest(&mut state, later);
+    assert!(state.agent.agent(&id).is_none(), "idle, it is ended");
+}

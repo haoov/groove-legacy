@@ -7,7 +7,6 @@ fn a_comment_on_a_path_needs_a_line() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     fixture::pooled_clone(home.path());
     let (id, worktree, _) = changed(&mut state, &services, &spawner);
-    crate::tests::fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
 
     let answer = asked(
         &mut state,

@@ -35,7 +35,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
 fn waiting(app: &AppState) -> Option<Ask> {
     let session = app.session.selected.as_ref()?;
     let asks = &app.agent.activity(session)?.asks;
-    asks.iter().find(|one| one.reviewed).cloned()
+    asks.first().cloned()
 }
 
 /// The band on the attention tint: what the write asks, then what it acts on, and its answers

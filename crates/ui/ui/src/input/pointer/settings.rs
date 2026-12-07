@@ -48,7 +48,6 @@ pub(super) fn acted(
         Target::SettingsLoginEnd => config::Command::EndLogin,
         _ => {
             let picked = sourced(target, ui).or_else(|| skilled(target, ui));
-            let picked = picked.or_else(|| routined(target));
             let picked = picked.or_else(|| super::clusters::acted(target));
             return picked.or_else(|| chosen(target, ui));
         }
@@ -150,25 +149,4 @@ fn skilled(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
         _ => return None,
     };
     Some(vec![Command::Agent(asked)])
-}
-
-/// A routine switched on or off; one of its triggers switched.
-fn routined(target: &Target) -> Option<Vec<Command>> {
-    let asked = match target {
-        Target::RoutineOn(id) => config::Command::SwitchRoutine {
-            id: id.clone(),
-            on: true,
-        },
-        Target::RoutineOff(id) => config::Command::SwitchRoutine {
-            id: id.clone(),
-            on: false,
-        },
-        Target::TriggerSwitch(id, trigger, on) => config::Command::SwitchTrigger {
-            id: id.clone(),
-            trigger: *trigger,
-            on: *on,
-        },
-        _ => return None,
-    };
-    Some(vec![Command::Config(asked)])
 }

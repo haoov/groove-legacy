@@ -10,8 +10,8 @@ use crate::{AppState, Services, Spawner};
 
 pub use chat::hooked;
 pub(crate) use chat::say;
-pub use start::start;
-pub(crate) use start::{asking, launch_dir, rewrite};
+pub(crate) use start::{asking, launch_dir, rewrite, show, tell};
+pub use start::{rest, start};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -36,8 +36,6 @@ pub enum Command {
     Approve { id: ApprovalId },
     /// `agent.refuse`: it does not, and its agent hears so.
     Refuse { id: ApprovalId },
-    /// `agent.auto_approve`: every write of this session runs without asking.
-    AutoApprove { session: SessionId, on: bool },
     /// `agent.reload`: the agent ended and started again, resuming its own thread.
     Reload { session: SessionId },
     /// `agent.list_skills`: both plugins written, then what they offer.
@@ -52,8 +50,6 @@ pub enum Command {
     DeleteSkill { id: String },
     /// `agent.switch_skill`: one skill given to sessions, or no longer; a core one stays on.
     SwitchSkill { id: String, on: bool },
-    /// `agent.run_routine`: one routine run now, by its button.
-    RunRoutine { id: String },
 }
 
 impl Command {
@@ -67,13 +63,11 @@ impl Command {
             Command::Answer { .. } => "agent.answer",
             Command::Approve { .. } => "agent.approve",
             Command::Refuse { .. } => "agent.refuse",
-            Command::AutoApprove { .. } => "agent.auto_approve",
             Command::Reload { .. } => "agent.reload",
             Command::ListSkills => "agent.list_skills",
             Command::SendSkill { .. } => "agent.send_skill",
             Command::DeleteSkill { .. } => "agent.delete_skill",
             Command::SwitchSkill { .. } => "agent.switch_skill",
-            Command::RunRoutine { .. } => "agent.run_routine",
         }
     }
 }
@@ -91,7 +85,7 @@ pub fn dispatch(
                 end(state, &session);
             }
         }
-        Command::Say { session, text } => chat::say(state, &session, &text),
+        Command::Say { session, text } => chat::say(state, spawner, &session, &text),
         Command::Model { session, model } => chat::model(state, &session, model),
         Command::Interrupt { session } => chat::interrupt(state, &session),
         Command::Answer {
@@ -102,17 +96,13 @@ pub fn dispatch(
         } => chat::answer(state, &session, &id, (allow, &picked)),
         Command::Approve { id } => crate::tools::allow(state, services, spawner, &id),
         Command::Refuse { id } => crate::tools::refuse(state, spawner, &id),
-        Command::AutoApprove { session, on } => {
-            auto_approve(state, services, spawner, &session, on)
-        }
         Command::Reload { session } => reload(state, spawner, session),
         Command::ListSkills => skills::list(state, spawner),
         Command::SendSkill { session, id, args } => {
-            skills::send(state, &session, &id, args.as_deref())
+            skills::send(state, spawner, &session, &id, args.as_deref())
         }
         Command::DeleteSkill { id } => skills::delete(state, spawner, &id),
         Command::SwitchSkill { id, on } => skills::switch(state, services, spawner, (id, on)),
-        Command::RunRoutine { id } => crate::routine::button(state, services, spawner, &id),
     }
 }
 
@@ -123,20 +113,6 @@ fn reload(state: &mut AppState, spawner: &dyn Spawner, session: SessionId) {
     }
     end(state, &session);
     start(state, spawner, session);
-}
-
-/// Every write of this session runs without asking, or waits again.
-fn auto_approve(
-    state: &mut AppState,
-    services: &Services,
-    spawner: &dyn Spawner,
-    session: &SessionId,
-    on: bool,
-) {
-    if let Some(open) = state.session.get_mut(session) {
-        open.state.auto_approve = on;
-    }
-    crate::session::set_auto_approve(services, spawner, session, on);
 }
 
 /// The session's launch files taken away; a start asked meanwhile runs after.

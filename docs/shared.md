@@ -1,8 +1,7 @@
-# Shared skills, knowledge and routines
+# Shared skills and knowledge
 
-What a team shares through Groove: the skills its agents follow, the facts they should know,
-and the routines that act on their own. It touches three capabilities —
-Config holds the shared repo, Agent offers its skills and runs the routines, Sessions edits it
+What a team shares through Groove: the skills its agents follow and the facts they should know.
+It touches three capabilities — Config holds the shared repo, Agent offers its skills, Sessions edits it
 like any other repo — and it follows [architecture.md](architecture.md) like every other
 feature.
 
@@ -29,8 +28,7 @@ for a password cannot be read; the refusal says to give the SSH one.
 
 - `plugins/<name>/` — one plugin: its own `.claude-plugin/plugin.json`, named as its entry, and
   `skills/`, one directory a skill with its `SKILL.md`;
-- `knowledge/` — one Markdown file a fact;
-- `routines/` — one file a routine.
+- `knowledge/` — one Markdown file a fact.
 
 Groove reads only plugins that stand in the repo itself: an entry whose source is another repo,
 or a path outside this one, is refused. The same repo works outside Groove: Claude Code adds it
@@ -44,7 +42,7 @@ shared skill is text every teammate's agent obeys, so it is reviewed before it l
 
 **One namespace a plugin, beside `groove` and `user`.** A plugin's name is the namespace of its
 skills: `platform:fix-ci`, `review:triage`. A plugin named `groove` or `user` is refused. A
-skill keeps its name once it is shared, since skills and routines call it by that name: a new
+skill keeps its name once it is shared, since skills call it by that name: a new
 domain is a new plugin, never a rename. The skills menu lists the team's enabled skills, under
 their plugin, between the core ones and the user's own.
 
@@ -87,68 +85,6 @@ fact nobody can check is not promoted.
 index when the copy holds one; the agent reads it when the user asks or when it judges it
 useful, opens the facts that look relevant, and checks one before it relies on it.
 
-## Routines
-
-**A routine is triggers, skills and words.** It is one file: in the shared repo's
-`routines/` for the team's, in the user's config for their own. Its `skills` are the skills
-its agent may use, and the words under its header say what to do; the agent picks the order
-and adapts. A routine with one skill and no words sends that skill alone; one with several
-skills says what to do with them, in plain words. Two kinds:
-
-- **Bound to a session:** the trigger is an event about one session, and the routine goes to
-  that session's own agent, with what the event says as its arguments — CI failed on a
-  worktree → `groove:fix-ci`; changes requested on an MR → `groove:fix-notes`; a review asked
-  of the user → `groove:co-review` in its review session.
-- **Action:** no agent of its own. Its `do` names an action built into Groove, which runs it
-  itself. `start-due` opens each task of Up Next that must start today — its Start date
-  has come, or today plus its estimate, at eight hours a day, reaches its Due date — and
-  starts `groove:start-task` in the new session's agent. It opens as many
-  as the cap at most, and the user's selection stays where it was.
-
-**What starts a routine:**
-
-- its button, always: run on an action routine's row in Settings; a bound routine has none,
-  its events run it;
-- the first time the app opens each day;
-- an app event: CI failed, changes requested, a review commented, a review asked of the user, an agent that
-  finished, the tasks read again, a task moved to a status.
-
-The file declares the triggers it answers to. Settings › Agent lists each routine with them,
-and the user turns the daily one and each event on or off there.
-
-**A routine acts only where auto-approve is on.** An event about a session whose writes wait
-for the user starts nothing there: auto-approve off means no automatic action on that session,
-a routine's included. The button runs a routine whatever the switch, and its writes then wait like any other. The tools of another server follow
-the agent's own Claude Code permissions, as in any session.
-
-**Never on the session the user is on.** An event about the session the user has selected
-starts nothing: Groove does not act there while they work.
-
-**Once a session, until the user looks.** A routine runs at most once on a session. When the
-user selects that session, every routine's count on it goes back to zero, and the next event
-may run them again. A routine that would loop — a fix that turns CI red again — therefore
-stops after one run and waits for the user.
-
-**Several sessions at once.** A routine runs on every session its event is about, at the same
-time. Settings caps how many agents run routines together, five by default; a run past the
-cap waits its turn.
-
-**Every run leaves a trail.** The feed shows each run on its session: the routine and what
-started it, then how it ended and the commits it made. An action routine leaves a note naming
-what it did. A user who was away reads what happened there.
-
-**One switch stops them.** Each routine switches off on its own, and Settings pauses them all
-at once.
-
-**A team routine is never on by default.** Routines in the shared repo run with the
-credentials of the user who enables them, so each user enables each one, after reading it.
-
-**Routines run while the app runs.** Groove is a desktop app: an event that happens while it
-is closed starts nothing, and the daily trigger fires at the first open of the day.
-
 ## Not in it
 
-- No clock: a routine starts on an event, its button or the first open of the day.
-- No chain and no retry: a routine's words say what to do, and its agent does it once.
-  Conditions, retries and steps are what CI does.
 - No shared memory as a whole: only facts promoted one by one.

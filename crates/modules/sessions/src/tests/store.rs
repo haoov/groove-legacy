@@ -68,11 +68,9 @@ async fn the_state_leaf_defaults_upserts_and_lists_the_opened_in_order() {
         .await
         .unwrap();
     store.set_seen(&a, Timestamp::new(201)).await.unwrap();
-    store.set_auto_approve(&a, true).await.unwrap();
     let state = store.state(&a).await.unwrap();
     assert_eq!(state.opened_at, Some(Timestamp::new(200)));
     assert_eq!(state.seen_at, Some(Timestamp::new(201)));
-    assert!(state.auto_approve);
 
     let opened: Vec<String> = store
         .opened()
@@ -150,7 +148,10 @@ async fn an_explorer_bound_to_a_task_keeps_its_id_and_what_it_held() {
     let store = Store::in_memory().await.unwrap();
     let explorer = explorer("explorer-1", 10);
     store.create_explorer(&explorer).await.unwrap();
-    store.set_auto_approve(&explorer.id, true).await.unwrap();
+    store
+        .set_seen(&explorer.id, Timestamp::new(42))
+        .await
+        .unwrap();
 
     store.bind(&explorer.id, &task(), &[]).await.unwrap();
     let bound = store
@@ -160,7 +161,8 @@ async fn an_explorer_bound_to_a_task_keeps_its_id_and_what_it_held() {
         .expect("the same row");
     assert_eq!(bound.task, Some(task().external_id));
     assert_eq!(bound.title, "Harden Groove", "titled after its task");
-    assert!(store.state(&explorer.id).await.unwrap().auto_approve);
+    let seen = store.state(&explorer.id).await.unwrap().seen_at;
+    assert_eq!(seen, Some(Timestamp::new(42)));
 }
 
 #[tokio::test]

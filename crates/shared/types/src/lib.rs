@@ -36,11 +36,9 @@ mod plan;
 mod quantity;
 mod repo;
 mod review;
-mod routine;
 mod secret;
 mod session;
 mod sought;
-mod starts;
 mod syntax;
 mod task;
 mod terminal;
@@ -53,7 +51,7 @@ mod tests;
 
 pub use activity::{AgentStatus, Ask, AttentionClass, HookKind, SessionActivity, ToolCall};
 pub use aging::{Aging, agings, human_age, tells_time};
-pub use alert::{Alert, AlertChild, AlertsConfig};
+pub use alert::{Alert, AlertSession, AlertsConfig};
 pub use approval::{Approval, Decision, Origin};
 pub use argo::{
     AppCondition, AppPart, AppResource, AppSource, Destination, Operation, ResourceHealth, Retry,
@@ -74,8 +72,8 @@ pub use cluster::{
 pub use config::{
     ClusterChange, ClusterConfig, Config, ConfigView, EstimateUnit, FilterConfig, FontFamily,
     GitConfig, GithubConfig, GithubView, Hue, LanguageServer, NotionConfig, NotionView,
-    Preferences, PriorityMap, PropertyNames, REDACTED, RoutinesConfig, SharedConfig, StatusMap,
-    ThemeName, UiConfig,
+    Preferences, PriorityMap, PropertyNames, REDACTED, SharedConfig, StatusMap, ThemeName,
+    UiConfig,
 };
 pub use delivery::{MrDelivery, WorktreeDelivery};
 pub use described::{
@@ -108,11 +106,9 @@ pub use plan::{Author, Op, Plan, Step, StepState, Summary};
 pub use quantity::{Gauge, Pressure, bytes, cores, gauge, quantity};
 pub use repo::{PoolEntry, Repo, Worktree, WorktreeSpec, WorktreeStatus};
 pub use review::{ReviewMr, review_for, review_of};
-pub use routine::{Action, Routine, RoutineKind, Trigger};
 pub use secret::Secret;
 pub use session::{Section, Session, SessionState, Skill};
 pub use sought::{Sought, ranked, runs, sought, spans};
-pub use starts::starts_today;
 pub use syntax::{Capture, Highlight, spans_within};
 pub use task::{Priority, ProviderId, StatusIntent, Task, TaskDates, TaskKey, TimeSummary, hours};
 pub use terminal::{AnsiPalette, Rgb, Screen, ScreenCell, Selected};

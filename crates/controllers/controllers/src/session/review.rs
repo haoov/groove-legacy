@@ -40,7 +40,7 @@ pub(crate) fn open_review_with(
     }
     let now = Timestamp::now();
     let session = review_session(at, now);
-    let auto = session::begun_with(state, spawner, session.clone(), now, start);
+    session::begun_with(state, spawner, session.clone(), now, start);
     let spec = checkout(at);
     let (service, pending) = (
         services.session.clone(),
@@ -49,7 +49,6 @@ pub(crate) fn open_review_with(
     let at = at.clone();
     session::added(spawner, (pending, None), Asker::Ui, async move {
         let added = service.open_review(&session, &at, &spec, now).await?;
-        service.set_auto_approve(&session.id, auto).await?;
         Ok(added)
     });
 }

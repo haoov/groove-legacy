@@ -48,8 +48,6 @@ pub enum Overlay {
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
     Losing(Losing),
-    /// The write the review sheet shows.
-    Examining(groove_types::ApprovalId),
     /// The agent's prompt, centred at the window's foot.
     Prompt,
     /// The finder: files, sessions and worktrees in one box.
@@ -176,18 +174,6 @@ impl Ui {
             Some(Overlay::Losing(one)) => Some(one),
             _ => None,
         }
-    }
-
-    pub fn examining(&self) -> Option<&groove_types::ApprovalId> {
-        match &self.overlay {
-            Some(Overlay::Examining(one)) => Some(one),
-            _ => None,
-        }
-    }
-
-    /// The review sheet opened on one write.
-    pub(crate) fn examine(&mut self, id: groove_types::ApprovalId) {
-        self.overlay = Some(Overlay::Examining(id));
     }
 
     /// What a palette key did, applied: the palette down, Settings up; its commands returned.

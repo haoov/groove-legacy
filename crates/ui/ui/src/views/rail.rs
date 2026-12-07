@@ -42,8 +42,6 @@ pub struct RailUi {
     pub stowed: bool,
     /// The FEED tab is up, not SESSIONS.
     pub feeding: bool,
-    /// The parents folded over their children.
-    pub parents: Vec<SessionId>,
     /// Where a carried session would land.
     pub drop: Option<Slot>,
     pub shut: Shut,
@@ -188,19 +186,13 @@ fn ghosted(entry: &Entry, carried: Option<&SessionId>) -> bool {
     match entry {
         Entry::Heading(..) => false,
         Entry::Session(open) => &open.session.id == carried,
-        Entry::Child { open, .. } => open.state.parent.as_ref() == Some(carried),
     }
 }
 
 fn line(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, entry: &Entry) {
     match entry {
         Entry::Session(open) => {
-            let kids = item::kids_of(app, &ui.rail.parents, open);
-            item::draw(ctx, app, rect, (open, kids));
-            groove_ui_kit::shape::bottom_rule(ctx, rect, ctx.styles.line());
-        }
-        Entry::Child { open, .. } => {
-            item::draw_child(ctx, app, rect, open);
+            item::draw(ctx, app, rect, open);
             groove_ui_kit::shape::bottom_rule(ctx, rect, ctx.styles.line());
         }
         Entry::Heading(section, count) => {

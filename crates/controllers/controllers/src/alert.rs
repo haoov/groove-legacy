@@ -1,20 +1,15 @@
-//! The `alert` controller: incident.io's firing alerts, read on the clock, and a child per alert.
+//! The `alert` controller: incident.io's firing alerts, read on the clock, and a session per alert.
 
 use groove_types::{Alert, Attached, SessionId, Timestamp};
 
-use crate::asker::Asker;
-use crate::session::Child;
 use crate::{AppState, Continuation, Services, Spawner};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     /// `alert.read`: the firing alerts read again, whatever the clock says.
     Read,
-    /// `alert.investigate`: the child of a firing alert opened, or spawned on the alert.
-    Investigate {
-        parent: SessionId,
-        dedup_key: String,
-    },
+    /// `alert.investigate`: the session on a firing alert opened, or started on it.
+    Investigate { from: SessionId, dedup_key: String },
 }
 
 impl Command {
@@ -34,8 +29,8 @@ pub fn dispatch(
 ) {
     match command {
         Command::Read => read(state, services, spawner, Timestamp::now()),
-        Command::Investigate { parent, dedup_key } => {
-            investigate(state, services, spawner, &parent, &dedup_key)
+        Command::Investigate { from, dedup_key } => {
+            investigate(state, services, spawner, &from, &dedup_key)
         }
     }
 }
@@ -63,7 +58,7 @@ fn read(state: &mut AppState, services: &Services, spawner: &dyn Spawner, now: T
     }));
 }
 
-/// The child the parent spawned for this alert, opened; else a new one on the alert.
+/// The session already investigating this alert, opened; else a new one on the alert.
 pub fn investigate(
     state: &mut AppState,
     services: &Services,
@@ -75,24 +70,21 @@ pub fn investigate(
         let one = open.alerted.iter().find(|one| one.dedup_key == dedup_key)?;
         Some(one.session.clone())
     });
-    if let Some(child) = spawned {
-        return crate::session::open(state, services, spawner, &child);
+    if let Some(session) = spawned {
+        return crate::session::open(state, services, spawner, &session);
     }
     let Some(alert) = state.alert.find(dedup_key).cloned() else {
         return state.failed(groove_types::Error::not_found(format!(
             "no firing alert {dedup_key}"
         )));
     };
-    let child = Child {
-        title: Some(alert.title.clone()),
-        brief: Some(brief(&alert)),
-        beside: false,
-        skill: Some("groove:investigate"),
+    let asked = crate::session::Investigated {
+        brief: brief(&alert),
         attached: attached(state, &alert),
         chart: charted(state, &alert),
-        alert: Some(alert),
+        alert,
     };
-    crate::session::spawn_child(state, services, spawner, parent, child, Asker::Ui);
+    crate::session::investigated(state, services, spawner, parent, asked);
 }
 
 /// The alert's cluster and namespace, when Settings knows the cluster.

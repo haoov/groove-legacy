@@ -26,9 +26,9 @@ fn a_deleted_session_takes_its_feed_lines_and_launch_files() {
         .iter()
         .map(|o| o.session.id.clone())
         .collect();
-    until(&spawner, &services, &mut state, |s| {
-        ids.iter().all(|id| s.agent.agent(id).is_some())
-    });
+    for id in &ids {
+        crate::tests::fixture::started(&mut state, &services, &spawner, id);
+    }
     state.session.feed = ids.iter().map(line).collect();
     let launched = |id: &groove_types::SessionId| {
         home.path()

@@ -121,32 +121,11 @@ pub(super) fn in_sidebar(
     super::listed::in_list(key, ui, app, seen)
 }
 
-/// Up and down select a session, Enter goes to its workspace, `a` and `v` answer its ask.
+/// Up and down select a session, Enter goes to its workspace.
 pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let ask = app
-        .session
-        .selected
-        .as_ref()
-        .and_then(|session| app.agent.activity(session))
-        .and_then(|one| one.asks.first());
-    match (key, ask) {
-        (Key::Enter, _) => {
-            ui.focus = super::app::middle(ui);
-            return Vec::new();
-        }
-        (Key::Char('a'), Some(ask)) if ask.reviewed => {
-            ui.examine(ask.id.clone());
-            return Vec::new();
-        }
-        (Key::Char('a'), Some(ask)) => {
-            let approve = groove_controllers::agent::Command::Approve { id: ask.id.clone() };
-            return vec![Command::Agent(approve)];
-        }
-        (Key::Char('v'), Some(ask)) => {
-            ui.examine(ask.id.clone());
-            return Vec::new();
-        }
-        _ => {}
+    if key == Key::Enter {
+        ui.focus = super::app::middle(ui);
+        return Vec::new();
     }
     let shown = crate::views::rail::shown(app, &ui.rail);
     let selected = app.session.selected.as_ref();

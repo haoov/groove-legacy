@@ -58,6 +58,18 @@ pub async fn forget(launch_dir: &Path, session_id: &str) -> groove_types::Result
     Ok(())
 }
 
+/// The transcript the session's conversation is written to, once it has one.
+pub async fn transcript(
+    home: &Path,
+    launch_dir: &Path,
+    cwd: &Path,
+    session_id: &str,
+) -> Option<PathBuf> {
+    let uuid = thread_of(launch_dir, session_id).await;
+    let file = session_file(home, cwd, &uuid);
+    crate::is_file(&file).await.then_some(file)
+}
+
 /// `--session-id` on the first launch, `--resume` once Claude has a file for it.
 pub(crate) async fn identity_args(session: &Session, paths: &Paths<'_>) -> Vec<String> {
     let uuid = thread_of(paths.launch_dir, session.id.as_str()).await;
