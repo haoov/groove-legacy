@@ -159,7 +159,7 @@ pub(super) fn blank(y: f32, h: f32, mark: Option<(f32, Bullet)>, quoted: bool) -
 }
 
 /// A word onto the line: onto its last piece when that is of the same kind.
-fn put(line: &mut Line, (x, w): (f32, f32), word: &str, style: TextStyle, span: &Span) {
+pub(super) fn put(line: &mut Line, (x, w): (f32, f32), word: &str, style: TextStyle, span: &Span) {
     if let Some(last) = line.pieces.last_mut()
         && last.style == style
         && last.code == span.code
