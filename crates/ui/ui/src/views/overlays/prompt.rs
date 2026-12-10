@@ -17,7 +17,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::{band, bottom_rule};
 use groove_ui_kit::text::{Label, row};
-use groove_ui_kit::widgets::{Badge, Depth, Pane, focus_ring, typed_line};
+use groove_ui_kit::widgets::{Badge, Depth, Pane, focus_ring, focus_ring_in, typed_line};
 
 /// The most rows the prompt grows to; past them it scrolls.
 const PROMPT_LINES: usize = 8;
@@ -49,8 +49,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
     Pane::new().depth(Depth::Floating).draw(ctx, panel);
     ctx.hit(panel, Target::Prompt);
     let focused = ui.focus == crate::Focus::Agent;
-    if focused {
-        focus_ring(ctx, panel);
+    match (focused, shell) {
+        (true, true) => focus_ring_in(ctx, panel, Role::Ok),
+        (true, false) => focus_ring(ctx, panel),
+        _ => {}
     }
     let bar = Spec::tall(ctx.tokens.bar);
     let [head, list, room] = column_in(panel, [bar, Spec::tall(listed), Spec::fill()]);
@@ -102,7 +104,9 @@ fn moded(ctx: &mut Ctx, app: &AppState, head: Rect, shell: bool) {
     Label::new(&line.dir, ctx.styles.log(Role::Text)).left(ctx, &mut room, gap);
     if let Some((context, namespace)) = &line.kube {
         let kube = format!("{context}/{namespace}");
-        Label::new(&kube, ctx.styles.log(Role::Accent)).left(ctx, &mut room, gap);
+        let hue = app.config.cluster(context).map(|one| Role::Hue(one.hue));
+        let style = ctx.styles.log(hue.unwrap_or(Role::Accent));
+        Label::new(&kube, style).left(ctx, &mut room, gap);
     }
 }
 
