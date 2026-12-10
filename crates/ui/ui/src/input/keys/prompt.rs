@@ -10,12 +10,14 @@ use super::worded::asked_of_note;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
 use crate::views::session::agent_pane::offered::offered;
+use crate::views::session::agent_pane::ran::running;
 use crate::{Overlay, Ui};
 
 /// The prompt opened with the keys, given them back when they went elsewhere, or closed.
 pub(super) fn toggled(ui: &mut Ui, app: &AppState) {
-    let had = ui.focus == crate::Focus::Agent;
+    let had = ui.focus == crate::Focus::Agent && !ui.agent.run_keys;
     ui.focus = crate::Focus::Agent;
+    ui.agent.run_keys = false;
     if ui.prompting() && !had {
         return;
     }
@@ -56,6 +58,9 @@ pub(super) fn typed(
     let plain = mods == Modifiers::default();
     if let Some(took) = shelled((key, mods), ui, app) {
         return took;
+    }
+    if ui.agent.prompt.shell && running(app).is_some() {
+        return Vec::new();
     }
     if let Some(took) = offering(key, plain, ui, app) {
         return took;

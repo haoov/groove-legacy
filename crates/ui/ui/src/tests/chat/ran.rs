@@ -14,6 +14,7 @@ fn ran(line: &str, at: i64, (exit, took): (Option<i32>, u64), output: &str) -> R
         line: line.into(),
         cwd: None,
         output: output.into(),
+        lines: output.lines().count(),
         exit,
         started: Timestamp::new(at),
         took: exit.map(|_| Duration::from_secs(took)),
@@ -48,7 +49,7 @@ fn quick_commands_fold_and_a_failed_or_long_one_stands_alone_before_what_follows
         ran("cargo test", 12, (Some(101), 38), "FAILED"),
         ran("cargo build", 13, (Some(0), 60), "Finished"),
     ];
-    let (rows, after) = merged(vec![said(&hello, 20)], &runs);
+    let (rows, after) = merged(vec![said(&hello, 20)], &runs, None);
     let want = ["fold 2", "ran cargo test", "ran cargo build", "you"];
     assert_eq!(read(&rows), want);
     assert_eq!(after, 0);
@@ -61,19 +62,19 @@ fn the_newest_quick_command_that_printed_stands_alone_until_something_follows() 
         ran("cd crates", 10, (Some(0), 0), ""),
         ran("ls", 11, (Some(0), 0), "ui\nkit"),
     ];
-    let (rows, after) = merged(vec![said(&hello, 5)], &runs);
+    let (rows, after) = merged(vec![said(&hello, 5)], &runs, None);
     assert_eq!(read(&rows), ["you", "fold 1", "ran ls"]);
     assert_eq!(
         after, 2,
         "two rows end the conversation after the agent's last"
     );
-    let (rows, _) = merged(vec![said(&hello, 20)], &runs);
+    let (rows, _) = merged(vec![said(&hello, 20)], &runs, None);
     assert_eq!(read(&rows), ["fold 2", "you"]);
 }
 
 #[test]
 fn a_command_still_running_stands_alone() {
     let runs = [ran("cargo test", 10, (None, 0), "running 4 tests")];
-    let (rows, _) = merged(Vec::new(), &runs);
+    let (rows, _) = merged(Vec::new(), &runs, None);
     assert_eq!(read(&rows), ["ran cargo test"]);
 }

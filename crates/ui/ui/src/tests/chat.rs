@@ -22,6 +22,7 @@ mod blocks;
 mod prompt;
 mod ran;
 mod reading;
+mod running;
 mod sent;
 mod shell;
 

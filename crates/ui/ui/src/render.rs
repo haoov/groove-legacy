@@ -67,6 +67,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
 pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
     let mut out = walks(app, ui);
     out.extend(shells_fitted(app, ui, metrics));
+    out.extend(bound_fitted(app, ui, metrics));
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
@@ -239,6 +240,27 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
             })
         })
         .collect()
+}
+
+/// The rows a running command's block shows of Groove's bash.
+const LIVE_ROWS: u16 = 16;
+
+/// Groove's bash, as wide as the conversation's blocks.
+fn bound_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Option<Command> {
+    let session = app.session.selected.clone()?;
+    let bound = app.shell.bound(&session)?;
+    let terminal = bound.shell.terminal.as_ref()?;
+    let (tokens, layout) = (metrics.tokens(), Layout::of(metrics, ui));
+    let wide = layout.agent.w - (tokens.xl + tokens.md) * 2.0;
+    let cols = (wide / metrics.cell.width).floor().max(1.0) as u16;
+    let id = bound.id;
+    let resize = groove_controllers::shell::Command::Resize {
+        session,
+        id,
+        cols,
+        rows: LIVE_ROWS,
+    };
+    (terminal.size() != (cols, LIVE_ROWS)).then_some(Command::Shell(resize))
 }
 
 /// The Graphs mode in sight, no settings or board over it.

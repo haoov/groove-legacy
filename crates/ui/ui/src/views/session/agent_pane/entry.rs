@@ -32,6 +32,8 @@ pub(crate) enum Row<'a> {
     Ran(&'a Run),
     /// Quick commands back to back, folded into one line.
     Fold(&'a [Run]),
+    /// The command running now, as a terminal.
+    Live(&'a Run, &'a super::ran::Live),
 }
 
 /// How a block is seen: the session, whether it is the live one, and the blocks opened.
@@ -46,6 +48,7 @@ pub(super) fn height(
         Row::Queued(text) => return you_height(ctx, text, width),
         Row::Edits(edits) => return super::edits::height(ctx, edits),
         Row::Ran(run) => return super::ran::height(ctx, run),
+        Row::Live(_, live) => return super::ran::live_height(ctx, live),
         Row::Fold(runs) => return super::ran::fold_height(ctx, runs, opened),
         Row::Entry { entry, head, .. } => (entry, head),
     };
@@ -70,6 +73,7 @@ pub(super) fn draw(ctx: &mut Ctx, seen: Seen, shown: Row, (whole, visible): (Rec
         Row::Queued(text) => return you(ctx, whole, text, None),
         Row::Edits(edits) => return super::edits::draw(ctx, open, whole, edits),
         Row::Ran(run) => return super::ran::draw(ctx, whole, run),
+        Row::Live(run, live) => return super::ran::live_draw(ctx, whole, (run, live)),
         Row::Fold(runs) => return super::ran::fold_draw(ctx, whole, runs, opened),
         Row::Entry { entry, at, head } => (entry, at, head),
     };

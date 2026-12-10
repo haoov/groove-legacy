@@ -63,7 +63,15 @@ fn conversation(
     let bound = app.shell.bound(&open.session.id);
     let terminal = bound.and_then(|one| one.shell.terminal.as_ref());
     let ran = terminal.map(|one| one.runs()).unwrap_or_default();
-    chat::draw(ctx, (open, chat, working), (ui, &ran), (ends, &wanted));
+    let live = terminal
+        .and_then(|one| one.live())
+        .map(|(screen, from)| ran::Live {
+            screen,
+            from,
+            focused: ui.agent.run_keys && ui.focus == crate::Focus::Agent,
+        });
+    let seen = (ui, &ran[..], live.as_ref());
+    chat::draw(ctx, (open, chat, working), seen, (ends, &wanted));
     ctx.layer();
     if let Some((one, picked)) = asked {
         let scrolled = ui.agent.asked_scroll(&one.id);

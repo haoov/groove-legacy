@@ -72,6 +72,9 @@ pub(super) fn key_input(
     if let Some(commands) = boxed((key, mods), ui, app) {
         return commands;
     }
+    if let Some(sent) = agent::to_run((key, mods), ui, app) {
+        return sent;
+    }
     if ui.prompting() && ui.focus == Focus::Agent {
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
     }

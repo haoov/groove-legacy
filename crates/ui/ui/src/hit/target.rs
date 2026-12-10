@@ -249,6 +249,8 @@ pub enum Target {
     Prompt,
     /// A block that opens and folds: steps by their key, a sent agent by its id.
     Commands(String),
+    /// The block of the command running in Groove's bash.
+    Running,
     /// An answer to the headless agent's ask of this id.
     Answer(String, Answering),
     /// The command the agent's ask of this id shows, which the wheel scrolls.

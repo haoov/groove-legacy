@@ -6,6 +6,7 @@ use crate::{Focus, Ui};
 /// The pane a click lands in, the search bars let go of the keys when it is none of theirs.
 pub(super) fn focused(target: &Option<Target>, ui: &mut Ui) {
     ui.focus = pane(target, ui.focus);
+    ui.agent.run_keys = matches!(target, Some(Target::Running));
     if matches!(ui.focus, Focus::Agent | Focus::Terminal | Focus::Rail) {
         if let Some(find) = ui.session.find.as_mut() {
             find.typing = false;
@@ -26,7 +27,7 @@ fn listed(target: &Option<Target>) -> bool {
 fn pane(target: &Option<Target>, focus: Focus) -> Focus {
     match target {
         Some(Target::Session(_) | Target::FeedLine(..)) => Focus::Rail,
-        Some(Target::Agent | Target::Chat | Target::Prompt) => Focus::Agent,
+        Some(Target::Agent | Target::Chat | Target::Prompt | Target::Running) => Focus::Agent,
         Some(Target::Shell(_)) => Focus::Terminal,
         Some(Target::Code) | Some(Target::Layout(_)) | Some(Target::Against(_)) => Focus::Workspace,
         Some(

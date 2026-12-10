@@ -24,7 +24,7 @@ const EMPTY: &str = "The conversation shows here once the agent writes its trans
 pub(super) fn draw(
     ctx: &mut Ctx,
     (open, chat, working): (&Open, Option<&Chat>, bool),
-    (ui, ran): (&Ui, &[Ran]),
+    (ui, ran, live): (&Ui, &[Ran], Option<&super::ran::Live>),
     (ends, wanted): (f32, &[&str]),
 ) {
     let pane = ctx.app.layout.agent;
@@ -52,7 +52,7 @@ pub(super) fn draw(
         ctx.clipped(room, |ctx| {
             let waiting = queued.iter().chain(sent).rev();
             let shown = waiting.map(|one| Row::Queued(one));
-            let (laid, after) = super::ran::merged(blocks(chat), ran);
+            let (laid, after) = super::ran::merged(blocks(chat), ran, live);
             let shown = shown.chain(laid.into_iter().rev());
             let live = working.then_some(queued.len() + sent.len() + after);
             let seen = (open, live, &ui.agent.opened[..]);

@@ -12,7 +12,7 @@ fn a_marked_command_keeps_its_line_its_output_and_its_exit_code() {
     let runs = term.runs();
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].line, "ls -a");
-    assert_eq!(runs[0].output, "one\ntwo");
+    assert_eq!(&*runs[0].output, "one\ntwo");
     assert_eq!(runs[0].exit, Some(3));
     assert_eq!(runs[0].cwd.as_deref(), Some("/srv"));
     assert!(!term.running());
@@ -86,7 +86,7 @@ fn groove_s_bash_marks_each_command_past_a_prompt_rewritten_each_time() {
     let runs = ended(&term, 3);
     let seen: Vec<(&str, &str, Option<i32>)> = runs
         .iter()
-        .map(|one| (one.line.as_str(), one.output.as_str(), one.exit))
+        .map(|one| (one.line.as_str(), &*one.output, one.exit))
         .collect();
     assert_eq!(
         seen,
@@ -106,5 +106,40 @@ fn groove_s_bash_marks_each_command_past_a_prompt_rewritten_each_time() {
     );
     assert_eq!(term.cwd().as_deref(), Some("/"));
     assert_eq!(term.kubeconfig().as_deref(), Some("/k/one"));
+    let _ = term.terminate();
+}
+
+#[test]
+fn a_long_output_keeps_its_last_lines_and_the_next_command_reads_true() {
+    let home = tempfile::tempdir().unwrap();
+    let term = groove_bash(home.path());
+    term.write(b"seq 1 12000\r").unwrap();
+    ended(&term, 1);
+    term.write(b"echo after\r").unwrap();
+    let runs = ended(&term, 2);
+    assert_eq!(runs[0].lines, 12000);
+    assert_eq!(runs[0].output.lines().count(), crate::KEPT);
+    assert_eq!(runs[0].output.lines().last(), Some("12000"));
+    assert_eq!(&*runs[1].output, "after");
+    let _ = term.terminate();
+}
+
+#[test]
+fn a_running_command_shows_from_the_row_its_output_starts_on() {
+    let home = tempfile::tempdir().unwrap();
+    let term = groove_bash(home.path());
+    term.write(b"echo one; sleep 2\r").unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let (screen, from) = loop {
+        let shown = term
+            .live()
+            .filter(|(screen, from)| screen.line(*from).starts_with("one"));
+        if let Some(shown) = shown {
+            break shown;
+        }
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(screen.line(from.saturating_sub(1)).contains("sleep 2"));
     let _ = term.terminate();
 }

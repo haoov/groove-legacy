@@ -25,7 +25,7 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::{Config, Term, TermMode};
 pub use bash::{Rc, bash};
-pub use commands::Run;
+pub use commands::{KEPT, Run};
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
@@ -129,6 +129,14 @@ impl Terminal {
 
     pub fn running(&self) -> bool {
         lock(&self.commands).running()
+    }
+
+    /// While a command runs, the screen and the row its output starts on.
+    pub fn live(&self) -> Option<(Screen, usize)> {
+        let term = lock(&self.term);
+        let from = lock(&self.commands).live_from(&term);
+        drop(term);
+        Some((self.screen(), from?))
     }
 
     /// The colours the next screen and the next colour query read.

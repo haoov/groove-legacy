@@ -38,10 +38,13 @@ pub(crate) fn start(
                         let mut from = 0;
                         for (at, mark) in scanner.scan(&buf[..n]) {
                             parser.advance(&mut *grid, &buf[from..at]);
-                            lock(&commands).mark(mark, &grid);
+                            let mut marked = lock(&commands);
+                            marked.printed(&buf[from..at]);
+                            marked.mark(mark, &mut grid);
                             from = at;
                         }
                         parser.advance(&mut *grid, &buf[from..n]);
+                        lock(&commands).printed(&buf[from..n]);
                         drop(grid);
                         (hooks.on_damage)();
                     }

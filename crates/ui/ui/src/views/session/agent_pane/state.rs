@@ -20,6 +20,8 @@ pub struct AgentUi {
     pub picked: Option<(String, Vec<String>)>,
     /// How far the command on the ask that id names is scrolled down, in pixels.
     pub asked: (String, f32),
+    /// The running command's block has the keys.
+    pub run_keys: bool,
 }
 
 impl AgentUi {

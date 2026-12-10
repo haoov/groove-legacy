@@ -3,6 +3,7 @@
 use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
+use crate::{Focus, Ui};
 
 /// A key at the manual section's selected terminal.
 pub(super) fn to_shell(key: Key, mods: Modifiers, app: &AppState) -> Option<Command> {
@@ -14,6 +15,32 @@ pub(super) fn to_shell(key: Key, mods: Modifiers, app: &AppState) -> Option<Comm
         id,
         bytes,
     }))
+}
+
+/// A key at the running command's block once clicked; its keys given back once nothing runs.
+pub(super) fn to_run(
+    (key, mods): (Key, Modifiers),
+    ui: &mut Ui,
+    app: &AppState,
+) -> Option<Vec<Command>> {
+    if ui.focus != Focus::Agent || !ui.agent.run_keys {
+        return None;
+    }
+    let sent = running(key, mods, app);
+    ui.agent.run_keys = sent.is_some();
+    sent
+}
+
+fn running(key: Key, mods: Modifiers, app: &AppState) -> Option<Vec<Command>> {
+    let session = app.session.selected.clone()?;
+    let bound = app.shell.bound(&session)?;
+    bound.shell.terminal.as_ref().filter(|one| one.running())?;
+    let Some(bytes) = encode(key, mods) else {
+        return Some(Vec::new());
+    };
+    let id = bound.id;
+    let send = groove_controllers::shell::Command::Send { session, id, bytes };
+    Some(vec![Command::Shell(send)])
 }
 
 /// The bytes a terminal sends for a key. `None` for a key a terminal has no word for.

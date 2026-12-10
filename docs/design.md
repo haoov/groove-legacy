@@ -598,7 +598,14 @@ Each command shows in the conversation at its time and costs no tokens. Quick on
 back fold into one `YOU RAN n` line that opens on a click; a failed, long or running one keeps
 a block of its own with its last lines, and so does the newest quick one that printed while
 nothing follows it.
-Enforced by `quick_commands_fold_and_a_failed_or_long_one_stands_alone_before_what_follows`,
+While a command runs, its block is a terminal on Groove's bash, as wide as the conversation,
+and the prompt shows `RUNNING` and takes no line. A click on the block gives it the keys;
+`alt+a` or a click elsewhere takes them back, and the end of the command gives them back. Each
+command starts on a cleared scrollback, and its run keeps its last 2,000 lines.
+Enforced by `while_a_command_runs_the_prompt_takes_no_line_and_its_block_takes_the_keys_once_clicked`,
+`a_long_output_keeps_its_last_lines_and_the_next_command_reads_true`,
+`a_running_command_shows_from_the_row_its_output_starts_on`,
+`quick_commands_fold_and_a_failed_or_long_one_stands_alone_before_what_follows`,
 `the_newest_quick_command_that_printed_stands_alone_until_something_follows`,
 `a_command_still_running_stands_alone`,
 `a_full_screen_program_is_refused_before_the_bash_starts`,
