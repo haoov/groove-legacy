@@ -7,8 +7,8 @@ use super::explorer::browsing;
 use super::*;
 use crate::input::{Input, Modifiers};
 use crate::tests::render;
-use crate::views::session::Asked;
-use crate::{Losing, Of};
+use crate::views::session::NameFor;
+use crate::{Asking, Of};
 
 /// The menu a right click on this row opens.
 fn menu(app: &AppState, ui: &mut Ui, target: &Target) -> Of {
@@ -109,7 +109,7 @@ fn a_new_file_is_named_inside_the_directory_it_was_asked_of() {
     menu(&app, &mut ui, &Target::Dir("src".into()));
     assert!(pick(&app, &mut ui, "new file").is_empty(), "it asks first");
     let naming = ui.session.naming.clone().expect("a name is asked for");
-    assert_eq!(naming.asked, Asked::File);
+    assert_eq!(naming.asked, NameFor::File);
     assert_eq!(naming.at, "src");
     assert!(naming.named().is_empty(), "and nothing is prefilled");
 
@@ -155,7 +155,7 @@ fn renaming_a_file_starts_from_the_name_it_has() {
     menu(&app, &mut ui, &Target::File("src/one/alpha.rs".into()));
     pick(&app, &mut ui, "rename");
     let naming = ui.session.naming.clone().expect("a name");
-    assert_eq!(naming.asked, Asked::Rename);
+    assert_eq!(naming.asked, NameFor::Rename);
     assert_eq!(naming.named(), "alpha.rs", "the name it has");
 
     typed("2", &mut ui, &app);
@@ -203,16 +203,21 @@ fn an_empty_name_asks_nothing_of_the_worktree() {
 }
 
 #[test]
-fn deleting_a_path_asks_in_its_own_row_first() {
+fn deleting_a_path_asks_in_a_popup_first() {
     let (app, mut ui) = browsing(&["src/one/alpha.rs"]);
     menu(&app, &mut ui, &Target::Dir("src".into()));
     let asked = pick(&app, &mut ui, "delete");
     assert!(asked.is_empty(), "it asks before it deletes");
-    assert_eq!(ui.losing(), Some(&Losing::Path("src".into())));
+    assert_eq!(ui.asking(), Some(&Asking::Path("src".into())));
 
     let (texts, hits) = render(&app, &ui, window());
-    assert!(texts.iter().any(|one| one == "delete it?"), "{texts:?}");
-    let rect = hits.rect_of(&Target::Discard).expect("the answer");
+    assert!(
+        texts
+            .iter()
+            .any(|one| one == "Everything under it goes too."),
+        "{texts:?}"
+    );
+    let rect = hits.rect_of(&Target::Confirm).expect("the answer");
     let done = crate::input::handle(
         Input::Press {
             x: rect.x + rect.w / 2.0,

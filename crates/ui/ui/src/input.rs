@@ -155,6 +155,16 @@ pub fn handle(
     }
 }
 
+/// Whether a popup or the agent's permission card takes Enter now.
+pub fn asks(ui: &Ui, app: &AppState) -> bool {
+    let card = app
+        .session
+        .selected
+        .as_ref()
+        .is_some_and(|session| !app.agent.permissions(session).is_empty());
+    ui.asking().is_some() || card
+}
+
 /// The row under the pointer. True when it changed, and the window must redraw.
 pub fn hover(ui: &mut Ui, hits: &Hits, x: f32, y: f32) -> bool {
     let at = hits.at(x, y);

@@ -10,7 +10,8 @@ use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_left, square};
+use groove_ui_kit::layout::{Spec, row_in};
+use groove_ui_kit::shape::square;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets;
 
@@ -27,11 +28,13 @@ pub(super) fn written(ctx: &mut Ctx, mut room: Rect, app: &AppState, path: &str)
         .is_some_and(|open| open.new.dirty());
     let after = beside(ctx, (dirty, counts, tally), &servers);
     let wide = ctx.measure(path, &style).min((room.w - after).max(0.0));
-    let slot = from_left(&mut room, wide, sm);
+    let [slot, _, rest] = row_in(room, [Spec::wide(wide), Spec::wide(sm), Spec::fill()]);
+    room = rest;
     Label::new(path, style).cut_start().draw(ctx, slot);
     let size = ctx.styles.small(Role::Warn).size;
     if dirty {
-        let dot = from_left(&mut room, size, sm);
+        let [dot, _, rest] = row_in(room, [Spec::wide(size), Spec::wide(sm), Spec::fill()]);
+        room = rest;
         groove_ui_kit::widgets::icon(ctx, square(dot, size), Mark::Modified, Role::Warn);
     }
     for (count, role, sign) in [(counts.0, Role::Ok, '+'), (counts.1, Role::Bad, '-')] {
@@ -42,7 +45,8 @@ pub(super) fn written(ctx: &mut Ctx, mut room: Rect, app: &AppState, path: &str)
     }
     if let Some(tally) = tally {
         let wide = widgets::faults_room(ctx, tally);
-        let mut slot = from_left(&mut room, wide, md);
+        let [mut slot, _, rest] = row_in(room, [Spec::wide(wide), Spec::wide(md), Spec::fill()]);
+        room = rest;
         widgets::faults(ctx, &mut slot, tally);
     }
     for (name, up) in servers {
@@ -117,7 +121,11 @@ fn server(ctx: &mut Ctx, room: &mut Rect, name: &str, up: Up) {
         Up::Down => Role::Bad,
     };
     let size = ctx.styles.small(role).size;
-    let dot = from_left(room, size, ctx.tokens.xs);
+    let [dot, _, rest] = row_in(
+        *room,
+        [Spec::wide(size), Spec::wide(ctx.tokens.xs), Spec::fill()],
+    );
+    *room = rest;
     groove_ui_kit::widgets::icon(ctx, square(dot, size), Mark::Modified, role);
     let style = ctx.styles.code(Role::Faint);
     Label::new(name, style).left(ctx, room, ctx.tokens.md);

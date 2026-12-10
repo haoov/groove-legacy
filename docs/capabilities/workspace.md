@@ -1,7 +1,7 @@
 # Workspace
 
-Review, edit and land the code. Surface: the session's `DIFF`, `FILES` and `KUBERNETES`
-modes, as [../design.md](../design.md#workspace) draws them. Everything here follows the session's
+Review, edit and land the code. Surface: the session's `CHANGE` (`FORGE`, `DIFF`, `FILES`),
+`KUBERNETES` and `GRAPHS` modes, as [../design.md](../design.md#workspace) draws them. Everything here follows the session's
 selected worktree.
 
 ## Diff
@@ -165,8 +165,6 @@ palette holds push and pull.
 
 **A push goes to the branch's own name on origin**, and nowhere else. A pull is
 fast-forward only. [../trace.md](../trace.md) follows a push end to end.
-
-**From the agent, each of these runs at once**, with no ask.
 
 ## Forge
 

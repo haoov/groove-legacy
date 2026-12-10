@@ -70,26 +70,12 @@ fn path(asked: &Asked<'_>) -> String {
     let start = asked.since.map_or(start, |since| since.max(start));
     let mut path = format!(
         "/api/v1/query_range?query={}&start={start}&end={end}&step={step}&timeout={TIMEOUT}",
-        encoded(asked.promql)
+        groove_types::percent_encoded(asked.promql)
     );
     if asked.range.coarse() {
         path.push_str("&max_source_resolution=auto");
     }
     path
-}
-
-/// `text` safe in a query string.
-fn encoded(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() * 3);
-    for byte in text.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char)
-            }
-            other => out.push_str(&format!("%{other:02X}")),
-        }
-    }
-    out
 }
 
 fn unreachable(error: groove_kube::Error) -> Error {

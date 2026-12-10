@@ -5,8 +5,9 @@ use groove_controllers::delivery_service::Snapshot;
 use groove_gfx::{Edges, Rect};
 use groove_types::{Happened, MrEvent, MrThread, Timestamp};
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::markdown::{height as prose_height, prose};
-use groove_ui_kit::shape::{Panel, band, from_left, from_top, square, strip};
+use groove_ui_kit::shape::{Panel, band, square, strip};
 use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::flat_row;
 
@@ -164,9 +165,9 @@ pub(super) fn draw(
     let sm = ctx.tokens.sm;
     rule(ctx, strip(rect, sm, ctx.tokens.hairline));
     let head = head(item);
-    let mut room = rect.pad(Edges::xy(0.0, sm));
+    let room = rect.pad(Edges::xy(0.0, sm));
     let tall = headed_height(ctx, item, room.w - gutter(ctx));
-    let line = from_top(&mut room, tall, 0.0);
+    let [line, room] = column_in(room, [Spec::tall(tall), Spec::fill()]);
     let first = band(line, 0.0, ctx.tokens.row);
     let mark = square(strip(first, sm - ctx.tokens.xs, sm), sm);
     Panel::default()
@@ -223,25 +224,31 @@ fn bodied(
     for part in parts {
         match part {
             Part::Acts(acts) => {
-                from_top(&mut room, ctx.tokens.sm, 0.0);
-                let line = from_top(&mut room, ctx.tokens.line, 0.0);
+                let (sm, line) = (ctx.tokens.sm, ctx.tokens.line);
+                let [_, line, rest] =
+                    column_in(room, [Spec::tall(sm), Spec::tall(line), Spec::fill()]);
                 acts::buttons(ctx, line, &acts);
+                room = rest;
             }
             Part::Typing | Part::Editing => {
                 let Some(draft) = noting else { continue };
-                from_top(&mut room, ctx.tokens.sm, 0.0);
-                let tall = acts::typing_height(ctx, draft);
-                acts::typing(ctx, from_top(&mut room, tall, 0.0), draft);
+                let (sm, tall) = (ctx.tokens.sm, acts::typing_height(ctx, draft));
+                let [_, typing, rest] =
+                    column_in(room, [Spec::tall(sm), Spec::tall(tall), Spec::fill()]);
+                acts::typing(ctx, typing, draft);
+                room = rest;
             }
             Part::Text(text) => {
                 let tall = prose(ctx, (room, visible), &text, role, link);
-                from_top(&mut room, tall, 0.0);
+                [_, room] = column_in(room, [Spec::tall(tall), Spec::fill()]);
             }
-            Part::Reply(one) => thread::replied(ctx, (&mut room, visible), (&one, noting), role),
+            Part::Reply(one) => room = thread::replied(ctx, (room, visible), (&one, noting), role),
             Part::Commit(sha, subject) => {
-                let line = from_top(&mut room, ctx.tokens.line, 0.0);
-                let mut line = flat_row(ctx, line, Target::Commit(sha.clone()), false);
-                let mut first = from_left(&mut line, ctx.tokens.aside_near, 0.0);
+                let [line, rest] = column_in(room, [Spec::tall(ctx.tokens.line), Spec::fill()]);
+                room = rest;
+                let line = flat_row(ctx, line, Target::Commit(sha.clone()), false);
+                let near = ctx.tokens.aside_near;
+                let [mut first, line] = row_in(line, [Spec::wide(near), Spec::fill()]);
                 Label::new(&sha, ctx.styles.log(Role::Ghost)).left(ctx, &mut first, 0.0);
                 Label::new(&subject, ctx.styles.body(role)).draw(ctx, line);
             }

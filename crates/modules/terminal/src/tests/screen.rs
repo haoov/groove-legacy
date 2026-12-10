@@ -190,10 +190,6 @@ fn a_selection_takes_the_cells_it_covers() {
     let spans = term.screen().selected;
     assert_eq!(spans.len(), 1);
     assert_eq!((spans[0].row, spans[0].from, spans[0].to), (0, 0, 5));
-
-    term.select_nothing();
-    assert!(term.selected().is_none());
-    assert!(term.screen().selected.is_empty());
 }
 
 #[test]

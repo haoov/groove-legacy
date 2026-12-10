@@ -4,12 +4,12 @@ use groove_controllers::AppState;
 use groove_controllers::cluster_service::SyncResource;
 use groove_types::{AppResource, SessionId};
 
+use crate::Ui;
 use crate::hit::Target;
 use crate::views::session::resources::{Write, Written};
-use crate::{Losing, Ui};
 
 /// A sync of the resource `target` stands for, when it is out of sync or to prune; else nothing.
-pub(super) fn one(ui: &Ui, app: &AppState, session: &SessionId, target: &Target) -> Vec<Losing> {
+pub(super) fn one(ui: &Ui, app: &AppState, session: &SessionId, target: &Target) -> Vec<Written> {
     let Some(tab) = ui.session.resources.tab() else {
         return Vec::new();
     };
@@ -27,13 +27,13 @@ pub(super) fn one(ui: &Ui, app: &AppState, session: &SessionId, target: &Target)
         namespace: one.namespace.clone(),
         name: one.name.clone(),
     };
-    vec![Losing::Row(Box::new(Written {
+    vec![Written {
         session: session.clone(),
         uid: String::new(),
         link: tab.link.clone(),
         write: Write::Sync { prune: one.prune },
         resources: vec![resource],
-    }))]
+    }]
 }
 
 /// Whether the row `target` stands for is `one`: by its drift's path, or by the object it opens.

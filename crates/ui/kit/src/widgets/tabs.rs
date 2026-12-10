@@ -20,7 +20,6 @@ pub struct Tab<'a, T> {
     pub quiet: Role,
     pub tight: bool,
     pub close: Option<(Mark, T)>,
-    pub italic: bool,
     /// The errors and warnings of the file it holds.
     pub tally: Option<(u32, u32)>,
     /// Its label in the middle of a box wider than it.
@@ -40,7 +39,6 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
             quiet: Role::Faint,
             tight: false,
             close: None,
-            italic: false,
             tally: None,
             centred: false,
             mark: None,
@@ -60,11 +58,6 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
             true => Cow::Borrowed(self.label),
             false => Cow::Owned(self.label.to_uppercase()),
         }
-    }
-
-    pub fn italic(mut self, italic: bool) -> Self {
-        self.italic = italic;
-        self
     }
 
     pub fn text(mut self, text: Text) -> Self {
@@ -126,8 +119,7 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
         } else {
             self.quiet
         };
-        ctx.styles
-            .emphasised(ctx.styles.tab(role), false, self.italic)
+        ctx.styles.tab(role)
     }
 
     pub fn width<A: App<Target = T>>(&self, ctx: &mut Ctx<'_, A>) -> f32 {
@@ -189,20 +181,6 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
     }
 }
 
-/// Rounded tabs on glass from the left of `rect`, the selected one held; returns their boxes.
-pub fn glass_tabs<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    rect: Rect,
-    tabs: &[(&str, A::Target)],
-    selected: usize,
-) -> Vec<Rect> {
-    let marked: Vec<(Option<Mark>, &str, A::Target)> = tabs
-        .iter()
-        .map(|(label, target)| (None, *label, target.clone()))
-        .collect();
-    marked_glass_tabs(ctx, rect, &marked, selected)
-}
-
 /// The same, each tab with its mark before its label, the set filling `rect` in one box.
 pub fn marked_glass_tabs<A: App>(
     ctx: &mut Ctx<'_, A>,
@@ -258,11 +236,6 @@ pub fn tab_group<A: App>(
         edge(ctx, segment(ctx, whole, big));
     }
     whole
-}
-
-/// How wide a set of tabs stands as one group.
-pub fn group_width<A: App>(ctx: &mut Ctx<'_, A>, tabs: &[Tab<'_, A::Target>]) -> f32 {
-    tabs.iter().map(|tab| tab.width(ctx)).sum()
 }
 
 /// The band a tab stands in inside its box, in the middle: a little under a row, or under a bar.

@@ -56,10 +56,12 @@ impl Git {
     /// The worktree at `from` moved to `to`, the directories above `to` made first.
     pub async fn worktree_move(&self, from: &Path, to: &Path) -> Result<()> {
         if let Some(above) = to.parent() {
-            std::fs::create_dir_all(above).map_err(|e| Error::Failed {
-                command: format!("mkdir -p {}", above.display()),
-                stderr: e.to_string(),
-            })?;
+            tokio::fs::create_dir_all(above)
+                .await
+                .map_err(|e| Error::Failed {
+                    command: format!("mkdir -p {}", above.display()),
+                    stderr: e.to_string(),
+                })?;
         }
         let (from, to) = (from.to_string_lossy(), to.to_string_lossy());
         self.text(&["worktree", "move", &from, &to]).await.map(drop)

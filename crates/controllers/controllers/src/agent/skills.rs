@@ -4,7 +4,6 @@ use groove_skill_service::listing;
 use groove_skill_service::skills::{self, Dirs};
 use groove_types::{SessionId, Skill};
 
-use crate::asker::Asker;
 use crate::{AppState, Continuation, Services, Spawner};
 
 /// Where the plugins live, under the app's own directories, the shared ones as last read.
@@ -95,34 +94,6 @@ pub fn send(
     super::tell(state, spawner, session, said.trim_end());
 }
 
-/// One skill of the user's own written, and the list read again.
-pub fn save(
-    state: &mut AppState,
-    spawner: &dyn Spawner,
-    name: String,
-    body: String,
-    instead_of: Option<String>,
-    asker: Asker,
-) {
-    state.skill.generation += 1;
-    let dirs = dirs(state);
-    let job = state.begin(format!("writing the skill {name}"));
-    spawner.spawn(Box::pin(async move {
-        let made = skills::save(&dirs, &name, &body, instead_of.as_deref()).await;
-        let read = skills::list(&dirs).await;
-        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
-            state.end(job);
-            relisted(state, read);
-            let said = made.as_ref().ok().map(said);
-            asker.answer(state, made.map(drop), || said.unwrap_or_default());
-        }) as Continuation
-    }));
-}
-
-fn said(one: &Skill) -> String {
-    format!("wrote the skill {}", one.id)
-}
-
 /// One skill of the user's own deleted, and the list read again.
 pub fn delete(state: &mut AppState, spawner: &dyn Spawner, id: &str) {
     let own = state
@@ -150,7 +121,7 @@ pub fn delete(state: &mut AppState, spawner: &dyn Spawner, id: &str) {
     }));
 }
 
-/// One skill switched on or off, the plugins built again, and running agents marked stale.
+/// One skill switched on or off, and the plugins built again.
 pub fn switch(
     state: &mut AppState,
     services: &Services,
@@ -162,7 +133,6 @@ pub fn switch(
         Err(e) => return state.failed(e),
     };
     crate::config::write(state, services, spawner, config, None);
-    state.skill.switched = groove_types::Timestamp::now();
     state.skill.generation += 1;
     let dirs = dirs(state);
     spawner.spawn(Box::pin(async move {

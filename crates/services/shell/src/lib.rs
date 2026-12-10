@@ -6,9 +6,9 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
-use groove_types::{Error, SessionId};
+use groove_types::{Error, SessionId, ThemeName};
 
-pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Terminal};
+pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Select, Terminal};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
 #[derive(Debug)]
@@ -257,4 +257,16 @@ pub async fn spawn(spec: PtySpec, palette: AnsiPalette, hooks: Hooks) -> Result<
     Terminal::spawn(spec, palette, hooks)
         .await
         .map_err(|e| Error::new(groove_types::ErrorKind::Io, e.to_string()))
+}
+
+/// The terminal colours that go with the theme.
+pub fn palette(theme: ThemeName) -> AnsiPalette {
+    match theme {
+        ThemeName::Latte => AnsiPalette::LATTE,
+        ThemeName::Frappe => AnsiPalette::FRAPPE,
+        ThemeName::Macchiato => AnsiPalette::MACCHIATO,
+        ThemeName::Mocha => AnsiPalette::MOCHA,
+        ThemeName::Defense => AnsiPalette::DEFENSE,
+        ThemeName::DefenseLight => AnsiPalette::DEFENSE_LIGHT,
+    }
 }

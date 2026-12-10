@@ -37,10 +37,9 @@ pub const FILE: [Act; 6] = [
     Act::Delete,
 ];
 
-/// The actions of a session's row, by the section it stands in; a child only closes.
+/// The actions of a session's row, by the section it stands in.
 pub const ACTIVE: [Act; 3] = [Act::Pause, Act::MoveToTop, Act::Close];
 pub const PAUSED: [Act; 3] = [Act::Resume, Act::MoveToTop, Act::Close];
-pub const CHILD: [Act; 1] = [Act::Close];
 
 /// The actions a menu of fixed rows offers; none for a menu whose rows come with it.
 fn acts(of: &Of) -> &'static [Act] {
@@ -52,7 +51,7 @@ fn acts(of: &Of) -> &'static [Act] {
         Of::Session { section, .. } => match section {
             Some(groove_types::Section::Active) => &ACTIVE,
             Some(groove_types::Section::Paused) => &PAUSED,
-            None => &CHILD,
+            None => &[],
         },
         Of::Resource { .. }
         | Of::Mapping(_)
@@ -76,7 +75,7 @@ pub fn rows(of: &Of) -> Vec<&str> {
             ..
         } => {
             let mut rows: Vec<&str> = shells.iter().map(|one| one.label.as_str()).collect();
-            rows.extend(writes.iter().map(|one| one.act()));
+            rows.extend(writes.iter().map(|one| one.write.act()));
             rows.extend(offered.iter().map(|one| one.label.as_str()));
             rows
         }

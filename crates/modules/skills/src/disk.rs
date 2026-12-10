@@ -80,41 +80,6 @@ pub(crate) fn list(dirs: &Dirs) -> Vec<Skill> {
     out
 }
 
-pub(crate) fn read(dirs: &Dirs, id: &str) -> Result<String> {
-    let path = path_of(dirs, id)?;
-    std::fs::read_to_string(&path).map_err(|e| {
-        Error::new(
-            ErrorKind::Io,
-            format!("cannot read {}: {e}", path.display()),
-        )
-    })
-}
-
-pub(crate) fn save(dirs: &Dirs, name: &str, body: &str, instead_of: Option<&str>) -> Result<Skill> {
-    if !is_name(name) {
-        return Err(Error::invalid(format!("{NAMED}: `{name}`")));
-    }
-    if body.trim().is_empty() {
-        return Err(Error::invalid("a skill with no body is not a skill"));
-    }
-    let root = dirs.user.join("skills");
-    let taken = root.join(name).join(FILE).exists();
-    if taken && instead_of != Some(name) {
-        return Err(Error::invalid(format!(
-            "a skill of yours is already named `{name}`: name it as the one to replace, \
-             or choose another"
-        )));
-    }
-    let dir = root.join(name);
-    std::fs::create_dir_all(&dir).map_err(io)?;
-    std::fs::write(dir.join(FILE), body).map_err(io)?;
-    if let Some(gone) = instead_of.filter(|one| *one != name && is_name(one)) {
-        std::fs::remove_dir_all(root.join(gone)).map_err(io)?;
-    }
-    shared::build(dirs).map_err(io)?;
-    Ok(parse::skill(USER, name, body, true, changed_at(&dir)))
-}
-
 pub(crate) fn delete(dirs: &Dirs, name: &str) -> Result<()> {
     if !is_name(name) {
         return Err(Error::invalid(format!("{NAMED}: `{name}`")));
@@ -122,20 +87,6 @@ pub(crate) fn delete(dirs: &Dirs, name: &str) -> Result<()> {
     let dir = dirs.user.join("skills").join(name);
     std::fs::remove_dir_all(&dir).map_err(io)?;
     shared::build(dirs).map_err(io)
-}
-
-/// The file behind a `plugin:name` id.
-fn path_of(dirs: &Dirs, id: &str) -> Result<PathBuf> {
-    let (plugin, name) = id
-        .split_once(':')
-        .ok_or_else(|| Error::invalid(format!("not a skill id: `{id}`")))?;
-    if !is_name(name) {
-        return Err(Error::invalid(format!("{NAMED}: `{name}`")));
-    }
-    let dir = dirs
-        .of(plugin)
-        .ok_or_else(|| Error::invalid(format!("no plugin named `{plugin}`")))?;
-    Ok(dir.join("skills").join(name).join(FILE))
 }
 
 /// The skill directories of one plugin, sorted by name.

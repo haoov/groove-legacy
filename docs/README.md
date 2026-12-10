@@ -39,9 +39,9 @@ Five, and they do not move. Growth is answered inside them.
 | Capability | Answers | Surface |
 |---|---|---|
 | [Tasks](capabilities/tasks.md) | pull your tasks from their providers and work them as sessions | board |
-| [Agent](capabilities/agent.md) | run one agent per session, see what each does, approve what it writes | rail |
+| [Agent](capabilities/agent.md) | run one agent per session, see what each does, approve its cluster writes | rail |
 | [Sessions](capabilities/sessions.md) | keep a task's repos, worktrees and agent together | session: `OVERVIEW` and `AGENT` |
-| [Workspace](capabilities/workspace.md) | review, edit and land the code | session: `DIFF`, `FILES` and `KUBERNETES` |
+| [Workspace](capabilities/workspace.md) | review, edit and land the code | session: `CHANGE` (`FORGE`, `DIFF`, `FILES`), `KUBERNETES` and `GRAPHS` |
 | [Config](capabilities/config.md) | set Groove up and keep its preferences | settings |
 
 ## Files

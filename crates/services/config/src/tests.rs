@@ -21,6 +21,7 @@ fn with(font_size: f32, code_font_size: f32) -> State {
         clusters: Vec::new(),
         language_servers: None,
         alerts: None,
+        sandbox_hosts: Vec::new(),
     };
     State {
         config: Some(config),
@@ -165,7 +166,10 @@ async fn an_older_config_held_after_a_newer_one_never_replaces_it() {
     keeper.hold(dir.path(), with(14.0, 13.0).config.unwrap(), 2);
     keeper.hold(dir.path(), with(12.0, 13.0).config.unwrap(), 1);
     keeper.flush().await.unwrap();
-    let kept = crate::load(dir.path()).unwrap().expect("the file is there");
+    let kept = crate::load(dir.path())
+        .await
+        .unwrap()
+        .expect("the file is there");
     assert_eq!((kept.ui.font_size, keeper.kept()), (14.0, 2));
 }
 
@@ -182,11 +186,15 @@ async fn what_is_held_reaches_the_disk_on_a_flush_with_no_job_left() {
     keeper.hold_panes(dir.path(), panes);
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
+        .await
         .unwrap()
         .expect("the config is there");
     assert_eq!(kept.ui.font_size, 15.0);
     let file = groove_config::panes::path(dir.path());
-    assert_eq!(groove_config::panes::load(&file).unwrap(), Some(panes));
+    assert_eq!(
+        groove_config::panes::load(&file).await.unwrap(),
+        Some(panes)
+    );
 }
 
 #[tokio::test]
@@ -201,6 +209,7 @@ async fn after_a_failed_write_an_older_config_is_never_written() {
     keeper.hold(dir.path(), with(12.0, 13.0).config.unwrap(), 1);
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
+        .await
         .unwrap()
         .expect("the failed one, tried again");
     assert_eq!((kept.ui.font_size, keeper.kept()), (14.0, 2));
@@ -216,7 +225,7 @@ async fn a_failed_write_is_tried_again_unless_a_newer_one_is_held() {
     assert!(keeper.flush().await.is_err());
     std::fs::remove_dir(&blocker).unwrap();
     keeper.flush().await.unwrap();
-    let kept = crate::load(dir.path()).unwrap().expect("tried again");
+    let kept = crate::load(dir.path()).await.unwrap().expect("tried again");
     assert_eq!((kept.ui.font_size, keeper.kept()), (14.0, 2));
     assert!(keeper.quit().await.is_ok(), "nothing is lost");
 
@@ -226,7 +235,10 @@ async fn a_failed_write_is_tried_again_unless_a_newer_one_is_held() {
     keeper.hold(dir.path(), with(16.0, 13.0).config.unwrap(), 4);
     std::fs::remove_dir(&blocker).unwrap();
     keeper.flush().await.unwrap();
-    let kept = crate::load(dir.path()).unwrap().expect("the newer one");
+    let kept = crate::load(dir.path())
+        .await
+        .unwrap()
+        .expect("the newer one");
     assert_eq!((kept.ui.font_size, keeper.kept()), (16.0, 4));
 }
 

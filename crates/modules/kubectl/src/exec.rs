@@ -1,5 +1,6 @@
 //! A command run in a pod: `kubectl exec` as an argument list, with no terminal and no input, bounded.
 
+use groove_types::shown::hidden;
 use std::time::Duration;
 
 use groove_exec::run::Run;
@@ -95,13 +96,6 @@ fn quoted(one: &str) -> String {
         })
         .collect();
     format!("$'{escaped}'")
-}
-
-/// A control character, or one that changes how the text around it reads: a bidi mark, a zero width.
-fn hidden(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}')
-        || matches!(c, '\u{2060}'..='\u{2069}' | '\u{FEFF}')
 }
 
 /// `exec` run with `kubectl`: its output, then what it said on stderr, failed when it exits non-zero.

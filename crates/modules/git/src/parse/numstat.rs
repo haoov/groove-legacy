@@ -8,11 +8,7 @@ pub struct Counts {
     pub path: String,
 }
 
-impl Counts {
-    pub fn is_binary(&self) -> bool {
-        self.added.is_none() && self.deleted.is_none()
-    }
-}
+impl Counts {}
 
 /// `-z` rows: `added<TAB>deleted<TAB>path`; a move leaves the path empty and names both after.
 pub fn numstat(text: &str) -> Vec<Counts> {

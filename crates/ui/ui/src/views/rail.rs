@@ -7,7 +7,7 @@ mod order;
 pub use drag::Slot;
 pub(crate) use drag::{landing, slot_at, top_of};
 pub(crate) use feed::tip::{Tip, draw as tip};
-pub(crate) use item::{asks_to, state_of};
+pub(crate) use item::state_of;
 pub use order::Shut;
 pub(crate) use order::shown;
 
@@ -139,10 +139,8 @@ fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
 
 /// How many of the rail's sessions ask the user.
 fn ask_count(app: &AppState) -> usize {
-    let asks = |open: &&Open| {
-        let activity = app.agent.activity(&open.session.id);
-        activity.is_some_and(|one| one.class() == groove_types::AttentionClass::NeedsYou)
-    };
+    let asks =
+        |open: &&Open| app.agent.class(&open.session.id) == groove_types::AttentionClass::NeedsYou;
     app.session.open.iter().filter(asks).count()
 }
 
@@ -178,7 +176,7 @@ fn items(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     );
 }
 
-/// Whether `entry` is the carried session, or one of its children.
+/// Whether `entry` is the carried session.
 fn ghosted(entry: &Entry, carried: Option<&SessionId>) -> bool {
     let Some(carried) = carried else {
         return false;

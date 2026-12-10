@@ -1,7 +1,8 @@
 //! The fixture's agent: its session, the writes it waits on, and a machine set up.
 
 use groove_controllers::agent_service::Agent;
-use groove_types::{AgentStatus, ApprovalId, Ask, SessionActivity, SessionId, Timestamp};
+use groove_controllers::agent_service::Reply;
+use groove_types::{AgentStatus, Approval, ApprovalId, Ask, SessionActivity, SessionId, Timestamp};
 
 use crate::Ui;
 use crate::tests::app;
@@ -11,8 +12,6 @@ pub(super) fn asking(asks: Vec<Ask>) -> groove_controllers::AppState {
     let mut app = app();
     let activity = SessionActivity {
         status: AgentStatus::Idle,
-        tool: None,
-        asks,
         changed_at: Timestamp::new(0),
         seen_at: None,
     };
@@ -25,12 +24,19 @@ pub(super) fn asking(asks: Vec<Ask>) -> groove_controllers::AppState {
             commands: Vec::new(),
             limits: Default::default(),
             windows: Vec::new(),
-            chosen: None,
             activity,
-            started_at: Timestamp::new(0),
             launch: 0,
         },
     ));
+    for ask in asks {
+        let approval = Approval {
+            id: ask.id,
+            session: SessionId::new("a"),
+            op: ask.op,
+            payload: serde_json::json!({ "target": ask.subject }),
+        };
+        app.agent.queue_named(approval, Reply::new().0);
+    }
     app
 }
 
@@ -45,7 +51,6 @@ pub(super) fn ask(id: &str, op: &str, subject: &str) -> Ask {
         op: op.to_string(),
         subject: subject.to_string(),
         text: subject.to_string(),
-        worktree: None,
     }
 }
 

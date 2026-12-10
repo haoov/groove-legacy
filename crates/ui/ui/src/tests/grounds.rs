@@ -18,41 +18,33 @@ fn with_a_terminal() -> (groove_controllers::AppState, Ui) {
     (app, ui)
 }
 
-#[test]
-fn an_icon_alone_is_a_circle_under_the_pointer() {
-    let (app, mut ui) = with_a_terminal();
-    let target = Target::ShellNew;
-    ui.hover = Some(target.clone());
-    let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let at = hits.rect_of(&target).expect("the button");
+/// The quads drawn inside `target` while `hover` stands.
+fn inside(app: &groove_controllers::AppState, ui: &mut Ui, target: &Target, hover: bool) -> usize {
+    ui.hover = hover.then(|| target.clone());
+    let (frame, hits) = view(app, ui, window(), &mut Fonts::embedded());
+    let at = hits.rect_of(target).expect("drawn");
     let quads = frame.layers().iter().flat_map(|layer| layer.quads.iter());
-    let ground = quads
-        .into_iter()
-        .find(|quad| at.contains(quad.rect.x + 1.0, quad.rect.y + 1.0) && quad.rect.w <= at.w)
-        .expect("lit under the pointer");
-    assert_eq!(ground.rect.w, ground.rect.h, "square: {:?}", ground.rect);
-    assert_eq!(ground.shape.radius, ground.rect.h / 2.0, "round");
-    assert_eq!(at.w, at.h, "an icon button, square around its circle");
+    quads
+        .filter(|quad| at.contains(quad.rect.x + 1.0, quad.rect.y + 1.0))
+        .count()
 }
 
 #[test]
-fn a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one() {
+fn a_button_or_a_row_lights_a_ground_under_the_pointer() {
     let (app, mut ui) = with_a_terminal();
     ui.session.view = View::Overview;
-    let tokens = window().tokens();
     let worktree = app
         .session
         .selected()
         .and_then(|one| one.worktrees.first())
         .map(|one| one.id.clone());
     let worktree = Target::Worktree(worktree.expect("a worktree"));
-    for (target, round) in [(Target::ShellSplit, tokens.glass_round), (worktree, 0.0)] {
-        ui.hover = Some(target.clone());
-        let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-        let at = hits.rect_of(&target).expect("drawn");
-        let mut quads = frame.layers().iter().flat_map(|layer| layer.quads.iter());
-        let lit = quads.any(|quad| quad.rect == at && quad.shape.radius == round);
-        assert!(lit, "{target:?} lit, its corners {round}");
+    for target in [Target::ShellNew, Target::ShellSplit, worktree] {
+        let (still, lit) = (
+            inside(&app, &mut ui, &target, false),
+            inside(&app, &mut ui, &target, true),
+        );
+        assert!(lit > still, "{target:?} lights: {still} then {lit}");
     }
 }
 

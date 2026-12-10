@@ -14,26 +14,21 @@ const WORDS: &str = "shared team repo skills plugin";
 
 pub(super) fn shared(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
     let rows = match app.config.shared() {
-        Some(held) => named(app, settings, held),
+        Some(held) => named(app, held),
         None => unnamed(app, settings),
     };
     grouped("Shared repo", rows)
 }
 
 /// The repo the team shares, where it is followed, and what its last read said.
-fn named(app: &AppState, settings: &SettingsUi, held: &SharedConfig) -> Vec<Row> {
-    let repo = match (settings.unsharing, app.skill.shared.as_ref()) {
-        (true, _) => {
-            let act = Some(("yes, stop", Target::SettingsUnshareSure));
-            let shown = "stop sharing? its copy goes".to_string();
-            Row::state(A, ("repo", WORDS), (shown, Role::Warn), act)
-        }
-        (false, copy) => {
-            let shown = copy.map_or("not read yet".into(), listed);
-            let act = Some(("stop", Target::SettingsUnshare));
-            Row::state(A, ("repo", WORDS), (shown, Role::Ok), act)
-        }
-    };
+fn named(app: &AppState, held: &SharedConfig) -> Vec<Row> {
+    let shown = app
+        .skill
+        .shared
+        .as_ref()
+        .map_or("not read yet".into(), listed);
+    let act = Some(("stop", Target::SettingsUnshare));
+    let repo = Row::state(A, ("repo", WORDS), (shown, Role::Ok), act);
     let mut out = vec![
         repo,
         Row::text(A, "url", WORDS, &held.url),

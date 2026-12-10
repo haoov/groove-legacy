@@ -5,7 +5,7 @@ use groove_types::WorktreeId;
 
 use crate::hit::{Hits, Target};
 use crate::input::Key;
-use crate::{Corner, Focus, Losing, Menu, Of, Overlay, Ui};
+use crate::{Corner, Focus, Menu, Of, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The right button on a file's row opens its actions; anywhere else closes them.
@@ -45,7 +45,7 @@ fn session_of(app: &AppState, session: groove_types::SessionId) -> Of {
     Of::Session { session, section }
 }
 
-/// What a tab's menu acts on: the tab, and the others it may close without losing edits.
+/// What a tab's menu acts on: the tab, and the others it may close without ask edits.
 fn tab_of(app: &AppState, path: String) -> Of {
     let open = app
         .workspace
@@ -88,23 +88,6 @@ fn browsing(ui: &Ui) -> bool {
     crate::views::session::files::browsing(ui)
 }
 
-/// The answer that closes a tab, deletes a path or writes the cluster.
-pub(super) fn lose(ui: &mut Ui) -> Vec<Command> {
-    let asked = match ui.close(|one| matches!(one, Overlay::Losing(_))) {
-        Some(Overlay::Losing(one)) => Some(one),
-        _ => None,
-    };
-    let command = match asked {
-        Some(Losing::Tab(path)) => workspace::Command::CloseFile { path },
-        Some(Losing::Path(path)) => {
-            workspace::Command::Path(groove_controllers::workspace_service::PathOp::Delete { path })
-        }
-        Some(Losing::Row(written)) => return asked_sync(ui, *written),
-        None => return Vec::new(),
-    };
-    vec![Command::Workspace(command)]
-}
-
 /// A click while a menu is open: a row of it, or anywhere to close it.
 pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
     let menu = match ui.close(|one| matches!(one, Overlay::Menu(_))) {
@@ -134,7 +117,10 @@ pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
         return Vec::new();
     }
     let picked = crate::views::overlays::actions::picked(&menu.of, at);
-    ui.overlay = picked.asking.map(Overlay::Losing);
+    ui.overlay = None;
+    if let Some(ask) = picked.asking {
+        ui.ask(ask);
+    }
     if picked.naming.is_some() {
         ui.session.naming = picked.naming;
         ui.focus = Focus::Sidebar;
@@ -167,19 +153,6 @@ pub(super) fn palette_row(at: usize, ui: &mut Ui, app: &AppState) -> Vec<Command
     palette.selected = at;
     let outcome = palette.key(Key::Enter, app);
     ui.closed_palette(outcome, app)
-}
-
-/// The write answered; a sync asked over an Application's diff opens its resources on the sync.
-fn asked_sync(ui: &mut Ui, written: crate::views::session::resources::Written) -> Vec<Command> {
-    let synced = matches!(
-        written.write,
-        crate::views::session::resources::Write::Sync { .. }
-    );
-    let tab = ui.session.resources.tab_mut();
-    if let Some(tab) = tab.filter(|one| synced && one.link == written.link) {
-        (tab.view, tab.scroll) = (crate::views::session::resources::ObjectView::Resources, 0.0);
-    }
-    vec![written.command()]
 }
 
 /// The file opened in Files, in the other half of the middle.

@@ -16,7 +16,7 @@ Steps 6 to 9 run once for the task.
    task has, and what each one carries.
 2. Name the worktrees that have work and what each will get, in one line, then
    go. Work through them one at a time and finish a worktree before starting the
-   next, so an approval always belongs to the branch you just named.
+   next, so each result belongs to the branch you just named.
 
 Per worktree with work:
 

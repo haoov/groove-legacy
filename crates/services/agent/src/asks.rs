@@ -1,16 +1,33 @@
 //! The cluster writes the agents wait on, on the queue and on their rows.
 
-use groove_types::{Approval, ApprovalId, SessionActivity, SessionId};
+use groove_types::{Approval, ApprovalId, Ask, AttentionClass, SessionActivity, SessionId};
 
 use crate::{NewAsk, Reply, State};
 
 impl State {
-    /// One write on the queue, and on the row that asks for it.
+    /// One write on the queue.
     pub fn asked(&mut self, new: NewAsk, reply: Reply) -> Approval {
-        let session = new.session.clone();
-        let approval = self.asks.queue(new, reply);
-        self.told(&session);
-        approval
+        self.asks.queue(new, reply)
+    }
+
+    /// An approval already named, on the queue.
+    pub fn queue_named(&mut self, approval: Approval, reply: Reply) {
+        self.asks.hold(approval, reply);
+    }
+
+    /// The writes that session waits on, oldest first, as the rail and the review band say them.
+    pub fn asks(&self, session: &SessionId) -> Vec<Ask> {
+        self.asks.asks(session, ask_of)
+    }
+
+    /// The session's attention: a write it waits on first, then its agent's status.
+    pub fn class(&self, session: &SessionId) -> AttentionClass {
+        let asks = self.asks.waiting(session).next().is_some();
+        match self.activity(session) {
+            Some(activity) => activity.class(asks),
+            None if asks => AttentionClass::NeedsYou,
+            None => AttentionClass::Quiet,
+        }
     }
 
     /// The cluster write that session waits on, which it answers before anything else.
@@ -20,27 +37,14 @@ impl State {
             .find(|one| groove_tools::reviewed(&one.op))
     }
 
-    /// The write one id names, taken off the queue and off the row.
+    /// The write one id names, taken off the queue.
     pub fn resolved(&mut self, id: &ApprovalId) -> Option<(Approval, Reply)> {
-        let taken = self.asks.resolve(id)?;
-        let session = taken.0.session.clone();
-        self.told(&session);
-        Some(taken)
+        self.asks.resolve(id)
     }
 
     /// Every write of a session, taken off the queue for the caller to refuse.
     pub fn forget_asks(&mut self, session: &SessionId) -> Vec<(Approval, Reply)> {
-        let dropped = self.asks.forget(session);
-        self.told(session);
-        dropped
-    }
-
-    /// The row says what the queue holds.
-    fn told(&mut self, session: &SessionId) {
-        let asks = self.asks.asks(session, ask_of);
-        if let Some(activity) = self.activity_mut(session) {
-            activity.asks = asks;
-        }
+        self.asks.forget(session)
     }
 
     pub(crate) fn activity_mut(&mut self, session: &SessionId) -> Option<&mut SessionActivity> {
@@ -58,6 +62,5 @@ fn ask_of(one: &groove_types::Approval) -> groove_types::Ask {
         op: one.op.clone(),
         subject: groove_tools::subject(&one.op, &one.payload),
         text: groove_tools::said(&one.op, &one.payload),
-        worktree: groove_tools::acts_in(&one.payload).map(groove_types::WorktreeId::new),
     }
 }

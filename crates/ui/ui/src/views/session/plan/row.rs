@@ -4,7 +4,7 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{Author, Step, StepState};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_left;
+use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, flat_row, input_at};
 
@@ -54,8 +54,9 @@ fn titled(ctx: &mut Ctx, mut room: Rect, step: &Step, acts: bool) {
     };
     let label = Label::new(&step.text, ctx.styles.body(words(step.state)));
     let wide = label.width(ctx).min((room.w - kept).max(0.0));
-    let at = from_left(&mut room, wide, sm);
+    let [at, _, rest] = row_in(room, [Spec::wide(wide), Spec::wide(sm), Spec::fill()]);
     label.draw(ctx, at);
+    room = rest;
     if acts {
         edit.left(ctx, &mut room, sm);
         remove.left(ctx, &mut room, sm);

@@ -36,7 +36,7 @@ fn a_new_session_lands_on_top_of_active() {
     let second = fixture::explorer(&mut state, &services, &spawner);
     let tops: Vec<_> = state
         .session
-        .tops(Section::Active)
+        .in_section(Section::Active)
         .iter()
         .map(|one| one.session.id.clone())
         .collect();
@@ -49,7 +49,7 @@ fn pausing_moves_the_session_and_keeps_it_on_disk() {
     let first = fixture::explorer(&mut state, &services, &spawner);
     let second = fixture::explorer(&mut state, &services, &spawner);
     placed(&mut state, &services, &spawner, &first, Section::Paused, 0);
-    assert_eq!(state.session.tops(Section::Paused).len(), 1);
+    assert_eq!(state.session.in_section(Section::Paused).len(), 1);
     assert_eq!(
         stored(&spawner, &services, &first),
         (Section::Paused, Some(0))
@@ -58,7 +58,7 @@ fn pausing_moves_the_session_and_keeps_it_on_disk() {
     placed(&mut state, &services, &spawner, &first, Section::Active, 1);
     let tops: Vec<_> = state
         .session
-        .tops(Section::Active)
+        .in_section(Section::Active)
         .iter()
         .map(|one| one.session.id.clone())
         .collect();
@@ -77,7 +77,7 @@ fn a_move_within_its_section_reorders_it() {
     placed(&mut state, &services, &spawner, &first, Section::Active, 0);
     let tops: Vec<_> = state
         .session
-        .tops(Section::Active)
+        .in_section(Section::Active)
         .iter()
         .map(|one| one.session.id.clone())
         .collect();

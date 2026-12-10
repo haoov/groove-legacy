@@ -9,7 +9,7 @@ GitHub issues and Notion databases, each a `Source` of the `provider` module. A 
 provider is a new arm of that enum, and the compiler asks for it everywhere at once.
 
 **Groove reads a task; it writes only what it did.** Opening a session sets the status
-in progress, finishing sets it done, and `task.log_hours` adds the hours Groove measured.
+in progress, finishing sets it done, and `log_task_hours` adds the hours Groove measured.
 A new task, a changed body, any other property: the agent writes it through its tools.
 The board and the overview never edit.
 
@@ -35,8 +35,8 @@ refuse.
 
 ## Tasks management
 
-**Three lists**, one at a time on the board: Live, every session on disk; Up next, the
-tasks no session works; Review, the forge's queue.
+**Two lists**, one at a time on the board: Up next, the tasks no session works; Review,
+the forge's queue.
 
 **The find row** holds words matched against the title, case ignored. Every word must
 answer, in the list shown.

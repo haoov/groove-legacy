@@ -5,6 +5,7 @@ mod client;
 mod error;
 mod graphql;
 mod redact;
+mod remote;
 mod response;
 mod rest;
 

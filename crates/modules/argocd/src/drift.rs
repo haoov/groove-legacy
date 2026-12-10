@@ -1,6 +1,9 @@
 //! What differs between an Application's desired state and its live one, as Argo CD's managed resources say.
 
+use groove_types::Error;
 use serde_json::Value;
+
+use crate::{first_line, refused};
 
 /// One resource that differs: its live side and its desired side, either missing.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,16 +20,19 @@ pub struct Drifted {
 
 /// The managed resources of the Application `namespace/name`.
 pub fn drift_path(namespace: &str, name: &str) -> String {
-    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
+    let (name, namespace) = (
+        groove_types::percent_encoded(name),
+        groove_types::percent_encoded(namespace),
+    );
     format!("/api/v1/applications/{name}/managed-resources?appNamespace={namespace}")
 }
 
 /// Each resource that differs, hooks left out; `Err` holds what Argo CD said when the body is no list.
-pub fn drift(body: &str) -> Result<Vec<Drifted>, String> {
-    let json: Value = serde_json::from_str(body).map_err(|_| first_line(body))?;
+pub fn drift(body: &str) -> Result<Vec<Drifted>, Error> {
+    let json: Value = serde_json::from_str(body).map_err(|_| refused(body))?;
     let Some(items) = json["items"].as_array() else {
         let said = json["message"].as_str().map(String::from);
-        return Err(said.unwrap_or_else(|| first_line(body)));
+        return Err(Error::invalid(said.unwrap_or_else(|| first_line(body))));
     };
     Ok(items.iter().filter_map(drifted).collect())
 }
@@ -57,8 +63,4 @@ fn state(item: &Value, key: &str) -> Option<Value> {
     let text = item[key].as_str()?;
     let value: Value = serde_json::from_str(text).ok()?;
     (!value.is_null()).then_some(value)
-}
-
-fn first_line(body: &str) -> String {
-    body.lines().next().unwrap_or_default().to_string()
 }

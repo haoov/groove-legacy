@@ -14,7 +14,8 @@ use crate::views::session::Prompt;
 use crate::views::session::agent_pane::offered;
 use crate::views::session::diff::wrap::{marked, pieces};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{band, from_bottom, from_top, top_rule};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::{band, top_rule};
 use groove_ui_kit::text::{Label, row};
 use groove_ui_kit::widgets::{Depth, Pane, focus_ring, typed_line};
 
@@ -48,9 +49,11 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
         focus_ring(ctx, panel);
     }
     let mut room = panel;
-    let list = from_top(&mut room, listed, 0.0);
+    let [list, rest] = column_in(room, [Spec::tall(listed), Spec::fill()]);
+    room = rest;
     commands::draw(ctx, list, (&offers, own), ui.agent.offered);
-    let keys = from_bottom(&mut room, ctx.tokens.bar, 0.0);
+    let [rest, keys] = column_in(room, [Spec::fill(), Spec::tall(ctx.tokens.bar)]);
+    room = rest;
     keyed(ctx, app, keys);
     let inside = room.pad(Edges::all(md));
     let prompt = &ui.agent.prompt;

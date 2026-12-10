@@ -14,7 +14,7 @@ pub type DriftFile = (String, String, String);
 pub async fn argo_drift_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
-) -> Result<Vec<DriftFile>, String> {
+) -> groove_types::Result<Vec<DriftFile>> {
     let drifted = argo_drifted_once(paths, app).await?;
     Ok(drifted.into_iter().map(|(_, file)| file).collect())
 }
@@ -23,12 +23,12 @@ pub async fn argo_drift_once(
 pub async fn argo_drifted_once(
     (paths, home): (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
-) -> Result<Vec<(Resource, DriftFile)>, String> {
+) -> groove_types::Result<Vec<(Resource, DriftFile)>> {
     let mut opened = Opened::of((&paths, &home), &app).await?;
     let body = opened
         .get(&groove_argocd::drift_path(&app.namespace, &app.name))
         .await?;
-    let drifted = groove_argocd::drift(&body).map_err(|why| opened.refused(&why))?;
+    let drifted = groove_argocd::drift(&body).map_err(|why| opened.refused(why))?;
     let each = drifted.into_iter().map(|one| {
         let resource = Resource {
             group: one.group.clone(),

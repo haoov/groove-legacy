@@ -1,7 +1,6 @@
 //! The rounded-rect pipeline every quad and border draws through.
 
-use std::ops::Range;
-
+use crate::batched::{Batched, corners};
 use crate::{Color, Rect, Shape, Size};
 
 #[repr(C)]
@@ -20,34 +19,22 @@ struct Vertex {
     segment: [f32; 4],
 }
 
-/// Consecutive quads under one scissor.
-struct Batch {
-    clip: Rect,
-    range: Range<u32>,
-}
-
 /// Every quad of the frame in one vertex buffer, drawn layer by layer.
 pub(crate) struct QuadPass {
     pipeline: wgpu::RenderPipeline,
-    buffer: wgpu::Buffer,
-    verts: Vec<Vertex>,
-    layers: Vec<Vec<Batch>>,
+    batched: Batched<Vertex>,
 }
 
 impl QuadPass {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         Self {
             pipeline: pipeline(device, format),
-            buffer: buffer(device, 6 * 1024),
-            verts: Vec::new(),
-            layers: Vec::new(),
+            batched: Batched::new(device, "quads", 6 * 1024),
         }
     }
 
     pub fn begin(&mut self, layers: usize) {
-        self.verts.clear();
-        self.layers.clear();
-        self.layers.resize_with(layers, Vec::new);
+        self.batched.begin(layers);
     }
 
     pub fn push(
@@ -77,43 +64,20 @@ impl QuadPass {
         if rect.is_empty() || color.is_transparent() {
             return;
         }
-        let start = self.verts.len() as u32;
+        let start = self.batched.start();
         let mut color = color.linear();
         color[3] *= alpha;
-        push_vertices(&mut self.verts, (rect, whole), color, shape, size);
-        let end = self.verts.len() as u32;
-        let batches = &mut self.layers[layer];
-        match batches.last_mut() {
-            Some(last) if last.clip == clip => last.range.end = end,
-            _ => batches.push(Batch {
-                clip,
-                range: start..end,
-            }),
-        }
+        push_vertices(&mut self.batched.verts, (rect, whole), color, shape, size);
+        self.batched.close(layer, clip, start, true);
     }
 
     pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        let bytes: &[u8] = bytemuck::cast_slice(&self.verts);
-        if bytes.is_empty() {
-            return;
-        }
-        if (bytes.len() as u64) > self.buffer.size() {
-            self.buffer = buffer(device, self.verts.len() * 2);
-        }
-        queue.write_buffer(&self.buffer, 0, bytes);
+        self.batched.upload(device, queue);
     }
 
     pub fn draw(&self, layer: usize, pass: &mut wgpu::RenderPass<'_>, size: Size) {
         pass.set_pipeline(&self.pipeline);
-        pass.set_vertex_buffer(0, self.buffer.slice(..));
-        for batch in &self.layers[layer] {
-            let Some((x, y, w, h)) = batch.clip.scissor(size) else {
-                continue;
-            };
-            pass.set_scissor_rect(x, y, w, h);
-            pass.draw(batch.range.clone(), 0..1);
-        }
-        pass.set_scissor_rect(0, 0, size.width, size.height);
+        self.batched.draw(layer, pass, size);
     }
 }
 
@@ -133,8 +97,7 @@ fn push_vertices(
     };
     let half = [whole.w / 2.0, whole.h / 2.0];
     let centre = (whole.x + half[0], whole.y + half[1]);
-    let (x0, y0, x1, y1) = (r.x, r.y, r.right(), r.bottom());
-    for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y0), (x1, y1), (x0, y1)] {
+    for (x, y) in corners(r) {
         verts.push(Vertex {
             pos: ndc(x, y),
             color,
@@ -145,15 +108,6 @@ fn push_vertices(
             segment: shape.segment,
         });
     }
-}
-
-fn buffer(device: &wgpu::Device, vertices: usize) -> wgpu::Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("quads"),
-        size: (vertices * std::mem::size_of::<Vertex>()) as u64,
-        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
 }
 
 fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {

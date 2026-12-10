@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use groove_kube::{Client, Proxied};
-use groove_types::ResourceHealth;
+use groove_types::{Error, ErrorKind, ResourceHealth, Result};
 
-/// Each resource's health as last read, or what stopped the read.
-pub type Treed = Result<Vec<ResourceHealth>, String>;
+/// Each resource's health as last read, or what stopped the read, as shown.
+pub type Treed = std::result::Result<Vec<ResourceHealth>, String>;
 
 /// The Application, by the hub context it stands on, its namespace and its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,12 +27,9 @@ pub struct Opened {
 }
 
 impl Opened {
-    pub async fn of((paths, home): (&[PathBuf], &Path), app: &ArgoApp) -> Result<Self, String> {
-        let (server, token) = groove_token::argocd(home)
-            .await
-            .map_err(|e| e.to_string())?;
-        let client = Client::shared(paths, &app.hub).await;
-        let client = client.map_err(|e| e.to_string())?;
+    pub async fn of((paths, home): (&[PathBuf], &Path), app: &ArgoApp) -> Result<Self> {
+        let (server, token) = groove_token::argocd(home).await?;
+        let client = Client::shared(paths, &app.hub).await.map_err(unreached)?;
         let to = reach(&client).await?;
         Ok(Self {
             client,
@@ -44,7 +41,7 @@ impl Opened {
     }
 
     /// The body `path` answers on argocd-server, asked again once on a refreshed login when refused.
-    pub async fn get(&mut self, path: &str) -> Result<String, String> {
+    pub async fn get(&mut self, path: &str) -> Result<String> {
         let body = match self.got(path).await {
             Err(e) if login_refused(&e) => {
                 self.refresh().await?;
@@ -56,7 +53,7 @@ impl Opened {
     }
 
     /// The answer to `body` posted to `path`, asked again once on a refreshed login when refused.
-    pub async fn post(&mut self, path: &str, body: Vec<u8>) -> Result<String, String> {
+    pub async fn post(&mut self, path: &str, body: Vec<u8>) -> Result<String> {
         let answer = match self.posted(path, body.clone()).await {
             Err(e) if login_refused(&e) => {
                 self.refresh().await?;
@@ -67,13 +64,17 @@ impl Opened {
         answer.map_err(|e| self.failed(e))
     }
 
-    async fn posted(&self, path: &str, body: Vec<u8>) -> Result<String, groove_kube::Error> {
+    async fn posted(
+        &self,
+        path: &str,
+        body: Vec<u8>,
+    ) -> std::result::Result<String, groove_kube::Error> {
         let cookie = self.token.cookie();
         let headers = [("Cookie", cookie.as_str())];
         self.client.proxy_post(&self.to, path, &headers, body).await
     }
 
-    async fn got(&self, path: &str) -> Result<String, groove_kube::Error> {
+    async fn got(&self, path: &str) -> std::result::Result<String, groove_kube::Error> {
         let cookie = self.token.cookie();
         let headers = [("Cookie", cookie.as_str())];
         self.client.proxy_get(&self.to, path, &headers).await
@@ -82,8 +83,8 @@ impl Opened {
     pub async fn lines(
         &self,
         path: &str,
-    ) -> Result<
-        impl futures_util::Stream<Item = Result<String, groove_kube::Error>> + use<>,
+    ) -> std::result::Result<
+        impl futures_util::Stream<Item = std::result::Result<String, groove_kube::Error>> + use<>,
         groove_kube::Error,
     > {
         let cookie = self.token.cookie();
@@ -92,15 +93,15 @@ impl Opened {
     }
 
     /// The token the CLI refreshes in place of the one refused.
-    pub async fn refresh(&mut self) -> Result<(), String> {
+    pub async fn refresh(&mut self) -> Result<()> {
         let refreshed = groove_token::argocd_refreshed(&self.home, &self.token).await;
-        let (server, token) = refreshed.map_err(|e| e.to_string())?;
+        let (server, token) = refreshed?;
         (self.server, self.token) = (server, token);
         Ok(())
     }
 
     /// What a request through the proxy came to; argocd-server unreached is found again next time.
-    pub fn failed(&self, error: groove_kube::Error) -> String {
+    pub fn failed(&self, error: groove_kube::Error) -> Error {
         let unreached = matches!(
             error,
             groove_kube::Error::Unreachable { .. }
@@ -112,17 +113,23 @@ impl Opened {
         if unreached && let Ok(mut all) = REACHED.lock() {
             all.remove(self.client.context());
         }
-        refused(&self.server, &error.to_string())
+        let kind = if unreached {
+            ErrorKind::Io
+        } else {
+            ErrorKind::Invalid
+        };
+        refused(&self.server, Error::new(kind, error.to_string()))
     }
 
-    pub fn refused(&self, why: &str) -> String {
+    /// What Argo CD said, with how to sign in again when it refused the session.
+    pub fn refused(&self, why: Error) -> Error {
         refused(&self.server, why)
     }
 
-    pub async fn read(&mut self, app: &ArgoApp) -> Treed {
+    pub async fn read(&mut self, app: &ArgoApp) -> Result<Vec<ResourceHealth>> {
         let path = groove_argocd::tree_path(&app.namespace, &app.name, false);
         let body = self.get(&path).await?;
-        groove_argocd::health(&body).map_err(|why| refused(&self.server, &why))
+        groove_argocd::health(&body).map_err(|why| refused(&self.server, why))
     }
 }
 
@@ -140,17 +147,27 @@ pub fn login_refused(error: &groove_kube::Error) -> bool {
     !groove_kube::Error::own_refusal(401, said)
 }
 
-/// What Argo CD said, with how to sign in again when it refused the session.
-fn refused(server: &str, why: &str) -> String {
+fn refused(server: &str, why: Error) -> Error {
     let session = [
         "no session information",
         "token is expired",
         "invalid session",
     ];
-    match session.iter().any(|one| why.contains(one)) {
-        true => format!("Argo CD refused the login ({why}): run argocd login {server} --sso"),
-        false => why.to_string(),
+    match session.iter().any(|one| why.message.contains(one)) {
+        true => Error::new(
+            why.kind,
+            format!(
+                "Argo CD refused the login ({}): run argocd login {server} --sso",
+                why.message
+            ),
+        ),
+        false => why,
     }
+}
+
+/// The hub unreached, or a call to it that failed on the way.
+fn unreached(error: impl std::fmt::Display) -> Error {
+    Error::new(ErrorKind::Io, error.to_string())
 }
 
 /// argocd-server on each hub, found once per run.
@@ -158,7 +175,7 @@ static REACHED: std::sync::Mutex<BTreeMap<String, Proxied>> =
     std::sync::Mutex::new(BTreeMap::new());
 
 /// argocd-server on the hub, from what was found before or found now.
-async fn reach(client: &Client) -> Result<Proxied, String> {
+async fn reach(client: &Client) -> Result<Proxied> {
     let held = REACHED
         .lock()
         .ok()
@@ -174,31 +191,31 @@ async fn reach(client: &Client) -> Result<Proxied, String> {
 }
 
 /// The one argocd-server Service; two or more refused.
-pub fn only(mut found: Vec<groove_kube::Found>) -> Result<groove_kube::Found, String> {
+pub fn only(mut found: Vec<groove_kube::Found>) -> Result<groove_kube::Found> {
     match found.len() {
-        0 => Err("no argocd-server Service on the hub".to_string()),
+        0 => Err(Error::not_found("no argocd-server Service on the hub")),
         1 => Ok(found.remove(0)),
         _ => {
             let at: Vec<String> = found
                 .iter()
                 .map(|one| format!("{}/{}", one.namespace, one.name))
                 .collect();
-            Err(format!(
+            Err(Error::invalid(format!(
                 "more than one Service is labelled argocd-server on the hub ({}): Groove sends no token to either",
                 at.join(", ")
-            ))
+            )))
         }
     }
 }
 
 /// argocd-server's Service on the hub, on plain HTTP when Argo CD serves no TLS itself.
-async fn found(client: &Client) -> Result<Proxied, String> {
+async fn found(client: &Client) -> Result<Proxied> {
     let found = client.services(groove_argocd::SERVER_LABEL).await;
-    let found = only(found.map_err(|e| e.to_string())?)?;
+    let found = only(found.map_err(unreached)?)?;
     let insecure = client
         .config_value(&found.namespace, "argocd-cmd-params-cm", "server.insecure")
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(unreached)?;
     let (scheme, named, default) = match insecure.as_deref() == Some("true") {
         true => ("http", "http", 80),
         false => ("https", "https", 443),

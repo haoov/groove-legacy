@@ -3,7 +3,6 @@
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::{SessionId, TimelineKind, Timestamp};
-use groove_ui_kit::shape::from_left;
 
 use super::super::RunKey;
 use super::Line;
@@ -11,6 +10,7 @@ use super::runs::{Item, Run};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::{flat_ground, flat_row};
 
@@ -78,7 +78,8 @@ fn logged(ctx: &mut Ctx, line: Rect, said: &Logged) {
     let mut room = line.pad(Edges::across(md, md));
     let ghost = ctx.styles.log(Role::Ghost);
     let age_wide = ctx.measure("00m", &ghost);
-    let age = from_left(&mut room, age_wide, sm);
+    let [age, _, rest] = row_in(room, [Spec::wide(age_wide), Spec::wide(sm), Spec::fill()]);
+    room = rest;
     Label::new(&said.age, ghost).draw(ctx, age);
     let code_role = match said.role {
         Role::Text => Role::Faint,
@@ -86,7 +87,8 @@ fn logged(ctx: &mut Ctx, line: Rect, said: &Logged) {
     };
     let code_style = ctx.styles.log(code_role);
     let code_wide = ctx.measure("note", &code_style);
-    let code = from_left(&mut room, code_wide, sm);
+    let [code, _, rest] = row_in(room, [Spec::wide(code_wide), Spec::wide(sm), Spec::fill()]);
+    room = rest;
     Label::new(said.code, code_style).draw(ctx, code);
     Label::new(&said.text, ctx.styles.log(said.role)).draw(ctx, room);
 }

@@ -62,7 +62,6 @@ pub fn state(home: &Path) -> AppState {
         home: home.to_path_buf(),
         config_dir: home.join("config"),
         data_dir: home.join("data"),
-        hooks: None,
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: vec![home.join(".kube/config")],

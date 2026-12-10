@@ -17,8 +17,6 @@ pub struct State {
     pub shown: Vec<Note>,
     /// What the forges ask this user to review.
     pub reviews: Vec<ReviewMr>,
-    /// The review queue has been read once.
-    pub reviews_read: bool,
     /// Moves on with every answer taken for a worktree.
     taken: BTreeMap<WorktreeId, u64>,
     /// The pipeline job whose log the MR tab shows.
@@ -47,11 +45,6 @@ impl State {
 
     pub fn is_open(&self, worktree: &WorktreeId) -> bool {
         self.held(worktree).is_some_and(Held::is_open)
-    }
-
-    /// Whether the worktree has an MR, whatever its state.
-    pub fn has_mr(&self, worktree: &WorktreeId) -> bool {
-        self.held(worktree).is_some_and(|one| one.mr.is_some())
     }
 
     /// A worktree's row: git's status beside what the forge said.
@@ -108,9 +101,7 @@ impl State {
     /// Every MR the forge last answered for more than `after` seconds ago reads as old.
     pub fn aged_out(&mut self, now: Timestamp, after: i64) {
         for held in self.held.values_mut() {
-            let old = held
-                .read_at
-                .is_some_and(|at| now.seconds() - at.seconds() > after);
+            let old = held.read_at.is_some_and(|at| at.seconds_to(now) > after);
             held.stale |= old;
         }
     }

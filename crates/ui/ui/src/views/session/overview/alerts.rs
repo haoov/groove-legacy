@@ -7,7 +7,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::{Alert, AlertSession};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in, stack};
 use groove_ui_kit::text::{Label, rows, since};
 use groove_ui_kit::widgets::{Button, Origin, cap};
 
@@ -62,9 +62,12 @@ pub(super) fn draw(
     let mut room = room.pad(Edges::all(md));
     let all = lines(app, open);
     explained(ctx, app, &mut room, all.is_empty());
-    for (one, child) in all {
-        let tall = row::height(ctx, one, unfolded, rect.w);
-        let line = from_top(&mut room, tall, 0.0);
+    let specs: Vec<Spec> = all
+        .iter()
+        .map(|(one, _)| Spec::tall(row::height(ctx, one, unfolded, rect.w)))
+        .collect();
+    let (laid, _) = stack(room, &specs);
+    for ((one, child), line) in all.into_iter().zip(laid) {
         row::draw(ctx, app, line, (one, child, unfolded));
     }
 }
@@ -127,15 +130,20 @@ fn explained(ctx: &mut Ctx, app: &AppState, room: &mut Rect, empty: bool) {
     };
     let style = ctx.styles.body(role);
     let wide = room.w - md * 2.0;
-    for line in groove_ui_kit::text::wrapped(ctx, text, &style, wide) {
-        let at = from_top(room, ctx.tokens.line, 0.0);
-        Label::new(&line, style).draw(ctx, at.pad(Edges::across(md, md)));
+    let lines = groove_ui_kit::text::wrapped(ctx, text, &style, wide);
+    let mut specs = vec![Spec::tall(ctx.tokens.line); lines.len()];
+    specs.push(Spec::tall(md));
+    let (laid, rest) = stack(*room, &specs);
+    *room = rest;
+    for (line, at) in lines.iter().zip(laid) {
+        Label::new(line, style).draw(ctx, at.pad(Edges::across(md, md)));
     }
-    from_top(room, md, 0.0);
     if app.alert.failed.is_none() {
         return;
     }
-    let mut line = from_top(room, ctx.tokens.row, 0.0).pad(Edges::across(md, md));
+    let line;
+    [line, *room] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    let mut line = line.pad(Edges::across(md, md));
     let (tint, edge) = (
         ctx.styles.band_tint(Role::Attention),
         ctx.styles.band_edge(Role::Attention),

@@ -33,10 +33,10 @@ pub use layout::{Edge, Split};
 pub use menu::{Menu, Of, Offer, Shelled};
 pub use motion::{MOTION_MS, Motion};
 pub use render::{ages_due, fires, frame_commands, spins, view};
-pub use ui::{AgentUi, Click, Grid, Held, Losing, Overlay, Ui};
+pub use ui::{AgentUi, Asking, Click, Grid, Held, Overlay, Ui};
 pub use views::board::BoardUi;
 pub use views::rail::RailUi;
-pub use views::session::{Asked, Naming, SessionUi, View};
+pub use views::session::{NameFor, Naming, SessionUi, View};
 
 /// Which pane the keyboard belongs to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

@@ -7,7 +7,7 @@ use groove_types::SessionId;
 
 use crate::views::session::resources::{Link, Write, Written, desired};
 
-use crate::{Corner, Losing, Menu, Of, Offer, Shelled, Ui};
+use crate::{Corner, Menu, Of, Offer, Shelled, Ui};
 
 /// What a list row or an Application's row offers: a list row's writes, then the skills of its kind.
 pub(super) fn menu(
@@ -49,7 +49,12 @@ pub(super) fn menu(
 }
 
 /// What a list row asks before it writes: a scale and a restart for a workload, then a delete.
-fn writes(ui: &Ui, app: &AppState, (session, uid): (&SessionId, &str), link: &Link) -> Vec<Losing> {
+fn writes(
+    ui: &Ui,
+    app: &AppState,
+    (session, uid): (&SessionId, &str),
+    link: &Link,
+) -> Vec<Written> {
     let mut writes = Vec::new();
     if scalable(&link.kind) {
         let open = app.session.selected();
@@ -69,14 +74,12 @@ fn writes(ui: &Ui, app: &AppState, (session, uid): (&SessionId, &str), link: &Li
         ]);
     }
     writes.push(Write::Delete);
-    let asked = |write| {
-        Losing::Row(Box::new(Written {
-            session: session.clone(),
-            uid: uid.to_string(),
-            link: link.clone(),
-            write,
-            resources: Vec::new(),
-        }))
+    let asked = |write| Written {
+        session: session.clone(),
+        uid: uid.to_string(),
+        link: link.clone(),
+        write,
+        resources: Vec::new(),
     };
     writes.into_iter().map(asked).collect()
 }

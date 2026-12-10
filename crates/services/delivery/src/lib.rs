@@ -1,10 +1,6 @@
 //! The delivery capability: what the forge says of each worktree, its threads included.
 
 mod facts;
-pub use facts::Clock;
-
-/// The decoration on what the agent posts.
-pub const BY_AGENT: &str = "agent";
 mod held;
 mod job;
 mod notes;
@@ -16,6 +12,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub use facts::Clock;
 pub use groove_browser::browse;
 pub use groove_forge::{Github, Remote, Snapshot, Token};
 pub use held::Held;
@@ -25,3 +22,6 @@ pub use poll::Polling;
 pub use propose::{Text, text_of};
 pub use service::{Connect, Delivered, Said, Service};
 pub use state::{Line, MrAct, State};
+
+/// The decoration on what the agent posts.
+pub const BY_AGENT: &str = "agent";

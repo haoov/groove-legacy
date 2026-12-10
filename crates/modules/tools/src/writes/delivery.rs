@@ -3,12 +3,12 @@
 use crate::wording::{NOTE, SUBJECT, mr_description};
 use crate::{Tool, number, takes, text, worktree};
 
-use super::{does, write};
+use super::write;
 
 pub(super) fn forge() -> Vec<Tool> {
     vec![
         write(
-            does("create_mr", "open an MR", &["title"]),
+            "create_mr",
             "Open a merge request from the worktree's branch onto the branch it is based on.",
             takes(
                 &["worktree_id", "title"],
@@ -20,7 +20,7 @@ pub(super) fn forge() -> Vec<Tool> {
             ),
         ),
         write(
-            does("update_mr", "update the MR", &["title"]),
+            "update_mr",
             "Write the merge request's title and body again.",
             takes(
                 &["worktree_id"],
@@ -32,7 +32,7 @@ pub(super) fn forge() -> Vec<Tool> {
             ),
         ),
         write(
-            does("close_mr", "close the MR", &[]),
+            "close_mr",
             "Close the merge request with nothing merged.",
             takes(&["worktree_id"], vec![worktree()]),
         ),
@@ -42,7 +42,7 @@ pub(super) fn forge() -> Vec<Tool> {
 /// A comment on the MR, on lines of the diff or on the MR itself.
 pub(super) fn comment() -> Tool {
     write(
-        does("comment_mr", "comment on the MR", &["body"]),
+        "comment_mr",
         "A comment on the merge request. With a path and a line it opens a thread on \
          those lines of the diff; without, it stands on the MR itself.",
         takes(
@@ -65,7 +65,7 @@ pub(super) fn comment() -> Tool {
 pub(super) fn threads() -> Vec<Tool> {
     vec![
         write(
-            does("reply_thread", "reply", &["body"]),
+            "reply_thread",
             "Answer a thread of the merge request, under what it says.",
             takes(
                 &["thread", "body"],
@@ -76,7 +76,7 @@ pub(super) fn threads() -> Vec<Tool> {
             ),
         ),
         write(
-            does("resolve_thread", "resolve a thread", &["thread"]),
+            "resolve_thread",
             "Resolve a thread of the merge request, or open it again.",
             takes(
                 &["thread"],

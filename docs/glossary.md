@@ -43,7 +43,7 @@ A feature of a capability the user can name, such as Diff or Graphs. Never a sur
 A region the user sees: the board, the rail, the session, settings.
 
 ### Mode
-What a session's middle shows, picked from its bar's tabs: Overview, Agent, Diff, Files or Kubernetes.
+What a session's middle shows, picked from its bar's tabs: Overview, Agent, Change, Kubernetes or Graphs.
 
 ### Ask
 A cluster write from the agent that waits for the user to review, then approve or refuse it.
@@ -81,7 +81,7 @@ A closure a job returns, run on the main thread, which writes the job's result i
 The number a read carries so its continuation can tell a newer read started. A stale answer is dropped.
 
 ### Event
-Input from the outside world that no command asked for, applied by `apply`: a hook, a file change, window focus.
+Input from the outside world that no command asked for, applied by `apply`: an agent stream record, a file change, window focus.
 
 ### Frame
 The display list `ui` draws from `&AppState` each frame, and `gfx` renders.

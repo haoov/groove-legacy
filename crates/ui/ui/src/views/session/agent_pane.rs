@@ -62,7 +62,8 @@ fn conversation(
     chat::draw(ctx, (open, chat, working), ui, (ends, &wanted));
     ctx.layer();
     if let Some((one, picked)) = asked {
-        asked::draw(ctx, one, picked, (foot, &place));
+        let scrolled = ui.agent.asked_scroll(&one.id);
+        asked::draw(ctx, (one, picked, scrolled), (foot, &place));
     }
 }
 

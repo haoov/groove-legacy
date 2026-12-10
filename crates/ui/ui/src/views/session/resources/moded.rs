@@ -7,7 +7,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::Attached;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::shape::hairline;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Search, Side, Tab, cap, tab_group};
@@ -79,7 +79,7 @@ fn chip(ctx: &mut Ctx, app: &AppState, room: &mut Rect, context: &str, pairs: &[
     let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
     let hue = app.config.cluster(context).map(|one| one.hue);
     let role = hue.map_or(Role::Faint, Role::Hue);
-    groove_ui_kit::shape::from_left(room, sm, 0.0);
+    *room = row_in(*room, [Spec::wide(sm), Spec::fill()])[1];
     Label::new(context, ctx.styles.label(role)).left(ctx, room, sm);
     for one in pairs.iter().filter(|one| one.context == context) {
         let label = match one.namespace.as_deref() {
@@ -88,7 +88,7 @@ fn chip(ctx: &mut Ctx, app: &AppState, room: &mut Rect, context: &str, pairs: &[
         };
         label.left(ctx, room, sm);
     }
-    groove_ui_kit::shape::from_left(room, md, 0.0);
+    *room = row_in(*room, [Spec::wide(md), Spec::fill()])[1];
 }
 
 /// The object's band over its view; the editor's search over the band while it shows.

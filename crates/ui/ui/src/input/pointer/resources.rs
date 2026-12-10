@@ -81,7 +81,7 @@ fn argo(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
         return Some(vec![written.command()]);
     }
     (tab.view, tab.scroll) = (resources::ObjectView::Diff, 0.0);
-    ui.overlay = Some(Overlay::Losing(crate::Losing::Row(Box::new(written))));
+    ui.ask(crate::Asking::Row(Box::new(written)));
     Some(Vec::new())
 }
 
@@ -226,26 +226,6 @@ pub(super) fn held(
     let header = hits.rect_of(&Target::ResourceSort(label.clone()));
     if let (Some(table), Some(header)) = (table, header) {
         hold(ui, table, label, (x, header.w));
-    }
-    Vec::new()
-}
-
-/// The scale a row asks, one step down or up.
-pub(super) fn stepped(ui: &mut Ui, by: i32) -> Vec<Command> {
-    if let Some(Overlay::Losing(crate::Losing::Row(written))) = &mut ui.overlay
-        && let crate::views::session::resources::Write::Scale(count) = &mut written.write
-    {
-        *count = count.saturating_add_signed(by);
-    }
-    Vec::new()
-}
-
-/// The sync asked prunes, or no longer does.
-pub(super) fn pruned(ui: &mut Ui) -> Vec<Command> {
-    if let Some(Overlay::Losing(crate::Losing::Row(written))) = &mut ui.overlay
-        && let crate::views::session::resources::Write::Sync { prune } = &mut written.write
-    {
-        *prune = !*prune;
     }
     Vec::new()
 }

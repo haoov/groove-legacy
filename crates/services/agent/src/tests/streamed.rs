@@ -13,9 +13,7 @@ fn state() -> State {
         commands: Vec::new(),
         limits: Default::default(),
         windows: Vec::new(),
-        chosen: None,
         activity: crate::activity(AgentStatus::Working, Timestamp::new(100)),
-        started_at: Timestamp::new(100),
         launch: 7,
     };
     state.agents.push((SessionId::new("s"), agent));
@@ -91,7 +89,7 @@ fn a_withdrawn_ask_goes_and_a_turn_s_end_clears_the_rest_and_settles_the_agent()
         },
     );
     assert!(state.permissions(&session).is_empty());
-    assert_eq!(status(&state), AgentStatus::Idle);
+    assert_eq!(status(&state), AgentStatus::Done { seen: false });
 }
 
 #[test]

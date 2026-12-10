@@ -8,15 +8,24 @@ use groove_types::{SessionId, Timestamp};
 
 use super::{chat_ui, talking};
 use crate::hit::{Answering, Target};
+use crate::input::{Delta, Input, handle};
 use crate::input::{Key, Modifiers};
 use crate::tests::{click, press, typed, window};
 
 pub(super) fn asked(app: &mut AppState, questions: Vec<Question>) {
+    asked_as(app, "r1", questions);
+}
+
+fn asked_as(app: &mut AppState, id: &str, questions: Vec<Question>) {
+    running(app, (id, "cargo test"), questions);
+}
+
+fn running(app: &mut AppState, (id, command): (&str, &str), questions: Vec<Question>) {
     let launch = app.agent.agents[0].1.launch;
     let permission = Permission {
-        id: "r1".into(),
+        id: id.into(),
         tool: "Bash".into(),
-        detail: Some("cargo test".into()),
+        detail: Some(command.into()),
         questions,
         input: serde_json::json!({"command": "cargo test"}),
     };
@@ -57,11 +66,11 @@ fn a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt() {
     let mut ui = chat_ui();
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let allow = hits
-        .rect_of(&Target::Answer(Answering::Allow))
+        .rect_of(&Target::Answer("r1".into(), Answering::Allow))
         .expect("allow");
     assert_eq!(click(allow, &mut ui, &app, &hits), answer(true, &[]));
     let refuse = hits
-        .rect_of(&Target::Answer(Answering::Refuse))
+        .rect_of(&Target::Answer("r1".into(), Answering::Refuse))
         .expect("refuse");
     assert_eq!(click(refuse, &mut ui, &app, &hits), answer(false, &[]));
     let plain = Modifiers::default();
@@ -74,6 +83,20 @@ fn a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt() {
         matches!(said[..], [Command::Agent(agent::Command::Say { .. })]),
         "{said:?}"
     );
+}
+
+#[test]
+fn a_click_on_an_ask_that_no_longer_stands_first_answers_nothing() {
+    let mut app = talking(Vec::new());
+    asked(&mut app, Vec::new());
+    let mut ui = chat_ui();
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let allow = hits
+        .rect_of(&Target::Answer("r1".into(), Answering::Allow))
+        .expect("allow");
+    let mut later = talking(Vec::new());
+    asked_as(&mut later, "r2", Vec::new());
+    assert!(click(allow, &mut ui, &later, &hits).is_empty());
 }
 
 #[test]
@@ -91,7 +114,7 @@ fn a_question_s_options_are_picked_one_question_at_a_time_then_sent_together() {
     );
     assert!(press(Key::Char('2'), plain, &mut ui, &app).is_empty());
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    let later = Target::Answer(Answering::Pick("Later".into()));
+    let later = Target::Answer("r1".into(), Answering::Pick("Later".into()));
     let later = hits.rect_of(&later).expect("the second question's option");
     assert_eq!(
         click(later, &mut ui, &app, &hits),
@@ -127,7 +150,7 @@ fn a_long_ask_wraps_on_its_card_and_loses_no_word() {
     let shown: Vec<&str> = held.iter().flat_map(|one| one.split(' ')).collect();
     assert_eq!(shown, words, "every word, in order");
     let allow = hits
-        .rect_of(&Target::Answer(Answering::Allow))
+        .rect_of(&Target::Answer("r1".into(), Answering::Allow))
         .expect("allow");
     assert!(allow.y > 0.0, "the card still fits its answers");
 
@@ -145,4 +168,32 @@ fn a_long_ask_wraps_on_its_card_and_loses_no_word() {
         words_drawn, 2,
         "the question and the option's meaning, each whole"
     );
+}
+
+#[test]
+fn a_command_longer_than_the_card_shows_its_last_line_once_scrolled() {
+    let mut app = talking(Vec::new());
+    let command: Vec<String> = (1..=60).map(|n| format!("echo line-{n}")).collect();
+    running(&mut app, ("r1", &command.join("\n")), Vec::new());
+    let mut ui = chat_ui();
+    let shows = |ui: &crate::Ui| {
+        let (frame, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
+        let last = crate::tests::all_texts(&frame).contains(&"echo line-60".to_string());
+        (last, hits)
+    };
+    let (last, hits) = shows(&ui);
+    assert!(!last, "the card keeps its height");
+    let command = hits
+        .rect_of(&Target::AskedCommand("r1".into()))
+        .expect("the command");
+    let wheel = Input::Scroll {
+        x: command.x + 1.0,
+        y: command.y + 1.0,
+        delta: Delta::Lines {
+            across: 0.0,
+            down: -100.0,
+        },
+    };
+    handle(wheel, &mut ui, &app, &hits, window());
+    assert!(shows(&ui).0, "the wheel brings the last line into view");
 }

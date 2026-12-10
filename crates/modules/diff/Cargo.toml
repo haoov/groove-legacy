@@ -7,6 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+groove-sync = { path = "../sync" }
 groove-git = { path = "../git" }
 groove-text = { path = "../text" }
 groove-types = { path = "../../shared/types" }

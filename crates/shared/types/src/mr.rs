@@ -135,12 +135,6 @@ pub struct MrDetails {
 }
 
 impl MrDetails {
-    pub fn changes_requested(&self) -> bool {
-        self.reviewers
-            .iter()
-            .any(|r| r.state == ReviewState::ChangesRequested)
-    }
-
     pub fn review(&self) -> Option<ReviewState> {
         let approved = self.approval.as_ref().is_some_and(|one| one.approved);
         review_of(&self.reviewers, approved)
@@ -192,10 +186,6 @@ impl CiState {
             CiState::Success => 1,
             CiState::Skipped => 0,
         }
-    }
-
-    pub fn is_green(self) -> bool {
-        self == CiState::Success
     }
 }
 

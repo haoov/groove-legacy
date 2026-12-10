@@ -7,7 +7,7 @@ use super::argo::failing;
 use super::argo_sync::{hit, opened_application};
 use crate::hit::Target;
 use crate::views::session::resources::{ObjectView, Write};
-use crate::{Losing, Overlay};
+use crate::{Asking, Overlay};
 
 fn app() -> (String, String, String) {
     ("staging".into(), "shop".into(), "billing-acc".into())
@@ -32,13 +32,13 @@ fn sync_is_asked_over_the_diff_prune_toggled_on_and_answered_on_the_resources() 
     let view = ui.session.resources.tab().map(|one| one.view);
     assert_eq!(view, Some(ObjectView::Diff), "the diff it would apply");
     let asked = |ui: &crate::Ui| match &ui.overlay {
-        Some(Overlay::Losing(Losing::Row(written))) => Some(written.write),
+        Some(Overlay::Asking(Asking::Row(written))) => Some(written.write),
         _ => None,
     };
     assert_eq!(asked(&ui), Some(Write::Sync { prune: false }));
     hit(&app_state, &mut ui, Target::ArgoPrune);
     assert_eq!(asked(&ui), Some(Write::Sync { prune: true }), "prune on");
-    let sent = hit(&app_state, &mut ui, Target::Discard);
+    let sent = hit(&app_state, &mut ui, Target::Confirm);
     let session = app_state.session.selected.clone().expect("a session");
     let sync = Command::Cluster(Cluster::ArgoSync {
         session,
@@ -52,7 +52,7 @@ fn sync_is_asked_over_the_diff_prune_toggled_on_and_answered_on_the_resources() 
 }
 
 #[test]
-fn an_out_of_sync_row_syncs_its_resource_alone_asked_over_the_resources() {
+fn an_out_of_sync_row_syncs_its_resource_alone_asked_in_a_popup() {
     let (app_state, mut ui, kind) = super::argo_drift::drifting();
     let row = super::argo_drift::row(&kind, "billing-web");
     let metrics = crate::tests::window();
@@ -66,16 +66,16 @@ fn an_out_of_sync_row_syncs_its_resource_alone_asked_over_the_resources() {
     let Some(crate::Of::Resource { writes, .. }) = ui.menu().map(|one| one.of.clone()) else {
         panic!("the row's menu");
     };
-    let acts: Vec<&str> = writes.iter().map(|one| one.act()).collect();
+    let acts: Vec<&str> = writes.iter().map(|one| one.write.act()).collect();
     assert_eq!(acts, ["sync"], "its sync alone");
     hit(&app_state, &mut ui, Target::MenuRow(0));
     let texts: Vec<String> = super::fixture::runs(&app_state, &ui)
         .into_iter()
         .map(|one| one.text)
         .collect();
-    let asked = "sync Deployment billing-web of billing-acc?";
+    let asked = "1 resource of the Application.";
     assert!(texts.iter().any(|one| one == asked), "{texts:?}");
-    let sent = hit(&app_state, &mut ui, Target::Discard);
+    let sent = hit(&app_state, &mut ui, Target::Confirm);
     let web = groove_controllers::cluster_service::SyncResource {
         group: "apps".into(),
         kind: "Deployment".into(),

@@ -80,8 +80,6 @@ pub struct Rows {
     /// The second line's height; nothing when the rows have none.
     pub under: f32,
     pub ruled: bool,
-    /// Each row a sunk card instead of a ruled line.
-    pub carded: bool,
     /// A grid: the header on a band in capitals, a hairline between the columns and under each row.
     pub gridded: bool,
     /// A grid's capitals alone: no band under the header, no hairline between columns or rows.
@@ -133,11 +131,7 @@ impl<T: Clone + PartialEq> Table<'_, T> {
         if self.sorted.is_some() {
             body.take_top(ctx.tokens.row);
         }
-        let inset = match self.rows.carded {
-            true => crate::widgets::card_inset(&ctx.tokens),
-            false => 0.0,
-        };
-        let height = self.rows.first + self.rows.under + inset * 2.0;
+        let height = self.rows.first + self.rows.under;
         let extent = (self.count as f32 * height + self.cushion - body.h).max(0.0);
         Laid {
             extent,
@@ -146,7 +140,6 @@ impl<T: Clone + PartialEq> Table<'_, T> {
             offset: self.offset.min(extent),
             height,
             first: self.rows.first,
-            inset,
         }
     }
 

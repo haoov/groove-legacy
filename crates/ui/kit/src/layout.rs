@@ -16,7 +16,7 @@ mod tests;
 
 pub use cells::Cells;
 use measure::{Text, measure};
-pub use split::{column_from, column_in, column_of, row_in};
+pub use split::{column_in, column_of, fitting, row_in, stack};
 
 /// A box or a leaf of the layout being described.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +37,16 @@ impl Spec {
     /// A box that takes all the room its siblings leave.
     pub fn fill() -> Self {
         Self::default().grow(1.0)
+    }
+
+    /// A box `height` tall.
+    pub fn tall(height: f32) -> Self {
+        Self::default().height(height)
+    }
+
+    /// A box `width` wide.
+    pub fn wide(width: f32) -> Self {
+        Self::default().width(width)
     }
 
     /// Space between the children.

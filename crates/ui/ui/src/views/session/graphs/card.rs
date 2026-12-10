@@ -7,8 +7,8 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{Chart, Hue, Series, TimelineKind, Timestamp};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::{Panel, from_bottom, from_right};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::text::{Label, elide};
 use groove_ui_kit::widgets::{Badge, Button, Depth, Drawn, Pane, Plot, grip, plot, short};
 
@@ -126,10 +126,9 @@ fn charted(
 /// The corner that resizes the card.
 fn sized(ctx: &mut Ctx, id: i64, slot: Rect) {
     let (size, inset) = (ctx.tokens.icon, ctx.tokens.xs);
-    let mut corner = slot.pad(Edges::all(inset));
-    let line = from_bottom(&mut corner, size, 0.0);
-    let mut line = line;
-    let corner = from_right(&mut line, size, 0.0);
+    let corner = slot.pad(Edges::all(inset));
+    let [_, line] = column_in(corner, [Spec::fill(), Spec::tall(size)]);
+    let [_, corner] = row_in(line, [Spec::fill(), Spec::wide(size)]);
     grip(ctx, corner, Role::Ghost);
     ctx.hit(corner, Target::Chart(ChartHit::Size(id)));
 }

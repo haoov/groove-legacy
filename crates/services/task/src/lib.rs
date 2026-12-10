@@ -12,7 +12,6 @@ mod timer;
 #[cfg(test)]
 mod tests;
 
-pub use groove_browser::browse;
 pub use groove_plan::Placed;
 pub use groove_provider::{Fetched, Github, Notion, Source, Token};
 use groove_types::{
@@ -33,8 +32,9 @@ pub struct State {
     pub tasks: Vec<Task>,
     /// The body each read task carries, by short id.
     pub bodies: std::collections::BTreeMap<String, String>,
-    /// A read of the sources is out, and another was asked for meanwhile.
+    /// A read of the sources is out.
     pub reading: bool,
+    /// Another read was asked for while one was out.
     pub again: bool,
     /// The tasks a read is out for.
     pub syncing: std::collections::BTreeSet<ExternalId>,

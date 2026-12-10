@@ -4,7 +4,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::{ChartRange, Timestamp};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_left;
+use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, Side, Tab, dot, tab_group};
 
@@ -48,9 +48,19 @@ pub(super) fn draw(ctx: &mut Ctx, open: &Open, line: Rect, now: Timestamp) {
         true => ("fixed · read once", Role::Faint),
         false => ("live · 30 s", Role::Ok),
     };
-    let mark = from_left(&mut room, ctx.tokens.sm, xs);
+    let [mark, _, rest] = row_in(
+        room,
+        [Spec::wide(ctx.tokens.sm), Spec::wide(xs), Spec::fill()],
+    );
+    room = rest;
     dot(ctx, mark, role, fixed);
     Label::new(said, ctx.styles.small(role)).left(ctx, &mut room, sm);
+    legend(ctx, room);
+}
+
+/// The new-chart button and the marks' legend, from the right.
+fn legend(ctx: &mut Ctx, mut room: Rect) {
+    let (xs, sm) = (ctx.tokens.xs, ctx.tokens.sm);
     let add = Button::glass(
         "+ Chart",
         Target::Chart(ChartHit::New),
@@ -60,7 +70,11 @@ pub(super) fn draw(ctx: &mut Ctx, open: &Open, line: Rect, now: Timestamp) {
     add.right(ctx, &mut room, sm * 2.0);
     for (name, role) in MARKS.iter().rev() {
         Label::new(name, ctx.styles.small(Role::Muted)).right(ctx, &mut room, xs);
-        let slot = groove_ui_kit::shape::from_right(&mut room, ctx.tokens.sm, sm);
+        let [rest, _, slot] = row_in(
+            room,
+            [Spec::fill(), Spec::wide(sm), Spec::wide(ctx.tokens.sm)],
+        );
+        room = rest;
         dot(ctx, slot, *role, false);
     }
 }

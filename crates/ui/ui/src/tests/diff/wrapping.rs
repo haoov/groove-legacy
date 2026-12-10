@@ -25,7 +25,7 @@ fn to(app: &mut AppState, caret: Caret) {
 fn a_long_line_wraps_into_rows_as_wide_as_the_view() {
     let (app, ui) = wrapping();
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
-    let cols = ui.wrapping.cols();
+    let cols = ui.session.kept.wrapping.cols();
     assert!(cols > 20, "the frame measured the width: {cols}");
     let (starts, _) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
     let line = 199;
@@ -46,7 +46,7 @@ fn a_long_line_wraps_into_rows_as_wide_as_the_view() {
 fn down_steps_along_a_wrapped_line_before_the_next_one() {
     let (mut app, mut ui) = wrapping();
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
-    let cols = ui.wrapping.cols();
+    let cols = ui.session.kept.wrapping.cols();
     to(&mut app, Caret::new(199, 3));
     let moved = crate::tests::press(Key::Down, Modifiers::default(), &mut ui, &app);
     let wanted = Edit::Move(Motion::To(Caret::new(199, cols + 3)));
@@ -161,4 +161,66 @@ fn a_match_on_a_wrapped_line_s_first_row_leaves_its_later_rows_alone() {
     crate::tests::press(Key::Char('f'), ctrl, &mut ui, &app);
     crate::tests::typed("abab", &mut ui, &app);
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
+}
+
+/// The diff of `src/lib.rs`, its second line 300 characters long.
+fn long_change(wraps: bool) -> AppState {
+    let mut app = with_files();
+    let long = "y".repeat(300);
+    shows(&mut app, "src/lib.rs", "x\n", &format!("x\n{long}\n"));
+    let config = format!(
+        r#"{{ "git": {{ "worktree_root": "~/code" }}, "ui": {{ "wrap_code": {wraps} }} }}"#
+    );
+    app.config.config = Some(serde_json::from_str(&config).expect("a config"));
+    app
+}
+
+#[test]
+fn a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it() {
+    let app = long_change(true);
+    let ui = on_diff();
+    let _ = view(&app, &ui, window(), &mut Fonts::embedded());
+    let (starts, cols) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
+    let row = app
+        .workspace
+        .changes
+        .row_of("src/lib.rs", 1)
+        .expect("the row");
+    assert_eq!(starts[row + 1] - starts[row], 300usize.div_ceil(cols));
+    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
+    assert_eq!(
+        hits.extent(crate::hit::Scroller::Across(hits.laid())),
+        0.0,
+        "nothing to scroll sideways"
+    );
+    let landed =
+        crate::views::session::diff::line_at(&app, &ui, (ui.session.face(), 0), starts[row] + 1);
+    assert_eq!(landed, Some(("src/lib.rs".to_string(), 1, cols)));
+}
+
+#[test]
+fn the_diff_wraps_as_the_setting_says_and_a_cluster_write_always() {
+    let app = long_change(false);
+    let ui = on_diff();
+    let _ = view(&app, &ui, window(), &mut Fonts::embedded());
+    assert!(crate::views::session::diff::wrapping::wrap_of(&app, &ui).is_none());
+
+    let one = crate::tests::agent::ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
+    let mut app = crate::tests::agent::asking(vec![one]);
+    let after = format!("spec:\n  image: {}\n", "r".repeat(300));
+    let pairs = vec![(
+        "kind/paxone/Deployment/api.yaml".into(),
+        "spec:\n".into(),
+        after,
+    )];
+    let prepared = groove_controllers::workspace_service::prepare(pairs);
+    app.workspace
+        .review(&groove_types::ApprovalId::new("ap-1"), prepared);
+    let mut ui = crate::tests::agent::session_ui();
+    ui.settle(&app);
+    let _ = view(&app, &ui, window(), &mut Fonts::embedded());
+    assert!(
+        crate::views::session::diff::wrapping::wrap_of(&app, &ui).is_some(),
+        "a cluster write wraps whatever the setting"
+    );
 }

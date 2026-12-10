@@ -12,30 +12,30 @@ fn the_path_is_the_file_under_the_config_dir() {
     );
 }
 
-#[test]
-fn a_missing_file_is_first_run() {
+#[tokio::test]
+async fn a_missing_file_is_first_run() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(load(&path(dir.path())).unwrap().is_none());
+    assert!(load(&path(dir.path())).await.unwrap().is_none());
 }
 
-#[test]
-fn a_file_loads_with_its_defaults() {
+#[tokio::test]
+async fn a_file_loads_with_its_defaults() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());
     std::fs::write(&file, FILE).unwrap();
-    let config = load(&file).unwrap().unwrap();
+    let config = load(&file).await.unwrap().unwrap();
     assert_eq!(config.git.worktree_root, "~/worktrees");
     assert_eq!(config.ui.theme, ThemeName::Mocha);
     assert_eq!(config.ui.font_size, 13.0, "the design's own size");
     assert_eq!(config.preferences.poll_interval_secs, 60);
 }
 
-#[test]
-fn a_broken_file_names_itself() {
+#[tokio::test]
+async fn a_broken_file_names_itself() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());
     std::fs::write(&file, "{ not json").unwrap();
-    let err = load(&file).unwrap_err();
+    let err = load(&file).await.unwrap_err();
     assert!(matches!(err, Error::Parse { .. }));
     let message = err.to_string();
     assert!(message.contains("config.json"), "{message}");
@@ -47,10 +47,10 @@ async fn a_written_config_loads_back_as_it_was() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(&dir.path().join("groove"));
     std::fs::write(dir.path().join("seed.json"), FILE).unwrap();
-    let mut config = load(&dir.path().join("seed.json")).unwrap().unwrap();
+    let mut config = load(&dir.path().join("seed.json")).await.unwrap().unwrap();
     config.preferences.poll_interval_secs = 90;
     crate::write(&file, &config).await.unwrap();
-    assert_eq!(load(&file).unwrap(), Some(config));
+    assert_eq!(load(&file).await.unwrap(), Some(config));
 }
 
 #[tokio::test]
@@ -58,7 +58,7 @@ async fn a_write_that_cannot_finish_leaves_the_old_file_whole() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());
     std::fs::write(&file, FILE).unwrap();
-    let config = load(&file).unwrap().unwrap();
+    let config = load(&file).await.unwrap().unwrap();
     std::fs::create_dir(dir.path().join("config.json.tmp")).unwrap();
     assert!(crate::write(&file, &config).await.is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), FILE);
@@ -71,7 +71,7 @@ async fn the_config_holds_tokens_and_only_its_owner_reads_it() {
     let file = path(dir.path());
     std::fs::write(&file, FILE).unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
-    let config = load(&file).unwrap().unwrap();
+    let config = load(&file).await.unwrap().unwrap();
     crate::write(&file, &config).await.unwrap();
     let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);

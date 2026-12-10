@@ -11,7 +11,7 @@ use crate::cluster::Patched;
 use crate::cluster::writes::allowed;
 use crate::{AppState, Continuation, Services, Spawner};
 
-/// A patch or a delete tried on the server, then queued with what it changes, whatever auto-approve says.
+/// A patch or a delete tried on the server, then queued with what it changes.
 pub(super) fn asked(state: &mut AppState, spawner: &dyn Spawner, write: Write) {
     let (asked, body) = match named(&write) {
         Ok(named) => named,
@@ -70,7 +70,7 @@ pub(crate) fn edit_asked(
     }));
 }
 
-/// The draft of `key` read back as a patch, where the session may write and its agent can ask.
+/// The draft of `key` read back as a patch, where the session may write.
 fn edited(
     state: &AppState,
     session: &SessionId,
@@ -84,9 +84,6 @@ fn edited(
     let (body, version) = groove_cluster_service::edited(&draft.base, &draft.buffer.text())?;
     let allowed = allowed(state, session, &target.context)?;
     groove_cluster_service::writable(&target, allowed.read_only, &allowed.held)?;
-    if state.agent.agent(session).is_none() {
-        return Err(refused("an edit needs the session's agent to review it"));
-    }
     Ok((target, body, version))
 }
 
@@ -174,13 +171,7 @@ fn queued(
     write.arguments["namespace"] = target.namespace.clone().into();
     write.arguments["resolved"] = json!({ "group": kind.group, "version": kind.version,
         "kind": kind.kind, "plural": kind.plural, "namespaced": kind.namespaced });
-    if state.agent.agent(&write.session).is_none() {
-        return write
-            .reply
-            .failed(format!("the session closed before {} ran", write.tool));
-    }
-    super::queued(state, write);
-    crate::workspace::review::show(state, spawner);
+    super::reviewed(state, spawner, write);
 }
 
 fn target(write: &Write) -> Option<Target> {

@@ -48,7 +48,7 @@ pub fn attach(
     let replaced = open.attach(attached.clone());
     let mut writes: Vec<ClusterWrite> = replaced.into_iter().map(ClusterWrite::Detach).collect();
     writes.push(ClusterWrite::Attach(attached, Timestamp::now()));
-    written(services, spawner, session, writes);
+    written((state, services, spawner), session, writes);
 }
 
 pub fn detach(
@@ -62,12 +62,8 @@ pub fn detach(
         return state.failed(Error::not_found(format!("no open session {session}")));
     };
     open.detach(&attached);
-    written(
-        services,
-        spawner,
-        session,
-        vec![ClusterWrite::Detach(attached)],
-    );
+    let writes = vec![ClusterWrite::Detach(attached)];
+    written((state, services, spawner), session, writes);
 }
 
 /// A list pinned or let go by the open session at once, and written behind.
@@ -86,12 +82,19 @@ fn pinned(
         false if open.unpin(&pin) => ClusterWrite::Unpin(pin),
         _ => return,
     };
-    written(services, spawner, session, vec![write]);
+    written((state, services, spawner), session, vec![write]);
 }
 
-/// `writes` held behind the ones asked before, then flushed in a job.
-fn written(services: &Services, spawner: &dyn Spawner, id: &SessionId, writes: Vec<ClusterWrite>) {
-    services.session.hold_clusters(id, writes);
-    let service = services.session.clone();
-    record(spawner, async move { service.flush_clusters().await });
+/// `writes` written in a job, behind the ones asked before.
+fn written(
+    (state, services, spawner): (&mut AppState, &Services, &dyn Spawner),
+    id: &SessionId,
+    writes: Vec<ClusterWrite>,
+) {
+    let mut turn = state.session.cluster_turn();
+    let (service, id) = (services.session.clone(), id.clone());
+    record(spawner, async move {
+        turn.wait().await;
+        service.write_clusters(&id, writes).await
+    });
 }

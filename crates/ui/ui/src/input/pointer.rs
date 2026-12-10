@@ -1,6 +1,7 @@
 //! What a press, a drag and a click do, through what the last frame drew.
 
 mod agent;
+mod asking;
 mod board;
 mod clusters;
 mod drag;
@@ -22,6 +23,7 @@ mod surface;
 mod synced;
 
 pub(super) use agent::read_out;
+pub(super) use asking::keyed;
 pub(super) use graphs::{applied as graph_applied, pointed as graph_pointed};
 pub(crate) use halved::under as half_under;
 pub(super) use menu::asked;
@@ -36,13 +38,13 @@ pub(super) use self::board::{toggled as board_toggled, went as board_went};
 pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
-use self::menu::{chosen, lose, palette_row, select_worktree};
+use self::menu::{chosen, palette_row, select_worktree};
 use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
 use super::selection;
 use crate::hit::{Hits, Target};
 use crate::views::session::graphs::ChartHit;
-use crate::{Held, Overlay, Ui};
+use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// A press on a boundary takes hold of it; anywhere else is a click.
@@ -56,7 +58,7 @@ pub(super) fn press(
     metrics: Metrics,
 ) -> Vec<Command> {
     ui.clicked = Some(counted(ui.clicked, x, y, metrics));
-    ui.agent.bypassed = mods.shift;
+    ui.session.grids.bypassed = mods.shift;
     halved::keyed(ui, hits, (x, y));
     match hits.at(x, y) {
         Some(Target::Split(edge)) => grab(ui, edge, x, y, metrics),
@@ -149,6 +151,9 @@ fn click(
     if ui.menu().is_some() {
         return chosen(target, ui);
     }
+    if ui.asking().is_some() {
+        return asking::clicked(target, ui);
+    }
     if ui.board.open && ui.overlay.is_none() && !ui.settings.open && !board::inside(&target) {
         ui.board.open = false;
         return Vec::new();
@@ -210,15 +215,11 @@ fn tasked(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     }
 }
 
-/// A tab, an answer to what a row asks, or a block folded.
+/// A tab opened or closed, or a block folded.
 fn answered(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     match target {
         Some(Target::OpenTab(path)) => in_files(ui, app, path),
         Some(Target::CloseTab(path)) => closing(ui, app, path),
-        Some(Target::Discard) => lose(ui),
-        Some(Target::Keep) => kept(ui),
-        Some(Target::Step(by)) => resources::stepped(ui, by),
-        Some(Target::ArgoPrune) => resources::pruned(ui),
         Some(Target::Block(line)) => surface::fold(ui, app, line),
         _ => Vec::new(),
     }
@@ -264,11 +265,6 @@ fn mapping(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) -
     Vec::new()
 }
 
-fn kept(ui: &mut Ui) -> Vec<Command> {
-    ui.close(|one| matches!(one, Overlay::Losing(_)));
-    Vec::new()
-}
-
 /// What another surface answers for: the board's own rows, or the rail's.
 fn elsewhere(
     target: Option<&Target>,
@@ -282,6 +278,7 @@ fn elsewhere(
     board::acted(target, ui)
         .or_else(|| plan::acted(target, ui, app))
         .or_else(|| rail::acted(target, ui))
+        .or_else(|| agent::reviewed(target))
         .or_else(|| agent::acted(target, point, ui, app, hits, metrics))
         .or_else(|| shell::acted(target, point, ui, app, (hits, metrics)))
         .or_else(|| settings::acted(target, ui, app, hits))

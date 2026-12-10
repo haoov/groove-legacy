@@ -174,9 +174,16 @@ fn follow(ui: &mut Ui) {
 /// The wheel over the agent's pane: the prompt's rows under the pointer, else the conversation.
 fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, Metrics)) {
     let tokens = metrics.tokens();
-    if hits.at(point.0, point.1) == Some(crate::hit::Target::Prompt) {
-        ui.agent.prompt.scroll = hits.typed().scroll;
-        return ui.wheeled(Scroller::Prompt, delta.down(tokens.code_line), hits);
+    match hits.at(point.0, point.1) {
+        Some(Target::Prompt) => {
+            ui.agent.prompt.scroll = hits.typed().scroll;
+            return ui.wheeled(Scroller::Prompt, delta.down(tokens.code_line), hits);
+        }
+        Some(Target::AskedCommand(id)) => {
+            ui.agent.asked = (id.clone(), ui.agent.asked_scroll(&id));
+            return ui.wheeled(Scroller::Asked, delta.down(tokens.row), hits);
+        }
+        _ => {}
     }
     let far = hits.extent(Scroller::Chat);
     ui.agent.scroll = (ui.agent.scroll + delta.down(tokens.row)).clamp(0.0, far);
@@ -219,9 +226,9 @@ fn turned(ui: &mut Ui, delta: Delta, line: f32) -> i32 {
         Delta::Lines { down, .. } => down * line * groove_ui_kit::base::tokens::NOTCH,
         Delta::Pixels { down, .. } => down,
     };
-    let carried = pixels + ui.agent.carried;
+    let carried = pixels + ui.session.grids.carried;
     let lines = (carried / line) as i32;
-    ui.agent.carried = carried - lines as f32 * line;
+    ui.session.grids.carried = carried - lines as f32 * line;
     lines
 }
 

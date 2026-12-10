@@ -147,6 +147,14 @@ pub fn coalesced(
     }
 }
 
+/// A job that answers its tool call itself and leaves the state alone.
+pub(crate) fn answered(spawner: &dyn Spawner, work: impl Future<Output = ()> + Send + 'static) {
+    spawner.spawn(Box::pin(async move {
+        work.await;
+        Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
+    }));
+}
+
 /// A write whose only result is success or an error for the feed.
 pub(crate) fn record(
     spawner: &dyn Spawner,

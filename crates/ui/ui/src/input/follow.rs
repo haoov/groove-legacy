@@ -59,19 +59,19 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
 /// The surface's row the caret stands on, notes counted.
 pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Option<f32> {
     let face = ui.session.face();
-    let wrapped = crate::views::session::diff::wrapping::wrap_of(app, ui);
-    let code = match (face, &wrapped) {
-        (Face::File, Some((starts, cols))) => {
-            let display = caret_display(app, ui, caret);
-            Some(crate::views::session::diff::wrapping::row_of(
-                starts,
-                *cols,
-                (caret.line, display),
-            ))
-        }
-        (Face::File, None) => Some(caret.line),
-        (Face::Stream(_), _) => crate::views::session::diff::edited(app, ui)
+    let line = match face {
+        Face::File => Some(caret.line),
+        Face::Stream(_) => crate::views::session::diff::edited(app, ui)
             .and_then(|one| app.workspace.changes.row_of(&one.path, caret.line as u32)),
+    };
+    let code = match crate::views::session::diff::wrapping::wrap_of(app, ui) {
+        Some((starts, cols)) => {
+            let display = caret_display(app, ui, caret);
+            line.map(|line| {
+                crate::views::session::diff::wrapping::row_of(&starts, cols, (line, display))
+            })
+        }
+        None => line,
     };
     Some(Inline::of(app, ui, face, hits.wrap(ui.session.surface())).shifted(code?) as f32)
 }

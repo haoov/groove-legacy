@@ -18,7 +18,7 @@ pub(super) fn switch(
     gaps: Option<usize>,
 ) -> Vec<Row> {
     if let Some(gaps) = gaps {
-        return vec![turned_on(settings, source, gaps)];
+        return vec![turned_on(source, gaps)];
     }
     let drafted = Drafted::Source(source);
     let Some(draft) = settings.draft.as_ref().filter(|one| one.source == drafted) else {
@@ -31,24 +31,14 @@ pub(super) fn switch(
     out
 }
 
-/// On, and asking to be turned off: the second click confirms.
-fn turned_on(settings: &SettingsUi, source: ProviderId, gaps: usize) -> Row {
-    let off = Target::SettingsTurnOff(source);
-    match settings.leaving == Some(source) {
-        true => {
-            let said = Some(("its token and names go".to_string(), Role::Warn));
-            let act = Some(("yes, turn off", Target::SettingsTurnOffSure(source)));
-            toggled(true, off, said, act)
-        }
-        false => {
-            let said = match gaps {
-                0 => ("connected".to_string(), Role::Ok),
-                1 => ("1 gap".to_string(), Role::Warn),
-                n => (format!("{n} gaps"), Role::Warn),
-            };
-            toggled(true, off, Some(said), None)
-        }
-    }
+/// On, and how many gaps its mapping leaves; its toggle asks it off in the popup.
+fn turned_on(source: ProviderId, gaps: usize) -> Row {
+    let said = match gaps {
+        0 => ("connected".to_string(), Role::Ok),
+        1 => ("1 gap".to_string(), Role::Warn),
+        n => (format!("{n} gaps"), Role::Warn),
+    };
+    toggled(true, Target::SettingsTurnOff(source), Some(said), None)
 }
 
 /// The source's row: its toggle, what it says beside it, and the action that answers.

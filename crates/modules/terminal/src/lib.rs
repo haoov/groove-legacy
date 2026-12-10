@@ -148,11 +148,6 @@ impl Terminal {
             .filter(|one| !one.is_empty())
     }
 
-    pub fn select_nothing(&self) {
-        *lock(&self.held) = None;
-        lock(&self.term).selection = None;
-    }
-
     /// The wheel at `cell`: to a program that reads the mouse, else the held lines scroll.
     pub fn wheel(&self, lines: i32, cell: (usize, usize)) -> Result<()> {
         if lines == 0 {

@@ -54,10 +54,7 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
         ObjectView::Schema => schema::draw(ctx, rest, app, tab),
         ObjectView::Describe => describe::draw(ctx, rest, app, (tab, object), dragged),
         ObjectView::Resources => match object.app.as_deref() {
-            Some(part) => {
-                let rest = asked_sync(ctx, rest, ui, tab);
-                managed::draw(ctx, rest, (app, tab, part), dragged)
-            }
+            Some(part) => managed::draw(ctx, rest, (app, tab, part), dragged),
             None => describe::draw(ctx, rest, app, (tab, object), dragged),
         },
         ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
@@ -147,7 +144,6 @@ const WAITS: &str = "a cluster write waits on review in the Diff tab";
 
 /// The Application's drift as the diff draws a change, once read for this Application.
 fn drifted(ctx: &mut Ctx, body: Rect, (app, ui): (&AppState, &crate::Ui), tab: &Opened) {
-    let body = asked_sync(ctx, body, ui, tab);
     let workspace = &app.workspace;
     let key = tab.link.pod();
     let failed = workspace.drift_read.failed.as_ref();
@@ -166,21 +162,6 @@ fn drifted(ctx: &mut Ctx, body: Rect, (app, ui): (&AppState, &crate::Ui), tab: &
     let line = body.pad(Edges::all(ctx.tokens.md));
     let [line, _] = column_in(line, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
     Label::new(&said, ctx.styles.body(role)).draw(ctx, line);
-}
-
-/// The sync asked over the diff it would apply, on a band at the top; the room under it.
-fn asked_sync(ctx: &mut Ctx, body: Rect, ui: &crate::Ui, tab: &Opened) -> Rect {
-    let Some(crate::Overlay::Losing(crate::Losing::Row(written))) = &ui.overlay else {
-        return body;
-    };
-    let syncing = matches!(written.write, super::Write::Sync { .. });
-    if !syncing || written.link != tab.link {
-        return body;
-    }
-    let tall = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
-    let [band, rest] = column_in(body, [tall, Spec::fill()]);
-    super::written::ask(ctx, band, written);
-    rest
 }
 
 /// Why the tab holds nothing yet: the object being read, or gone, or the read refused.

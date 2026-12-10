@@ -87,25 +87,18 @@ impl Incident {
 fn encoded(query: &[(String, String)]) -> String {
     let pairs: Vec<String> = query
         .iter()
-        .map(|(name, value)| format!("{}={}", escaped(name), escaped(value)))
+        .map(|(name, value)| {
+            format!(
+                "{}={}",
+                groove_types::percent_encoded(name),
+                groove_types::percent_encoded(value)
+            )
+        })
         .collect();
     match pairs.is_empty() {
         true => String::new(),
         false => format!("?{}", pairs.join("&")),
     }
-}
-
-fn escaped(text: &str) -> String {
-    let mut out = String::new();
-    for byte in text.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(char::from(byte))
-            }
-            _ => out.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    out
 }
 
 fn failed(e: groove_http::Error) -> Error {

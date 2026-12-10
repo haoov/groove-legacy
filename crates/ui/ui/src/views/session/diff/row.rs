@@ -12,6 +12,7 @@ use groove_types::{Caret, Highlight, LineMark, RowKind};
 
 use self::file::whole;
 use self::stream::streamed;
+pub(super) use self::stream::tall;
 use crate::editor::{Editing, Editor};
 use crate::views::session::Face;
 use crate::{Focus, Ui};
@@ -81,11 +82,11 @@ pub(super) fn drawn(
 
 /// How many rows the view stands, all of it.
 pub(super) fn count(app: &AppState, ui: &Ui, view: Face) -> usize {
+    if let Some((starts, _)) = super::wrapping::wrap_of(app, ui) {
+        return starts.last().copied().unwrap_or(0);
+    }
     match view {
-        Face::File => match super::wrapping::wrap_of(app, ui) {
-            Some((starts, _)) => starts.last().copied().unwrap_or(0),
-            None => edited(app, ui).map_or(0, |one| one.buffer.lines().max(1)),
-        },
+        Face::File => edited(app, ui).map_or(0, |one| one.buffer.lines().max(1)),
         _ => app.workspace.changes.rows(),
     }
 }
@@ -168,22 +169,22 @@ pub(crate) fn line_at(
     else {
         return None;
     };
+    let (row, from) = match super::wrapping::wrap_of(app, ui) {
+        Some((starts, cols)) => {
+            let (line, part) = super::wrapping::line_of(&starts, row);
+            (line, part * cols)
+        }
+        None => (row, 0),
+    };
     match view {
         Face::File => {
             let editor = edited(app, ui)?;
-            let (row, part) = match super::wrapping::wrap_of(app, ui) {
-                Some((starts, cols)) => {
-                    let (line, part) = super::wrapping::line_of(&starts, row);
-                    (line, part * cols)
-                }
-                None => (row, 0),
-            };
-            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, part))
+            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, from))
         }
         _ => {
             let (file, at) = app.workspace.changes.at(row)?;
             let line = file.row(at)?.new?;
-            Some((file.path.clone(), line as usize, 0))
+            Some((file.path.clone(), line as usize, from))
         }
     }
 }

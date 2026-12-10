@@ -6,13 +6,21 @@ use crate::Ui;
 use crate::hit::Answering;
 
 /// The answer sent once it is whole; a pick short of the last question is only held.
-pub(crate) fn answered(ui: &mut Ui, app: &AppState, button: Answering) -> Vec<Command> {
+/// An answer to an ask that no longer stands first is dropped.
+pub(crate) fn answered(
+    ui: &mut Ui,
+    app: &AppState,
+    (id, button): (&str, Answering),
+) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
     let Some(asked) = app.agent.permissions(&session).first() else {
         return Vec::new();
     };
+    if asked.id != id {
+        return Vec::new();
+    }
     let mut picked = ui.agent.picked(&asked.id);
     let allow = match button {
         Answering::Refuse => false,
@@ -43,10 +51,14 @@ pub(crate) fn answered(ui: &mut Ui, app: &AppState, button: Answering) -> Vec<Co
 }
 
 /// What a key answers while the prompt is empty and an ask waits: Enter leaves, Escape refuses, a digit picks.
-pub(crate) fn keyed(app: &AppState, ui: &Ui, key: crate::input::Key) -> Option<Answering> {
+pub(crate) fn keyed(
+    app: &AppState,
+    ui: &Ui,
+    key: crate::input::Key,
+) -> Option<(String, Answering)> {
     let session = app.session.selected.as_ref()?;
     let asked = app.agent.permissions(session).first()?;
-    match key {
+    let answer = match key {
         crate::input::Key::Enter => Some(Answering::Allow),
         crate::input::Key::Escape => Some(Answering::Refuse),
         crate::input::Key::Char(digit) => {
@@ -59,5 +71,6 @@ pub(crate) fn keyed(app: &AppState, ui: &Ui, key: crate::input::Key) -> Option<A
                 .map(Answering::Pick)
         }
         _ => None,
-    }
+    };
+    Some((asked.id.clone(), answer?))
 }

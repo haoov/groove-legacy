@@ -4,9 +4,11 @@ use groove_types::DiffView;
 
 pub use super::face::{Face, Surface};
 pub use super::mode::{Mode, View};
+pub use kept::Kept;
 pub use noting::{Drafted, Noting};
 pub use prompt::Prompt;
 
+mod kept;
 mod noting;
 mod prompt;
 
@@ -38,12 +40,16 @@ pub struct SessionUi {
     ),
     /// How far the sidebar's list is scrolled, in pixels.
     pub files: f32,
+    /// How far the sidebar itself is scrolled, in pixels.
+    pub aside: f32,
+    pub kept: Kept,
     /// The user folded the sidebar away.
     pub folded: bool,
     /// The terminals' drawer stands open.
     pub manual: bool,
     /// The selected session has a terminal open.
     pub terminals: bool,
+    pub grids: super::manual::GridsUi,
     /// A commit is shown in place of the working tree.
     pub reading: bool,
     /// The selected session waits on a cluster write, its change on the Diff under the ask.
@@ -128,7 +134,7 @@ pub struct SessionUi {
 /// A name being typed in the tree: what it is for, and where it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Naming {
-    pub asked: Asked,
+    pub asked: NameFor,
     /// The directory a new path goes in, or the path being renamed or copied.
     pub at: String,
     pub field: Field,
@@ -136,7 +142,7 @@ pub struct Naming {
 
 impl Naming {
     /// A name asked for at this path, prefilled with what it starts from.
-    pub fn new(asked: Asked, at: &str, from: &str) -> Self {
+    pub fn new(asked: NameFor, at: &str, from: &str) -> Self {
         let mut field = Field::default();
         field.set(from);
         Self {
@@ -154,7 +160,7 @@ impl Naming {
 
 /// What a name typed in the tree is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asked {
+pub enum NameFor {
     File,
     Folder,
     Rename,

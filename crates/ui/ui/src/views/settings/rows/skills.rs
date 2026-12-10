@@ -4,13 +4,12 @@ use groove_controllers::AppState;
 use groove_controllers::skill_service::skills::{CORE, USER};
 use groove_types::Skill;
 
-use super::super::SettingsUi;
 use super::{Row, Section, Value, grouped};
 
-pub(super) fn skills(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
+pub(super) fn skills(app: &AppState) -> Vec<Row> {
     let of = |plugin: fn(&str) -> bool| -> Vec<Row> {
         let held = app.skill.skills.iter().filter(|one| plugin(&one.plugin));
-        held.map(|one| row(one, settings)).collect()
+        held.map(row).collect()
     };
     let mut out = grouped("Core skills", of(|plugin| plugin == CORE));
     out.extend(grouped("Your skills", of(|plugin| plugin == USER)));
@@ -23,7 +22,7 @@ pub(super) fn skills(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
     out
 }
 
-fn row(one: &Skill, settings: &SettingsUi) -> Row {
+fn row(one: &Skill) -> Row {
     let said = match one.hint.is_empty() {
         true => one.description.clone(),
         false => one.hint.clone(),
@@ -33,7 +32,6 @@ fn row(one: &Skill, settings: &SettingsUi) -> Row {
         on: (one.plugin != CORE).then_some(one.enabled),
         said,
         deletes: one.editable,
-        asking: one.editable && settings.deleting.as_deref() == Some(one.id.as_str()),
     };
     Row::new(Section::Agent, one.id.clone(), "skill skills plugin", value)
 }

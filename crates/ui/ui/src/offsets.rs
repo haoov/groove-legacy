@@ -16,7 +16,7 @@ impl Ui {
             Scroller::Across(surface) => self.session.across_of(surface),
             Scroller::Overview => self.session.overview,
             Scroller::Mr => self.session.mr,
-            Scroller::Aside => self.aside,
+            Scroller::Aside => self.session.aside,
             Scroller::Graphs => self.session.graphs_scroll,
             Scroller::Settings => self.settings.scroll,
             Scroller::Resources => self.session.resources.scroll(),
@@ -24,6 +24,7 @@ impl Ui {
             Scroller::Chat => self.agent.scroll,
             Scroller::Prompt => self.agent.prompt.scroll,
             Scroller::Board => self.board.scroll,
+            Scroller::Asked => self.agent.asked.1,
         }
     }
 
@@ -36,7 +37,7 @@ impl Ui {
             Scroller::Across(surface) => *self.session.across_of_mut(surface) = to,
             Scroller::Overview => self.session.overview = to,
             Scroller::Mr => self.session.mr = to,
-            Scroller::Aside => self.aside = to,
+            Scroller::Aside => self.session.aside = to,
             Scroller::Graphs => self.session.graphs_scroll = to,
             Scroller::Settings => self.settings.scroll = to,
             Scroller::Resources => *self.session.resources.scroll_mut() = to,
@@ -44,6 +45,7 @@ impl Ui {
             Scroller::Chat => self.agent.scroll = to,
             Scroller::Prompt => self.agent.prompt.scrolled(to),
             Scroller::Board => self.board.scroll = to,
+            Scroller::Asked => self.agent.asked.1 = to,
         }
     }
 

@@ -16,7 +16,7 @@ impl Polling {
     /// Whether `every` seconds have passed since the last pass.
     pub fn due(&self, now: Timestamp, every: i64) -> bool {
         match self.at {
-            Some(at) => now.seconds() - at.seconds() >= every,
+            Some(at) => at.seconds_to(now) >= every,
             None => true,
         }
     }
@@ -34,11 +34,6 @@ impl Polling {
     /// Whether this worktree is one to ask about: never asked, and none out for it.
     pub fn asks(&self, worktree: &WorktreeId) -> bool {
         !self.asked.contains(worktree) && !self.out.contains(worktree)
-    }
-
-    /// Whether the forge has answered for it.
-    pub fn knows(&self, worktree: &WorktreeId) -> bool {
-        self.asked.contains(worktree) && !self.out.contains(worktree)
     }
 
     /// Whether a read is out for it.

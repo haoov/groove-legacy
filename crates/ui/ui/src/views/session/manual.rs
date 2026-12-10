@@ -1,18 +1,27 @@
-//! The terminals' drawer at the middle's foot, an opaque panel: their bar alone while folded, then their grids.
+//! The terminals' drawer at the middle's foot, on glass: their bar alone while folded, then their grids.
 
 use groove_controllers::AppState;
 use groove_controllers::shell_service::{Shell, Shells};
 use groove_gfx::{Edges, Rect};
 use groove_types::SessionId;
-use groove_ui_kit::shape::{from_bottom, from_top};
 
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Pane, Side, Tab, fold_turn, screen, tab_group};
+use groove_ui_kit::widgets::{Button, Depth, Pane, Side, Tab, fold_turn, screen, tab_group};
+
+/// What the pointer does to a terminal's grid between events.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct GridsUi {
+    /// Wheel pixels not yet worth a line.
+    pub carried: f32,
+    /// Shift was held: the selection is ours even where the program reads the mouse.
+    pub bypassed: bool,
+}
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, session: &SessionId) {
     let rect = ctx.app.layout.manual;
@@ -23,7 +32,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, session: &SessionId) {
     if !ui.session.manual {
         return across(ctx, rect, ui, shells);
     }
-    let paned = Pane::new().headed(true).draw(ctx, rect);
+    let paned = Pane::new()
+        .depth(Depth::Floating)
+        .headed(true)
+        .draw(ctx, rect);
     let (line, body) = (paned.head.unwrap_or_default(), paned.room);
     bar(ctx, line, ui, shells);
     let Some(shells) = shells.filter(|one| !one.tabs.is_empty()) else {
@@ -61,7 +73,10 @@ fn bar(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
 /// Folded to its head across the middle's width, as a rail window or the sidebar folds: a click
 /// on it opens the drawer, its tabs and actions at the right.
 fn across(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
-    Pane::new().headed(false).draw(ctx, line);
+    Pane::new()
+        .depth(Depth::Floating)
+        .headed(false)
+        .draw(ctx, line);
     let row = groove_ui_kit::widgets::flat_row(ctx, line, Target::ShellFold, false);
     let mut room = row.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
     actions(ctx, &mut room);
@@ -128,15 +143,13 @@ fn grid(ctx: &mut Ctx, pane: Rect, shell: &Shell, (focused, closable): (bool, bo
         (None, None) => said(ctx, pane, "starting the shell…"),
     }
     if let Some(code) = shell.exited {
-        let mut foot = pane;
-        let line = from_bottom(&mut foot, ctx.tokens.row, 0.0);
+        let [_, line] = column_in(pane, [Spec::fill(), Spec::tall(ctx.tokens.row)]);
         let room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
         let words = format!("exited {code}");
         Label::new(&words, ctx.styles.small(Role::Faint)).draw(ctx, room);
     }
     if closable {
-        let mut corner = pane;
-        let top = from_top(&mut corner, ctx.tokens.row, 0.0);
+        let [top, _] = column_in(pane, [Spec::tall(ctx.tokens.row), Spec::fill()]);
         let mut room = top.pad(Edges::across(0.0, ctx.tokens.xs));
         ctx.layer();
         let close = Button::icon(Mark::Close, 0, Target::ShellClose(shell.id), Role::Faint);
@@ -145,7 +158,7 @@ fn grid(ctx: &mut Ctx, pane: Rect, shell: &Shell, (focused, closable): (bool, bo
 }
 
 fn said(ctx: &mut Ctx, pane: Rect, text: &str) {
-    let mut room = pane.pad(Edges::all(ctx.tokens.md));
-    let line = from_top(&mut room, ctx.tokens.row, 0.0);
+    let room = pane.pad(Edges::all(ctx.tokens.md));
+    let [line, _] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
     Label::new(text, ctx.styles.body(Role::Faint)).draw(ctx, line);
 }

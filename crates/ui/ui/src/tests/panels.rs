@@ -150,8 +150,6 @@ fn signals_fire_across_the_lattice_only_while_the_session_s_agent_works() {
             .unwrap_or_else(|| SessionId::new("a"));
         let activity = SessionActivity {
             status,
-            tool: None,
-            asks: Vec::new(),
             changed_at: Timestamp::new(0),
             seen_at: None,
         };
@@ -161,9 +159,7 @@ fn signals_fire_across_the_lattice_only_while_the_session_s_agent_works() {
             commands: Vec::new(),
             limits: Default::default(),
             windows: Vec::new(),
-            chosen: None,
             activity,
-            started_at: Timestamp::new(0),
             launch: 0,
         };
         app.agent.agents.push((id, agent));

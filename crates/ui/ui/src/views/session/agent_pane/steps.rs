@@ -4,7 +4,8 @@
 use groove_gfx::{Edges, Rect};
 use groove_types::chat::{Glance, Step};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, band, from_left, from_top, top_rule};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::{Panel, band, top_rule};
 use groove_ui_kit::text::{Label, lasted, row, wrapped};
 use groove_ui_kit::widgets::{Origin, Pane, fold, glass_hoverable};
 
@@ -69,14 +70,20 @@ pub(super) fn draw(ctx: &mut Ctx, whole: Rect, glance: &Glance, (_, opened): (bo
 fn folded(ctx: &mut Ctx, block: Rect, glance: &Glance, open: bool) {
     Pane::new().origin(Origin::Agent).draw(ctx, block);
     glass_hoverable(ctx, block, Target::Commands(key(glance)));
-    let mut room = block.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    let mut top = from_top(&mut room, ctx.tokens.row, 0.0);
+    let room = block.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+    let (row, line, xs) = (ctx.tokens.row, ctx.tokens.line, ctx.tokens.xs);
+    let specs = [
+        Spec::tall(row),
+        Spec::tall(line),
+        Spec::tall(xs),
+        Spec::fill(),
+    ];
+    let [mut top, last, _, room] = column_in(room, specs);
     fold(ctx, &mut top, open, Role::Ghost);
     if let Some(took) = took(glance) {
         Label::new(&took, ctx.styles.log(Role::Ghost)).right(ctx, &mut top, 0.0);
     }
     tally(ctx, &mut top, glance);
-    let last = from_top(&mut room, ctx.tokens.line, ctx.tokens.xs);
     if let Some(step) = glance.steps.last() {
         Label::new(&step.target, ctx.styles.log(Role::Faint)).draw(ctx, last);
     }
@@ -88,9 +95,12 @@ fn folded(ctx: &mut Ctx, block: Rect, glance: &Glance, open: bool) {
 /// A row for each step, its kind, target and time; a command's output in a sunk box under it.
 fn table(ctx: &mut Ctx, mut room: Rect, glance: &Glance) {
     for (at, step) in glance.steps.iter().enumerate() {
-        let mut line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let line;
+        [line, room] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
         top_rule(ctx, line, ctx.styles.panel_edge());
-        let mut kind = from_left(&mut line, ctx.tokens.aside_near, ctx.tokens.sm);
+        let (near, sm) = (ctx.tokens.aside_near, ctx.tokens.sm);
+        let [mut kind, _, mut line] =
+            row_in(line, [Spec::wide(near), Spec::wide(sm), Spec::fill()]);
         cap(ctx, &mut kind, step.kind.word(), Role::Faint);
         if let Some(took) = glance.took(at).filter(|one| !one.is_zero()) {
             let took = lasted(took);
@@ -101,7 +111,8 @@ fn table(ctx: &mut Ctx, mut room: Rect, glance: &Glance) {
         Label::new(&step.target, ctx.styles.code(role)).draw(ctx, line);
         if let Some(text) = output(step) {
             let tall = sunk(ctx, text);
-            let printed = from_top(&mut room, tall, 0.0);
+            let printed;
+            [printed, room] = column_in(room, [Spec::tall(tall), Spec::fill()]);
             let indent = ctx.tokens.aside_near + ctx.tokens.sm;
             let printed = printed.pad(Edges {
                 left: indent,

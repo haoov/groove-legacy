@@ -80,8 +80,7 @@ pub async fn watching(
     quiet: Duration,
     on_change: impl Fn(Vec<PathBuf>) + Send + 'static,
 ) -> Result<Watch> {
-    let walked = tokio::task::spawn_blocking(move || watch(&dir, also, quiet, on_change)).await;
-    walked.map_err(|e| Error::new(ErrorKind::Io, format!("cannot watch: {e}")))?
+    groove_sync::blocking(move || watch(&dir, also, quiet, on_change)).await
 }
 
 fn failed(e: notify::Error) -> Error {

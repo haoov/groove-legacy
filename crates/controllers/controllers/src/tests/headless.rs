@@ -58,7 +58,7 @@ fn status(state: &AppState, id: &SessionId) -> AgentStatus {
 }
 
 #[test]
-fn a_headless_agent_hears_a_message_asks_leave_settles_and_its_end_shows_in_the_conversation() {
+fn a_headless_agent_hears_asks_settles_ends_in_the_conversation_and_a_word_starts_it_again() {
     let (home, spawner, services, mut state) = fixture::with_explorer();
     headless(home.path());
     let (id, services) = (SessionId::new("explorer-1"), &services);
@@ -91,7 +91,7 @@ fn a_headless_agent_hears_a_message_asks_leave_settles_and_its_end_shows_in_the_
     };
     run(answer, &mut state, services, &spawner);
     until(&spawner, services, &mut state, |s| {
-        status(s, &id) == AgentStatus::Idle
+        status(s, &id) == AgentStatus::Done { seen: false }
     });
     assert!(state.agent.permissions(&id).is_empty());
     run(
@@ -108,4 +108,19 @@ fn a_headless_agent_hears_a_message_asks_leave_settles_and_its_end_shows_in_the_
     let chat = state.agent.chat(&id).expect("a conversation");
     let ended = Entry::Failed("The agent ended with code 7:\nstopped here".into());
     assert_eq!(chat.entries().last(), Some(&ended));
+
+    let exited = state.agent.agent(&id).map(|one| one.launch);
+    let again = Command::Say {
+        session: id.clone(),
+        text: "hello".into(),
+    };
+    run(again, &mut state, services, &spawner);
+    until(&spawner, services, &mut state, |s| {
+        !s.agent.permissions(&id).is_empty()
+    });
+    let relaunched = state.agent.agent(&id).map(|one| one.launch);
+    assert_ne!(
+        relaunched, exited,
+        "a word to an ended agent starts it again"
+    );
 }

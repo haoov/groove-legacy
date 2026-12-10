@@ -10,7 +10,7 @@ use super::walked::Tree;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::session::Asked;
+use crate::views::session::NameFor;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::{elide, row};
 use groove_ui_kit::widgets::glass_hoverable;
@@ -32,7 +32,7 @@ pub(crate) fn rows<'a>(
     changed: &[&'a FileDiff],
     ui: &Ui,
 ) -> Vec<Row<'a>> {
-    let tree = ui.walked.of(paths, stamp);
+    let tree = ui.session.kept.walked.of(paths, stamp);
     let changed: HashMap<&str, &'a FileDiff> = changed
         .iter()
         .map(|one| (one.path.as_str(), *one))
@@ -43,7 +43,7 @@ pub(crate) fn rows<'a>(
         .session
         .naming
         .as_ref()
-        .filter(|one| matches!(one.asked, Asked::File | Asked::Folder))
+        .filter(|one| matches!(one.asked, NameFor::File | NameFor::Folder))
     {
         let (at, depth) = under(&out, &naming.at);
         out.insert(
@@ -52,7 +52,7 @@ pub(crate) fn rows<'a>(
                 depth,
                 path: String::new(),
                 name: String::new(),
-                dir: naming.asked == Asked::Folder,
+                dir: naming.asked == NameFor::Folder,
                 file: None,
             },
         );
@@ -118,9 +118,6 @@ pub(super) fn one_row(
     if held.path.is_empty() || renaming(ui, held) {
         return naming(ctx, line, indent, ui);
     }
-    if ui.losing() == Some(&crate::Losing::Path(held.path.clone())) {
-        return super::asking(ctx, line, "delete it?", "delete");
-    }
     match (held.dir, held.file) {
         (true, _) => directory(ctx, line, held, indent, ui),
         (false, Some(file)) => {
@@ -138,7 +135,7 @@ pub(super) fn one_row(
 /// Whether this row is the one whose name is being typed over.
 fn renaming(ui: &Ui, held: &Row<'_>) -> bool {
     ui.session.naming.as_ref().is_some_and(|naming| {
-        matches!(naming.asked, Asked::Rename | Asked::Copy) && naming.at == held.path
+        matches!(naming.asked, NameFor::Rename | NameFor::Copy) && naming.at == held.path
     })
 }
 

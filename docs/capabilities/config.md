@@ -69,15 +69,14 @@ The shared repo; the skills with their switches, as [../shared.md](../shared.md)
 
 ## Appearance
 
-**The theme repaints everything at once**, the running agent and shell terminals
-included.
+**The theme repaints everything at once**, the shell terminals included.
 
 **The UI font is Inter.** The mono font is IBM Plex Mono, JetBrains Mono or Lilex,
 all vendored, and draws code, the diff, the agent and the shells. Mono draws no
 ligatures. An empty or unknown family is IBM Plex Mono. A change redraws at once.
 
 **Three sizes**, stepped by one point: the interface, the editor (code and diff), and the
-terminals (agent and shells). An unset terminal size is the editor's.
+terminals. An unset terminal size is the editor's.
 
 ## Preferences
 
@@ -98,7 +97,7 @@ only what the user rebound.
 |---|---|---|
 | app | `alt`, `alt+shift` | from any pane; in a terminal only these chords are taken, every other alt key passes through |
 | code | `ctrl`, `ctrl+shift` | by the focused pane: the editor, the diff, find |
-| terminal | `ctrl+shift+c`, `ctrl+shift+v` | in the agent and the shells, which take every other key |
+| terminal | `ctrl+shift+c`, `ctrl+shift+v` | in the shells, which take every other key |
 
 **A chord matches the key without its modifier**, so it stays on its key whatever the
 layout, AltGr or Option make of it.

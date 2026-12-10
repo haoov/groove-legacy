@@ -105,7 +105,7 @@ fn back_undoes_the_last_pick_of_a_question() {
     assert_eq!(ui.agent.picked("r1"), ["Coffee"]);
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let back = hits
-        .rect_of(&Target::Answer(Answering::Back))
+        .rect_of(&Target::Answer("r1".into(), Answering::Back))
         .expect("back");
     assert!(click(back, &mut ui, &app, &hits).is_empty());
     assert!(ui.agent.picked("r1").is_empty(), "the first question again");

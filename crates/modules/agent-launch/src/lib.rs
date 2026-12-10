@@ -1,8 +1,9 @@
-//! One launch of `claude`: its session, prompt and skills, and the loopback's MCP config and hooks.
+//! One launch of `claude`: its session, prompt and skills, and the loopback's MCP config.
 
 mod files;
 mod loopback;
 mod prompt;
+mod sandbox;
 mod session;
 
 #[cfg(test)]
@@ -13,8 +14,8 @@ use std::path::{Path, PathBuf};
 use crate::prompt::core_prompt;
 use groove_exec::pty::PtySpec;
 use groove_types::{Result, Session};
-pub use loopback::{Loopback, Tools};
-pub use session::{forget, fresh, transcript};
+pub use loopback::Tools;
+pub use session::{forget, transcript, transcript_file};
 
 /// Where a launch reads and writes.
 pub struct Paths<'a> {
@@ -26,16 +27,20 @@ pub struct Paths<'a> {
     pub cwd: &'a Path,
     /// The team's shared facts, when the shared repo holds them.
     pub knowledge: Option<&'a Path>,
+    /// The config's `sandbox_hosts`.
+    pub hosts: &'a [String],
 }
 
 /// The tools the agent never runs itself: it reads clusters through `kube`, Groove reads alerts.
-const DENIED: [&str; 6] = [
+const DENIED: [&str; 8] = [
     "Bash(kubectl:*)",
     "Bash(k9s:*)",
     "Bash(kubectx:*)",
     "Bash(kubens:*)",
     "Bash(inc:*)",
     "Bash(argocd:*)",
+    "Read(~/.kube/**)",
+    "Read(~/.config/argocd/**)",
 ];
 
 /// Every helm subcommand but `template`, with their aliases and the plugins that write;
@@ -103,13 +108,16 @@ impl Launch {
         session: &Session,
         paths: &Paths<'_>,
         plugin_dirs: &[PathBuf],
-        loopback: Option<&Loopback>,
+        tools: Option<&Tools>,
     ) -> Result<Self> {
         let files = files::LaunchDir::new(paths.launch_dir, session.id.as_str());
         let mut args = session::identity_args(session, paths).await;
-        if let Some(loopback) = loopback {
-            args.extend(loopback.args(&files).await?);
+        if let Some(tools) = tools {
+            args.extend(tools.args(&files).await?);
         }
+        args.push("--settings".into());
+        let sandboxed = sandbox::settings(paths.home, paths.hosts);
+        args.push(files.write("settings.json", &sandboxed).await?);
         args.push("--disallowedTools".into());
         args.extend(denied());
         args.push("--append-system-prompt-file".into());
@@ -119,10 +127,12 @@ impl Launch {
             args.push("--plugin-dir".into());
             args.push(dir.to_string_lossy().into_owned());
         }
+        let mut env = env();
+        env.push(("KUBECONFIG".into(), "/dev/null".into()));
         Ok(Self {
             program: claude_bin(paths.home).await,
             args,
-            env: env(),
+            env,
             cwd: paths.cwd.to_path_buf(),
         })
     }
@@ -151,18 +161,6 @@ pub async fn login(home: &Path, cols: u16, rows: u16) -> PtySpec {
         args: vec!["auth".into(), "login".into()],
         cwd: home.to_path_buf(),
         env: env(),
-        rows,
-        cols,
-    }
-}
-
-/// `inc auth login` in `home`, for the incident.io login the alerts read with.
-pub fn inc_login(home: &Path, cols: u16, rows: u16) -> PtySpec {
-    PtySpec {
-        program: "inc".into(),
-        args: vec!["auth".into(), "login".into()],
-        cwd: home.to_path_buf(),
-        env: Vec::new(),
         rows,
         cols,
     }

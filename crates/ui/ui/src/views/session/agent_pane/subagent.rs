@@ -3,7 +3,8 @@
 use groove_gfx::{Align, Edges, Rect};
 use groove_types::chat::{Chat, Entry, Sent, Subagent};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, from_right, from_top};
+use groove_ui_kit::layout::{Spec, column_in, row_in, stack};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::text::{Label, lasted, row, wrapped};
 use groove_ui_kit::widgets::glass_hoverable;
 
@@ -39,21 +40,24 @@ pub(super) fn draw(ctx: &mut Ctx, whole: Rect, sub: &Subagent, opened: bool) {
         ..Edges::across(ctx.tokens.md, ctx.tokens.md)
     });
     if !sub.steps.steps.is_empty() {
-        let mut steps = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [mut steps, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        room = rest;
         tally(ctx, &mut steps, &sub.steps);
     }
     let (lines, cut) = answer(ctx, sub, opened, room.w);
     let style = ctx.styles.body(Role::Muted);
     let line = ctx.tokens.line;
-    for one in &lines {
-        row(ctx, from_top(&mut room, line, 0.0), 0.0, one, style);
+    let laid;
+    (laid, room) = stack(room, &vec![Spec::tall(line); lines.len()]);
+    for (one, at) in lines.iter().zip(laid) {
+        row(ctx, at, 0.0, one, style);
     }
     let link = match (cut, opened) {
         (true, _) => "Show the whole answer",
         (false, true) => "Show less",
         (false, false) => return,
     };
-    let at = from_top(&mut room, ctx.tokens.row, 0.0);
+    let [at, _] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
     Label::new(link, ctx.styles.small(Role::Accent)).draw(ctx, at);
 }
 
@@ -73,7 +77,11 @@ fn pill(ctx: &mut Ctx, room: &mut Rect, sent: Sent) {
     let word = word.to_uppercase();
     let style = ctx.styles.tag(role);
     let wide = ctx.measure(&word, &style) + ctx.tokens.sm * 2.0;
-    let slot = from_right(room, wide, ctx.tokens.sm);
+    let [rest, _, slot] = row_in(
+        *room,
+        [Spec::fill(), Spec::wide(ctx.tokens.sm), Spec::wide(wide)],
+    );
+    *room = rest;
     let ring = slot.align((wide, ctx.tokens.line), Align::Center, Align::Center);
     Panel::default()
         .border(ctx.styles.band_edge(role))

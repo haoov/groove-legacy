@@ -31,7 +31,7 @@ impl Over {
             Overlay::Palette(_) | Overlay::Finder(_) => Some(Over::Palette),
             Overlay::Menu(_) => Some(Over::Menu),
             Overlay::Prompt => Some(Over::Prompt),
-            Overlay::Losing(_) => None,
+            Overlay::Asking(_) => None,
         }
     }
 }

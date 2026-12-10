@@ -1,7 +1,6 @@
 //! The glass pipeline: each pane shows the blurred backdrop under it through its tint.
 
-use std::ops::Range;
-
+use crate::batched::{Batched, corners};
 use crate::{Glass, Rect, Size};
 
 #[repr(C)]
@@ -18,17 +17,10 @@ struct Vertex {
     opacity: f32,
 }
 
-struct Batch {
-    clip: Rect,
-    range: Range<u32>,
-}
-
 /// Every pane of the frame in one vertex buffer, drawn layer by layer.
 pub(crate) struct GlassPass {
     pipeline: wgpu::RenderPipeline,
-    buffer: wgpu::Buffer,
-    verts: Vec<Vertex>,
-    layers: Vec<Vec<Batch>>,
+    batched: Batched<Vertex>,
 }
 
 impl GlassPass {
@@ -39,16 +31,12 @@ impl GlassPass {
     ) -> Self {
         Self {
             pipeline: pipeline(device, format, blurred),
-            buffer: buffer(device, 6 * 16),
-            verts: Vec::new(),
-            layers: Vec::new(),
+            batched: Batched::new(device, "glass", 6 * 16),
         }
     }
 
     pub fn begin(&mut self, layers: usize) {
-        self.verts.clear();
-        self.layers.clear();
-        self.layers.resize_with(layers, Vec::new);
+        self.batched.begin(layers);
     }
 
     pub fn push(&mut self, layer: usize, (glass, opacity): (&Glass, f32), size: Size) {
@@ -56,23 +44,13 @@ impl GlassPass {
         if rect.is_empty() {
             return;
         }
-        let start = self.verts.len() as u32;
-        push_vertices(&mut self.verts, (rect, glass, opacity), size);
-        self.layers[layer].push(Batch {
-            clip: glass.clip,
-            range: start..self.verts.len() as u32,
-        });
+        let start = self.batched.start();
+        push_vertices(&mut self.batched.verts, (rect, glass, opacity), size);
+        self.batched.close(layer, glass.clip, start, false);
     }
 
     pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        let bytes: &[u8] = bytemuck::cast_slice(&self.verts);
-        if bytes.is_empty() {
-            return;
-        }
-        if (bytes.len() as u64) > self.buffer.size() {
-            self.buffer = buffer(device, self.verts.len() * 2);
-        }
-        queue.write_buffer(&self.buffer, 0, bytes);
+        self.batched.upload(device, queue);
     }
 
     pub fn draw(
@@ -82,21 +60,12 @@ impl GlassPass {
         blurred: &wgpu::BindGroup,
         size: Size,
     ) {
-        let batches = &self.layers[layer];
-        if batches.is_empty() {
+        if self.batched.is_empty(layer) {
             return;
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, blurred, &[]);
-        pass.set_vertex_buffer(0, self.buffer.slice(..));
-        for batch in batches {
-            let Some((x, y, w, h)) = batch.clip.scissor(size) else {
-                continue;
-            };
-            pass.set_scissor_rect(x, y, w, h);
-            pass.draw(batch.range.clone(), 0..1);
-        }
-        pass.set_scissor_rect(0, 0, size.width, size.height);
+        self.batched.draw(layer, pass, size);
     }
 }
 
@@ -108,8 +77,7 @@ fn push_vertices(verts: &mut Vec<Vertex>, (r, glass, opacity): (Rect, &Glass, f3
     let half = [whole.w / 2.0, whole.h / 2.0];
     let centre = (whole.x + half[0], whole.y + half[1]);
     let tint = glass.tint.linear();
-    let (x0, y0, x1, y1) = (r.x, r.y, r.right(), r.bottom());
-    for (x, y) in [(x0, y0), (x1, y0), (x0, y1), (x1, y0), (x1, y1), (x0, y1)] {
+    for (x, y) in corners(r) {
         verts.push(Vertex {
             pos: ndc(x, y),
             tint,
@@ -120,15 +88,6 @@ fn push_vertices(verts: &mut Vec<Vertex>, (r, glass, opacity): (Rect, &Glass, f3
             opacity,
         });
     }
-}
-
-fn buffer(device: &wgpu::Device, vertices: usize) -> wgpu::Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("glass"),
-        size: (vertices * std::mem::size_of::<Vertex>()) as u64,
-        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
 }
 
 fn pipeline(

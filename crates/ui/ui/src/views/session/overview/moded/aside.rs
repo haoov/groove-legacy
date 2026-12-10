@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, stack};
 
 use super::super::{clusters, task};
 use crate::ctx::Ctx;
@@ -27,17 +27,18 @@ fn fields(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
     }
 }
 
-/// The clusters the session holds, each context in its hue, then the children it spawned.
+/// The clusters the session holds, each context in its hue.
 fn held(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
     let contexts = crate::views::session::resources::contexts(open);
     if !contexts.is_empty() {
         cards::heading(ctx, room, &format!("clusters · {}", contexts.len()));
     }
-    for context in contexts {
+    let (lines, rest) = stack(*room, &vec![Spec::tall(ctx.tokens.row); contexts.len()]);
+    for (context, line) in contexts.into_iter().zip(lines) {
         let hue = app.config.cluster(context).map(|one| one.hue);
         let on = open.clusters.iter().filter(|one| one.context == context);
         let names: Vec<Option<&str>> = on.map(|one| one.namespace.as_deref()).collect();
-        let line = from_top(room, ctx.tokens.row, 0.0);
         clusters::draw(ctx, line, (context, hue), &names);
     }
+    *room = rest;
 }

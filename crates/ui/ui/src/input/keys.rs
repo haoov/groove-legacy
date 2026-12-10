@@ -47,8 +47,10 @@ pub(super) fn key_input(
     if let Some(action) = ui.settings.binding {
         return bound(action, key, mods, ui, app);
     }
-    let asking = ui.menu().is_some() || ui.losing().is_some();
-    if asking && key == Key::Escape {
+    if ui.asking().is_some() {
+        return super::pointer::keyed((key, mods), ui);
+    }
+    if ui.menu().is_some() && key == Key::Escape {
         ui.overlay = None;
         return Vec::new();
     }

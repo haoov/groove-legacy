@@ -72,6 +72,7 @@ fn first() -> Config {
         clusters: Vec::new(),
         language_servers: None,
         alerts: None,
+        sandbox_hosts: Vec::new(),
     }
 }
 

@@ -5,10 +5,6 @@ use crate::views;
 /// The agent pane: its conversation, the prompt, and what the pointer does to them.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AgentUi {
-    /// Wheel pixels not yet worth a line.
-    pub carried: f32,
-    /// Shift was held: the selection is ours even where the program reads the mouse.
-    pub bypassed: bool,
     pub prompt: views::session::Prompt,
     /// How far the conversation is scrolled up from its end, in pixels.
     pub scroll: f32,
@@ -22,6 +18,8 @@ pub struct AgentUi {
     pub hushed: bool,
     /// The options picked so far for the ask that id names, one per question.
     pub picked: Option<(String, Vec<String>)>,
+    /// How far the command on the ask that id names is scrolled down, in pixels.
+    pub asked: (String, f32),
 }
 
 impl AgentUi {
@@ -29,6 +27,15 @@ impl AgentUi {
     pub fn picked(&self, id: &str) -> Vec<String> {
         let held = self.picked.as_ref().filter(|(one, _)| one == id);
         held.map(|(_, picked)| picked.clone()).unwrap_or_default()
+    }
+
+    /// How far the command on the ask `id` is scrolled; none for any other ask.
+    pub fn asked_scroll(&self, id: &str) -> f32 {
+        if self.asked.0 == id {
+            self.asked.1
+        } else {
+            0.0
+        }
     }
 
     /// A point on the screen as one of the conversation's own, its scroll taken out.

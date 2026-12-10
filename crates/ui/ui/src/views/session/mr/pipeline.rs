@@ -7,7 +7,8 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{CiJob, CiStage, CiState, CiStatus};
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_top, ground};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::ground;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{cap, flat_row, fold};
 
@@ -20,8 +21,9 @@ pub(super) fn draw(ctx: &mut Ctx, (app, ui, read): (&AppState, &Ui, &Snapshot), 
     let Some(ci) = read.ci.as_ref() else {
         return;
     };
-    from_top(room, ctx.tokens.md, 0.0);
-    let line = from_top(room, ctx.tokens.row, 0.0);
+    *room = column_in(*room, [Spec::tall(ctx.tokens.md), Spec::fill()])[1];
+    let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *room = rest;
     let mut line = tinted(ctx, line, ci.state);
     if ci.state == CiState::Failed && read.details.mine {
         super::fix(ctx, &mut line, super::MrAct::FixCi);
@@ -57,7 +59,8 @@ pub(crate) fn open(ui: &Ui, stage: &CiStage) -> bool {
 /// One stage's row, folding, and its jobs under it while open.
 fn staged(ctx: &mut Ctx, (ui, held): (&Ui, Option<&str>), room: &mut Rect, stage: &CiStage) {
     let shown = open(ui, stage);
-    let line = from_top(room, ctx.tokens.row, 0.0);
+    let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *room = rest;
     let target = Target::StageFold(stage.name.clone());
     let inner = tinted(ctx, line, stage.state);
     flat_row(ctx, line, target, false);
@@ -75,7 +78,8 @@ fn staged(ctx: &mut Ctx, (ui, held): (&Ui, Option<&str>), room: &mut Rect, stage
 
 /// One job, indented under its stage, its state at the right; a click opens its log.
 fn jobbed(ctx: &mut Ctx, room: &mut Rect, (job, held): (&CiJob, bool)) {
-    let row = from_top(room, ctx.tokens.row, 0.0);
+    let [row, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *room = rest;
     let open = Target::MrAct(super::MrAct::OpenJob(job.id.clone(), job.name.clone()));
     let tint = matches!(job.state, CiState::Failed | CiState::Running);
     let mut line = match tint {

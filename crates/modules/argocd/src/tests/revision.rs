@@ -13,7 +13,10 @@ fn a_commit_reads_its_author_without_address_and_its_first_line() {
 #[test]
 fn a_refusal_reads_as_what_argo_cd_said() {
     let body = r#"{"error":"permission denied","code":7,"message":"permission denied"}"#;
-    assert_eq!(revision(body), Err("permission denied".to_string()));
+    assert_eq!(
+        revision(body),
+        Err(groove_types::Error::invalid("permission denied"))
+    );
 }
 
 #[test]

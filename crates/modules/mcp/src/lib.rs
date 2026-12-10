@@ -14,7 +14,6 @@ use groove_loopback::{body, reply};
 use groove_types::{Error, ErrorKind, Result};
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode};
-use tokio::runtime::Handle;
 
 use stream::{Body, Connections, param};
 
@@ -44,12 +43,13 @@ impl Server {
 type Sink = Arc<dyn Fn(Call) + Send + Sync>;
 
 /// Takes a free loopback port and serves it until the process ends.
-pub fn serve(handle: &Handle, on_call: impl Fn(Call) + Send + Sync + 'static) -> Result<Server> {
+pub async fn serve(on_call: impl Fn(Call) + Send + Sync + 'static) -> Result<Server> {
     let (live, sink): (Connections, Sink) = (Connections::default(), Arc::new(on_call));
-    let bound = groove_loopback::serve(handle, move |request, holder| {
+    let bound = groove_loopback::serve(move |request, holder| {
         let (live, sink) = (live.clone(), sink.clone());
         async move { route(request, &holder, &live, &sink).await }
     })
+    .await
     .map_err(|e| Error::new(ErrorKind::Agent, format!("no loopback port: {e}")))?;
     Ok(Server {
         port: bound.port,

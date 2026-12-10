@@ -6,7 +6,7 @@ use groove_gfx::{Edges, Rect};
 use groove_types::CommitEntry;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in, row_in};
-use groove_ui_kit::shape::{Panel, from_right, from_top, hairline, square};
+use groove_ui_kit::shape::{Panel, hairline, square};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::code::read_box;
 use groove_ui_kit::widgets::{Button, cap};
@@ -20,7 +20,15 @@ use crate::hit::Target;
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let mut column = area.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
     if let Some(one) = &app.workspace.commit {
-        let band = from_top(&mut column, ctx.tokens.bar, ctx.tokens.sm);
+        let [band, _, rest] = column_in(
+            column,
+            [
+                Spec::tall(ctx.tokens.bar),
+                Spec::tall(ctx.tokens.sm),
+                Spec::fill(),
+            ],
+        );
+        column = rest;
         committed(ctx, band, one);
     }
     body(ctx, app, ui, column);
@@ -103,7 +111,10 @@ fn headed(ctx: &mut Ctx, app: &AppState, ui: &Ui, band: Rect) {
     let path = app.workspace.changes.focused().map(str::to_string);
     if let Some(path) = &path {
         let size = ctx.tokens.icon;
-        let mark = square(from_right(&mut room, size, ctx.tokens.md), size);
+        let specs = [Spec::fill(), Spec::wide(ctx.tokens.md), Spec::wide(size)];
+        let [rest, _, mark] = row_in(room, specs);
+        room = rest;
+        let mark = square(mark, size);
         read_box(ctx, mark, super::row::is_read(app, path));
         ctx.hit(mark, Target::Read(path.clone()));
     }

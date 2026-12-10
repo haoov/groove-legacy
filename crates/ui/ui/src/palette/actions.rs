@@ -136,23 +136,15 @@ fn agent(open: &Open) -> Vec<Entry> {
     vec![command("Agent", "Reload the agent", Command::Agent(reload))]
 }
 
-/// The session deleted here alone; a task finished, or opened where it is filed.
+/// A task finished, or opened where it is filed.
 fn tasked(app: &AppState, open: &Open) -> Vec<Entry> {
     if open.session.task.is_none() {
         return Vec::new();
     }
-    let away = groove_controllers::session::Command::DeleteLocal {
-        session: open.session.id.clone(),
-    };
-    let mut out = vec![command(
-        "Session",
-        "Delete the session locally",
-        Command::Session(away),
-    )];
     let finish = task::Command::Finish {
         session: open.session.id.clone(),
     };
-    out.push(command("Task", "Finish the task", Command::Task(finish)));
+    let mut out = vec![command("Task", "Finish the task", Command::Task(finish))];
     if let Some(url) = app
         .task
         .worked(&open.session)

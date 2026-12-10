@@ -5,7 +5,8 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::AgentStatus;
 use groove_types::chat::{Chat, Entry, Glance};
-use groove_ui_kit::shape::{Panel, from_bottom};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::widgets::glass_hoverable;
 
 use super::View;
@@ -50,9 +51,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, open: &Open) {
 }
 
 fn place(ctx: &Ctx) -> Rect {
-    let mut middle = ctx.app.layout.agent.pad(Edges {
+    let middle = ctx.app.layout.agent.pad(Edges {
         bottom: ctx.tokens.sm,
         ..Edges::across(ctx.tokens.xl, ctx.tokens.xl)
     });
-    from_bottom(&mut middle, ctx.tokens.row, 0.0)
+    let [_, line] = column_in(middle, [Spec::fill(), Spec::tall(ctx.tokens.row)]);
+    line
 }

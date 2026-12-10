@@ -5,7 +5,7 @@ use groove_controllers::{AppState, chart};
 use groove_gfx::Rect;
 use groove_types::{Chart, TimelineKind};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::{Label, elide};
 use groove_ui_kit::widgets::{Heading, flat_row};
 
@@ -38,7 +38,8 @@ pub(crate) fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, at: 
             read(ctx, app, open, (one, cursor), at);
         }
         None => {
-            let line = from_top(at, ctx.tokens.row * 2.0, 0.0);
+            let [line, rest] = column_in(*at, [Spec::tall(ctx.tokens.row * 2.0), Spec::fill()]);
+            *at = rest;
             let said = "Click a chart to read its lines here.";
             Label::new(said, ctx.styles.small(Role::Faint)).draw(ctx, line);
         }
@@ -64,7 +65,8 @@ fn read(
     at: &mut Rect,
 ) {
     let when = cursor.map_or("last".to_string(), |one| format!("at {}", clock(one)));
-    let line = from_top(at, ctx.tokens.row, 0.0);
+    let [line, rest] = column_in(*at, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *at = rest;
     Label::new(&when, ctx.styles.small(Role::Ghost)).draw(ctx, line);
     let read = plotted(app, open, one);
     let lines = lines(app, one, &read);
@@ -78,7 +80,8 @@ fn read(
             true => one.title.as_str(),
             false => line.name.as_str(),
         };
-        let row = from_top(at, ctx.tokens.row, 0.0);
+        let [row, rest] = column_in(*at, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        *at = rest;
         flat_row(
             ctx,
             row,
@@ -92,7 +95,8 @@ fn read(
 
 /// One line: `name` at the left in `role`, `value` at the right.
 fn pair(ctx: &mut Ctx, at: &mut Rect, (name, value): (&str, &str), role: Role) {
-    let mut line = from_top(at, ctx.tokens.row, 0.0);
+    let [mut line, rest] = column_in(*at, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *at = rest;
     let style = ctx.styles.small(Role::Text);
     Label::new(value, style).right(ctx, &mut line, 0.0);
     let style = ctx.styles.small(role);

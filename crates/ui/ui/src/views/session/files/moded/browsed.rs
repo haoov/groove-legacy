@@ -10,9 +10,9 @@ use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, Heading, cap, glass_chosen, glass_hoverable};
 
 use super::super::explorer::{self, Row};
+use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
-use crate::{Losing, Ui};
 
 /// One row of the sidebar, as drawn and as the arrows walk it.
 pub(crate) enum Line<'a> {
@@ -90,7 +90,7 @@ pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> f32 {
                 };
                 cap(ctx, &mut room, &said, Role::Ghost);
             }
-            Line::Open(file) => opened(ctx, line, app, ui, file),
+            Line::Open(file) => opened(ctx, line, app, file),
         },
     )
 }
@@ -101,13 +101,9 @@ fn said(ctx: &mut Ctx, line: Rect, text: &str, role: Role) {
 }
 
 /// An open file: held while shown, italic as the preview, its dot or its cross at the right.
-fn opened(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui, file: &Opened) {
+fn opened(ctx: &mut Ctx, line: Rect, app: &AppState, file: &Opened) {
     let path = file.path.as_str();
     let name = crate::views::name_of(path);
-    if ui.losing() == Some(&Losing::Tab(file.path.clone())) {
-        let question = format!("close {name} and lose its edits?");
-        return super::super::asking(ctx, line, &question, "discard");
-    }
     if app.workspace.active().is_some_and(|one| one.path == path) {
         glass_chosen(ctx, line);
     }

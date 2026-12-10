@@ -15,7 +15,7 @@ pub mod time;
 use crate::asker::Asker;
 use groove_session_service::task_session;
 use groove_task_service::{fetch, list};
-use groove_types::{ExternalId, SessionId, StatusIntent, Task, TaskKey, Timestamp};
+use groove_types::{SessionId, StatusIntent, Task, TaskKey, Timestamp};
 
 use crate::{AppState, Continuation, Services, Spawner, session};
 
@@ -25,21 +25,12 @@ pub(crate) const NOT_A_TASK: &str = "this session works no task";
 pub enum Command {
     /// `task.load`: every task the configured sources hold.
     Load,
-    /// `task.sync`: one task, read again from its source.
-    Sync { key: TaskKey },
     /// `task.open`: the session that works this task, created or selected.
     Open { short_id: String },
     /// `task.start`: the task's session opened, beside or selected, its agent sent the start-task skill.
     Start { short_id: String, beside: bool },
-    /// `task.log_hours`: what the clock measured and the source has not been told.
-    LogHours { external_id: ExternalId },
     /// `task.finish`: the task done at its source, and its session taken away.
     Finish { session: SessionId },
-    /// `task.set_status`: by lifecycle only, in progress on open and done on finish.
-    SetStatus {
-        external_id: ExternalId,
-        intent: StatusIntent,
-    },
     /// `task.plan`: one task moved above another, or to the end of its own side.
     Plan(Landing),
     /// `task.browse`: the task's page at its source, in the browser.
@@ -50,12 +41,9 @@ impl Command {
     pub fn id(&self) -> &'static str {
         match self {
             Command::Load => "task.load",
-            Command::Sync { .. } => "task.sync",
             Command::Open { .. } => "task.open",
             Command::Start { .. } => "task.start",
-            Command::LogHours { .. } => "task.log_hours",
             Command::Finish { .. } => "task.finish",
-            Command::SetStatus { .. } => "task.set_status",
             Command::Plan { .. } => "task.plan",
             Command::Browse { .. } => "task.browse",
         }
@@ -70,30 +58,19 @@ pub fn dispatch(
 ) {
     match command {
         Command::Load => load(state, services, spawner),
-        Command::Sync { key } => sync(state, spawner, key),
         Command::Open { short_id } => open(state, services, spawner, &short_id),
         Command::Start { short_id, beside } => start(state, services, spawner, (&short_id, beside)),
-        Command::LogHours { external_id } => {
-            time::log_hours(state, services, spawner, &external_id, Asker::Ui)
-        }
         Command::Finish { session } => {
             finish::finish(state, services, spawner, &session, Asker::Ui)
         }
-        Command::SetStatus {
-            external_id,
-            intent,
-        } => status::set(state, spawner, &external_id, intent),
         Command::Plan(landing) => plan::reorder(state, services, spawner, &landing),
-        Command::Browse { url } => {
-            crate::spawn::record(
-                spawner,
-                async move { groove_task_service::browse(&url).await },
-            )
-        }
+        Command::Browse { url } => crate::spawn::record(spawner, async move {
+            groove_delivery_service::browse(&url).await
+        }),
     }
 }
 
-/// The session that works this task: the one it has, or a new one with its agent started.
+/// The session that works this task: the one it has, or a new one.
 pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, short_id: &str) {
     open_with(
         state,

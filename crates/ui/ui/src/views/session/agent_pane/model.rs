@@ -10,14 +10,30 @@ use crate::menu::{Gauge, Of, Told};
 
 use groove_ui_kit::base::tokens::GAUGE_HIGH as HIGH;
 
+/// What the model view reads of one session's agent: its conversation, and the model switched to.
+#[derive(Clone, Copy)]
+pub(super) struct Read<'a> {
+    pub chat: Option<&'a Chat>,
+    pub kept: Option<&'a str>,
+}
+
+impl<'a> Read<'a> {
+    pub(super) fn of(app: &'a AppState, session: &SessionId) -> Self {
+        Self {
+            chat: app.agent.chat(session),
+            kept: app.agent.model(session),
+        }
+    }
+}
+
 /// The model the agent answers with: the one switched to, else the transcript's last.
-fn current<'a>(chat: Option<&'a Chat>, agent: &'a Agent) -> Option<&'a str> {
-    agent.chosen.as_deref().or(chat.and_then(Chat::model))
+fn current<'a>(read: Read<'a>) -> Option<&'a str> {
+    read.kept.or(read.chat.and_then(Chat::model))
 }
 
 /// The tokens the context holds, and how many it can hold when the stream said.
-fn context(chat: Option<&Chat>, agent: &Agent) -> Option<(u64, Option<u64>)> {
-    let model = current(chat, agent);
+fn context(read: Read, agent: &Agent) -> Option<(u64, Option<u64>)> {
+    let (chat, model) = (read.chat, current(read));
     let window = |model: &str| agent.windows.iter().find(|(one, _)| one == model);
     let size = model.and_then(window).map(|(_, size)| *size);
     chat.and_then(Chat::context).map(|held| (held, size))
@@ -26,19 +42,21 @@ fn context(chat: Option<&Chat>, agent: &Agent) -> Option<(u64, Option<u64>)> {
 /// `opus 5.5`: the selected session's agent's model, when known.
 pub(crate) fn named(app: &AppState) -> Option<String> {
     let session = app.session.selected.as_ref()?;
-    let agent = app.agent.agent(session)?;
-    current(app.agent.chat(session), agent).map(model_name)
+    app.agent.agent(session)?;
+    current(Read::of(app, session)).map(model_name)
 }
 
 /// `opus 5.5 · context 62%` for the selected session's agent, as far as it is known.
 pub(crate) fn summary(app: &AppState) -> String {
-    let session = app.session.selected.as_ref();
-    let Some(agent) = session.and_then(|one| app.agent.agent(one)) else {
+    let Some(session) = app.session.selected.as_ref() else {
         return String::new();
     };
-    let chat = session.and_then(|one| app.agent.chat(one));
-    let model = current(chat, agent).map(model_name);
-    let held = context(chat, agent).and_then(|(held, size)| Some(held as f32 / size? as f32));
+    let Some(agent) = app.agent.agent(session) else {
+        return String::new();
+    };
+    let read = Read::of(app, session);
+    let model = current(read).map(model_name);
+    let held = context(read, agent).and_then(|(held, size)| Some(held as f32 / size? as f32));
     let context = held.map(|share| format!("context {}", percent(share)));
     let parts: Vec<String> = model.into_iter().chain(context).collect();
     parts.join(" · ")
@@ -55,8 +73,7 @@ fn gauge_role(share: f32) -> Role {
 /// The models a headless agent switches to.
 pub(crate) fn models(app: &AppState, session: &SessionId) -> Option<Of> {
     let agent = app.agent.agent(session)?;
-    let chat = app.agent.chat(session);
-    let on = current(chat, agent);
+    let on = current(Read::of(app, session));
     let switches: &[&str] = if agent.stream.is_some() { &MODELS } else { &[] };
     let rows: Vec<Told> = switches
         .iter()
@@ -71,8 +88,8 @@ pub(crate) fn models(app: &AppState, session: &SessionId) -> Option<Of> {
 }
 
 /// The context, the five-hour window and the week, as far as each is known.
-pub(super) fn gauges(chat: Option<&Chat>, agent: &Agent, now: Timestamp) -> Vec<Gauge> {
-    let mut gauges: Vec<Gauge> = context(chat, agent)
+pub(super) fn gauges(read: Read, agent: &Agent, now: Timestamp) -> Vec<Gauge> {
+    let mut gauges: Vec<Gauge> = context(read, agent)
         .into_iter()
         .filter_map(contained)
         .collect();
@@ -111,7 +128,8 @@ mod menu {
 
     use groove_gfx::{Edges, Rect};
     use groove_ui_kit::base::style::Role;
-    use groove_ui_kit::shape::{band, from_top, kept_in};
+    use groove_ui_kit::layout::{Spec, column_in, stack};
+    use groove_ui_kit::shape::{band, kept_in};
     use groove_ui_kit::text::Label;
     use groove_ui_kit::widgets::{menu_pane, menu_row, meter};
 
@@ -138,8 +156,8 @@ mod menu {
         let mut room = card;
         head(ctx, &mut room, "model");
         let last = rows.len().saturating_sub(1);
-        for (at, one) in rows.iter().enumerate() {
-            let line = from_top(&mut room, row, 0.0);
+        let (laid, _) = stack(room, &vec![Spec::tall(row); rows.len()]);
+        for (at, (one, line)) in rows.iter().zip(laid).enumerate() {
             let ends = (false, at == last);
             menu_row(ctx, line, Target::MenuRow(at), (one.current, ends));
             let mut inner = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
@@ -151,7 +169,8 @@ mod menu {
     }
 
     fn head(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-        let line = from_top(room, ctx.tokens.row, 0.0);
+        let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        *room = rest;
         let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
         cap(ctx, &mut line, word, Role::Ghost);
     }

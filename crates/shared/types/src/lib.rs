@@ -17,6 +17,7 @@ mod diagnostic;
 mod diff;
 mod draft;
 mod editing;
+mod encoded;
 mod environment;
 mod error;
 mod events;
@@ -38,6 +39,7 @@ mod repo;
 mod review;
 mod secret;
 mod session;
+pub mod shown;
 mod sought;
 mod syntax;
 mod task;
@@ -49,10 +51,10 @@ mod toggle;
 #[cfg(test)]
 mod tests;
 
-pub use activity::{AgentStatus, Ask, AttentionClass, HookKind, SessionActivity, ToolCall};
+pub use activity::{AgentStatus, Ask, AttentionClass, SessionActivity};
 pub use aging::{Aging, agings, human_age, tells_time};
 pub use alert::{Alert, AlertSession, AlertsConfig};
-pub use approval::{Approval, Decision, Origin};
+pub use approval::Approval;
 pub use argo::{
     AppCondition, AppPart, AppResource, AppSource, Destination, Operation, ResourceHealth, Retry,
     RevisionMeta, SyncWindow, SyncWindows, SyncedResource, drift_path, health_of, server_of,
@@ -81,11 +83,12 @@ pub use described::{
 };
 pub use diagnostic::{Completion, Diagnostic, Location, Severity};
 pub use diff::{
-    BlameLine, CommitEntry, DiffMode, DiffView, FileDiff, FileStatus, Hunk, LineMark, RepoDiff,
-    Row, RowKind, TEXT_MAX_BYTES, is_sha, short_sha, subject_of,
+    BlameLine, CommitEntry, DiffMode, DiffView, FileDiff, FileStatus, Hunk, LineMark, Row, RowKind,
+    TEXT_MAX_BYTES, is_sha, short_sha, subject_of,
 };
 pub use draft::{Finding, ReviewDraft};
 pub use editing::{Caret, Edit, Indent, Motion, Selection};
+pub use encoded::percent_encoded;
 pub use environment::{Found, Tool};
 pub use error::{Error, ErrorKind, Result};
 pub use events::{Happened, MrEvent, Pushed, grouped};

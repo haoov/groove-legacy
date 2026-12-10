@@ -30,23 +30,14 @@ pub(super) fn source(ctx: &mut Ctx, mut room: Rect, value: &Value) {
     }
 }
 
-/// A skill's switch, its delete, then what it does; or the question its delete asks.
+/// A skill's switch, its delete, then what it does.
 pub(super) fn skill(
     ctx: &mut Ctx,
     mut room: Rect,
     (id, on, said): (&str, Option<bool>, &str),
-    (deletes, asking): (bool, bool),
+    deletes: bool,
 ) {
     let (styles, sm) = (ctx.styles, ctx.tokens.sm);
-    if asking {
-        let question = Label::new("delete it? its file goes", ctx.styles.body(Role::Warn));
-        question.left(ctx, &mut room, sm);
-        let sure = Target::SkillDeleteSure(id.to_string());
-        Button::glass("yes, delete", sure, Role::Muted, &styles).left(ctx, &mut room, sm);
-        Button::glass("keep", Target::SkillDeleteKeep, Role::Muted, &styles)
-            .left(ctx, &mut room, sm);
-        return;
-    }
     match on {
         Some(on) => {
             let flip = Target::SkillSwitch(id.to_string(), !on);

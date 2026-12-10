@@ -19,7 +19,10 @@ fn no_window_reads_as_free_to_sync_and_a_refusal_as_what_argo_cd_said() {
     let read = windows(r#"{"canSync":true}"#).expect("windows");
     assert!(read.can_sync && read.assigned.is_empty());
     let refused = windows(r#"{"code":7,"message":"permission denied"}"#);
-    assert_eq!(refused, Err("permission denied".to_string()));
+    assert_eq!(
+        refused,
+        Err(groove_types::Error::invalid("permission denied"))
+    );
     let path = windows_path("argocd", "shop");
     assert_eq!(
         path,

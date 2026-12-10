@@ -5,8 +5,9 @@ use groove_gfx::{Align, Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Entry, Tool};
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::markdown::{self, prose};
-use groove_ui_kit::shape::{band, from_top, mid_rule, strip};
+use groove_ui_kit::shape::{band, mid_rule, strip};
 use groove_ui_kit::text::{Label, ago, row, rows, wrapped};
 
 use super::parts::{tinted, who};
@@ -88,7 +89,15 @@ fn said(
 ) {
     let mut room = whole;
     if let Some(at) = head {
-        let line = from_top(&mut room, ctx.tokens.line, ctx.tokens.xs);
+        let [line, _, rest] = column_in(
+            room,
+            [
+                Spec::tall(ctx.tokens.line),
+                Spec::tall(ctx.tokens.xs),
+                Spec::fill(),
+            ],
+        );
+        room = rest;
         who(ctx, line, ("agent", Role::Accent), at);
     }
     let link = |url: &str| Target::Link(url.to_string());
@@ -107,7 +116,15 @@ fn you_height(ctx: &mut Ctx, text: &str, width: f32) -> f32 {
 fn you(ctx: &mut Ctx, whole: Rect, text: &str, at: Option<Option<Timestamp>>) {
     groove_ui_kit::widgets::Pane::new().draw(ctx, whole);
     let mut room = whole.pad(Edges::xy(ctx.tokens.lg, ctx.tokens.md));
-    let line = from_top(&mut room, ctx.tokens.line, ctx.tokens.xs);
+    let [line, _, rest] = column_in(
+        room,
+        [
+            Spec::tall(ctx.tokens.line),
+            Spec::tall(ctx.tokens.xs),
+            Spec::fill(),
+        ],
+    );
+    room = rest;
     let role = match at {
         Some(at) => {
             who(ctx, line, ("you", Role::Muted), at);
@@ -172,7 +189,8 @@ fn failed_height(ctx: &mut Ctx, text: &str, width: f32) -> f32 {
 fn failed(ctx: &mut Ctx, whole: Rect, text: &str, at: Option<Timestamp>) {
     tinted(ctx, whole, Role::Bad);
     let mut room = whole.pad(Edges::xy(ctx.tokens.md, ctx.tokens.sm));
-    let mut line = from_top(&mut room, ctx.tokens.row, 0.0);
+    let [mut line, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    room = rest;
     let (title, rest) = told(text);
     if let Some(at) = at {
         let said = ago(at.age_at(ctx.now));

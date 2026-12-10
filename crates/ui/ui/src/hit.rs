@@ -83,6 +83,8 @@ pub enum Scroller {
     Aside,
     /// The Graphs mode's cards.
     Graphs,
+    /// The command the agent asks leave to run, on its card.
+    Asked,
 }
 
 impl Scroller {
@@ -104,12 +106,13 @@ impl Scroller {
             Scroller::Aside => 10,
             Scroller::Board => 11,
             Scroller::Graphs => 12,
+            Scroller::Asked => 13,
         }
     }
 }
 
 /// How many scrollers there are, a code surface's two aside.
-const SCROLLERS: usize = 13;
+const SCROLLERS: usize = 14;
 /// Every scroller, each code surface's two included.
 const EXTENTS: usize = SCROLLERS + 2 * Surface::ALL.len();
 

@@ -26,5 +26,5 @@ on a check you have not run.
 6. `finish_task`. It sets the status done at the source itself, so no
    property update for that.
 
-Say what the checks found either way, before the last call. The user approves
-`finish_task` on what you tell them.
+Say what the checks found either way. Call `finish_task` only after the user
+tells you to close.

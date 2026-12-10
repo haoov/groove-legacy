@@ -53,20 +53,6 @@ pub fn changes<A: App>(
     }
 }
 
-/// The room `changes` needs.
-pub fn changes_room<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    counts: (u32, u32),
-    styled: impl Fn(&Ctx<'_, A>, Role) -> TextStyle,
-) -> f32 {
-    let mut room = ctx.tokens.md;
-    for (text, role) in signed(counts) {
-        let style = styled(ctx, role);
-        room += ctx.measure(&text, &style) + ctx.tokens.sm;
-    }
-    room
-}
-
 /// The counts `changes` writes, right to left; a zero writes nothing.
 fn signed((added, deleted): (u32, u32)) -> impl Iterator<Item = (String, Role)> {
     [(deleted, Role::Bad, '-'), (added, Role::Ok, '+')]

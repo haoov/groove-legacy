@@ -6,7 +6,8 @@ use super::super::{Acting, Header, Line, Noted, Room, label_role};
 use crate::ctx::Ctx;
 use crate::hit::{NoteButton, Target};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{band, from_left, span, top_rule};
+use groove_ui_kit::layout::{Spec, row_in};
+use groove_ui_kit::shape::{band, span, top_rule};
 use groove_ui_kit::text::{Label, ago, elide, row};
 use groove_ui_kit::widgets::code::Block;
 use groove_ui_kit::widgets::{Badge, Button, rounded_slice, typed_line};
@@ -54,7 +55,8 @@ fn header(ctx: &mut Ctx, (line, card): (Rect, Rect), gutter: Block, head: &Heade
     let at = gutter.content(ctx, line);
     let mut room = span(line, at, card.right() - ctx.tokens.sm - at);
     let (sm, faint) = (ctx.tokens.sm, ctx.styles.small(Role::Faint));
-    let initials = from_left(&mut room, ctx.tokens.xl, 0.0);
+    let [initials, rest] = row_in(room, [Spec::wide(ctx.tokens.xl), Spec::fill()]);
+    room = rest;
     Label::new(&head.initials, ctx.styles.initials(Role::Muted)).draw(ctx, initials);
     Label::new(&head.author, ctx.styles.label(role)).left(ctx, &mut room, sm);
     if let Some((label, decorations)) = head.label.as_ref() {
@@ -62,7 +64,7 @@ fn header(ctx: &mut Ctx, (line, card): (Rect, Rect), gutter: Block, head: &Heade
         for decoration in decorations {
             Badge::new(decoration, Role::Faint).left(ctx, &mut room, ctx.tokens.xs);
         }
-        from_left(&mut room, ctx.tokens.xs, 0.0);
+        room = row_in(room, [Spec::wide(ctx.tokens.xs), Spec::fill()])[1];
     }
     let age = ago(head.at.age_at(ctx.now));
     for said in [head.lines.as_str(), age.as_str()] {

@@ -4,7 +4,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::{Author, Plan};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in, stack};
 use groove_ui_kit::text::{Label, rows, since, wrapped};
 use groove_ui_kit::widgets::{Button, Origin, Pane, cap, flat_row, fold, input_at, meter};
 
@@ -52,10 +52,10 @@ pub(crate) fn draw(
         return;
     }
     let md = ctx.tokens.md;
-    let mut room = paned.room.pad(Edges::all(md));
-    summed(ctx, &mut room, &open.plan);
-    from_top(&mut room, md, 0.0);
-    let gauge = from_top(&mut room, ctx.tokens.sm, 0.0).pad(Edges::across(md, md));
+    let room = summed(ctx, paned.room.pad(Edges::all(md)), &open.plan);
+    let gauged = [Spec::tall(md), Spec::tall(ctx.tokens.sm), Spec::fill()];
+    let [_, gauge, room] = column_in(room, gauged);
+    let gauge = gauge.pad(Edges::across(md, md));
     meter(ctx, gauge, plan::share(&open.plan), Role::Working);
     let room = room.pad(Edges::across(-md, -md));
     steps(ctx, room, &open.plan, planning);
@@ -105,20 +105,23 @@ fn state(ctx: &Ctx, plan: &Plan) -> String {
     out
 }
 
-/// The summary wrapped, then when it was written and what RESUME changed, with UNDO.
-fn summed(ctx: &mut Ctx, room: &mut Rect, plan: &Plan) {
+/// The summary, when it was written and what RESUME changed, with UNDO; the room under it.
+fn summed(ctx: &mut Ctx, room: Rect, plan: &Plan) -> Rect {
     let (row, line) = (ctx.tokens.row, ctx.tokens.line);
     let Some(summary) = &plan.summary else {
-        let at = from_top(room, row, 0.0);
+        let [at, rest] = column_in(room, [Spec::tall(row), Spec::fill()]);
         Label::new(ASK, ctx.styles.body(Role::Faint)).draw(ctx, at);
-        return;
+        return rest;
     };
     let style = ctx.styles.body(Role::Text);
-    for one in wrapped(ctx, &summary.text, &style, room.w) {
-        let at = from_top(room, line, 0.0);
-        Label::new(&one, style).draw(ctx, at);
+    let lines = wrapped(ctx, &summary.text, &style, room.w);
+    let mut specs = vec![Spec::tall(line); lines.len()];
+    specs.push(Spec::tall(row));
+    let (mut laid, rest) = stack(room, &specs);
+    let mut meta = laid.pop().unwrap_or_default();
+    for (one, at) in lines.iter().zip(laid) {
+        Label::new(one, style).draw(ctx, at);
     }
-    let mut meta = from_top(room, row, 0.0);
     let turns = summary.turns.map(|one| format!(" · from {one} turns"));
     let age = since(summary.written_at.age_at(ctx.now));
     let mut said = format!(
@@ -132,6 +135,7 @@ fn summed(ctx: &mut Ctx, room: &mut Rect, plan: &Plan) {
             .right(ctx, &mut meta, 0.0);
     }
     Label::new(&said, ctx.styles.log(Role::Ghost)).draw(ctx, meta);
+    rest
 }
 
 /// The rule where a carried step would land, between the rows it moves between.
@@ -144,13 +148,13 @@ fn landing(ctx: &mut Ctx, room: Rect, (at, count): (usize, usize)) {
 }
 
 /// Each step on its row, then the field a new one is typed in, or the row that adds one.
-fn steps(ctx: &mut Ctx, mut room: Rect, plan: &Plan, planning: Option<&Planning>) {
+fn steps(ctx: &mut Ctx, room: Rect, plan: &Plan, planning: Option<&Planning>) {
     let row = ctx.tokens.row;
-    for step in &plan.steps {
-        let line = from_top(&mut room, row, 0.0);
-        plan::row(ctx, line, step, (planning, true));
+    let (mut laid, _) = stack(room, &vec![Spec::tall(row); plan.steps.len() + 1]);
+    let line = laid.pop().unwrap_or_default();
+    for (step, at) in plan.steps.iter().zip(laid) {
+        plan::row(ctx, at, step, (planning, true));
     }
-    let line = from_top(&mut room, row, 0.0);
     let md = ctx.tokens.md;
     match planning.filter(|one| one.step.is_none()) {
         Some(typing) => {

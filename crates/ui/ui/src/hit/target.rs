@@ -33,8 +33,6 @@ pub enum Target {
     BoardEdge(usize),
     /// The board's find row, which a click types in.
     BoardFind,
-    /// What hands the source the hours the clock measured.
-
     /// Settings' own bar's back.
     SettingsBack,
     /// A section of the list, and the search over them.
@@ -53,18 +51,14 @@ pub enum Target {
     SettingsDraftField(usize),
     SettingsConnect,
     SettingsDraftCancel,
-    /// A source asked off, then the answer that confirms it.
+    /// A source asked off in the popup.
     SettingsTurnOff(groove_types::ProviderId),
-    SettingsTurnOffSure(groove_types::ProviderId),
-    /// The shared repo: its fields opened, then asked gone, then the answer that confirms it.
+    /// The shared repo: its fields opened, or asked gone in the popup.
     SettingsShare,
     SettingsUnshare,
-    SettingsUnshareSure,
-    /// A skill switched to `on`; one of the user's own asked deleted, then the answer.
+    /// A skill switched to `on`; one of the user's own asked deleted in the popup.
     SkillSwitch(String, bool),
     SkillDelete(String),
-    SkillDeleteSure(String),
-    SkillDeleteKeep,
     /// An action's chord waited for, or put back on its defaults.
     SettingsBind(crate::keymap::Action),
     SettingsUnbind(crate::keymap::Action),
@@ -99,7 +93,7 @@ pub enum Target {
     /// The open Application's sync asked over its diff, and its refresh.
     ArgoSync,
     ArgoRefresh,
-    /// The sync asked prunes or not.
+    /// The sync the popup asks prunes or not.
     ArgoPrune,
     /// An object's YAML made writable, or read-only again, its draft thrown away; and the draft applied.
     YamlWrite(bool),
@@ -187,10 +181,11 @@ pub enum Target {
     Split(Edge),
     /// A file's row in the sidebar.
     File(String),
-    /// The two answers to what is asked before a change is thrown away.
-    Discard,
-    Keep,
-    /// The count a row's question sets, one step down or up.
+    /// The popup that asks before a write or a loss, and its two answers.
+    Popup,
+    Confirm,
+    Cancel,
+    /// The count the popup sets, one step down or up.
     Step(i32),
     /// A row of the menu the right button opens.
     MenuRow(usize),
@@ -202,7 +197,6 @@ pub enum Target {
     Map,
     /// What marks a file read, at the end of its head row.
     Read(String),
-    /// The row a file starts on, which folds it.
     /// The caret that folds the block a line of the open file opens.
     Block(usize),
     /// The lines a gap hides, and which end gives them up.
@@ -255,8 +249,10 @@ pub enum Target {
     Prompt,
     /// A block that opens and folds: steps by their key, a sent agent by its id.
     Commands(String),
-    /// An answer to what the headless agent asks.
-    Answer(Answering),
+    /// An answer to the headless agent's ask of this id.
+    Answer(String, Answering),
+    /// The command the agent's ask of this id shows, which the wheel scrolls.
+    AskedCommand(String),
     /// The line of usage under the prompt, which opens the models' menu.
     ModelButton,
     /// One of the commands `/` offers, by its place in the offers.

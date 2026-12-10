@@ -1,7 +1,7 @@
 //! A click on the rail's own parts: a session opened on its ask, a window folded, the feed narrowed.
 //! A press on a session's row takes hold of it, to carry it elsewhere on the rail.
 
-use groove_controllers::{AppState, Command, agent, session};
+use groove_controllers::{AppState, Command, session};
 use groove_types::SessionId;
 
 use crate::hit::Target;
@@ -11,7 +11,7 @@ use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::CLICK_SLOP;
 
-/// A press on a row of the rail's list holds its session; a child follows its parent instead.
+/// A press on a row of the rail's list holds its session.
 pub(super) fn takes(
     ui: &mut Ui,
     app: &AppState,
@@ -86,17 +86,11 @@ pub(super) fn acted(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
         Target::Session(session) => Some(super::opened_session(session.clone())),
         Target::FeedLine(Some(session), _) => Some(super::opened_session(session.clone())),
         Target::FeedLine(None, _) => Some(Vec::new()),
-        Target::Approve(id) => Some(vec![Command::Agent(agent::Command::Approve {
-            id: id.clone(),
-        })]),
-        Target::Refuse(id) => Some(vec![Command::Agent(agent::Command::Refuse {
-            id: id.clone(),
-        })]),
         _ => None,
     }
 }
 
-/// The panel folded or its tab switched, or a parent folded over its children.
+/// The panel folded or its tab switched.
 fn folded(target: &Target, ui: &mut Ui) -> bool {
     match target {
         Target::RailFold => ui.rail.stowed = !ui.rail.stowed,

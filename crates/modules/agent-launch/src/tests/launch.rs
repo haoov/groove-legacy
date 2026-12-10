@@ -5,8 +5,8 @@ use groove_types::{Session, SessionId, Timestamp};
 
 use crate::prompt::core_prompt;
 use crate::session::session_file;
-use crate::session::session_uuid;
-use crate::{Launch, Loopback, Paths};
+use crate::session::thread_of;
+use crate::{Launch, Paths, Tools};
 
 pub(crate) fn explorer() -> Session {
     Session {
@@ -23,6 +23,7 @@ pub(crate) fn paths<'a>(root: &'a Path) -> Paths<'a> {
         launch_dir: root,
         cwd: root,
         knowledge: None,
+        hosts: &[],
     }
 }
 
@@ -33,10 +34,10 @@ pub(crate) fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> 
 }
 
 #[test]
-fn the_session_uuid_is_stable_and_v5() {
-    let a = session_uuid("gh-groove-50");
-    assert_eq!(a, session_uuid("gh-groove-50"));
-    assert_ne!(a, session_uuid("gh-groove-51"));
+fn the_session_s_conversation_is_stable_and_v5() {
+    let a = thread_of("gh-groove-50");
+    assert_eq!(a, thread_of("gh-groove-50"));
+    assert_ne!(a, thread_of("gh-groove-51"));
     assert_eq!(a.len(), 36);
     assert_eq!(&a[14..15], "5", "version nibble");
 }
@@ -63,7 +64,7 @@ async fn a_first_launch_names_the_session_and_a_second_resumes_it() {
     let first = Launch::plan(&session, &paths(root.path()), &[], None)
         .await
         .unwrap();
-    let uuid = session_uuid(session.id.as_str());
+    let uuid = thread_of(session.id.as_str());
     assert_eq!(
         &first.args[..2],
         &["--session-id".to_string(), uuid.clone()]
@@ -85,9 +86,7 @@ async fn forgetting_a_session_takes_its_launch_files_and_no_other() {
         .await
         .unwrap();
     let explorer = explorer().id;
-    crate::fresh(root.path(), "gh-haoov-groove-50")
-        .await
-        .unwrap();
+    std::fs::write(root.path().join("gh-haoov-groove-50.mcp.json"), "{}").unwrap();
     crate::forget(root.path(), explorer.as_str()).await.unwrap();
     crate::forget(root.path(), explorer.as_str()).await.unwrap();
     let left: Vec<String> = std::fs::read_dir(root.path())
@@ -95,7 +94,7 @@ async fn forgetting_a_session_takes_its_launch_files_and_no_other() {
         .map(|one| one.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| !name.starts_with('.'))
         .collect();
-    assert_eq!(left, ["gh-haoov-groove-50.thread"]);
+    assert_eq!(left, ["gh-haoov-groove-50.mcp.json"]);
 }
 
 #[tokio::test]
@@ -126,46 +125,27 @@ async fn the_prompt_file_is_private_and_names_the_session() {
             .iter()
             .any(|(k, v)| k == "MCP_TOOL_TIMEOUT" && v == "86400000")
     );
+    let kubeconfig = launch.env.iter().find(|(k, _)| k == "KUBECONFIG");
+    assert_eq!(kubeconfig.map(|(_, v)| v.as_str()), Some("/dev/null"));
 }
 
 #[tokio::test]
 async fn the_token_reaches_the_files_and_never_the_command_line() {
     let root = tempfile::tempdir().unwrap();
-    let loopback = Loopback {
-        tools: Some(crate::Tools {
-            sse_url: "http://127.0.0.1:41823/sse?task=explorer-ab12cd34".into(),
-            token: "t00l-token".into(),
-        }),
-        hook_url: "http://127.0.0.1:27413/hook/explorer-ab12cd34".into(),
-        token: "s3cr3t-token".into(),
+    let tools = Tools {
+        sse_url: "http://127.0.0.1:41823/sse?task=explorer-ab12cd34".into(),
+        token: "t00l-token".into(),
     };
-    let launch = Launch::plan(&explorer(), &paths(root.path()), &[], Some(&loopback))
+    let launch = Launch::plan(&explorer(), &paths(root.path()), &[], Some(&tools))
         .await
         .unwrap();
     assert!(
-        launch
-            .args
-            .iter()
-            .all(|a| !a.contains("s3cr3t") && !a.contains("t00l")),
+        launch.args.iter().all(|a| !a.contains("t00l")),
         "{:?}",
         launch.args
     );
     let mcp = std::fs::read_to_string(flag_value(&launch.args, "--mcp-config").unwrap()).unwrap();
     assert!(mcp.contains("Bearer t00l-token"));
-    assert!(
-        !mcp.contains("s3cr3t"),
-        "the hooks token stays with the hooks"
-    );
-    let settings =
-        std::fs::read_to_string(flag_value(&launch.args, "--settings").unwrap()).unwrap();
-    assert!(
-        !settings.contains("s3cr3t"),
-        "the hook command is visible in ps"
-    );
-    assert!(settings.contains("-K '"));
-    assert!(settings.contains("\"Stop\""));
-    let curl = std::fs::read_to_string(root.path().join("explorer-ab12cd34.hooks.curl")).unwrap();
-    assert!(curl.contains("s3cr3t-token"));
 }
 
 #[test]
@@ -190,28 +170,14 @@ fn the_core_prompt_names_where_the_team_s_facts_stand() {
 }
 
 #[tokio::test]
-async fn hooks_run_without_the_tool_server() {
-    let root = tempfile::tempdir().unwrap();
-    let loopback = Loopback {
-        tools: None,
-        hook_url: "http://127.0.0.1:27413/hook/explorer-ab12cd34".into(),
-        token: "s3cr3t-token".into(),
-    };
-    let launch = Launch::plan(&explorer(), &paths(root.path()), &[], Some(&loopback))
-        .await
-        .unwrap();
-    assert!(launch.args.iter().all(|a| a != "--mcp-config"));
-    let settings =
-        std::fs::read_to_string(flag_value(&launch.args, "--settings").unwrap()).unwrap();
-    assert!(settings.contains("/hook/explorer-ab12cd34"));
-}
-
-#[tokio::test]
 async fn the_agent_is_refused_the_cluster_tools_and_told_to_read_through_groove() {
     let root = tempfile::tempdir().unwrap();
-    let launch = Launch::plan(&explorer(), &paths(root.path()), &[], None)
-        .await
-        .unwrap();
+    let hosts = ["gitlab.example.com".to_string()];
+    let at = Paths {
+        hosts: &hosts,
+        ..paths(root.path())
+    };
+    let launch = Launch::plan(&explorer(), &at, &[], None).await.unwrap();
     let at = launch
         .args
         .iter()
@@ -267,5 +233,32 @@ async fn a_headless_launch_keeps_its_session_and_speaks_stream_json_with_permiss
     assert_eq!(
         flag_value(&headless.args, "--permission-prompt-tool"),
         Some("stdio")
+    );
+}
+
+#[tokio::test]
+async fn the_agent_s_commands_run_sandboxed_away_from_cluster_credentials() {
+    let root = tempfile::tempdir().unwrap();
+    let hosts = ["gitlab.example.com".to_string()];
+    let at = Paths {
+        hosts: &hosts,
+        ..paths(root.path())
+    };
+    let launch = Launch::plan(&explorer(), &at, &[], None).await.unwrap();
+    let file = flag_value(&launch.args, "--settings").expect("a settings file");
+    let settings: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let sandbox = &settings["sandbox"];
+    assert_eq!(sandbox["enabled"], true);
+    assert_eq!(sandbox["allowUnsandboxedCommands"], false);
+    assert_eq!(sandbox["failIfUnavailable"], true);
+    let kube = root.path().join(".kube").to_string_lossy().into_owned();
+    let hidden = sandbox["filesystem"]["denyRead"].as_array().unwrap();
+    assert!(hidden.contains(&serde_json::json!(kube)), "{hidden:?}");
+    let hosts = sandbox["network"]["allowedDomains"].as_array().unwrap();
+    assert!(hosts.contains(&serde_json::json!("github.com")));
+    assert!(
+        hosts.contains(&serde_json::json!("gitlab.example.com")),
+        "the config's own"
     );
 }

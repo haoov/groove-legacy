@@ -18,13 +18,23 @@ pub fn column_of(rect: Rect, specs: &[Spec]) -> Vec<Rect> {
     nodes.iter().map(|node| boxes.rect(*node)).collect()
 }
 
-/// `rect` laid out top to bottom from `offset` above its top, one box for each spec.
-pub fn column_from(rect: Rect, offset: f32, specs: &[Spec]) -> Vec<Rect> {
-    let moved = Rect {
-        y: rect.y - offset,
-        ..rect
+/// A box for each spec from the top of `rect`, then the room left under them.
+pub fn stack(rect: Rect, specs: &[Spec]) -> (Vec<Rect>, Rect) {
+    let mut all = specs.to_vec();
+    all.push(Spec::fill());
+    let mut rects = column_of(rect, &all);
+    let rest = rects.pop().unwrap_or_default();
+    (rects, rest)
+}
+
+/// Up to `count` rows `tall` from the top of `rect`, as many as fit whole, then the room left.
+pub fn fitting(rect: Rect, tall: f32, count: usize) -> (Vec<Rect>, Rect) {
+    let fit = if tall > 0.0 {
+        (rect.h / tall).floor().max(0.0) as usize
+    } else {
+        count
     };
-    column_of(moved, specs)
+    stack(rect, &vec![Spec::tall(tall); count.min(fit)])
 }
 
 /// `rect` laid out left to right, one box for each spec.

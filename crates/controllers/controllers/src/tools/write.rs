@@ -2,24 +2,24 @@
 
 use groove_agent_service::tools::Arguments;
 use groove_agent_service::{Call, NewAsk, Reply};
-use groove_types::{Approval, ApprovalId, Origin, SessionId, Timestamp};
+use groove_types::{Approval, ApprovalId, SessionId};
+
+use groove_delivery_service::MrAct;
 
 use crate::workspace::git::Remote;
 use crate::{AppState, Services, Spawner};
-use groove_delivery_service::MrAct;
 
 mod clusters;
 mod execs;
 mod forge;
 mod git;
 mod patches;
-mod syncs;
-
-pub(crate) use patches::edit_asked;
 mod repos;
-mod skills;
+mod syncs;
 mod task;
 mod threads;
+
+pub(crate) use patches::edit_asked;
 
 /// One write, from the call that asked for it or the approval that let it through.
 pub(crate) struct Write {
@@ -73,19 +73,30 @@ pub(super) fn asked(state: &mut AppState, services: &Services, spawner: &dyn Spa
     }
 }
 
+/// The write queued and shown for review; refused when its session closed meanwhile.
+fn reviewed(state: &mut AppState, spawner: &dyn Spawner, write: Write) {
+    if state.session.get(&write.session).is_none() {
+        let gone = format!("the session closed before {} ran", write.tool);
+        return write.reply.failed(gone);
+    }
+    queued(state, write);
+    crate::workspace::review::show(state, spawner);
+}
+
 fn queued(state: &mut AppState, write: Write) -> ApprovalId {
     let new = NewAsk {
         session: write.session,
         op: write.tool,
         payload: write.arguments,
-        origin: Origin::Mcp,
-        at: Timestamp::now(),
     };
     state.agent.asked(new, write.reply).id
 }
 
 /// The write the user allowed, run at last.
 pub fn allow(state: &mut AppState, services: &Services, spawner: &dyn Spawner, id: &ApprovalId) {
+    if state.workspace.reviewed() != Some(id.as_str()) {
+        return;
+    }
     let Some((approval, reply)) = state.agent.resolved(id) else {
         return;
     };
@@ -147,7 +158,6 @@ fn run(state: &mut AppState, services: &Services, spawner: &dyn Spawner, write: 
         "log_task_hours" => task::log_hours(state, services, spawner, write),
         "finish_task" => task::finish(state, services, spawner, write),
         "bind_task" => task::bind(state, spawner, write),
-        "save_user_skill" => skills::save(state, spawner, write),
         "attach_cluster" => clusters::attach(state, services, spawner, write),
         "detach_cluster" => clusters::detach(state, services, spawner, write),
         "kube_patch" => patches::patch(state, spawner, write),

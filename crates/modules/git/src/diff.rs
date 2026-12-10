@@ -30,6 +30,7 @@ impl Git {
 
     /// The file's content at `rev`, for the side of a diff that is not on disk.
     pub async fn show(&self, rev: &str, path: &str) -> Result<String> {
-        self.text(&["show", &format!("{rev}:{path}")]).await
+        self.text(&["show", "--end-of-options", &format!("{rev}:{path}")])
+            .await
     }
 }

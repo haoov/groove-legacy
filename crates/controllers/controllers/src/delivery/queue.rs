@@ -17,7 +17,6 @@ pub(super) fn read(state: &mut AppState, services: &Services, spawner: &dyn Spaw
                 return state.failed(e);
             }
             state.delivery.reviews = found;
-            state.delivery.reviews_read = true;
             for one in failed {
                 state.failed(one);
             }

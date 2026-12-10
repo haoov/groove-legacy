@@ -2,7 +2,8 @@
 
 use groove_gfx::{Edges, Rect};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{band, from_top};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::band;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Origin, Pane, flat_row, fold};
 
@@ -61,7 +62,11 @@ pub(crate) fn card(
 
 /// The title a gap under the head, taken from the top of `room`.
 pub(crate) fn titled(ctx: &mut Ctx, room: &mut Rect, title: &str) {
-    let line = from_top(room, ctx.tokens.row + ctx.tokens.md, 0.0);
+    let [line, rest] = column_in(
+        *room,
+        [Spec::tall(ctx.tokens.row + ctx.tokens.md), Spec::fill()],
+    );
+    *room = rest;
     let line = line.pad(Edges {
         top: ctx.tokens.md,
         ..Edges::across(ctx.tokens.md, ctx.tokens.md)
@@ -71,7 +76,15 @@ pub(crate) fn titled(ctx: &mut Ctx, room: &mut Rect, title: &str) {
 
 /// A sidebar heading over what follows it.
 pub(crate) fn heading(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-    let line = from_top(room, ctx.tokens.row + ctx.tokens.sm, ctx.tokens.xs);
+    let [line, _, rest] = column_in(
+        *room,
+        [
+            Spec::tall(ctx.tokens.row + ctx.tokens.sm),
+            Spec::tall(ctx.tokens.xs),
+            Spec::fill(),
+        ],
+    );
+    *room = rest;
     let mut line = line.pad(Edges {
         top: ctx.tokens.sm,
         ..Edges::all(0.0)
@@ -81,8 +94,10 @@ pub(crate) fn heading(ctx: &mut Ctx, room: &mut Rect, word: &str) {
 
 /// A sidebar field: its name in a narrow column, its value beside it.
 pub(crate) fn field(ctx: &mut Ctx, room: &mut Rect, (name, value, role): (&str, &str, Role)) {
-    let mut line = from_top(room, ctx.tokens.row, 0.0);
-    let mut first = groove_ui_kit::shape::from_left(&mut line, ctx.tokens.aside_near, 0.0);
+    let [mut line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *room = rest;
+    let [mut first, rest] = row_in(line, [Spec::wide(ctx.tokens.aside_near), Spec::fill()]);
+    line = rest;
     groove_ui_kit::widgets::cap(ctx, &mut first, name, Role::Ghost);
     Label::new(value, ctx.styles.body(role)).draw(ctx, line);
 }

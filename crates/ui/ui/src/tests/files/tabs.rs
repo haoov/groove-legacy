@@ -5,7 +5,7 @@ use groove_controllers::{Command, workspace};
 use groove_types::Edit;
 
 use super::*;
-use crate::Losing;
+use crate::Asking;
 use crate::input::{Input, handle};
 
 /// Three tabs: `a.rs` kept, `b.rs` with edits, `c.rs` the preview and the active one.
@@ -63,7 +63,7 @@ fn closing_all_takes_the_clicked_tab_too() {
 fn closing_a_tab_with_edits_asks_first() {
     let (app, mut ui) = tabbed();
     assert!(picked(&app, &mut ui, "b.rs", 0).is_empty());
-    assert_eq!(ui.losing(), Some(&Losing::Tab("b.rs".into())));
+    assert_eq!(ui.asking(), Some(&Asking::Tab("b.rs".into())));
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn an_open_question_or_menu_takes_the_middle_button_and_escape_closes_the_questi
         .rect_of(&Target::OpenTab("a.rs".into()))
         .expect("the tab");
     let (x, y) = (tab.x + tab.w / 3.0, tab.y + tab.h / 2.0);
-    ui.overlay = Some(crate::Overlay::Losing(Losing::Tab("b.rs".into())));
+    ui.overlay = Some(crate::Overlay::Asking(Asking::Tab("b.rs".into())));
     let asked = handle(Input::Middle { x, y }, &mut ui, &app, &hits, window());
     assert!(asked.is_empty(), "{asked:?}");
     let escape = Input::Key {

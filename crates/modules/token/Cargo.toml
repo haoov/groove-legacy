@@ -10,6 +10,7 @@ publish.workspace = true
 groove-argocd = { path = "../argocd" }
 groove-exec = { path = "../../base/exec" }
 groove-http = { path = "../../base/http" }
+groove-types = { path = "../../shared/types" }
 tokio = { workspace = true, features = ["sync", "fs"] }
 
 [dev-dependencies]

@@ -1,6 +1,6 @@
 use groove_types::ExternalId;
 
-use crate::disk::{delete, list, plugin_dirs, read, save, sync};
+use crate::disk::{delete, list, plugin_dirs, sync};
 use crate::{Dirs, is_name};
 
 /// Both plugin directories under a temporary home.
@@ -34,7 +34,7 @@ fn the_core_plugin_is_written_from_the_ones_compiled_in() {
     assert!(ids.contains(&"groove:co-review"), "{ids:?}");
     assert!(ids.contains(&"groove:promote-fact"), "{ids:?}");
     assert!(ids.contains(&"groove:resume"), "{ids:?}");
-    assert_eq!(ids.len(), 12, "every core skill, and no user one yet");
+    assert_eq!(ids.len(), 11, "every core skill, and no user one yet");
     let investigate = skills.iter().find(|one| one.id == "groove:investigate");
     let investigate = investigate.expect("the resource skill");
     assert_eq!(investigate.resources, ["*"]);
@@ -66,40 +66,25 @@ fn a_skill_the_core_plugin_lost_goes_with_the_next_start() {
 }
 
 #[test]
-fn a_skill_of_the_users_own_is_written_read_and_deleted() {
+fn a_skill_of_the_users_own_is_listed_and_deleted() {
     let home = tempfile::tempdir().unwrap();
     let dirs = dirs(home.path());
     sync(&dirs).expect("both plugins");
     let body = "---\nname: ship-it\ndescription: Ship it.\ngroove-label: ship it\n---\n\nDo it.\n";
+    let own = dirs.user.join("skills/ship-it");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("SKILL.md"), body).unwrap();
 
-    let made = save(&dirs, "ship-it", body, None).expect("the skill is written");
-    assert_eq!(made.id, "user:ship-it");
+    let made = list(&dirs);
+    let made = made
+        .iter()
+        .find(|one| one.id == "user:ship-it")
+        .expect("listed");
     assert_eq!(made.label, "ship it");
     assert!(made.editable);
-    assert_eq!(read(&dirs, "user:ship-it").expect("its own file"), body);
-    assert!(named(&list(&dirs)).contains(&"user:ship-it"));
 
     delete(&dirs, "ship-it").expect("it goes");
     assert!(!named(&list(&dirs)).contains(&"user:ship-it"));
-}
-
-#[test]
-fn a_name_that_is_already_taken_is_refused_unless_it_is_the_one_replaced() {
-    let home = tempfile::tempdir().unwrap();
-    let dirs = dirs(home.path());
-    sync(&dirs).expect("both plugins");
-    let body = "---\ndescription: One.\n---\n\nOne.\n";
-    save(&dirs, "ship-it", body, None).expect("the first");
-
-    let again = save(&dirs, "ship-it", body, None);
-    assert!(again.is_err(), "it does not overwrite by accident");
-    save(&dirs, "ship-it", body, Some("ship-it")).expect("naming it replaces it");
-
-    save(&dirs, "ship-them", body, Some("ship-it")).expect("renamed");
-    assert!(
-        !named(&list(&dirs)).contains(&"user:ship-it"),
-        "the old name goes"
-    );
 }
 
 #[test]
@@ -109,12 +94,8 @@ fn a_name_that_is_not_a_path_segment_is_refused() {
     sync(&dirs).expect("both plugins");
     for bad in ["../escape", "Ship It", "", "-leading"] {
         assert!(!is_name(bad), "{bad}");
-        assert!(save(&dirs, bad, "body", None).is_err(), "{bad}");
         assert!(delete(&dirs, bad).is_err(), "{bad}");
     }
-    assert!(read(&dirs, "user:../escape").is_err());
-    assert!(read(&dirs, "nothing:save-task").is_err());
-    assert!(read(&dirs, "save-task").is_err(), "an id names its plugin");
 }
 
 #[test]
@@ -146,7 +127,7 @@ fn a_plugin_with_no_skill_is_not_handed_to_the_launch() {
         "none of theirs yet"
     );
 
-    save(&dirs, "ship-it", "---\n---\n\nGo.\n", None).expect("one of their own");
+    own(&dirs, "ship-it", "---\n---\n\nGo.\n");
     assert_eq!(
         plugin_dirs(&dirs),
         vec![dirs.core.clone(), dirs.mine.clone()]
@@ -158,8 +139,8 @@ fn a_skill_of_the_users_switched_off_is_listed_off_and_not_given() {
     let home = tempfile::tempdir().unwrap();
     let dirs = dirs(home.path()).switched(vec!["user:quiet".into()]);
     sync(&dirs).unwrap();
-    save(&dirs, "quiet", "---\n---\n\nShh.\n", None).unwrap();
-    save(&dirs, "loud", "---\n---\n\nHey.\n", None).unwrap();
+    own(&dirs, "quiet", "---\n---\n\nShh.\n");
+    own(&dirs, "loud", "---\n---\n\nHey.\n");
     let mine: Vec<(String, bool)> = list(&dirs)
         .into_iter()
         .filter(|one| one.plugin == "user")
@@ -285,7 +266,7 @@ fn shared_skills_stand_between_the_core_ones_and_the_users_and_start_off() {
     let home = tempfile::tempdir().unwrap();
     let dirs = sharing(home.path(), &["rollout", "triage"], &["platform:triage"]);
     sync(&dirs).unwrap();
-    save(&dirs, "mine", "---\ndescription: mine\n---\nMine.\n", None).unwrap();
+    own(&dirs, "mine", "---\ndescription: mine\n---\nMine.\n");
     let skills = list(&dirs);
     let shared: Vec<(&str, bool)> = skills
         .iter()
@@ -364,17 +345,6 @@ fn a_shared_plugin_with_nothing_enabled_is_not_given_at_all() {
 }
 
 #[test]
-fn a_shared_skill_is_read_from_the_copy() {
-    let home = tempfile::tempdir().unwrap();
-    let dirs = sharing(home.path(), &["rollout"], &[]);
-    assert!(
-        read(&dirs, "platform:rollout")
-            .unwrap()
-            .contains("Do rollout.")
-    );
-}
-
-#[test]
 fn a_core_skill_that_did_not_change_keeps_the_time_it_was_written() {
     let home = tempfile::tempdir().unwrap();
     let dirs = dirs(home.path());
@@ -396,4 +366,12 @@ fn a_core_skill_that_did_not_change_keeps_the_time_it_was_written() {
         .find(|one| one.id == "groove:save-task")
         .unwrap();
     assert_eq!(one.changed_at.seconds(), 1_000);
+}
+
+/// One skill of the user's own, written by hand, and the plugins built again.
+fn own(dirs: &crate::Dirs, name: &str, body: &str) {
+    let dir = dirs.user.join("skills").join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("SKILL.md"), body).unwrap();
+    crate::shared::build(dirs).unwrap();
 }

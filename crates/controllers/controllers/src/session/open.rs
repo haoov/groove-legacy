@@ -107,28 +107,11 @@ pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, id
     if state.session.get(id).is_some() {
         return select(state, services, spawner, id);
     }
-    brought(state, services, spawner, (id, false));
+    brought(state, services, spawner, id);
 }
 
-/// The same, the selection left where it is.
-pub fn open_beside(
-    state: &mut AppState,
-    services: &Services,
-    spawner: &dyn Spawner,
-    id: &SessionId,
-) {
-    if state.session.get(id).is_none() {
-        brought(state, services, spawner, (id, true));
-    }
-}
-
-/// A closed session back on the rail with its conversation, selected unless `beside`.
-fn brought(
-    state: &mut AppState,
-    services: &Services,
-    spawner: &dyn Spawner,
-    (id, beside): (&SessionId, bool),
-) {
+/// A closed session back on the rail with its conversation, and selected.
+fn brought(state: &mut AppState, services: &Services, spawner: &dyn Spawner, id: &SessionId) {
     let now = Timestamp::now();
     let Some(living) = state
         .session
@@ -139,16 +122,11 @@ fn brought(
     else {
         return;
     };
-    match beside {
-        true => state.session.open_beside(living.session, now),
-        false => state.session.open(living.session, now),
-    }
+    state.session.open(living.session, now);
     super::feed::read(state, services, spawner);
     load_contents(services, spawner, id);
     agent::show(state, spawner, id.clone());
-    if !beside {
-        select(state, services, spawner, id);
-    }
+    select(state, services, spawner, id);
     let (service, at) = (services.session.clone(), id.clone());
     record(
         spawner,
@@ -172,6 +150,7 @@ pub fn close(state: &mut AppState, services: &Services, spawner: &dyn Spawner, i
     }
     agent::end(state, id);
     crate::shell::end(state, id);
+    state.cluster.store.graphs.forget_session(id);
     state.session.close(id);
     crate::workspace::follow(state, spawner);
     let (service, at) = (services.session.clone(), id.clone());

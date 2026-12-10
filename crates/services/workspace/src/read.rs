@@ -11,12 +11,12 @@ pub async fn summary(dir: &Path) -> Result<Vec<FileDiff>> {
 }
 
 /// Every file the branch changed since `rev`, committed or not.
-pub async fn summary_against(dir: &Path, rev: &str) -> Result<Vec<FileDiff>> {
+async fn summary_against(dir: &Path, rev: &str) -> Result<Vec<FileDiff>> {
     groove_diff::summary_against(dir, rev).await
 }
 
 /// Where the branch left the one it is based on on origin, or HEAD when none resolves.
-pub async fn base_rev(dir: &Path, base: Option<&str>) -> String {
+async fn base_rev(dir: &Path, base: Option<&str>) -> String {
     let git = groove_git::Git::at(dir);
     let Ok(base) = git.base_ref(base).await else {
         return HEAD.to_string();

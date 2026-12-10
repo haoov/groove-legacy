@@ -25,11 +25,6 @@ pub fn keycap<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, key: &str) {
     capped(ctx, room, key, false);
 }
 
-/// The same at the left of `room`.
-pub fn keycap_left<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, key: &str) {
-    capped(ctx, room, key, true);
-}
-
 fn capped<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, key: &str, left: bool) {
     let style = ctx.styles.tag(Role::Faint);
     let wide = ctx.measure(key, &style) + ctx.tokens.sm;
@@ -43,23 +38,28 @@ fn capped<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, key: &str, left: bool) 
     Label::new(key, style).draw(ctx, word);
 }
 
-/// One answer at the right of `room`: its word and its key's cap; the first in the ask's colour.
+/// One answer at the right of `room`: its word and its key's cap; a lead one in `lead`'s colour.
 pub fn answer<A: App>(
     ctx: &mut Ctx<'_, A>,
     room: &mut Rect,
     (word, key): (&str, &str),
-    (target, first): (A::Target, bool),
+    (target, lead): (A::Target, Option<Role>),
 ) {
     keycap(ctx, room, key);
-    let (role, ground) = match first {
-        true => (Role::Attention, ctx.styles.band_tint(Role::Attention)),
-        false => (Role::Text, ctx.styles.hover()),
+    let button = match lead {
+        Some(role) => lead_button(ctx, word, target, role),
+        None => Button::new(word, target, Role::Text, ctx.styles.hover()).edged(ctx.styles.line()),
     };
-    let button = Button::new(word, target, role, ground);
-    let edge = if first {
-        ctx.styles.band_edge(role)
-    } else {
-        ctx.styles.line()
-    };
-    button.edged(edge).squared().right(ctx, room, ctx.tokens.md);
+    button.squared().right(ctx, room, ctx.tokens.md);
+}
+
+/// The word that leads an ask: on its role's band tint, edged in it.
+pub fn lead_button<'a, A: App>(
+    ctx: &Ctx<'_, A>,
+    word: &'a str,
+    target: A::Target,
+    role: Role,
+) -> Button<'a, A::Target> {
+    let ground = ctx.styles.band_tint(role);
+    Button::new(word, target, role, ground).edged(ctx.styles.band_edge(role))
 }

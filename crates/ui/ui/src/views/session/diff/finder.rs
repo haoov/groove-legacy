@@ -6,8 +6,8 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::shape::{Panel, from_top};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::text::row;
 use groove_ui_kit::widgets::Search;
 
@@ -27,7 +27,9 @@ pub(crate) fn row_over(
     search: Search<'_, Target>,
     counted: Option<&str>,
 ) {
-    let bar = from_top(column, ctx.tokens.bar, ctx.tokens.sm);
+    let (bar, sm) = (ctx.tokens.bar, ctx.tokens.sm);
+    let [bar, _, rest] = column_in(*column, [Spec::tall(bar), Spec::tall(sm), Spec::fill()]);
+    *column = rest;
     Panel::default()
         .border(ctx.styles.panel_edge())
         .draw(ctx, bar);

@@ -3,13 +3,13 @@
 use groove_agent_service::Call;
 use groove_types::{Finding, ReviewDraft, ReviewVerdict, Timestamp};
 
-use crate::{AppState, Continuation, Services, Spawner};
+use crate::{AppState, Services, Spawner};
 
 /// The draft on its worktree at once, then stored; the agent answered once it is.
 pub(super) fn write(state: &mut AppState, services: &Services, spawner: &dyn Spawner, call: Call) {
     let session = super::session(&call);
-    let Some(worktree) = super::worktree(state, &call).map(|one| one.id) else {
-        return call.reply.failed(super::NO_SESSION);
+    let Some(worktree) = super::own_worktree(state, &call).map(|one| one.id) else {
+        return call.reply.failed(super::NO_WORKTREE);
     };
     let verdict = match call.text("verdict") {
         Some("approve") => ReviewVerdict::Approve,
@@ -28,7 +28,7 @@ pub(super) fn write(state: &mut AppState, services: &Services, spawner: &dyn Spa
     open.drafts.insert(worktree.clone(), draft.clone());
     crate::delivery::show(state);
     let service = services.session.clone();
-    spawner.spawn(Box::pin(async move {
+    crate::spawn::answered(spawner, async move {
         let count = draft.findings.len();
         match service.write_draft((&session, &worktree), &draft).await {
             Ok(()) => call.reply.said(format!(
@@ -36,8 +36,7 @@ pub(super) fn write(state: &mut AppState, services: &Services, spawner: &dyn Spa
             )),
             Err(e) => call.reply.failed(e.message.clone()),
         }
-        Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
-    }));
+    });
 }
 
 /// Each finding the agent named with a path, a line and words.

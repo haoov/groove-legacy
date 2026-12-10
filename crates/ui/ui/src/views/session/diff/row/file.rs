@@ -20,16 +20,7 @@ pub(super) fn whole(app: &AppState, ui: &Ui, window: Range<usize>) -> Vec<Drawn>
     let Some((starts, cols)) = super::super::wrapping::wrap_of(app, ui) else {
         return lines(app, ui, window);
     };
-    let first = super::super::wrapping::line_of(&starts, window.start).0;
-    let last = super::super::wrapping::line_of(&starts, window.end.saturating_sub(1)).0;
-    let rows = lines(app, ui, first..last + 1);
-    window
-        .filter_map(|row| {
-            let (line, part) = super::super::wrapping::line_of(&starts, row);
-            let whole = rows.get(line - first)?;
-            Some(super::super::wrapping::piece(whole, part, cols))
-        })
-        .collect()
+    super::super::wrapping::pieced(window, (&starts, cols), |rows| lines(app, ui, rows))
 }
 
 /// The lines of the buffer as it is now, marked where the file's change touched them.
@@ -85,7 +76,10 @@ fn lines(app: &AppState, ui: &Ui, window: Range<usize>) -> Vec<Drawn> {
 fn colours(ui: &Ui, editor: &Editor<'_>, window: Range<usize>) -> Rc<Colours> {
     let stamp = (editor.stamp, editor.buffer.painted());
     let doc = editor.buffer.document();
-    ui.painted.of(doc, &editor.path, false, stamp, window)
+    ui.session
+        .kept
+        .painted
+        .of(doc, &editor.path, false, stamp, window)
 }
 
 /// What the file view draws about line `at` besides its text.

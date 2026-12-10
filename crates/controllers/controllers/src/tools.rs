@@ -35,7 +35,6 @@ pub fn answer(state: &mut AppState, services: &Services, spawner: &dyn Spawner, 
         "get_mr_threads" => forge::threads(state, services, spawner, call),
         "get_mr_ci" => forge::ci(state, services, spawner, call),
         "list_skills" => session::skills(state, call),
-        "read_user_skill" => session::skill(state, spawner, call),
         "get_task_body" => task::body(state, spawner, call),
         "get_task_template" => task::template(state, spawner, call),
         "read_file" => files::read(state, spawner, call),
@@ -90,8 +89,33 @@ pub(crate) fn worktree(state: &AppState, call: &Call) -> Option<Worktree> {
     worktree_named(state, call.text("worktree_id"))
 }
 
+/// The worktree a call names, only among its own session's.
+pub(crate) fn own_worktree(state: &AppState, call: &Call) -> Option<Worktree> {
+    let named = WorktreeId::new(call.text("worktree_id")?);
+    let open = state.session.get(&session(call))?;
+    open.worktrees.iter().find(|one| one.id == named).cloned()
+}
+
 /// The same, by the id itself.
 pub(crate) fn worktree_named(state: &AppState, named: Option<&str>) -> Option<Worktree> {
     let (_, _, worktree) = state.session.find(&WorktreeId::new(named?))?;
     Some(worktree.clone())
+}
+
+/// Each file's change as unified text, `marker` where it passes `limit` bytes.
+pub(crate) fn unified_cut(
+    files: &[groove_cluster_service::DriftFile],
+    limit: usize,
+    marker: &str,
+) -> String {
+    let mut out = String::new();
+    for (path, old, new) in files {
+        let one = groove_workspace_service::unified(path, old, new);
+        if out.len() + one.len() > limit {
+            out.push_str(marker);
+            break;
+        }
+        out.push_str(&one);
+    }
+    out
 }

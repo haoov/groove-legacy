@@ -26,7 +26,6 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("fix-ci", include_str!("core/fix-ci.md")),
     ("fix-notes", include_str!("core/fix-notes.md")),
     ("investigate", include_str!("core/investigate.md")),
-    ("new-skill", include_str!("core/new-skill.md")),
     ("promote-fact", include_str!("core/promote-fact.md")),
     ("resume", include_str!("core/resume.md")),
     ("save-task", include_str!("core/save-task.md")),
@@ -77,18 +76,6 @@ impl Dirs {
     pub fn switched(self, off: Vec<String>) -> Self {
         Self { off, ..self }
     }
-
-    fn of(&self, plugin: &str) -> Option<&Path> {
-        match plugin {
-            CORE => Some(&self.core),
-            USER => Some(&self.user),
-            _ => self
-                .shared
-                .iter()
-                .find(|one| one.name == plugin)
-                .map(|one| one.dir.as_path()),
-        }
-    }
 }
 
 /// Held while a build runs: one at a time.
@@ -112,19 +99,6 @@ pub async fn list(dirs: &Dirs) -> Result<Vec<Skill>> {
     groove_sync::blocking(move || Ok(disk::list(&dirs))).await
 }
 
-/// One skill's own `SKILL.md`, whichever plugin holds it.
-pub async fn read(dirs: &Dirs, id: &str) -> Result<String> {
-    let (dirs, id) = (dirs.clone(), id.to_string());
-    groove_sync::blocking(move || disk::read(&dirs, &id)).await
-}
-
-/// One skill of the user's own written, taking the place of `instead_of` when it names one.
-pub async fn save(dirs: &Dirs, name: &str, body: &str, instead_of: Option<&str>) -> Result<Skill> {
-    let (dirs, name, body) = (dirs.clone(), name.to_string(), body.to_string());
-    let instead_of = instead_of.map(str::to_string);
-    built(move || disk::save(&dirs, &name, &body, instead_of.as_deref())).await
-}
-
 /// One skill of the user's own deleted.
 pub async fn delete(dirs: &Dirs, name: &str) -> Result<()> {
     let (dirs, name) = (dirs.clone(), name.to_string());
@@ -145,7 +119,7 @@ async fn built<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'sta
 const NAMED: &str = "a name is lower case letters, digits and dashes";
 
 /// Lower case, digits and dashes: the name is a path segment.
-pub fn is_name(name: &str) -> bool {
+pub(crate) fn is_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && name.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())

@@ -4,7 +4,8 @@ use groove_gfx::{Edges, Rect};
 use groove_types::MrThread;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, from_top};
+use groove_ui_kit::layout::{Spec, stack};
+use groove_ui_kit::shape::Panel;
 use groove_ui_kit::widgets::{Button, typed_line};
 
 use super::super::MrAct;
@@ -75,12 +76,13 @@ pub(crate) fn typing(ctx: &mut Ctx, rect: Rect, noting: &Noting) {
         .ground(ctx.styles.glass_hover())
         .border(ctx.styles.panel_edge())
         .draw(ctx, rect);
-    let mut room = rect.pad(Edges::all(ctx.tokens.sm));
+    let room = rect.pad(Edges::all(ctx.tokens.sm));
     let caret = noting.buffer.caret();
     let style = ctx.styles.body(groove_ui_kit::base::style::Role::Text);
-    for at in 0..noting.buffer.lines().max(1) {
+    let count = noting.buffer.lines().max(1);
+    let (lines, _) = stack(room, &vec![Spec::tall(ctx.tokens.line); count]);
+    for (at, line) in lines.into_iter().enumerate() {
         let text = noting.buffer.line(at).unwrap_or_default();
-        let line = from_top(&mut room, ctx.tokens.line, 0.0);
         let here = (caret.line == at).then_some(caret.column);
         typed_line(
             ctx,

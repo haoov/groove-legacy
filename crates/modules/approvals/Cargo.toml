@@ -1,6 +1,6 @@
 [package]
 name = "groove-approvals"
-description = "The writes waiting on a human"
+description = "The cluster writes waiting on the user's review"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

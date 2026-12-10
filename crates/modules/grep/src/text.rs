@@ -2,7 +2,7 @@
 
 use std::io::BufRead;
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use groove_types::Result;
 
@@ -42,11 +42,16 @@ pub(crate) fn searched(dir: &Path, needle: &str, only: &[String], cap: usize) ->
     out
 }
 
-/// The files to search: those named, else every file the ignore rules leave.
+/// The files to search: those named under `dir`, else every file the ignore rules leave.
 fn files(dir: &Path, only: &[String]) -> Vec<String> {
+    let under = |path: &&String| {
+        Path::new(path.as_str())
+            .components()
+            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
+    };
     match only.is_empty() {
         true => crate::listed(dir, usize::MAX),
-        false => only.to_vec(),
+        false => only.iter().filter(under).cloned().collect(),
     }
 }
 

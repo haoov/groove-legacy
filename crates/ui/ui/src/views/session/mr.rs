@@ -5,7 +5,7 @@ use groove_controllers::delivery_service::Snapshot;
 use groove_gfx::{Edges, Rect};
 use groove_types::Worktree;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in, stack};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, Side, Tab, cap, cap_right, tab_group};
 
@@ -143,7 +143,7 @@ fn detailed(ctx: &mut Ctx, (area, rect): (Rect, Rect), read: &Snapshot, shown: b
     if !shown {
         return;
     }
-    let by = from_top(&mut room, ctx.tokens.row, 0.0);
+    let [by, room] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
     let by = by.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let said = format!(
         "by {} · {} into {}",
@@ -190,13 +190,14 @@ fn listed_in(
     if !shown {
         return;
     }
-    let mut room = room.pad(Edges::all(ctx.tokens.md));
+    let room = room.pad(Edges::all(ctx.tokens.md));
     if listing.items.is_empty() {
-        let line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [line, _] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
         Label::new("Nothing yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
     }
-    for (one, tall) in listing.items.iter().zip(listing.each) {
-        let at = from_top(&mut room, *tall, 0.0);
+    let specs: Vec<Spec> = listing.each.iter().map(|tall| Spec::tall(*tall)).collect();
+    let (laid, _) = stack(room, &specs);
+    for (one, at) in listing.items.iter().zip(laid) {
         activity::draw(ctx, (at, area), (one, listing.noting));
     }
 }
@@ -214,7 +215,8 @@ pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
 /// No MR read yet: still on its way, or none on the branch.
 fn absent(ctx: &mut Ctx, app: &AppState, area: Rect) {
     if held(app).is_some() {
-        let line = from_top(&mut cards::room(ctx, area), ctx.tokens.row, 0.0);
+        let row = [Spec::tall(ctx.tokens.row), Spec::fill()];
+        let [line, _] = column_in(cards::room(ctx, area), row);
         Label::new("Reading the MR…", ctx.styles.body(Role::Faint)).draw(ctx, line);
         return;
     }
@@ -223,10 +225,15 @@ fn absent(ctx: &mut Ctx, app: &AppState, area: Rect) {
 
 /// No MR on the branch: one line, and the button that asks the agent to open it.
 fn none_yet(ctx: &mut Ctx, area: Rect) {
-    let mut room = cards::room(ctx, area);
-    let line = from_top(&mut room, ctx.tokens.row, 0.0);
+    let (row, md, sm) = (ctx.tokens.row, ctx.tokens.md, ctx.tokens.sm);
+    let specs = [
+        Spec::tall(row),
+        Spec::tall(row + md),
+        Spec::tall(sm),
+        Spec::fill(),
+    ];
+    let [line, mut act, _, _] = column_in(cards::room(ctx, area), specs);
     Label::new("No MR on this branch yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
-    let mut act = from_top(&mut room, ctx.tokens.row + ctx.tokens.md, ctx.tokens.sm);
     let (tint, edge) = (
         ctx.styles.band_tint(Role::Accent),
         ctx.styles.band_edge(Role::Accent),

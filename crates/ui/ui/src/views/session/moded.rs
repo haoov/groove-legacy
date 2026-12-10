@@ -11,8 +11,8 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::shape::{Panel, from_top, split_rule};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::{Panel, split_rule};
 use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
@@ -51,8 +51,8 @@ fn halved(
         let footed = works && rect.bottom() >= middle.bottom();
         ctx.clipped(rect, |ctx| one(ctx, (app, ui), (mode, rect), footed));
         if mode == ui.session.view {
-            let mut room = rect;
-            let edge = from_top(&mut room, ctx.tokens.hairline * 2.0, 0.0);
+            let edged = [Spec::tall(ctx.tokens.hairline * 2.0), Spec::fill()];
+            let [edge, _] = column_in(rect, edged);
             ctx.layer();
             Panel::default()
                 .ground(ctx.styles.color(Role::Accent))
@@ -146,8 +146,8 @@ fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
 
 /// Change's views at the top of a pane, its mode lit; returns the room under them.
 fn strip(ctx: &mut Ctx, app: &AppState, (view, middle): (View, Rect)) -> Rect {
-    let mut rest = middle;
-    let line = from_top(&mut rest, ctx.tokens.row + ctx.tokens.sm, 0.0);
+    let tall = ctx.tokens.row + ctx.tokens.sm;
+    let [line, rest] = column_in(middle, [Spec::tall(tall), Spec::fill()]);
     let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let offered = View::offered(app);
     let views: Vec<Tab<'static, Target>> = Mode::Change

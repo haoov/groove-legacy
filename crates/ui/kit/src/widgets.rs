@@ -21,7 +21,6 @@ mod neurons;
 mod pane;
 mod plot;
 mod popup;
-mod question;
 mod scrolled;
 mod search;
 mod table;
@@ -33,9 +32,9 @@ mod underlined;
 
 pub use badge::Badge;
 pub use button::{Button, Text, picker, slot_at};
-pub use caps::{answer, cap, cap_right, keycap, keycap_left};
+pub use caps::{answer, cap, cap_right, keycap, lead_button};
 pub use completions::{Offer, completions};
-pub use counts::{changes, changes_room, counts, counts_room, faults, faults_room};
+pub use counts::{changes, counts, counts_room, faults, faults_room};
 pub use field::Field;
 pub use fold::{caret, fold, fold_turn, folder};
 pub use grip::grip;
@@ -43,30 +42,26 @@ pub use heading::Heading;
 pub use icon::{busy, dot, icon, lead, turned};
 pub use input::{Lead, caret_after, input_at, stepped_input, typed_line};
 pub use inset::{
-    card_inset, flat_ground, flat_row, focus_ring, glass_chosen, glass_field, glass_hoverable,
-    glass_lit, glass_tinted, inset_row, rounded_slice, sunk_card_row,
+    flat_ground, flat_row, focus_ring, glass_chosen, glass_field, glass_hoverable, glass_lit,
+    rounded_slice,
 };
 pub use list::{Row, glass_list, list};
 pub use menu::{glass_menu, glass_size, menu_pane, menu_row};
 pub use meter::meter;
-pub use modal::{
-    Corner, dimmed, glass_button, glass_pill, ground_lattice, ground_under, modal, panel_at,
-    panel_head,
-};
+pub use modal::{Corner, dimmed, ground_lattice, ground_under, modal, panel_at, panel_head};
 pub use neurons::{NEURON_MS, neurons};
 pub use pane::{Depth, Origin, Pane, Paned, Side};
-pub use plot::{CARD_ROWS, Drawn, Plot, cursor_tip, moment, plot, short};
+pub use plot::{Drawn, Plot, cursor_tip, moment, plot, short};
 pub use popup::{Piece, Said, highlighted, popup};
-pub use question::{Steps, question};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
 pub use search::Search;
 pub use table::{
     Act, Band, Cell, Column, Laid, Line, Rows, Shown, Slot, Sorted, Table, Width, ranked,
     sort_clicked,
 };
-pub use tabs::{Tab, glass_tabs, group_width, marked_glass_tabs, tab_group};
+pub use tabs::{Tab, marked_glass_tabs, tab_group};
 pub use terminal::grid_of;
-pub use terminal::{accent_screen, screen};
+pub use terminal::screen;
 pub use toggle::Toggle;
 pub use typed::{caret_bar, text_band, wavy};
 pub use underlined::underlined_tabs;

@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::SchemaField;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_left, from_top};
+use groove_ui_kit::layout::{Spec, column_in, row_in, stack};
 use groove_ui_kit::text::{Label, wrapped};
 use groove_ui_kit::widgets::{fold, scrolled};
 
@@ -23,7 +23,7 @@ pub(super) fn draw(ctx: &mut Ctx, rest: Rect, app: &AppState, tab: &Opened) {
     let body = rest.pad(Edges::all(ctx.tokens.md));
     let link = &tab.link;
     let Some(fields) = app.cluster.store.schema(&link.context, &link.kind) else {
-        let line = from_top(&mut body.clone(), ctx.tokens.row, 0.0);
+        let [line, _] = column_in(body, [Spec::tall(ctx.tokens.row), Spec::fill()]);
         Label::new(
             "Reading the kind's fields\u{2026}",
             ctx.styles.body(Role::Faint),
@@ -86,9 +86,9 @@ fn walk<'a>(
 
 fn drawn(ctx: &mut Ctx, rect: Rect, one: &Shown, tab: &Opened) {
     let indent = ctx.tokens.lg * one.depth as f32;
-    let mut room = rect.pad(Edges::across(indent, 0.0));
-    let mut line = from_top(&mut room, ctx.tokens.row, 0.0);
-    let lead = from_left(&mut line, ctx.tokens.lg, 0.0);
+    let room = rect.pad(Edges::across(indent, 0.0));
+    let [line, room] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    let [lead, mut line] = row_in(line, [Spec::wide(ctx.tokens.lg), Spec::fill()]);
     if !one.field.fields.is_empty() {
         let mut caret = lead;
         fold(ctx, &mut caret, open(tab, &one.path), Role::Ghost);
@@ -103,9 +103,9 @@ fn drawn(ctx: &mut Ctx, rect: Rect, one: &Shown, tab: &Opened) {
     if one.field.required {
         Label::new("required", ctx.styles.small(Role::Attention)).left(ctx, &mut line, gap);
     }
-    let mut said = room.pad(Edges::across(ctx.tokens.lg, 0.0));
-    for text in &one.said {
-        let at = from_top(&mut said, ctx.tokens.line, 0.0);
+    let said = room.pad(Edges::across(ctx.tokens.lg, 0.0));
+    let (laid, _) = stack(said, &vec![Spec::tall(ctx.tokens.line); one.said.len()]);
+    for (text, at) in one.said.iter().zip(laid) {
         Label::new(text, ctx.styles.body(Role::Faint)).draw(ctx, at);
     }
 }

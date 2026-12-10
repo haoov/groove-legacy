@@ -95,7 +95,7 @@ fn a_word_selected_on_a_terminal_copies_to_the_clipboard() {
         id,
         col: col + 2,
         row,
-        kind: crate::agent_service::Select::Word,
+        kind: crate::shell_service::Select::Word,
         from: true,
     };
     dispatch(Cmd::Shell(select), &mut state, &services, &spawner);

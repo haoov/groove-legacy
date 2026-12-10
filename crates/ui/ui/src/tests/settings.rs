@@ -244,7 +244,8 @@ fn a_source_turns_off_only_once_confirmed() {
     );
     assert!(asked.is_empty(), "the first click only asks");
     let (_, hits) = drawn(&app, &ui);
-    let sure = Target::SettingsTurnOffSure(ProviderId::Github);
+    assert!(ui.asking().is_some(), "asked in the popup");
+    let sure = Target::Confirm;
     let asked = click(
         hits.rect_of(&sure).expect("the confirm"),
         &mut ui,
@@ -320,9 +321,8 @@ fn a_named_repo_says_its_plugins_and_goes_only_once_confirmed() {
         "the first click only asks"
     );
     let (_, hits) = drawn(&app, &ui);
-    let sure = hits
-        .rect_of(&Target::SettingsUnshareSure)
-        .expect("the confirm");
+    assert!(ui.asking().is_some(), "asked in the popup");
+    let sure = hits.rect_of(&Target::Confirm).expect("the confirm");
     let asked = click(sure, &mut ui, &app, &hits);
     assert_eq!(asked, [Command::Config(config::Command::LeaveShared)]);
 }
@@ -418,7 +418,8 @@ fn a_skill_of_the_users_is_switched_and_deleted_once_confirmed() {
     );
     assert!(asked.is_empty(), "the first click only asks");
     let (_, hits) = drawn(&app, &ui);
-    let sure = Target::SkillDeleteSure("user:ship-it".into());
+    assert!(ui.asking().is_some(), "asked in the popup");
+    let sure = Target::Confirm;
     let asked = click(
         hits.rect_of(&sure).expect("the confirm"),
         &mut ui,

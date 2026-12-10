@@ -5,6 +5,7 @@ use groove_gfx::{Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry};
 use groove_ui_kit::base::ctx::Run;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::widgets::text_band;
 
 use super::entry::{self, Row};
@@ -13,7 +14,7 @@ use crate::ctx::Ctx;
 use crate::hit::read::{self, Line};
 use crate::hit::{Scroller, Target};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{band, from_bottom};
+use groove_ui_kit::shape::band;
 use groove_ui_kit::text::row;
 
 const EMPTY: &str = "The conversation shows here once the agent writes its transcript.";
@@ -32,7 +33,13 @@ pub(super) fn draw(
     let (entries, queued) = chat.map_or((&[][..], none), |one| (one.entries(), one.queued()));
     let sent = chat.map_or(none, Chat::sent);
     let mut body = pane;
-    from_bottom(&mut body, pane.bottom() - ends + ctx.tokens.md, 0.0);
+    body = column_in(
+        body,
+        [
+            Spec::fill(),
+            Spec::tall(pane.bottom() - ends + ctx.tokens.md),
+        ],
+    )[0];
     let body = body.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
     if entries.is_empty() && queued.is_empty() && sent.is_empty() && !working {
         let style = ctx.styles.body(Role::Faint);

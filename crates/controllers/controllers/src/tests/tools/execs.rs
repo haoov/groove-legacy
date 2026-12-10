@@ -1,4 +1,4 @@
-//! The agent's commands in a pod: waiting with the command shown, even under auto-approve; refused read-only.
+//! The agent's commands in a pod: waiting with the command shown; refused read-only.
 
 use groove_types::{Attached, ClusterChange};
 use serde_json::{Value, json};
@@ -84,4 +84,34 @@ fn once_one_write_is_answered_the_next_one_s_change_is_shown() {
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(second.as_str())
     });
+}
+
+#[test]
+fn a_command_asked_on_another_session_shows_once_that_session_is_selected() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let id = session(home.path(), (&mut state, &services, &spawner));
+    let other = fixture::explorer(&mut state, &services, &spawner);
+    assert!(waited(&mut state, &services, &spawner, &id, "kube_exec", psql()).is_none());
+    assert_eq!(
+        state.workspace.reviewed(),
+        None,
+        "not on the session in view"
+    );
+
+    let back = crate::session::Command::Select {
+        session: groove_types::SessionId::new(&id),
+    };
+    dispatch(Cmd::Session(back), &mut state, &services, &spawner);
+    let ask = waiting(&state, &id)[0].id.clone();
+    fixture::until(&spawner, &services, &mut state, |s| {
+        s.workspace.reviewed() == Some(ask.as_str())
+    });
+
+    let away = crate::session::Command::Select { session: other };
+    dispatch(Cmd::Session(away), &mut state, &services, &spawner);
+    assert_eq!(
+        state.workspace.reviewed(),
+        None,
+        "let go on another session"
+    );
 }

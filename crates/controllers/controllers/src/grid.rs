@@ -1,6 +1,6 @@
 //! A selection of our own on a terminal's grid, the agent's or a shell's.
 
-use groove_agent_service::{Select, Terminal};
+use groove_shell_service::{Select, Terminal};
 
 use crate::{Services, Spawner};
 

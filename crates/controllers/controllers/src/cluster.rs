@@ -177,7 +177,7 @@ pub fn dispatch(
     }
 }
 
-/// The writes asked from the UI, each waiting on the user as the agent's do.
+/// The writes asked from the UI, each confirmed in its popup first.
 fn written(command: Command, state: &mut AppState, spawner: &dyn Spawner) {
     match command {
         Command::Patch { session, patched } => {

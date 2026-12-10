@@ -23,7 +23,7 @@ pub struct State {
 impl State {
     /// Whether a read is due: none in flight, and none back for `every` seconds.
     pub fn due(&self, now: Timestamp, every: i64) -> bool {
-        let fresh = |at: Timestamp| now.seconds() - at.seconds() < every;
+        let fresh = |at: Timestamp| at.seconds_to(now) < every;
         self.sent_at.is_none() && !self.read_at.is_some_and(fresh)
     }
 

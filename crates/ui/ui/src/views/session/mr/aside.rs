@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::{CiState, ReviewState};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in, row_in};
 
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -30,7 +30,7 @@ pub fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), room: &mut Rect) {
     for one in facts.into_iter().flatten() {
         cards::field(ctx, &mut side, one);
     }
-    from_top(room, side.y - room.y, 0.0);
+    *room = column_in(*room, [Spec::tall(side.y - room.y), Spec::fill()])[1];
     super::pipeline::draw(ctx, (app, ui, read), room);
 }
 
@@ -40,8 +40,10 @@ fn linked(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
     let Some(mr) = held else {
         return;
     };
-    let mut line = from_top(room, ctx.tokens.row, 0.0);
-    let first = groove_ui_kit::shape::from_left(&mut line, ctx.tokens.aside_near, 0.0);
+    let [mut line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    *room = rest;
+    let [first, rest] = row_in(line, [Spec::wide(ctx.tokens.aside_near), Spec::fill()]);
+    line = rest;
     let mut name = first;
     groove_ui_kit::widgets::cap(ctx, &mut name, "mr", Role::Ghost);
     let number = format!("{}{}", mr.forge.sigil(), mr.remote_id);

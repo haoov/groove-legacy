@@ -23,7 +23,10 @@ fn each_node_reads_with_its_health_and_message() {
 fn a_refusal_reads_as_what_argo_cd_said() {
     let refused =
         r#"{"error":"no session information","code":16,"message":"no session information"}"#;
-    assert_eq!(health(refused), Err("no session information".to_string()));
+    assert_eq!(
+        health(refused),
+        Err(groove_types::Error::invalid("no session information"))
+    );
 }
 
 #[test]
@@ -34,7 +37,7 @@ fn the_stream_gives_a_tree_a_line_and_its_errors() {
     let error = r#"{"error":{"grpc_code":16,"http_code":401,"message":"no session information"}}"#;
     assert_eq!(
         streamed(error),
-        Some(Err("no session information".to_string()))
+        Some(Err(groove_types::Error::invalid("no session information")))
     );
     assert_eq!(streamed(""), None);
 }

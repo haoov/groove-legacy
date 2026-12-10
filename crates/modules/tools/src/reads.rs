@@ -22,25 +22,14 @@ pub(crate) fn all() -> Vec<Tool> {
     out
 }
 
-/// What the session can be sent, and what one of those skills says.
+/// What the session can be sent.
 fn skills() -> Vec<Tool> {
-    vec![
-        read(
-            "list_skills",
-            "Every skill this session can be sent, core and the user's own, with what each \
+    vec![read(
+        "list_skills",
+        "Every skill this session can be sent, core and the user's own, with what each \
              one is for.",
-            nothing(),
-        ),
-        read(
-            "read_user_skill",
-            "One skill of the user's own, as its file stands. Read it before you write it \
-             again, so nothing of theirs is lost.",
-            takes(
-                &["name"],
-                vec![("name", text("The skill's own name, from list_skills."))],
-            ),
-        ),
-    ]
+        nothing(),
+    )]
 }
 
 /// What the session itself is.

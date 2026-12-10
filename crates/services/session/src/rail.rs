@@ -10,9 +10,9 @@ use crate::{Open, State};
 pub type Place = (SessionId, Section, Option<i64>);
 
 impl State {
-    /// The sessions the rail lists at the top of `section`, in the user's order.
+    /// The sessions the rail lists in `section`, in the user's order.
     /// The unranked stand first, the last opened on top.
-    pub fn tops(&self, section: Section) -> Vec<&Open> {
+    pub fn in_section(&self, section: Section) -> Vec<&Open> {
         let mut tops: Vec<(usize, &Open)> = self
             .open
             .iter()
@@ -38,7 +38,7 @@ impl State {
             return Vec::new();
         }
         let mut order: Vec<SessionId> = self
-            .tops(section)
+            .in_section(section)
             .into_iter()
             .map(|one| one.session.id.clone())
             .filter(|one| one != id)

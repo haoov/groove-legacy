@@ -54,26 +54,6 @@ fn a_write_to_a_directory_that_is_not_there_is_an_error_not_a_panic() {
     assert_eq!(failed.kind, ErrorKind::Io);
 }
 
-#[tokio::test]
-async fn what_is_written_to_a_clipboard_of_our_own_reads_back() {
-    let clipboard = crate::Clipboard::memory();
-    assert_eq!(clipboard.read().await, None, "nothing has been copied");
-    clipboard.write("fn one() {}").await.expect("written");
-    assert_eq!(clipboard.read().await.as_deref(), Some("fn one() {}"));
-    clipboard.write("something else").await.expect("written");
-    assert_eq!(clipboard.read().await.as_deref(), Some("something else"));
-}
-
-#[tokio::test]
-async fn a_clipboard_is_shared_by_its_clones() {
-    let clipboard = crate::Clipboard::memory();
-    let writer = clipboard.clone();
-    tokio::spawn(async move { writer.write("from another task").await.expect("written") })
-        .await
-        .expect("the task ends");
-    assert_eq!(clipboard.read().await.as_deref(), Some("from another task"));
-}
-
 #[test]
 fn a_file_is_made_where_nothing_stands_and_refused_where_something_does() {
     let dir = tempfile::tempdir().unwrap();
@@ -185,4 +165,17 @@ fn a_link_out_of_the_worktree_is_not_written_through() {
     assert_eq!(kept, "kept\n");
     crate::files::delete(dir.path(), "out").expect("the link itself goes");
     assert!(outside.path().join("secret").exists());
+}
+
+#[test]
+fn a_copy_never_takes_what_a_link_out_of_the_worktree_holds() {
+    let (dir, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(outside.path().join("secret"), "kept\n").unwrap();
+    std::os::unix::fs::symlink(outside.path().join("secret"), dir.path().join("file")).unwrap();
+    let e = crate::files::copy(dir.path(), "file", "copied").expect_err("a link out");
+    assert_eq!(e.kind, groove_types::ErrorKind::Invalid, "{e}");
+    std::fs::create_dir(dir.path().join("folder")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("folder/out")).unwrap();
+    crate::files::copy(dir.path(), "folder", "again").expect("the folder copies");
+    assert!(!dir.path().join("again/out").exists());
 }

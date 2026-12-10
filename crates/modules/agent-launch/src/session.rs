@@ -9,43 +9,16 @@ use crate::Paths;
 /// Namespace for the per-session Claude UUIDs. Changing it orphans every resumable session.
 const NAMESPACE: uuid::Uuid = uuid::uuid!("6f3d8a1c-2b7e-4f5a-9c0d-1e2f3a4b5c6d");
 
-/// One Claude session per Groove session, derived from its id.
-pub fn session_uuid(session_id: &str) -> String {
+/// One Claude conversation per Groove session, derived from its id.
+pub(crate) fn thread_of(session_id: &str) -> String {
     uuid::Uuid::new_v5(&NAMESPACE, session_id.as_bytes()).to_string()
-}
-
-/// The conversation a session carries on: the one an earlier session handed it, or its own.
-pub async fn thread_of(launch_dir: &Path, session_id: &str) -> String {
-    let handed = launch_dir.join(format!("{session_id}.thread"));
-    match tokio::fs::read_to_string(handed).await {
-        Ok(uuid) if !uuid.trim().is_empty() => uuid.trim().to_string(),
-        _ => session_uuid(session_id),
-    }
-}
-
-/// A new conversation for the session's next launch, in place of the one it carried.
-pub async fn fresh(launch_dir: &Path, session_id: &str) -> groove_types::Result<()> {
-    threaded(launch_dir, session_id, &uuid::Uuid::new_v4().to_string()).await
-}
-
-/// The conversation `uuid` written as the one the session's next launch carries on.
-async fn threaded(launch_dir: &Path, session_id: &str, uuid: &str) -> groove_types::Result<()> {
-    let at = launch_dir.join(format!("{session_id}.thread"));
-    tokio::fs::create_dir_all(launch_dir).await.map_err(io)?;
-    tokio::fs::write(at, uuid).await.map_err(io)
 }
 
 fn io(e: std::io::Error) -> groove_types::Error {
     groove_types::Error::new(groove_types::ErrorKind::Io, e.to_string())
 }
 
-const NAMES: [&str; 5] = [
-    "prompt.md",
-    "settings.json",
-    "hooks.curl",
-    "mcp.json",
-    "thread",
-];
+const NAMES: [&str; 4] = ["prompt.md", "settings.json", "hooks.curl", "mcp.json"];
 
 /// The session's launch files taken away; one already gone is no error.
 pub async fn forget(launch_dir: &Path, session_id: &str) -> groove_types::Result<()> {
@@ -59,20 +32,19 @@ pub async fn forget(launch_dir: &Path, session_id: &str) -> groove_types::Result
 }
 
 /// The transcript the session's conversation is written to, once it has one.
-pub async fn transcript(
-    home: &Path,
-    launch_dir: &Path,
-    cwd: &Path,
-    session_id: &str,
-) -> Option<PathBuf> {
-    let uuid = thread_of(launch_dir, session_id).await;
-    let file = session_file(home, cwd, &uuid);
+pub async fn transcript(home: &Path, cwd: &Path, session_id: &str) -> Option<PathBuf> {
+    let file = transcript_file(home, cwd, session_id);
     crate::is_file(&file).await.then_some(file)
+}
+
+/// Where the session's conversation is written, whether or not it is yet.
+pub fn transcript_file(home: &Path, cwd: &Path, session_id: &str) -> PathBuf {
+    session_file(home, cwd, &thread_of(session_id))
 }
 
 /// `--session-id` on the first launch, `--resume` once Claude has a file for it.
 pub(crate) async fn identity_args(session: &Session, paths: &Paths<'_>) -> Vec<String> {
-    let uuid = thread_of(paths.launch_dir, session.id.as_str()).await;
+    let uuid = thread_of(session.id.as_str());
     let flag = if crate::is_file(&session_file(paths.home, paths.cwd, &uuid)).await {
         "--resume"
     } else {

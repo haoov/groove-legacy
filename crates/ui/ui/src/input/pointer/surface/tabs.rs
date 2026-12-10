@@ -45,7 +45,7 @@ pub(in crate::input) fn closing(ui: &mut Ui, app: &AppState, path: String) -> Ve
         .buffer(&path)
         .is_some_and(|one| one.new.dirty());
     if owes {
-        ui.overlay = Some(crate::Overlay::Losing(crate::Losing::Tab(path)));
+        ui.ask(crate::Asking::Tab(path));
         return Vec::new();
     }
     vec![Command::Workspace(workspace::Command::CloseFile { path })]

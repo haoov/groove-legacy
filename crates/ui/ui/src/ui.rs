@@ -18,8 +18,6 @@ pub struct Ui {
     pub settings: views::settings::SettingsUi,
     pub agent: AgentUi,
     pub split: Split,
-    /// How far the session's sidebar is scrolled, in pixels.
-    pub aside: f32,
     /// What the pointer's button holds while it is down.
     pub held: Option<Held>,
     /// The last press, for the next one to know whether it carries on the same click.
@@ -27,13 +25,6 @@ pub struct Ui {
     /// What the pointer is over, for the row under it to say so, and where it stands.
     pub hover: Option<Target>,
     pub at: (f32, f32),
-    /// The colours and the tree the last frames built, kept while they still hold.
-    pub painted: views::session::diff::painted::Painted,
-    pub walked: views::session::files::walked::Walked,
-    pub wrapping: views::session::diff::wrapping::Wrapping,
-    pub spoken: views::session::diff::popup::Spoken,
-    pub blocked: views::session::diff::blocks::Blocked,
-    pub compacted: views::session::diff::wrap::Compacted,
     /// What the user moved and is still moving.
     pub motion: crate::Motion,
     /// What the finder's sources had picked lately.
@@ -47,7 +38,7 @@ pub enum Overlay {
     /// What the right button opened, and where.
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
-    Losing(Losing),
+    Asking(Asking),
     /// The agent's prompt, centred at the window's foot.
     Prompt,
     /// The finder: files, sessions and worktrees in one box.
@@ -103,23 +94,19 @@ pub enum Grid {
 
 /// What is asked before a change is thrown away, or a cluster written to.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Losing {
+pub enum Asking {
     /// One open file's tab, with the edits it owes the disk.
     Tab(String),
     /// One path of the explorer, with everything under it.
     Path(String),
     /// A write on the object of a list row.
     Row(Box<views::session::resources::Written>),
-}
-
-impl Losing {
-    /// The menu row that asks it.
-    pub fn act(&self) -> &'static str {
-        match self {
-            Losing::Row(written) => written.write.act(),
-            _ => "discard",
-        }
-    }
+    /// A task source turned off, its token and names with it.
+    TurnOff(groove_types::ProviderId),
+    /// The shared repo let go, its copy with it.
+    Unshare,
+    /// One skill of the user's own deleted, by its id.
+    DeleteSkill(String),
 }
 
 /// A press, and how many the pointer has made in the same place in a row.
@@ -169,9 +156,14 @@ impl Ui {
         }
     }
 
-    pub fn losing(&self) -> Option<&Losing> {
+    /// `ask` asked in the popup.
+    pub(crate) fn ask(&mut self, ask: Asking) {
+        self.overlay = Some(Overlay::Asking(ask));
+    }
+
+    pub fn asking(&self) -> Option<&Asking> {
         match &self.overlay {
-            Some(Overlay::Losing(one)) => Some(one),
+            Some(Overlay::Asking(one)) => Some(one),
             _ => None,
         }
     }
@@ -223,7 +215,6 @@ impl Ui {
     pub(crate) fn close_settings(&mut self) -> Vec<Command> {
         let settings = &mut self.settings;
         (settings.open, settings.typing, settings.binding) = (false, false, None);
-        (settings.leaving, settings.unsharing, settings.deleting) = (None, false, None);
         vec![Command::Config(
             groove_controllers::config::Command::EndLogin,
         )]

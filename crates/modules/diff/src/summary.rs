@@ -36,9 +36,7 @@ async fn off<T: Send + 'static>(
     work: impl FnOnce(&Path) -> T + Send + 'static,
 ) -> Result<T> {
     let dir: PathBuf = dir.to_path_buf();
-    tokio::task::spawn_blocking(move || work(&dir))
-        .await
-        .map_err(|e| groove_types::Error::internal(format!("the summary failed: {e}")))
+    groove_sync::blocking(move || Ok(work(&dir))).await
 }
 
 fn file(change: &Change, counts: &HashMap<&str, &Counts>, dir: &Path) -> FileDiff {

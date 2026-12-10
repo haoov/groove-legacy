@@ -13,18 +13,6 @@ pub fn screen<A: App>(
     drawn(ctx, rect, origin, (screen, focused.then_some(None)));
 }
 
-/// The same, its cursor while `focused` a solid block in the accent: the agent's screen, which
-/// has no edge for a ring and shows the keys by its caret alone.
-pub fn accent_screen<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    rect: Rect,
-    origin: (f32, f32),
-    (screen, focused): (&Screen, bool),
-) {
-    let accent = ctx.styles.color(crate::base::style::Role::Accent);
-    drawn(ctx, rect, origin, (screen, focused.then_some(Some(accent))));
-}
-
 /// The screen; `solid` holds the focused cursor's ground, `None` inside it for its own colours swapped.
 fn drawn<A: App>(
     ctx: &mut Ctx<'_, A>,

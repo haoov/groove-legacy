@@ -53,7 +53,6 @@ pub struct Service {
     store: Store,
     pool: Pool,
     timeline: Timeline,
-    clusters: clusters::Held,
 }
 
 impl Service {
@@ -63,7 +62,6 @@ impl Service {
             store,
             pool,
             timeline,
-            clusters: clusters::Held::default(),
         }
     }
 

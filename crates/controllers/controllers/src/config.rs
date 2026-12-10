@@ -237,7 +237,7 @@ fn set_preference(
         crate::workspace::servers_reconfigured(state, spawner);
     }
     if let Preference::Theme(theme) = one {
-        let palette = groove_agent_service::palette(theme);
+        let palette = groove_shell_service::palette(theme);
         state.shell.recolor(palette);
         if let Some(login) = &state.config.login {
             login.recolor(palette);

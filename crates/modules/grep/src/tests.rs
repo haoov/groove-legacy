@@ -58,3 +58,16 @@ fn a_text_is_found_on_its_lines_case_folded_and_only_in_the_files_named() {
     let exact = crate::text::searched(root, "Retry", &[], 100);
     assert_eq!(exact.len(), 1, "a capital keeps the case: {exact:?}");
 }
+
+#[test]
+fn a_file_named_out_of_the_worktree_is_never_searched() {
+    let (dir, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(outside.path().join("secret"), "retry\n").unwrap();
+    let away = outside.path().join("secret").display().to_string();
+    let climbs = format!(
+        "../{}/secret",
+        outside.path().file_name().unwrap().to_string_lossy()
+    );
+    let found = crate::text::searched(dir.path(), "retry", &[away, climbs], 100);
+    assert!(found.is_empty(), "{found:?}");
+}

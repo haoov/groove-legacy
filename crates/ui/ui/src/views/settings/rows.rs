@@ -106,13 +106,12 @@ pub enum Value {
         caret: Option<String>,
         target: Target,
     },
-    /// A skill: on, off, or `None` for always on; what it does; its delete, and that delete's question.
+    /// A skill: on, off, or `None` for always on; what it does; and its delete.
     Skill {
         id: String,
         on: Option<bool>,
         said: String,
         deletes: bool,
-        asking: bool,
     },
     /// What a source holds for one of Groove's slots, as its picker, and the gap's cost beside.
     Mapped {

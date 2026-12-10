@@ -7,7 +7,6 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{CiJob, CiState};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::from_top;
 use groove_ui_kit::shape::hairline;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Button, Side, Tab, tab_group};
@@ -41,7 +40,9 @@ fn sections(ctx: &mut Ctx, body: &mut Rect, log: &JobLog) {
     if log.sections.is_empty() {
         return;
     }
-    let mut line = from_top(body, ctx.tokens.row, ctx.tokens.sm);
+    let (row, sm) = (ctx.tokens.row, ctx.tokens.sm);
+    let [mut line, _, rest] = column_in(*body, [Spec::tall(row), Spec::tall(sm), Spec::fill()]);
+    *body = rest;
     let named: Vec<String> = log
         .sections
         .iter()

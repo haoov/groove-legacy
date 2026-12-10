@@ -31,9 +31,11 @@ pub(super) fn draw(
         .radius(round)
         .draw(ctx, rect);
     let per = rect.h / total as f32;
+    let starts = super::wrapping::wrap_of(app, ui).map(|(starts, _)| starts);
+    let wrapped = Wrapped(starts.as_deref().map(Vec::as_slice));
     match ui.session.face() {
-        Face::File => whole(ctx, rect, per, app, inline),
-        _ => change(ctx, rect, per, app, inline),
+        Face::File => whole(ctx, (rect, per), app, (inline, wrapped)),
+        _ => change(ctx, (rect, per), app, (inline, wrapped)),
     }
     lens(ctx, rect, per, body, ui);
     ctx.hit(rect, Target::Map);
@@ -45,16 +47,36 @@ pub(crate) fn total(app: &AppState, ui: &Ui, cols: usize) -> usize {
     Inline::of(app, ui, view, cols).total(super::row::count(app, ui, view))
 }
 
+/// The rows each row of the view stands on, while its lines wrap.
+#[derive(Clone, Copy)]
+struct Wrapped<'a>(Option<&'a [usize]>);
+
+impl Wrapped<'_> {
+    /// A run of rows of the view, as the rows it stands on.
+    fn spread(self, (at, len): (usize, usize)) -> (usize, usize) {
+        let Some(starts) = self.0 else {
+            return (at, len);
+        };
+        let row = |one: usize| starts.get(one).or(starts.last()).copied().unwrap_or(one);
+        (row(at), row(at + len) - row(at))
+    }
+}
+
 /// The focused file of the change.
-fn change(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
+fn change(
+    ctx: &mut Ctx,
+    (rect, per): (Rect, f32),
+    app: &AppState,
+    (inline, wrapped): (&Inline, Wrapped),
+) {
     let changes = &app.workspace.changes;
     let Some(file) = changes.focused().and_then(|path| changes.get(path)) else {
         return;
     };
-    let run = run(inline, 0, changes.rows());
+    let run = run(inline, 0, wrapped.spread((0, changes.rows())).1);
     match super::row::is_read(app, &file.path) {
         true => read(ctx, rect, per, run),
-        false => band(ctx, rect, per, run, file, inline, 0),
+        false => band(ctx, (rect, per), run, file, (inline, wrapped)),
     }
 }
 
@@ -73,7 +95,12 @@ fn read(ctx: &mut Ctx, rect: Rect, per: f32, at: (usize, usize)) {
 }
 
 /// The open file alone: what the change did to each of its lines.
-fn whole(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
+fn whole(
+    ctx: &mut Ctx,
+    (rect, per): (Rect, f32),
+    app: &AppState,
+    (inline, wrapped): (&Inline, Wrapped),
+) {
     let Some(open) = app.workspace.active() else {
         return;
     };
@@ -82,6 +109,7 @@ fn whole(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
         joined(&mut runs, (*line as usize, 1, *mark));
     }
     for (at, run, mark) in runs {
+        let (at, run) = wrapped.spread((at, run));
         marked(ctx, rect, per, inline.shifted(at), run, mark);
     }
 }
@@ -89,12 +117,10 @@ fn whole(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
 /// One file: its own ground, and a mark for every run its change touched.
 fn band(
     ctx: &mut Ctx,
-    rect: Rect,
-    per: f32,
+    (rect, per): (Rect, f32),
     at: (usize, usize),
     file: &Aligned,
-    inline: &Inline,
-    start: usize,
+    (inline, wrapped): (&Inline, Wrapped),
 ) {
     let (top, high) = at;
     let height = (high as f32 * per).max(ctx.tokens.hairline);
@@ -104,7 +130,8 @@ fn band(
         return;
     }
     for (at, run, mark) in runs(file) {
-        marked(ctx, rect, per, inline.shifted(start + 1 + at), run, mark);
+        let (at, run) = wrapped.spread((1 + at, run));
+        marked(ctx, rect, per, inline.shifted(at), run, mark);
     }
 }
 

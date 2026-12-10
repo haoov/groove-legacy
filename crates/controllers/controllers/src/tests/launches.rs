@@ -75,7 +75,12 @@ fn a_write_that_fails_still_lets_the_start_it_held_run() {
     let dir = home.path().join("data/agent-launch");
     std::fs::create_dir_all(dir.parent().unwrap()).unwrap();
     std::fs::write(&dir, "not a directory").unwrap();
-    let write = async move { groove_agent_service::fresh(&dir, "explorer-1").await };
+    let write = async move {
+        let at = dir.join("explorer-1.prompt.md");
+        tokio::fs::write(at, "")
+            .await
+            .map_err(|e| groove_types::Error::new(groove_types::ErrorKind::Io, e.to_string()))
+    };
     crate::agent::rewrite(&mut state, &spawner, explorer(), write, released);
     start(&mut state, &services, &spawner);
     launched_once(&mut state, &services, &spawner);

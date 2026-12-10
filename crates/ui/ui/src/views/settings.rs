@@ -33,13 +33,8 @@ pub struct SettingsUi {
     pub typing: bool,
     /// How far the form is scrolled down.
     pub scroll: f32,
-    /// A source being turned on, and one asked to be turned off, not yet confirmed.
+    /// A source being turned on.
     pub draft: Option<Draft>,
-    pub leaving: Option<groove_types::ProviderId>,
-    /// The shared repo asked to be let go, not yet confirmed.
-    pub unsharing: bool,
-    /// The id of the skill of the user's own asked deleted, not yet confirmed.
-    pub deleting: Option<String>,
     /// The action whose new chord the next key is.
     pub binding: Option<crate::keymap::Action>,
 }

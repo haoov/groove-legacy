@@ -36,9 +36,13 @@ impl State {
 
     pub fn chose(&mut self, session: &SessionId, model: String) {
         self.models.retain(|(id, _)| id != session);
-        self.models.push((session.clone(), model.clone()));
+        self.models.push((session.clone(), model));
+    }
+
+    /// The agent took words to work on.
+    pub fn working(&mut self, session: &SessionId, now: Timestamp) {
         if let Some(agent) = self.agent_mut(session) {
-            agent.chosen = Some(model);
+            set(agent, AgentStatus::Working, now);
         }
     }
 
@@ -89,7 +93,7 @@ pub(crate) fn heard(
                 AgentStatus::Working | AgentStatus::Asking
             );
             if busy {
-                set(agent, AgentStatus::Idle, at);
+                set(agent, AgentStatus::Done { seen: false }, at);
             }
         }
     }

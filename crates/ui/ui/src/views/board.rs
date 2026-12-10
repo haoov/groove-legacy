@@ -117,7 +117,6 @@ fn table(ctx: &mut Ctx, ui: &Ui, body: Rect, items: &[Item<'_>]) {
             first: ctx.tokens.row,
             under: 0.0,
             ruled: false,
-            carded: false,
             gridded: true,
             bare: true,
         },

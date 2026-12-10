@@ -15,9 +15,7 @@ fn state() -> State {
         commands: Vec::new(),
         limits: Default::default(),
         windows: Vec::new(),
-        chosen: None,
         activity: crate::activity(AgentStatus::Idle, Timestamp::new(100)),
-        started_at: Timestamp::new(100),
         launch: 0,
     };
     state.agents.push((SessionId::new("s"), agent));

@@ -21,7 +21,7 @@ pub use delete::{delete, delete_local, force_delete};
 pub use maintenance::set_maintenance;
 pub(crate) use maintenance::{Investigated, investigated};
 pub(crate) use open::{Start, begun_with};
-pub use open::{close, open, open_beside, open_explorer, restore, select};
+pub use open::{close, open, open_explorer, restore, select};
 pub use place::place;
 pub(crate) use rail::listed;
 pub use rail::{list, refresh_status, rename_explorer};
@@ -70,9 +70,9 @@ pub const FIRST_SIZE: (u16, u16) = (80, 24);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// `session.restore`: the rail as it was when the app last closed, agents started.
+    /// `session.restore`: the rail as it was when the app last closed, each conversation shown.
     Restore,
-    /// `session.open_explorer`: a session with no ticket yet, its agent started.
+    /// `session.open_explorer`: a session with no ticket yet.
     OpenExplorer { title: Option<String> },
     /// `session.open_review`: the session that reviews one of the queue's MRs.
     OpenReview { project: String, iid: u64 },
@@ -94,8 +94,6 @@ pub enum Command {
     Select { session: SessionId },
     /// `session.open`: a session picked anywhere, back on the rail if it had left.
     Open { session: SessionId },
-    /// `session.open_beside`: the same, back on the rail with the selection left where it is.
-    OpenBeside { session: SessionId },
     /// `session.list`: every session that lives on disk.
     List,
     /// `session.close`: end the agent, drop the row; the session stays on disk.
@@ -180,7 +178,6 @@ impl Command {
             Command::ForceDelete { .. } => "session.force_delete",
             Command::Select { .. } => "session.select",
             Command::Open { .. } => "session.open",
-            Command::OpenBeside { .. } => "session.open_beside",
             Command::List => "session.list",
             Command::Close { .. } => "session.close",
             Command::AddRepo { .. } => "session.add_repo",
@@ -229,12 +226,12 @@ pub fn dispatch(
         Command::RenameExplorer { session, title } => {
             rename_explorer(state, services, spawner, &session, &title)
         }
-        Command::Delete { session } => delete(state, services, spawner, &session, true),
         Command::DeleteLocal { session } => delete_local(state, services, spawner, &session),
-        Command::ForceDelete { session } => force_delete(state, services, spawner, &session),
+        Command::Delete { session } | Command::ForceDelete { session } => {
+            force_delete(state, services, spawner, &session)
+        }
         Command::Select { session } => select(state, services, spawner, &session),
         Command::Open { session } => open(state, services, spawner, &session),
-        Command::OpenBeside { session } => open_beside(state, services, spawner, &session),
         Command::List => list(services, spawner),
         Command::Close { session } => close(state, services, spawner, &session),
         Command::Resume { session } => resume(state, spawner, &session),

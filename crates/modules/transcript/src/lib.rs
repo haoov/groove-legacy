@@ -15,7 +15,7 @@ use groove_types::chat::Heard;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::sync::watch;
 
-pub use parse::{detail, line};
+pub use parse::{asked, detail, line};
 
 /// How long the follower waits before it reads again.
 const PACE: Duration = Duration::from_millis(150);

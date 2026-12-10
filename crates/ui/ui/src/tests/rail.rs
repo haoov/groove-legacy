@@ -31,8 +31,6 @@ fn working(app: &mut AppState, id: &str, changed_at: i64) {
 fn stands(app: &mut AppState, id: &str, status: AgentStatus, changed_at: i64) {
     let activity = SessionActivity {
         status,
-        tool: None,
-        asks: Vec::new(),
         changed_at: Timestamp::new(changed_at),
         seen_at: None,
     };
@@ -42,9 +40,7 @@ fn stands(app: &mut AppState, id: &str, status: AgentStatus, changed_at: i64) {
         commands: Vec::new(),
         limits: Default::default(),
         windows: Vec::new(),
-        chosen: None,
         activity,
-        started_at: Timestamp::new(0),
         launch: 0,
     };
     app.agent.agents.push((SessionId::new(id), agent));

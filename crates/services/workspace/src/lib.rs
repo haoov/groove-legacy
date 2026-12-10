@@ -2,15 +2,15 @@
 
 use std::path::{Path, PathBuf};
 
+pub use groove_clipboard::Clipboard;
 pub use groove_diff::{
     Aligned, Changes, Derived, Document, Opened, UNSHOWN, aligned, column_of, display_of,
     from_documents, from_text, shown, unified,
 };
-pub use groove_editor::Clipboard;
 pub use groove_grep::Found;
 pub use groove_sync::lock;
 pub use groove_text::{
-    Block, Buffer, Colours, Language, Touched, is_word, whole_words, word_around, word_start,
+    Block, Buffer, Colours, Language, Touched, whole_words, word_around, word_start,
 };
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -41,9 +41,8 @@ pub use drift::{DriftKey, DriftRead};
 pub use git::{commit, pull, push};
 pub use paths::{PathOp, path_op};
 pub use read::{
-    COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, base_rev, changes, commits, derived,
-    files_in, opened, opened_at, opens_in, painted, paths, peek, reopened, revision, search_text,
-    summary, summary_against,
+    COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, changes, commits, derived, files_in,
+    opened, opened_at, opens_in, painted, paths, peek, reopened, revision, search_text, summary,
 };
 pub use revision::{Revision, Step};
 pub use rows::Way;

@@ -39,6 +39,8 @@ pub struct State {
     pub feed: Vec<groove_types::TimelineEvent>,
     /// The rail is back as the last run left it.
     pub restored: bool,
+    /// The end of the last cluster write asked, which the next one waits on.
+    cluster_writes: Option<groove_sync::Ended>,
 }
 
 /// How many lines the feed holds, over every session it reads.
@@ -93,17 +95,6 @@ impl State {
             let repo = open.repos.iter().find(|one| one.id == worktree.repo)?;
             Some((open, repo, worktree))
         })
-    }
-
-    /// The session each worktree of the rail belongs to, and its branch.
-    pub fn owners(&self) -> std::collections::BTreeMap<WorktreeId, (SessionId, String)> {
-        let each = self.open.iter().flat_map(|open| {
-            let id = &open.session.id;
-            open.worktrees
-                .iter()
-                .map(move |one| (one.id.clone(), (id.clone(), one.branch.clone())))
-        });
-        each.collect()
     }
 
     /// The session on the rail that works this task.
@@ -223,11 +214,4 @@ impl State {
         }
         Some(closed)
     }
-}
-
-#[derive(Debug)]
-pub enum Event {}
-
-pub fn apply(_state: &mut State, event: Event) {
-    match event {}
 }

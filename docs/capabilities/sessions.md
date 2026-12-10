@@ -8,8 +8,8 @@ or none yet. [Explorer](../glossary.md#explorer) and [review](../glossary.md#rev
 what a session with no task holds.
 
 **A task is bound in place.** `bind_task` binds a task to a session that has none: its row
-takes the task and its title, and an `explorer/` branch takes the task's name. The id, the
-conversation and the running agent stay. A failed move puts every worktree back. Enforced by
+takes the task and its title, and an `explorer/` branch takes the task's name. The id and the
+conversation stay; an agent at work keeps working. A failed move puts every worktree back. Enforced by
 `an_explorer_bound_keeps_its_id_and_its_agent_and_renames_its_branch` and
 `a_move_that_fails_leaves_the_explorer_and_its_branch_as_they_were`.
 
@@ -24,8 +24,8 @@ before each cut. A repo the pool lacks is cloned into it.
 source branch and measured against a target branch. Both pickers list `origin`'s heads.
 
 **Closing is not deleting.** A closed session keeps its worktrees, its repos and its row.
-It leaves the rail and stays in the board's Live list; picking it there puts it back
-on the rail with its agent. Only `session.delete` takes it away.
+It leaves the rail and stays in the finder's SESSIONS; picking it there puts it back
+on the rail. Only `session.delete` takes it away.
 
 **Taking a worktree away never loses work by itself.** Uncommitted changes refuse it, and so
 do commits origin lacks, unless the worktree's MR merged: the forge holds them then, squashed
@@ -41,9 +41,9 @@ worktree foreign: the rail tags the session
 
 **A session holds cluster and namespace pairs, as it holds repos.** It attaches only a
 context Groove knows, from Settings › Clusters, from the context panel or the palette, and
-the user attaches the whole cluster. A pair names one namespace; no namespace is the whole
-cluster, which replaces that context's namespaces; a namespace, which the agent can ask
-for, replaces a cluster held whole. The namespace panel picks what the list shows and
+the user attaches the whole cluster. A pair names one namespace, or the whole cluster.
+Attaching the whole cluster replaces that context's namespaces. Attaching a namespace
+replaces a whole cluster held. The agent attaches namespaces only. The namespace panel picks what the list shows and
 holds nothing. The pairs stay with the session across restarts and go with it.
 
 **A write lands only where the session holds.** An object in a namespace needs that
@@ -138,7 +138,7 @@ A maintenance task's firing alerts are read and kept, and none is drawn yet.
 
 **The pane draws the agent's conversation**; the agent runs headless, and `alt+a` opens
 Groove's own prompt over the window. A skill is sent from the prompt's `/` or from the palette.
-An ask stands on the rail row and at the conversation's foot.
+A cluster write asked stands on the rail row and on the Diff.
 
 **Skills are scoped per launch**: the `/` offers and the palette list exactly what this agent
 was started with. A skill saved later shows after a reload, from the palette.

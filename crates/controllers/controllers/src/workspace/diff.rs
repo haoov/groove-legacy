@@ -185,7 +185,8 @@ pub(super) fn set_mode(state: &mut AppState, spawner: &dyn Spawner, mode: DiffMo
 pub fn follow(state: &mut AppState, spawner: &dyn Spawner) {
     crate::delivery::show(state);
     let Some(worktree) = state.session.selected_worktree().map(|one| one.id.clone()) else {
-        return state.workspace.clear();
+        state.workspace.clear();
+        return super::review::reshow(state, spawner);
     };
     if stale(state) {
         state.workspace.commit = None;

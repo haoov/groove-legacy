@@ -21,7 +21,7 @@ mod review;
 mod state;
 pub(crate) mod working;
 
-pub use state::{Asked, Drafted, Face, Mode, Naming, Noting, Prompt, SessionUi, Surface, View};
+pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};
 
 use groove_controllers::AppState;
 use groove_gfx::Edges;

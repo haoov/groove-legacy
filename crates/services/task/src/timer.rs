@@ -12,7 +12,7 @@ pub const IDLE: i64 = 120;
 
 /// Whether the window's task counts as worked: in focus, and the user or its agent busy.
 pub fn working(focused: bool, acted_at: Timestamp, busy: bool, now: Timestamp) -> bool {
-    focused && (busy || now.seconds() - acted_at.seconds() <= IDLE)
+    focused && (busy || acted_at.seconds_to(now) <= IDLE)
 }
 
 /// The task the clock stands on, and what it measured since the ledger took it.
@@ -34,7 +34,7 @@ impl Timer {
             return;
         }
         if let Some((held, since)) = self.on.take() {
-            let run = (now.seconds() - since.seconds()).min(IDLE);
+            let run = since.seconds_to(now).min(IDLE);
             if run > 0 {
                 *self.owed.entry(held).or_default() += run;
             }
@@ -44,9 +44,7 @@ impl Timer {
 
     /// Whether the ledger has waited long enough for what the clock owes it.
     pub fn due(&self, now: Timestamp, every: i64) -> bool {
-        let waited = self
-            .wrote_at
-            .is_none_or(|at| now.seconds() - at.seconds() >= every);
+        let waited = self.wrote_at.is_none_or(|at| at.seconds_to(now) >= every);
         waited && (!self.owed.is_empty() || self.standing(now) > 0)
     }
 
@@ -64,6 +62,6 @@ impl Timer {
     fn standing(&self, now: Timestamp) -> i64 {
         self.on
             .as_ref()
-            .map_or(0, |(_, since)| now.seconds() - since.seconds())
+            .map_or(0, |(_, since)| since.seconds_to(now))
     }
 }

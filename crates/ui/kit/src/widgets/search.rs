@@ -6,7 +6,7 @@ use crate::base::ctx::{App, Ctx};
 use crate::base::mark::Mark;
 use crate::base::style::Role;
 use crate::shape::square;
-use crate::text::{Label, row};
+use crate::text::row;
 use crate::widgets::{Field, caret_after};
 
 pub struct Search<'a, T> {
@@ -14,8 +14,6 @@ pub struct Search<'a, T> {
     pub target: T,
     pub typing: bool,
     pub hint: &'a str,
-    /// What stands between the glass and the text, a term's name.
-    pub prefix: Option<&'a str>,
     pub code: bool,
     /// Whether the glass is drawn; its room is kept either way.
     pub glass: bool,
@@ -31,7 +29,6 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
             target,
             typing,
             hint: "",
-            prefix: None,
             code: false,
             glass: true,
             quiet: Role::Ghost,
@@ -41,11 +38,6 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
 
     pub fn hint(mut self, hint: &'a str) -> Self {
         self.hint = hint;
-        self
-    }
-
-    pub fn prefix(mut self, prefix: &'a str) -> Self {
-        self.prefix = Some(prefix);
         self
     }
 
@@ -76,10 +68,6 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
         if self.glass {
             let role = if self.typing { Role::Text } else { self.quiet };
             ctx.icon(glass, Mark::Search, 0, ctx.styles.color(role));
-        }
-        if let Some(prefix) = self.prefix {
-            let style = ctx.styles.code(Role::Ghost);
-            Label::new(prefix, style).left(ctx, &mut room, ctx.tokens.sm);
         }
         let (text, role) = match (self.typing, self.field.is_empty()) {
             (true, _) => (self.field.text().to_string(), Role::Text),

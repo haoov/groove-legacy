@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use groove_controllers::{Continuation, Deliver, Env, Event, Services, TokioSpawner};
 use groove_db::Store as _;
-use groove_hooks::{Post, Receiver};
 use winit::event_loop::{EventLoop, EventLoopProxy};
 
 /// What crosses from the pool and the outside world into the loop.
@@ -39,9 +38,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let explore = std::env::args().any(|a| a == "--explore");
     let mut env = env();
-    env.hooks = Some(hooks(runtime.handle(), event_loop.create_proxy())?);
-    env.tools = Some(tools(runtime.handle(), event_loop.create_proxy())?);
-    let config = groove_controllers::config_service::load(&env.config_dir)?;
+    env.tools = Some(runtime.block_on(tools(event_loop.create_proxy()))?);
+    let config = runtime.block_on(groove_controllers::config_service::load(&env.config_dir))?;
     let config_state = groove_controllers::config_service::State {
         config,
         ..Default::default()
@@ -49,8 +47,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = config_state.worktree_root(&env.home);
     let services = runtime.block_on(services(&env, &root))?;
     let config = config_state.config;
-    let panes =
-        groove_config::panes::load(&groove_config::panes::path(&env.data_dir)).unwrap_or_default();
+    let panes_file = groove_config::panes::path(&env.data_dir);
+    let panes = runtime
+        .block_on(groove_config::panes::load(&panes_file))
+        .unwrap_or_default();
     let handle = runtime.handle().clone();
     let mut app = app::App::new((spawner, handle), services, env, (config, panes), explore);
     let ran = event_loop.run_app(&mut app);
@@ -112,7 +112,6 @@ fn env() -> Env {
         config_dir: config.join("groove"),
         data_dir: data.join("groove"),
         cache_dir: cache.join("groove"),
-        hooks: None,
         tools: None,
         shell: std::env::var("SHELL").unwrap_or_default(),
         kubeconfig: groove_controllers::cluster_service::paths(
@@ -124,33 +123,17 @@ fn env() -> Env {
 }
 
 /// The loopback every agent asks its tools of. Each call is answered on the loop.
-fn tools(
-    handle: &tokio::runtime::Handle,
+async fn tools(
     proxy: EventLoopProxy<Message>,
 ) -> Result<groove_mcp::Server, Box<dyn std::error::Error>> {
-    let server = groove_mcp::serve(handle, move |call: groove_mcp::Call| {
+    let server = groove_mcp::serve(move |call: groove_mcp::Call| {
         let answer = Box::new(
             move |state: &mut _, services: &Services, spawner: &dyn groove_controllers::Spawner| {
                 groove_controllers::tools::answer(state, services, spawner, call);
             },
         ) as Continuation;
         let _ = proxy.send_event(Message::Continue(answer));
-    })?;
+    })
+    .await?;
     Ok(server)
-}
-
-/// The loopback every agent's hooks post to. Each post is applied on the loop.
-fn hooks(
-    handle: &tokio::runtime::Handle,
-    proxy: EventLoopProxy<Message>,
-) -> Result<Receiver, Box<dyn std::error::Error>> {
-    let receiver = groove_hooks::serve(handle, move |post: Post| {
-        let heard = Box::new(
-            move |state: &mut _, _: &Services, spawner: &dyn groove_controllers::Spawner| {
-                groove_controllers::agent::hooked(state, spawner, post);
-            },
-        ) as Continuation;
-        let _ = proxy.send_event(Message::Continue(heard));
-    })?;
-    Ok(receiver)
 }

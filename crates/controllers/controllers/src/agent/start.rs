@@ -1,7 +1,7 @@
 //! An agent launched for its session: the command line, its paths, and what its stream reports.
 
 use groove_agent_service::{Event as AgentEvent, Held, LaunchPaths, Stream, StreamHooks, launch};
-use groove_types::{Error, Session, SessionId, Timestamp};
+use groove_types::{AgentStatus, Error, Session, SessionId, Timestamp};
 
 use super::skills;
 use crate::{AppState, Continuation, Event, Services, Spawner, apply};
@@ -24,7 +24,8 @@ pub(crate) fn asking(
     let Some(session) = state.session.get(&id).map(|o| o.session.clone()) else {
         return;
     };
-    let launched = state.agent.launch(&id);
+    let launched = state.agent.next_launch(&id);
+    let prompted = prompt.is_some();
     let sink = spawner.sink();
     let one = Launch {
         paths: paths(state),
@@ -44,7 +45,7 @@ pub(crate) fn asking(
             Err(Error::new(groove_types::ErrorKind::Internal, why))
         });
         turn.end();
-        stored((id, launched), result)
+        stored((id, launched), prompted, result)
     }));
 }
 
@@ -75,7 +76,11 @@ async fn launched_in(one: Launch) -> Result<Stream, Error> {
 }
 
 /// The launch kept on its session, or ended when the session went; a start held meanwhile runs.
-fn stored((id, launched): (SessionId, u64), result: Result<Stream, Error>) -> Continuation {
+fn stored(
+    (id, launched): (SessionId, u64),
+    prompted: bool,
+    result: Result<Stream, Error>,
+) -> Continuation {
     Box::new(
         move |state: &mut AppState, _: &Services, spawner: &dyn Spawner| {
             let held = state.agent.written(&id);
@@ -86,6 +91,12 @@ fn stored((id, launched): (SessionId, u64), result: Result<Stream, Error>) -> Co
             };
             if let Some(orphan) = orphan {
                 let _ = orphan.terminate();
+            }
+            if state.agent.stream(&id).is_some() {
+                super::chat::follow_own(state, spawner, id.clone());
+                if prompted {
+                    state.agent.working(&id, now);
+                }
             }
             chose_again(state, &id);
             match (held, state.agent.stream(&id)) {
@@ -99,37 +110,38 @@ fn stored((id, launched): (SessionId, u64), result: Result<Stream, Error>) -> Co
 
 /// The model the user switched to before the agent slept, set again on its new launch.
 fn chose_again(state: &mut AppState, id: &SessionId) {
-    let Some(model) = state.agent.model(id).map(str::to_string) else {
-        return;
-    };
-    let fresh = state
-        .agent
-        .agent(id)
-        .is_some_and(|one| one.chosen.is_none());
-    let set = state
-        .agent
-        .stream(id)
-        .filter(|_| fresh)
-        .map(|one| one.set_model(&model));
-    if let Some(Ok(())) = set {
-        state.agent.chose(id, model);
+    if let (Some(model), Some(stream)) = (state.agent.model(id), state.agent.stream(id)) {
+        let _ = stream.set_model(model);
     }
 }
 
 /// Words for the agent: said on its stream, or its first message once it starts.
 pub(crate) fn tell(state: &mut AppState, spawner: &dyn Spawner, id: &SessionId, words: &str) {
-    match state.agent.stream(id) {
-        Some(stream) => drop(stream.say(words)),
-        None => asking(state, spawner, id.clone(), Some(words.to_string())),
+    let ended = matches!(
+        state.agent.status(id),
+        Some(AgentStatus::Exited { .. } | AgentStatus::Error { .. })
+    );
+    let heard = !ended
+        && state
+            .agent
+            .stream(id)
+            .is_some_and(|one| one.say(words).is_ok());
+    if heard {
+        state.agent.working(id, Timestamp::now());
+        return;
     }
+    if let Some(stream) = state.agent.sleep(id).and_then(|one| one.stream) {
+        let _ = stream.terminate();
+    }
+    asking(state, spawner, id.clone(), Some(words.to_string()));
 }
 
 /// The conversation of a session whose agent sleeps, read from its transcript.
 pub(crate) fn show(state: &mut AppState, spawner: &dyn Spawner, id: SessionId) {
     let home = state.env.home.clone();
-    let (dir, cwd) = (launch_dir(state), state.config.worktree_root(&home));
+    let cwd = state.config.worktree_root(&home);
     spawner.spawn(Box::pin(async move {
-        let found = groove_agent_service::transcript(&home, &dir, &cwd, id.as_str()).await;
+        let found = groove_agent_service::transcript(&home, &cwd, id.as_str()).await;
         Box::new(
             move |state: &mut AppState, _: &Services, spawner: &dyn Spawner| {
                 if let Some(path) = found {
@@ -145,19 +157,19 @@ const IDLE: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 /// The agents idle past `IDLE` ended; their conversations stay on screen.
 pub fn rest(state: &mut AppState, now: Timestamp) {
-    let resting = |agent: &groove_agent_service::Agent| {
+    let resting = |id: &SessionId, agent: &groove_agent_service::Agent| {
         let quiet = matches!(
             agent.activity.status,
-            groove_types::AgentStatus::Idle | groove_types::AgentStatus::Done { .. }
+            AgentStatus::Idle | AgentStatus::Done { .. }
         );
-        let waits = !agent.activity.asks.is_empty() || !agent.permissions.is_empty();
+        let waits = !state.agent.asks(id).is_empty() || !agent.permissions.is_empty();
         quiet && !waits && agent.activity.changed_at.age_at(now) >= IDLE
     };
     let idle: Vec<SessionId> = state
         .agent
         .agents
         .iter()
-        .filter(|(_, agent)| resting(agent))
+        .filter(|(id, agent)| resting(id, agent))
         .map(|(id, _)| id.clone())
         .collect();
     for id in idle {
@@ -173,7 +185,12 @@ fn paths(state: &AppState) -> LaunchPaths {
         launch_dir: launch_dir(state),
         plugin_dirs: Vec::new(),
         knowledge: None,
-        hooks: state.env.hooks.clone(),
+        hosts: state
+            .config
+            .config
+            .as_ref()
+            .map(|one| one.sandbox_hosts.clone())
+            .unwrap_or_default(),
         tools: state.env.tools.clone(),
     }
 }

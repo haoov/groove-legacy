@@ -1,6 +1,7 @@
 //! One way out of the process: the GPU. A `Frame` goes in, a window presents.
 
 mod backdrop;
+mod batched;
 mod boxdraw;
 mod cell;
 mod color;

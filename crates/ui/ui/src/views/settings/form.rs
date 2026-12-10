@@ -3,8 +3,8 @@
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 
-use groove_controllers::agent_service::Terminal;
 use groove_controllers::config_service::{Preference, SignIn};
+use groove_controllers::shell_service::Terminal;
 
 mod agent;
 mod clusters;
@@ -189,8 +189,7 @@ fn value(ctx: &mut Ctx, mut room: Rect, value: &Value) {
             on,
             said,
             deletes,
-            asking,
-        } => skill(ctx, room, (id, *on, said), (*deletes, *asking)),
+        } => skill(ctx, room, (id, *on, said), *deletes),
         Value::Mapped { .. } => noted(ctx, room, value),
         Value::Source { .. } => source(ctx, room, value),
     }

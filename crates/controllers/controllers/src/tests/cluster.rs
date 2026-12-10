@@ -208,10 +208,10 @@ fn a_session_s_clusters_are_written_in_the_order_they_changed_whichever_job_runs
         let attach = Cmd::Session(Session::AttachCluster { session, attached });
         dispatch(attach, &mut state, &services, &held);
     }
-    let jobs = held.take();
-    for job in jobs.into_iter().rev() {
-        spawner.block_on(job)(&mut state, &services, &spawner);
-    }
+    let [first, second]: [_; 2] = held.take().try_into().ok().expect("two writes");
+    let (later, earlier) = spawner.block_on(async { tokio::join!(second, first) });
+    earlier(&mut state, &services, &spawner);
+    later(&mut state, &services, &spawner);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     let stored = spawner.block_on(services.session.contents(&session));
     assert_eq!(stored.expect("contents").clusters, [on(Some("shop"))]);

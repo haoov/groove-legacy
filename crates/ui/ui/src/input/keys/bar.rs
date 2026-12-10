@@ -112,7 +112,12 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
     let wrapped = caret.filter(|_| holds && find.view == Face::File);
     let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, hits, one)) {
         Some(row) => row as usize,
-        None => Inline::of(app, ui, find.view, hits.wrap(ui.session.surface())).shifted(hit.row),
+        None => Inline::of(app, ui, find.view, hits.wrap(ui.session.surface())).shifted(match find
+            .view
+        {
+            Face::File => hit.row,
+            _ => crate::views::session::diff::wrapping::first_row(app, ui, hit.row),
+        }),
     };
     let same = holds || find.view != Face::File;
     let surface = ui.session.surface();

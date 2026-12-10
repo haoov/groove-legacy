@@ -1,6 +1,6 @@
 //! A table's header over its columns, and one of its rows, as they are drawn.
 
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 
 use super::shown::{banded, under};
 use super::{Cell, Line, Shown, Slot, Table};
@@ -84,20 +84,13 @@ impl<T: Clone + PartialEq> Table<'_, T> {
             row.slots.len() <= spans.len(),
             "a slot past the last column"
         );
-        if self.rows.carded {
-            crate::widgets::sunk_card_row(ctx, line, row.target.clone(), selected);
-        } else {
-            if selected {
-                crate::widgets::glass_chosen(ctx, line);
-            }
-            if let Some(target) = row.target.clone() {
-                crate::widgets::glass_hoverable(ctx, line, target);
-            }
+        if selected {
+            crate::widgets::glass_chosen(ctx, line);
         }
-        let mut rest = match self.rows.carded {
-            true => line.pad(Edges::xy(0.0, crate::widgets::card_inset(&ctx.tokens))),
-            false => line,
-        };
+        if let Some(target) = row.target.clone() {
+            crate::widgets::glass_hoverable(ctx, line, target);
+        }
+        let mut rest = line;
         let first = rest.take_top(self.rows.first);
         let mut start = first.x + ctx.tokens.md;
         for (at, (slot, (x, w))) in row.slots.into_iter().zip(spans).enumerate() {
@@ -117,7 +110,7 @@ impl<T: Clone + PartialEq> Table<'_, T> {
             dividers(ctx, line, (spans, self.columns));
             hairline(ctx, line, ctx.styles.line());
             sides(ctx, line);
-        } else if self.rows.ruled && !selected && !self.rows.carded {
+        } else if self.rows.ruled && !selected {
             hairline(ctx, line, ctx.styles.line());
         }
     }

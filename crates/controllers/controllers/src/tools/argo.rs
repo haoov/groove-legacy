@@ -4,7 +4,7 @@ use groove_agent_service::Call;
 use groove_cluster_service::ArgoApp;
 use groove_types::{Attached, ResourceHealth, TimelineKind};
 
-use crate::{AppState, Continuation, Services, Spawner};
+use crate::{AppState, Services, Spawner};
 
 /// How much of an answer the agent reads.
 const LIMIT: usize = 32 * 1024;
@@ -14,13 +14,12 @@ pub(super) fn health(state: &AppState, services: &Services, spawner: &dyn Spawne
     let Some((app, paths, call)) = asked(state, (services, spawner), call, "argo_health") else {
         return;
     };
-    spawner.spawn(Box::pin(async move {
+    crate::spawn::answered(spawner, async move {
         match groove_cluster_service::argo_tree_once(paths, app).await {
             Ok(tree) => call.reply.said(said(&tree)),
             Err(why) => call.reply.failed(why),
         }
-        Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
-    }));
+    });
 }
 
 /// What differs between one Application's desired and live state, answered from a job.
@@ -28,13 +27,12 @@ pub(super) fn diff(state: &AppState, services: &Services, spawner: &dyn Spawner,
     let Some((app, paths, call)) = asked(state, (services, spawner), call, "argo_diff") else {
         return;
     };
-    spawner.spawn(Box::pin(async move {
+    crate::spawn::answered(spawner, async move {
         match groove_cluster_service::argo_drift_once(paths, app).await {
             Ok(files) => call.reply.said(drifted(&files)),
             Err(why) => call.reply.failed(why),
         }
-        Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
-    }));
+    });
 }
 
 type Paths = (Vec<std::path::PathBuf>, std::path::PathBuf);
@@ -73,15 +71,7 @@ fn asked(
 
 /// Each differing resource's change as text, cut at the agent's limit.
 fn drifted(files: &[groove_cluster_service::DriftFile]) -> String {
-    let mut out = String::new();
-    for (path, old, new) in files {
-        let one = groove_workspace_service::unified(path, old, new);
-        if out.len() + one.len() > LIMIT {
-            out.push_str("… cut at 32 KiB");
-            break;
-        }
-        out.push_str(&one);
-    }
+    let out = super::unified_cut(files, LIMIT, "… cut at 32 KiB");
     match out.is_empty() {
         true => "in sync: nothing differs".to_string(),
         false => out,

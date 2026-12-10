@@ -57,10 +57,7 @@ fn a_read_only_hub_refuses_the_agent_s_sync_before_it_waits() {
         "{}",
         answer.text
     );
-    assert!(
-        waiting(&state, &id).is_empty(),
-        "nothing waits, even under auto-approve"
-    );
+    assert!(waiting(&state, &id).is_empty(), "nothing waits");
 }
 
 #[test]

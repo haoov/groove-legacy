@@ -40,7 +40,7 @@ async fn read(
         Ok(pairs) => groove_workspace_service::prepared(pairs)
             .await
             .map_err(|e| e.message),
-        Err(why) => Err(why),
+        Err(why) => Err(why.message),
     };
     Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
         let workspace = &mut state.workspace;

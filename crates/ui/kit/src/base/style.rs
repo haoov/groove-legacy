@@ -111,11 +111,6 @@ impl Styles {
         self.sans(self.tokens.small, Weight::Regular, role)
     }
 
-    /// A small word that names what was done.
-    pub fn strong(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Bold, role)
-    }
-
     /// Markdown prose: a paragraph at level 0, a heading at 1 to 3.
     pub fn prose(&self, level: u8, role: Role) -> TextStyle {
         match level {

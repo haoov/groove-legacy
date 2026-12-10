@@ -97,7 +97,7 @@ impl Inline {
                     app,
                     (view, lines),
                     (note, at, hidden),
-                    (cols_of(cols), &ui.compacted),
+                    (cols_of(cols), &ui.session.kept.compacted),
                 )
             })
             .collect();
@@ -228,16 +228,17 @@ fn anchored(
     (view, wrapped): (Face, Option<&[usize]>),
     anchor: &Anchor,
 ) -> Option<usize> {
-    match view {
+    let line = match view {
         Face::File => {
             let open = app.workspace.active()?;
             let line = anchor.end_line as usize;
             let shown = open.path == anchor.path && line < open.new.lines().max(1);
-            let last = |starts: &[usize]| starts.get(line + 1).map_or(line, |next| next - 1);
-            shown.then(|| wrapped.map_or(line, last))
+            shown.then_some(line)
         }
         _ => app.workspace.changes.row_of(&anchor.path, anchor.end_line),
-    }
+    }?;
+    let last = |starts: &[usize]| starts.get(line + 1).map_or(line, |next| next - 1);
+    Some(wrapped.map_or(line, last))
 }
 
 /// The lines an anchor covers, as a file numbers them.

@@ -147,15 +147,18 @@ fn a_view_draws_through_the_context() {
 }
 
 /// What cuts a rect or places a box by hand.
-const CUTS: [&str; 10] = [
+const CUTS: [&str; 13] = [
     "take_left(",
     "take_right(",
     "take_top(",
     "take_bottom(",
+    "from_left(",
+    "from_right(",
+    "from_top(",
+    "from_bottom(",
     "Rect::new(",
     "Rect {",
     ".until(",
-    ".until_y(",
     "- rect.x",
     ".x +",
 ];

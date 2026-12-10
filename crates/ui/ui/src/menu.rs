@@ -28,11 +28,11 @@ pub enum Of {
     Path { path: String, dir: bool },
     /// What one slot of a source's mapping can take, from its Settings row.
     Mapping(views::settings::rows::Choices),
-    /// A pod's shells, one per container when it has several; a resource's writes, each asked on its row first, then the skills of its kind.
+    /// A pod's shells, one per container when it has several; a resource's writes, each asked in the popup, then the skills of its kind.
     Resource {
         session: groove_types::SessionId,
         shells: Vec<Shelled>,
-        writes: Vec<crate::Losing>,
+        writes: Vec<views::session::resources::Written>,
         offered: Vec<Offer>,
     },
     /// The hues a context can take, from its dot in Settings.
@@ -49,7 +49,7 @@ pub enum Of {
     Changed { path: String, flat: bool },
     /// The modes Diff's changed files, listed flat while `true`, else as a tree.
     Listing(bool),
-    /// A session's row on the rail, with the section it stands in; none for a child.
+    /// A session's row on the rail, with the section it stands in; none once the session is gone.
     Session {
         session: groove_types::SessionId,
         section: Option<groove_types::Section>,

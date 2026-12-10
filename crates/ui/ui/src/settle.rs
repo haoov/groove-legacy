@@ -35,8 +35,7 @@ impl Ui {
         let Some(selected) = app.session.selected.clone() else {
             return;
         };
-        let activity = app.agent.activity(&selected);
-        let asks = activity.map(|one| one.asks.as_slice()).unwrap_or_default();
+        let asks = app.agent.asks(&selected);
         let waiting = asks.first().map(|one| one.id.clone());
         self.session.reviewing = waiting.is_some();
         let held = self.session.left.as_ref();
@@ -103,7 +102,7 @@ impl Ui {
             self.swap_halves(was.0, now.0.clone());
         }
         let ends = |one: &Overlay| match one {
-            Overlay::Losing(_) | Overlay::Menu(_) => true,
+            Overlay::Asking(_) | Overlay::Menu(_) => true,
             Overlay::Finder(_) => session_left,
             _ => false,
         };

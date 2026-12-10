@@ -42,7 +42,7 @@ pub(crate) fn entries<'a>(app: &'a AppState, dragging: bool, rail: &RailUi) -> V
     let shut = rail.shut;
     let mut out = Vec::new();
     for section in Section::ALL {
-        let tops = app.session.tops(section);
+        let tops = app.session.in_section(section);
         if tops.is_empty() && !dragging {
             continue;
         }

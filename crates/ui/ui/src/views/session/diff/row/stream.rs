@@ -11,12 +11,60 @@ use groove_types::{Caret, DiffView, Highlight, Row, RowKind};
 use super::{Drawn, Side, caret, columns_in, held, matched, open, standing, text_of};
 use crate::Ui;
 
-/// Every changed file's rows, each under a row naming the file.
+/// The change's rows in `window`, or their pieces while the lines wrap.
 pub(super) fn streamed(
     app: &AppState,
     ui: &Ui,
     view: DiffView,
     side: Side,
+    window: Range<usize>,
+) -> Vec<Drawn> {
+    let wrapping = super::super::wrapping::wrap_of(app, ui);
+    match wrapping {
+        Some((starts, cols)) => super::super::wrapping::pieced(window, (&starts, cols), |rows| {
+            whole(app, ui, (view, side), rows)
+        }),
+        None => whole(app, ui, (view, side), window),
+    }
+}
+
+/// How many rows each row of the change takes at `cols` characters a row: its longer side's.
+pub(in crate::views::session::diff) fn tall(
+    app: &AppState,
+    view: DiffView,
+    cols: usize,
+) -> Vec<usize> {
+    let changes = &app.workspace.changes;
+    let parts = super::super::wrapping::parts;
+    (0..changes.rows())
+        .map(|row| {
+            let Some((file, at)) = changes.at(row) else {
+                return 1;
+            };
+            let Some(one) = file
+                .row(at)
+                .filter(|one| !matches!(one.kind, RowKind::Gap(_)))
+            else {
+                return 1;
+            };
+            let sides = match view {
+                DiffView::Split => vec![Side::Old, Side::New],
+                DiffView::Inline => vec![source(&one, view, Side::New)],
+            };
+            let text = |side| text_on(app, (file, at), &one, (view, side));
+            let each = sides
+                .into_iter()
+                .map(|side| parts(&text(side), file.indent, cols));
+            each.max().unwrap_or(1)
+        })
+        .collect()
+}
+
+/// The rows of the change in `window`, whole.
+fn whole(
+    app: &AppState,
+    ui: &Ui,
+    (view, side): (DiffView, Side),
     window: Range<usize>,
 ) -> Vec<Drawn> {
     let changes = &app.workspace.changes;
@@ -64,8 +112,12 @@ fn coloured<'a>(
         .filter_map(|(path, (old, new))| {
             let (before, after) = app.workspace.sides(path)?;
             let stamp = (app.workspace.stamp, painted(app, path));
-            let before = ui.painted.of(before, path, true, (stamp.0, (0, 0)), old);
-            let after = ui.painted.of(after, path, false, stamp, new);
+            let before = ui
+                .session
+                .kept
+                .painted
+                .of(before, path, true, (stamp.0, (0, 0)), old);
+            let after = ui.session.kept.painted.of(after, path, false, stamp, new);
             Some((path, (before, after)))
         })
         .collect()
@@ -108,10 +160,7 @@ fn one(
     };
     let here = open(app).filter(|open| open.path == file.path);
     let empty = blank(row, view, side);
-    let text = match empty {
-        true => String::new(),
-        false => live(here, side, line).unwrap_or_else(|| file.text(at)),
-    };
+    let text = text_on(app, (file, at), row, (view, side));
     let spans = spans_of(colours, side, line);
     let (drawn, spans) = shown(&text, &spans, file.indent);
     let faults = match (side, line) {
@@ -136,6 +185,24 @@ fn one(
         empty,
         ..Drawn::default()
     }
+}
+
+/// What a row shows on `side`: the buffer's line for the file being edited, else the change's.
+fn text_on(
+    app: &AppState,
+    (file, at): (&Aligned, usize),
+    row: &Row,
+    (view, side): (DiffView, Side),
+) -> String {
+    if blank(row, view, side) {
+        return String::new();
+    }
+    let line = match side {
+        Side::Old => row.old,
+        Side::New => row.new,
+    };
+    let here = open(app).filter(|open| open.path == file.path);
+    live(here, side, line).unwrap_or_else(|| file.text(at))
 }
 
 /// The row's line as the buffer holds it now, for the file being edited.

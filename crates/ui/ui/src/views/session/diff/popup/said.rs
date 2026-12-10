@@ -34,6 +34,8 @@ pub(super) fn said(app: &AppState, ui: &Ui, hovered: &Hovered) -> (Vec<Said>, Ro
         return (out, ring);
     }
     let read = ui
+        .session
+        .kept
         .spoken
         .of((&hovered.path, text), || markdown(&hovered.path, text));
     out.extend(read.iter().cloned());

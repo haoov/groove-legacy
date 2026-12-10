@@ -18,7 +18,7 @@ fn started() -> (Runtime, Server) {
 /// A server whose calls the given closure answers, as the app would.
 fn answering(on_call: impl Fn(crate::Call) + Send + Sync + 'static) -> (Runtime, Server) {
     let runtime = Runtime::new().expect("a runtime");
-    let server = serve(runtime.handle(), on_call).expect("a loopback port");
+    let server = runtime.block_on(serve(on_call)).expect("a loopback port");
     (runtime, server)
 }
 

@@ -36,6 +36,17 @@ pub(crate) fn show(state: &mut AppState, spawner: &dyn Spawner) -> bool {
     true
 }
 
+/// The selected session's cluster write shown, another session's let go.
+pub(crate) fn reshow(state: &mut AppState, spawner: &dyn Spawner) {
+    let selected = state.session.selected.as_ref();
+    let waiting = selected.and_then(|one| state.agent.reviewed(one));
+    let mine = waiting.map(|one| one.id.as_str().to_string());
+    if state.workspace.reviewed().is_some() && state.workspace.reviewed() != mine.as_deref() {
+        state.workspace.show_worktree();
+    }
+    show(state, spawner);
+}
+
 /// Refused while `session` waits on a cluster write: it is approved or refused first.
 pub(crate) fn answer_first(state: &mut AppState, session: &SessionId) -> bool {
     let waiting = state.agent.reviewed(session).is_some();

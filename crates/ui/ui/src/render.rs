@@ -47,6 +47,9 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(menu) = ui.menu() {
             overlays::actions::draw(&mut ctx, menu);
         }
+        if let Some(ask) = ui.asking() {
+            overlays::asking::draw(&mut ctx, app, ask);
+        }
         if let Some(palette) = ui.palette() {
             overlays::palette::draw(&mut ctx, app, (palette, open));
         }
@@ -168,7 +171,7 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
 pub fn fires(app: &AppState) -> bool {
     let working = app.session.selected().is_some_and(|open| {
         let activity = app.agent.activity(&open.session.id);
-        activity.is_some_and(|one| one.class() == groove_types::AttentionClass::Moving)
+        activity.is_some_and(|one| one.class(false) == groove_types::AttentionClass::Moving)
     });
     app.config.theme().defense() && working
 }

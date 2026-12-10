@@ -33,7 +33,7 @@ pub fn entries(app: &AppState) -> Vec<Entry> {
     out.extend(repos(open));
     out.extend(worktrees(open));
     out.extend(clusters(app, open));
-    out.extend(explorer(open));
+    out.extend(owned(open));
     out.extend(sessions(open));
     out.extend(super::actions::actions(app));
     out
@@ -86,10 +86,14 @@ fn worktrees(open: &Open) -> Vec<Entry> {
     out
 }
 
-/// What only a session with no task offers: its name, and throwing it away.
-fn explorer(open: &Open) -> Vec<Entry> {
+/// The session thrown away: here alone for a task's, with its name for an explorer.
+fn owned(open: &Open) -> Vec<Entry> {
     if open.session.task.is_some() {
-        return Vec::new();
+        let away = session::Command::DeleteLocal {
+            session: open.session.id.clone(),
+        };
+        let delete = "Delete the session locally";
+        return vec![Entry::command("Session", delete, Command::Session(away))];
     }
     vec![
         Entry::flow("Session", "Rename explorer", Action::RenameExplorer),

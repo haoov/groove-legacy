@@ -164,6 +164,22 @@ fn a_file_is_read_as_the_worktree_holds_it() {
 }
 
 #[test]
+fn a_path_out_of_the_worktree_or_an_option_as_commit_is_refused() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    fixture::pooled_clone(home.path());
+    let (id, worktree, _) = changed(&mut state, &services, &spawner);
+
+    for asks in [
+        json!({ "worktree_id": worktree, "path": "/etc/passwd" }),
+        json!({ "worktree_id": worktree, "path": "../../x" }),
+        json!({ "worktree_id": worktree, "path": "a.txt", "commit": "--output=/tmp/x" }),
+    ] {
+        let answer = asked(&mut state, &services, &spawner, &id, "read_file", asks);
+        assert!(answer.failed, "{}", answer.text);
+    }
+}
+
+#[test]
 fn a_worktree_no_session_holds_is_refused() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     fixture::pooled_clone(home.path());
@@ -233,47 +249,6 @@ fn the_skills_a_session_is_offered_are_the_ones_for_its_kind() {
     assert!(
         !ids.contains(&"groove:save-task"),
         "an explorer has no task to land: {ids:?}"
-    );
-}
-
-#[test]
-fn the_agent_writes_a_skill_of_the_users_own_and_reads_it_back() {
-    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    fixture::pooled_clone(home.path());
-    let dir = worktree(&mut state, &services, &spawner);
-    assert!(!dir.is_empty());
-    let id = state.session.selected.clone().expect("a session");
-    crate::agent::skills::list(&mut state, &spawner);
-    spawner.drain(&mut state, &services);
-
-    let body = "---\ndescription: Ship it.\ngroove-label: ship it\n---\n\nDo it.\n";
-    let wrote = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "save_user_skill",
-        json!({ "name": "ship-it", "body": body }),
-    );
-    assert!(!wrote.failed, "{}", wrote.text);
-    assert!(wrote.text.contains("user:ship-it"), "{}", wrote.text);
-
-    let read = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "read_user_skill",
-        json!({ "name": "ship-it" }),
-    );
-    assert_eq!(read.text, body);
-    assert!(
-        state
-            .skill
-            .skills
-            .iter()
-            .any(|one| one.id == "user:ship-it"),
-        "the list holds it at once"
     );
 }
 

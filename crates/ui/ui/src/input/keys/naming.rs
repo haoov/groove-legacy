@@ -6,7 +6,7 @@ use groove_controllers::{Command, workspace};
 use super::super::{Key, Modifiers};
 use super::typing;
 use crate::Ui;
-use crate::views::session::{Asked, Naming};
+use crate::views::session::{NameFor, Naming};
 
 /// One keystroke while the tree is asking for a name.
 pub(super) fn in_name(key: Key, mods: Modifiers, ui: &mut Ui) -> Vec<Command> {
@@ -36,9 +36,9 @@ fn op_of(naming: &Naming) -> Option<PathOp> {
         return None;
     }
     Some(match naming.asked {
-        Asked::File => PathOp::made(&naming.at, name, false),
-        Asked::Folder => PathOp::made(&naming.at, name, true),
-        Asked::Rename => PathOp::renamed(&naming.at, name),
-        Asked::Copy => PathOp::copied(&naming.at, name),
+        NameFor::File => PathOp::made(&naming.at, name, false),
+        NameFor::Folder => PathOp::made(&naming.at, name, true),
+        NameFor::Rename => PathOp::renamed(&naming.at, name),
+        NameFor::Copy => PathOp::copied(&naming.at, name),
     })
 }

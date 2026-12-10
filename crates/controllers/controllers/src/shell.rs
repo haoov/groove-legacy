@@ -4,7 +4,7 @@ mod pods;
 
 use std::path::PathBuf;
 
-use groove_agent_service::Select;
+use groove_shell_service::Select;
 use groove_shell_service::{Event as ShellEvent, Hooks, PtySpec, spawn, spec};
 use groove_types::{SessionId, Target};
 
@@ -214,7 +214,7 @@ fn open(
     made: Made,
 ) -> u64 {
     let id = state.shell.reserve(&session, beside);
-    let palette = groove_agent_service::palette(state.config.theme());
+    let palette = groove_shell_service::palette(state.config.theme());
     let (sink, service) = (spawner.sink(), services.session.clone());
     spawner.spawn(Box::pin(async move {
         let hooks = hooks(&sink, &session, id);

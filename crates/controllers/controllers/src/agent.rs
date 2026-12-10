@@ -8,7 +8,6 @@ use groove_types::{ApprovalId, SessionId};
 
 use crate::{AppState, Services, Spawner};
 
-pub use chat::hooked;
 pub(crate) use chat::say;
 pub(crate) use start::{asking, launch_dir, rewrite, show, tell};
 pub use start::{rest, start};
@@ -115,8 +114,11 @@ fn reload(state: &mut AppState, spawner: &dyn Spawner, session: SessionId) {
     start(state, spawner, session);
 }
 
-/// The session's launch files taken away; a start asked meanwhile runs after.
+/// The session's launch files and tokens taken away; a start asked meanwhile runs after.
 pub(crate) fn forget(state: &mut AppState, spawner: &dyn Spawner, session: &SessionId) {
+    if let Some(tools) = &state.env.tools {
+        tools.keys.forget(session.as_str());
+    }
     let (dir, id) = (launch_dir(state), session.clone());
     let write = async move { groove_agent_service::forget(&dir, id.as_str()).await };
     let id = session.clone();

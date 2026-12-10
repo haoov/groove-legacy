@@ -3,11 +3,9 @@
 use groove_controllers::cluster_service::SyncResource;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, cluster};
-use groove_gfx::{Edges, Rect};
 use groove_types::SessionId;
 
 use super::{Link, ResourcesUi};
-use crate::ctx::Ctx;
 
 /// The write a row of the list asks, the row by its uid.
 #[derive(Debug, Clone, PartialEq)]
@@ -55,26 +53,6 @@ impl Write {
 }
 
 impl Written {
-    /// `restart api?`, or `scale api to`, the count after it.
-    pub fn question(&self) -> String {
-        match self.write {
-            Write::Restart => format!("restart {}?", self.link.name),
-            Write::Scale(_) => format!("scale {} to", self.link.name),
-            Write::Delete => format!("delete {}?", self.link.name),
-            Write::Sync { prune } => {
-                let what = match self.resources.as_slice() {
-                    [one] => format!("{} {} of {}", one.kind, one.name, self.link.name),
-                    _ => self.link.name.clone(),
-                };
-                match prune {
-                    true => format!("sync {what} and prune?"),
-                    false => format!("sync {what}?"),
-                }
-            }
-            Write::Refresh { .. } => format!("refresh {}?", self.link.name),
-        }
-    }
-
     pub fn command(self) -> Command {
         let (session, link) = (self.session, self.link);
         let asked = match self.write {
@@ -125,29 +103,4 @@ pub fn desired(app: &AppState, open: &Open, held: &ResourcesUi, uid: &str) -> Op
         let (_, wanted) = row.cells.get(ready)?.split_once('/')?;
         wanted.trim().parse().ok()
     })
-}
-
-/// The question across `line`, a scale's count stepped, then the answers; a sync's prune toggled last.
-pub fn ask(ctx: &mut Ctx, line: Rect, written: &Written) {
-    use crate::hit::Target;
-    let count = match written.write {
-        Write::Scale(count) => Some(count),
-        _ => None,
-    };
-    let shown = count.map(|count| count.to_string()).unwrap_or_default();
-    let steps = count.map(|count| groove_ui_kit::widgets::Steps {
-        shown: &shown,
-        less: (count > 0).then_some(Target::Step(-1)),
-        more: Target::Step(1),
-    });
-    let (yes, question) = (written.write.act(), written.question());
-    let answers = [(yes, Target::Discard), ("keep", Target::Keep)];
-    groove_ui_kit::widgets::question(ctx, line, (&question, steps), answers);
-    if let Write::Sync { prune } = written.write {
-        let md = ctx.tokens.md;
-        let mut room = line.pad(Edges::across(md, md));
-        let role = groove_ui_kit::base::style::Role::Bad;
-        let toggle = groove_ui_kit::widgets::Toggle::new(prune, Target::ArgoPrune);
-        toggle.label("prune").role(role).right(ctx, &mut room, 0.0);
-    }
 }

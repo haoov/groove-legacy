@@ -200,17 +200,6 @@ fn drawn(ui: &Ui, app: &AppState) -> groove_gfx::Frame {
 }
 
 #[test]
-fn the_palette_stands_as_glass_with_no_shadow() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    let frame = drawn(&ui, &app);
-    let top = frame.layers().last().expect("the palette's layer");
-    assert_eq!(top.glass.len(), 1);
-    assert!(!top.quads.iter().any(|q| q.shape.blur > 0.0));
-}
-
-#[test]
 fn a_typed_step_hints_at_enter_and_an_empty_list_says_why() {
     let app = full_app();
     let mut ui = Ui::default();
@@ -317,32 +306,4 @@ fn the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked() {
         .collect();
     assert_eq!(opened.len(), 2, "both ticked files: {commands:?}");
     assert_eq!(ui.session.view, crate::views::session::View::Files);
-}
-
-#[test]
-fn a_chord_stands_as_its_keys_each_in_a_hairline_box() {
-    let app = crate::tests::full_app();
-    let mut ui = crate::Ui::default();
-    crate::tests::press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    typed("new explorer", &mut ui, &app);
-    let (frame, _) = view(
-        &app,
-        &ui,
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let layer = frame.layers().last().expect("the palette's layer");
-    let key = |said: &str| layer.texts.iter().find(|run| run.text == said).cloned();
-    let (alt, b) = (
-        key("ALT").expect("the alt key"),
-        key("N").expect("the n key"),
-    );
-    assert!(key("⇧").is_some(), "shift as its sign");
-    let boxed = |run: &groove_gfx::TextRun| {
-        layer.quads.iter().any(|quad| {
-            quad.shape.stroke > 0.0 && quad.rect.contains(run.x + 1.0, run.y + run.height / 2.0)
-        })
-    };
-    assert!(boxed(&alt) && boxed(&b), "each key in its box");
-    assert!(alt.x < b.x, "in the chord's order");
 }

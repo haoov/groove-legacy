@@ -10,7 +10,6 @@ feature.
 - A skill one person writes reaches the whole team, reviewed like code.
 - What one agent learns about the work reaches the others, without the user's own
   preferences.
-- An event Groove sees can start an agent without the user, inside limits the user set once.
 
 ## The shared repo
 
@@ -56,7 +55,7 @@ the agent and not shown in the menu. A new skill in the repo starts off.
 - the user's own (`user`): each with a toggle, on when written, and a delete that asks first;
 - shared, under each plugin: each with a toggle, off when it arrives.
 
-Settings shows and switches; the agent writes a skill, as it does today.
+Settings shows and switches; the user writes their own skills by hand.
 
 **Groove passes only what is enabled.** A plugin directory offers every skill it holds, so the
 agent is not given the copy: for each shared plugin with an enabled skill, Groove builds a

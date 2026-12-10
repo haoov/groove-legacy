@@ -8,10 +8,10 @@ const LEFT: Panes = Panes {
     manual: 220.0,
 };
 
-#[test]
-fn nothing_was_ever_dragged() {
+#[tokio::test]
+async fn nothing_was_ever_dragged() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(load(&path(dir.path())).unwrap().is_none());
+    assert!(load(&path(dir.path())).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -19,17 +19,18 @@ async fn what_one_run_writes_the_next_one_reads() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());
     write(&file, &LEFT).await.unwrap();
-    assert_eq!(load(&file).unwrap(), Some(LEFT));
+    assert_eq!(load(&file).await.unwrap(), Some(LEFT));
 }
 
-#[test]
-fn an_older_file_opens_what_it_never_held_at_its_own_height() {
+#[tokio::test]
+async fn an_older_file_opens_what_it_never_held_at_its_own_height() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());
     std::fs::create_dir_all(file.parent().expect("a parent")).unwrap();
     let older = r#"{"rail":240.0,"agent":600.0,"sidebar":380.0,"commit":120.0,"band":300.0}"#;
     std::fs::write(&file, older).unwrap();
     let read = load(&file)
+        .await
         .unwrap()
         .expect("the older file, the band it held let go");
     assert_eq!((read.rail, read.manual), (240.0, 220.0));

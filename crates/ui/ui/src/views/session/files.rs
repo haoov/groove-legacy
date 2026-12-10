@@ -12,12 +12,10 @@ pub(crate) use stops::{Stop, stops};
 pub(crate) use tree::reads_as;
 
 use groove_controllers::AppState;
-use groove_gfx::Rect;
 use groove_types::FileDiff;
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::Target;
 
 /// Whether the list is the whole worktree, which a query flattens back to matches.
 pub(crate) fn browsing(ui: &Ui) -> bool {
@@ -40,12 +38,6 @@ fn empty(app: &AppState) -> &'static str {
         (true, true) => "reading the worktree…",
         (true, false) => "nothing in this worktree",
     }
-}
-
-/// A question in the row's own place: `yes`, or keep.
-pub(crate) fn asking(ctx: &mut Ctx, line: Rect, question: &str, yes: &str) {
-    let answers = [(yes, Target::Discard), ("keep", Target::Keep)];
-    groove_ui_kit::widgets::question(ctx, line, (question, None), answers);
 }
 
 /// The files of the worktree the session points at, never another's.

@@ -1,4 +1,7 @@
-//! What the editing surface copies through.
+//! The clipboard every surface copies through.
+
+#[cfg(test)]
+mod tests;
 
 use std::sync::{Arc, Mutex};
 
@@ -38,10 +41,7 @@ impl Clipboard {
 
     pub async fn write(&self, text: &str) -> Result<()> {
         let (held, text) = (self.held.clone(), text.to_string());
-        match tokio::task::spawn_blocking(move || held.write(&text)).await {
-            Ok(written) => written,
-            Err(e) => Err(Error::new(ErrorKind::Io, e.to_string())),
-        }
+        groove_sync::blocking(move || held.write(&text)).await
     }
 }
 

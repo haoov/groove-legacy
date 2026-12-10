@@ -3,7 +3,8 @@
 use groove_gfx::{Edges, Rect};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::COMPLETION_ROWS;
-use groove_ui_kit::shape::{from_left, from_top, hairline};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::hairline;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Offer, glass_chosen, glass_hoverable};
 
@@ -52,11 +53,13 @@ pub(super) fn draw(ctx: &mut Ctx, rect: Rect, (offers, own): (&[Offer], usize), 
                 true => ("the agent", own),
                 false => ("groove", offers.len() - own),
             };
-            let line = from_top(&mut room, row, 0.0);
+            let [line, rest] = column_in(room, [Spec::tall(row), Spec::fill()]);
+            room = rest;
             let mut head = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
             cap(ctx, &mut head, &format!("{word} · {count}"), Role::Ghost);
         }
-        let line = from_top(&mut room, row, 0.0);
+        let [line, rest] = column_in(room, [Spec::tall(row), Spec::fill()]);
+        room = rest;
         offer(
             ctx,
             line,
@@ -82,7 +85,11 @@ fn offer(ctx: &mut Ctx, line: Rect, (one, widest): (&Offer, f32), (at, chosen): 
     glass_hoverable(ctx, line, Target::Offered(at));
     let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let name = format!("/{}", one.label);
-    let slot = from_left(&mut room, widest, ctx.tokens.lg);
+    let [slot, _, rest] = row_in(
+        room,
+        [Spec::wide(widest), Spec::wide(ctx.tokens.lg), Spec::fill()],
+    );
+    room = rest;
     Label::new(&name, ctx.styles.code(Role::Text)).draw(ctx, slot);
     Label::new(one.detail, ctx.styles.small(Role::Faint)).draw(ctx, room);
 }

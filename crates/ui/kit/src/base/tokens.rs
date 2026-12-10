@@ -3,6 +3,8 @@
 /// Unitless and non-pixel values, which no scale touches.
 /// Lines the centred palette shows, its headings counted.
 pub const PALETTE_LINES: usize = 14;
+/// The most lines of a tool's command the agent's ask card shows.
+pub const DETAIL_LINES: usize = 12;
 /// The characters a note row holds before the frame has measured, and the fewest.
 pub const NOTE_COLS: usize = 80;
 pub const NOTE_COLS_FEWEST: usize = 20;
@@ -57,8 +59,6 @@ pub const LEADING: f32 = 1.5;
 /// How many scopes stand over the rows, and the share of the surface they may take.
 pub const PINNED_DEEP: usize = 3;
 pub const PINNED_SHARE: f32 = 4.0;
-/// How many rows a search keeps above the match it lands on.
-pub const ABOVE_MATCH: usize = 4;
 /// How soon and how near a press counts as the same click, in milliseconds and logical pixels.
 pub const CLICK_MS: u64 = 400;
 pub const CLICK_SLOP: f32 = 4.0;
@@ -89,7 +89,7 @@ pub const GAUGE_HIGH: f32 = 0.8;
 pub const PANEL_HEAD: f32 = 0.45;
 /// A defense theme's hex lattice: its corner radius, its alpha dark then light; a neuron's radii.
 pub const HEX: f32 = 18.0;
-pub const LATTICE_ALPHA: (u8, u8) = (5, 44);
+pub const LATTICE_ALPHA: (u8, u8) = (1, 30);
 pub const NEURON: (f32, f32) = (3.0, 12.0);
 pub const OCCURS: f32 = 0.4;
 /// How much of the comment colour a scope's guide takes, and of the accent under a search match.

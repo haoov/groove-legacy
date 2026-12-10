@@ -31,7 +31,9 @@ fn an_application_answered_is_taken_and_a_refusal_says_why() {
     let refused = r#"{"code":7,"message":"permission denied: applications, sync, shop/web"}"#;
     assert_eq!(
         taken(refused),
-        Err("permission denied: applications, sync, shop/web".into())
+        Err(groove_types::Error::invalid(
+            "permission denied: applications, sync, shop/web"
+        ))
     );
     let hard = refresh_path("argocd", "shop", true);
     assert!(hard.ends_with("&refresh=hard"), "{hard}");

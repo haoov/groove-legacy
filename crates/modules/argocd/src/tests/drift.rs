@@ -46,7 +46,10 @@ fn only_what_differs_reads_hooks_and_resources_in_sync_left_out() {
 fn a_refusal_reads_as_what_argo_cd_said() {
     let refused =
         r#"{"error":"no session information","code":16,"message":"no session information"}"#;
-    assert_eq!(drift(refused), Err("no session information".to_string()));
+    assert_eq!(
+        drift(refused),
+        Err(groove_types::Error::invalid("no session information"))
+    );
 }
 
 #[test]

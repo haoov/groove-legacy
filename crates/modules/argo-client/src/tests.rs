@@ -36,7 +36,9 @@ fn the_token_goes_only_to_the_one_argocd_server_and_a_second_labelled_service_st
     assert_eq!(only(vec![service("argocd")]).unwrap().namespace, "argocd");
     let planted = only(vec![service("argocd"), service("aaa-team")]).unwrap_err();
     assert!(
-        planted.contains("argocd/argocd-server, aaa-team/argocd-server"),
+        planted
+            .message
+            .contains("argocd/argocd-server, aaa-team/argocd-server"),
         "{planted}"
     );
     assert!(only(Vec::new()).is_err());

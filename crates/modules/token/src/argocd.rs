@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use groove_exec::run::Run;
-use groove_http::{Error, Result};
+use groove_types::{Error, ErrorKind, Result};
 use tokio::sync::Mutex;
 
 use crate::Cli;
@@ -46,7 +46,7 @@ pub(crate) async fn refreshed(
     let read = self::read(home).await?;
     match &read.1 != used {
         true => Ok(read),
-        false => Err(Error::Auth(format!(
+        false => Err(Error::invalid(format!(
             "the argocd login has ended{said}: {}",
             Cli::Argocd.login(&read.0)
         ))),
@@ -70,10 +70,10 @@ async fn read(home: &Path) -> Result<(String, groove_argocd::Token)> {
     let path = groove_argocd::config_path(home);
     let config = tokio::fs::read_to_string(&path).await.unwrap_or_default();
     groove_argocd::token_of(&config).ok_or_else(|| {
-        Error::Auth(format!(
-            "no Argo CD login: {}",
-            Cli::Argocd.login("<server>")
-        ))
+        Error::new(
+            ErrorKind::NotFound,
+            format!("no Argo CD login: {}", Cli::Argocd.login("<server>")),
+        )
     })
 }
 

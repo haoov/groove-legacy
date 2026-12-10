@@ -12,7 +12,7 @@ pub mod wording;
 mod writes;
 
 pub use arguments::Arguments;
-pub use said::{acts_in, said, verb};
+pub use said::{said, verb};
 
 #[cfg(test)]
 mod tests;
@@ -24,7 +24,7 @@ pub struct Tool {
     pub description: String,
     /// The arguments it takes, as JSON Schema.
     pub schema: serde_json::Value,
-    /// It changes something, and a human decides first.
+    /// It changes something.
     pub writes: bool,
     /// What the rail says it asks to do, after "asks to".
     pub verb: &'static str,
@@ -126,7 +126,7 @@ pub(crate) fn task() -> (&'static str, serde_json::Value) {
 /// What a write acts on, as a human reads it on the row that asks.
 pub fn subject(tool: &str, arguments: &serde_json::Value) -> String {
     let named: &[&str] = named(tool).map_or(&[], |one| one.subject);
-    let fallback = ["thread", "id", "worktree_id", "task_id", "target"];
+    let fallback = ["target"];
     let said = named
         .iter()
         .chain(fallback.iter())

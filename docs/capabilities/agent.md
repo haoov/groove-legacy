@@ -15,16 +15,19 @@ thread with the model the user picked. Enforced by
 `resume_wakes_a_sleeping_agent_and_waits_on_it` and
 `an_ended_agent_forgets_its_conversation_and_a_sleeping_one_keeps_it`.
 
-**One status per session's agent**, read from its hooks and its exit:
+**One status per session's agent**, read from its stream and its exit:
 
 | Status | From | Until |
 |---|---|---|
-| working | `PreToolUse`, `PostToolUse`, `UserPromptSubmit` | `Stop` |
-| asking | `Notification`; `PreToolUse` of `AskUserQuestion` | the next prompt or tool use |
-| done, unseen | `Stop` | the session is selected on the rail |
-| idle | at start; done and seen | the next prompt |
-| exited | the pty exits non-zero | reopen |
+| working | words sent to the agent; an answered ask | the turn ends |
+| asking | the stream asks to run a tool | the ask is answered |
+| done, unseen | the turn ends | the session is selected on the rail |
+| idle | at start; done and seen | the next words |
+| exited | the agent's process exits non-zero | its next start |
 | error | a failed action on the session | the next one that succeeds |
+
+Enforced by `an_ask_waits_on_the_user_and_its_answer_sets_the_agent_working_again` and
+`a_withdrawn_ask_goes_and_a_turn_s_end_clears_the_rest_and_settles_the_agent`.
 
 The done row says what changed since the user last looked: commits and files, from git.
 
@@ -32,8 +35,10 @@ The done row says what changed since the user last looked: commits and files, fr
 you look — done unseen; moving — working; quiet — idle. Colour and motion follow
 [../design.md](../design.md#rules).
 
-**Only a cluster write waits, as an [ask](../glossary.md#ask)**, shown on its rail row.
-Every other write the agent sends runs as it arrives. Enforced by
+**Only a cluster write waits, as an [ask](../glossary.md#ask)**, shown on its rail row:
+`kube_patch`, `kube_delete`, `kube_exec` and `argo_sync` from the agent, and the user's own
+YAML edit. The user's restart, scale, delete and sync ask in a popup. Every other write the
+agent sends runs as it arrives. Enforced by
 `a_write_runs_at_once_and_answers_its_agent`.
 
 ## MCP tools
@@ -53,11 +58,15 @@ takes that session as its default.
 the skills point to the tools; they never restate them.
 
 **The agent reads a cluster only through Groove.** It never runs `kubectl` itself: the
-launch denies it in Bash. Of `helm` it runs only `helm template`: the launch denies every
-other subcommand and alias, a flag before the subcommand, and the plugins that write. It asks the `kube` tool, and Groove checks the arguments before it
-runs the binary as an argument list, never through a shell. A read names a context the
+launch denies it in Bash, sets `KUBECONFIG` to `/dev/null` and denies reads of `~/.kube`. Of `helm` it runs only `helm template`. The launch denies every
+other `helm` subcommand, alias and writing plugin, and a flag before the subcommand. The agent
+reads through the `kube` tool. Groove checks the arguments, then runs the binary with no shell. A read names a context the
 session holds and a namespace it holds, takes only read verbs and flags, and never prints
 a secret's data. Attaching or letting go of a cluster is a write.
+
+**Every Bash command of the agent runs sandboxed.** The launch turns Claude Code's sandbox
+on and refuses to start without it. A command reads nothing under `~/.kube`,
+`~/.config/argocd` or `~/.aws`, and reaches only GitHub, crates.io, npm and the hosts the config lists in `sandbox_hosts`. Enforced by `the_agent_s_commands_run_sandboxed_away_from_cluster_credentials`.
 
 **The agent charts metrics through Groove, and asks nobody.** `chart_add`, `chart_read`,
 `chart_remove` and `chart_range` are reads. `chart_read` answers numbers, not pixels: each
@@ -66,7 +75,7 @@ range. A context with no metrics service is refused. Enforced by
 `the_agent_adds_a_chart_and_reads_it_back_without_asking_the_user` and
 `a_chart_on_a_context_with_no_metrics_service_is_refused`.
 
-**The agent writes to a cluster only through `kube_patch`, `kube_delete` and `argo_sync`.** Groove reads
+**The agent writes to a cluster only through `kube_patch`, `kube_delete`, `kube_exec` and `argo_sync`.** Groove reads
 the object, tries the patch or the delete on that version with a server dry run, and queues
 it with the diff of the object's YAML; a delete shows the whole object going. It waits for
 the user. Once approved, it lands on the version shown, and an
@@ -96,11 +105,12 @@ kubectl stops, and the answer says the command may still run in the pod. Enforce
 
 ## Conversation
 
-**Read from the transcript, never stored.** A hook names the session's transcript; Groove follows
-it from its start as it grows, and a new transcript starts the conversation again. The agent
+**Read from the transcript, never stored.** The transcript's path comes from the session's id;
+Groove follows it from the agent's start as it grows, and a new transcript starts the conversation again. The agent
 runs headless, and a message sent from Groove's prompt goes over its stream. A pasted message shows as
 the user's; one typed while the agent works waits until its turn takes it. A record kind Groove does not know is skipped.
-Enforced by `a_new_transcript_starts_the_conversation_again_and_the_old_one_is_not_heard`,
+Enforced by `a_started_agent_follows_its_own_transcript_before_it_is_written`,
+`a_new_transcript_starts_the_conversation_again_and_the_old_one_is_not_heard`,
 `a_pasted_prompt_and_one_typed_while_the_agent_works_are_heard`,
 `a_message_typed_while_the_agent_works_waits_until_its_turn_takes_it` and
 `a_record_kind_groove_does_not_know_is_skipped`.
@@ -121,13 +131,13 @@ A stored kind this version does not know is skipped rather than guessed at.
 ## Core prompt
 
 **Passed per launch, never stored in the conversation.** It names the session and the
-rules; its approval rule reads "a write may wait for a human".
+rules; its cluster-write rule reads "A cluster write waits for a human".
 
 ## Skills
 
 Core skills (`groove`), the user's own (`user`), and the team's (see
-[../shared.md](../shared.md)). The agent reads and writes its own skills through tools;
-a save asks like any write. A worktree row's state names the skill that fits it, and its
+[../shared.md](../shared.md)). The agent reads and writes its own skills through tools.
+A worktree row's state names the skill that fits it, and its
 button sends that skill.
 
 **A skill says whether a bound task offers it.** Its `groove-task` is `bound` or `unbound`;

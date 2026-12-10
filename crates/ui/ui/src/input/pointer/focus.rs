@@ -45,7 +45,6 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::ResourceView(_)
             | Target::ArgoSync
             | Target::ArgoRefresh
-            | Target::ArgoPrune
             | Target::YamlWrite(_)
             | Target::YamlApply
             | Target::ArgoFilter(_)
@@ -64,7 +63,7 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::Unpin(_),
         ) => Focus::Workspace,
         Some(target) if listed(&Some(target.clone())) => Focus::Sidebar,
-        Some(Target::File(_) | Target::Discard | Target::Keep) => Focus::Sidebar,
+        Some(Target::File(_)) => Focus::Sidebar,
         _ => focus,
     }
 }

@@ -1,7 +1,9 @@
 //! An Application's resource tree, as Argo CD's API answers or streams it, read as each resource's health.
 
-use groove_types::ResourceHealth;
+use groove_types::{Error, ResourceHealth};
 use serde_json::Value;
+
+use crate::{first_line, refused};
 
 /// The label argocd-server's Service carries.
 pub const SERVER_LABEL: &str = "app.kubernetes.io/name=argocd-server";
@@ -9,25 +11,32 @@ pub const SERVER_LABEL: &str = "app.kubernetes.io/name=argocd-server";
 /// The tree of the Application `namespace/name`, read once or `streamed`.
 pub fn tree_path(namespace: &str, name: &str, streamed: bool) -> String {
     let stream = if streamed { "/stream" } else { "" };
-    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
+    let (name, namespace) = (
+        groove_types::percent_encoded(name),
+        groove_types::percent_encoded(namespace),
+    );
     format!("/api/v1{stream}/applications/{name}/resource-tree?appNamespace={namespace}")
 }
 
 /// Each node's health in a tree; `Err` holds what Argo CD said when the body is no tree.
-pub fn health(body: &str) -> Result<Vec<ResourceHealth>, String> {
-    let json: Value = serde_json::from_str(body).map_err(|_| first_line(body))?;
+pub fn health(body: &str) -> Result<Vec<ResourceHealth>, Error> {
+    let json: Value = serde_json::from_str(body).map_err(|_| refused(body))?;
     match json["nodes"].as_array() {
         Some(nodes) => Ok(nodes.iter().map(node).collect()),
-        None => Err(said(&json).unwrap_or_else(|| first_line(body))),
+        None => Err(Error::invalid(
+            said(&json).unwrap_or_else(|| first_line(body)),
+        )),
     }
 }
 
 /// One line of the stream: a new tree, an error, or nothing to read.
-pub fn streamed(line: &str) -> Option<Result<Vec<ResourceHealth>, String>> {
+pub fn streamed(line: &str) -> Option<Result<Vec<ResourceHealth>, Error>> {
     let line = line.trim().trim_start_matches("data:").trim();
     let json: Value = serde_json::from_str(line).ok()?;
     if let Some(error) = json.get("error") {
-        return Some(Err(said(error).unwrap_or_else(|| error.to_string())));
+        return Some(Err(Error::invalid(
+            said(error).unwrap_or_else(|| error.to_string()),
+        )));
     }
     json.get("result").map(|tree| health(&tree.to_string()))
 }
@@ -53,8 +62,4 @@ fn node(one: &Value) -> ResourceHealth {
 
 fn said(json: &Value) -> Option<String> {
     json["message"].as_str().map(String::from)
-}
-
-fn first_line(body: &str) -> String {
-    body.lines().next().unwrap_or_default().to_string()
 }

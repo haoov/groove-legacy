@@ -39,6 +39,9 @@ pub struct Config {
     pub language_servers: Option<Vec<LanguageServer>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alerts: Option<crate::AlertsConfig>,
+    /// The hosts the agent's sandboxed commands reach beside the built-in ones, such as a forge.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sandbox_hosts: Vec<String>,
 }
 
 /// The repo a team shares its skills through, and the branch Groove follows in it.
@@ -206,7 +209,7 @@ fn default_alerts_poll() -> u64 {
     60
 }
 
-/// The config as the ui sees it: everything except the Notion token.
+/// The config as the ui sees it: everything except the tokens.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct ConfigView {
     pub notion: Option<NotionView>,

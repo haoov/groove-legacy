@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::{Alert, AlertSession};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_left, from_top};
+use groove_ui_kit::layout::{Spec, column_in, row_in, stack};
 use groove_ui_kit::text::{Label, ago, rows, since, wrapped};
 use groove_ui_kit::widgets::{Badge, Button, flat_row};
 
@@ -46,14 +46,14 @@ pub(super) fn draw(
     let open = unfolded == Some(key.as_str());
     flat_row(ctx, rect, Target::AlertRow(key.clone()), open);
     let (row, line, md) = (ctx.tokens.row, ctx.tokens.line, ctx.tokens.md);
-    let mut room = rect.pad(Edges::xy(md, md / 2.0));
-    let mut two = from_top(&mut room, row + line, 0.0);
+    let room = rect.pad(Edges::xy(md, md / 2.0));
+    let [mut two, room] = column_in(room, [Spec::tall(row + line), Spec::fill()]);
     acts(ctx, app, &mut two, (key, child));
-    let mut first = from_left(&mut two, priority_width(ctx), 0.0);
+    let [first, two] = row_in(two, [Spec::wide(priority_width(ctx)), Spec::fill()]);
     let (word, role) = ranked(alert);
-    let badge = from_top(&mut first, row, 0.0);
+    let [badge, _] = column_in(first, [Spec::tall(row), Spec::fill()]);
     Badge::new(&word, role).at(ctx, badge, badge.x);
-    let title = from_top(&mut two, row, 0.0);
+    let [title, two] = column_in(two, [Spec::tall(row), Spec::fill()]);
     Label::new(&alert.title, ctx.styles.label(Role::Text)).draw(ctx, title);
     let age = ago(alert.created_at.age_at(ctx.now));
     let mut meta = two;
@@ -69,20 +69,23 @@ pub(super) fn draw(
         Label::new(&text, ctx.styles.log(role)).left(ctx, &mut meta, md);
     }
     if open {
-        from_left(&mut room, priority_width(ctx), 0.0);
+        let [_, room] = row_in(room, [Spec::wide(priority_width(ctx)), Spec::fill()]);
         unfolded_part(ctx, room, alert);
     }
 }
 
 /// The description, wrapped, then the alert's source and when it fired.
-fn unfolded_part(ctx: &mut Ctx, mut room: Rect, alert: &Alert) {
+fn unfolded_part(ctx: &mut Ctx, room: Rect, alert: &Alert) {
     let style = ctx.styles.body(Role::Muted);
     let wide = room.w - ctx.tokens.md * 2.0;
-    for text in wrapped(ctx, alert.description.trim(), &style, wide) {
-        let at = from_top(&mut room, ctx.tokens.line, 0.0);
-        Label::new(&text, style).draw(ctx, at);
+    let texts = wrapped(ctx, alert.description.trim(), &style, wide);
+    let mut specs = vec![Spec::tall(ctx.tokens.line); texts.len()];
+    specs.push(Spec::tall(ctx.tokens.row));
+    let (mut laid, _) = stack(room, &specs);
+    let mut line = laid.pop().unwrap_or_default();
+    for (text, at) in texts.iter().zip(laid) {
+        Label::new(text, style).draw(ctx, at);
     }
-    let mut line = from_top(&mut room, ctx.tokens.row, 0.0);
     if let Some(url) = &alert.source_url {
         let host = url.split('/').nth(2).unwrap_or(url);
         let link = format!("{host} ↗");

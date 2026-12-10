@@ -3,7 +3,7 @@
 use groove_agent_service::Call;
 use groove_types::TimelineKind;
 
-use crate::{AppState, Continuation, Services, Spawner};
+use crate::{AppState, Services, Spawner};
 
 /// One read of a cluster the session holds, answered from a job.
 pub(super) fn read(state: &AppState, services: &Services, spawner: &dyn Spawner, call: Call) {
@@ -32,12 +32,11 @@ pub(super) fn read(state: &AppState, services: &Services, spawner: &dyn Spawner,
         subject,
     );
     let filter = call.text("jq").map(str::to_string);
-    spawner.spawn(Box::pin(async move {
+    crate::spawn::answered(spawner, async move {
         match groove_cluster_service::kubectl(&checked, filter.as_deref()).await {
             Ok(answer) if answer.failed => call.reply.failed(answer.text),
             Ok(answer) => call.reply.said(answer.text),
             Err(e) => call.reply.failed(e.message),
         }
-        Box::new(|_: &mut AppState, _: &Services, _: &dyn Spawner| {}) as Continuation
-    }));
+    });
 }

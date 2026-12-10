@@ -114,24 +114,26 @@ fn a_name_nothing_answers_for_is_none() {
 }
 
 #[test]
-fn a_write_says_what_it_acts_on() {
-    let said = |tool, arguments| crate::subject(tool, &arguments);
+fn a_reviewed_write_says_what_it_acts_on_and_its_whole_text() {
+    let arguments = serde_json::json!({ "target": "deploy/api
+more", "diff": "- 1
++ 2" });
+    assert_eq!(crate::subject("kube_patch", &arguments), "deploy/api");
     assert_eq!(
-        said(
-            "git_commit",
-            serde_json::json!({ "message": "fix: one\n\nbody" })
-        ),
-        "fix: one"
+        crate::said("argo_sync", &arguments),
+        "deploy/api
+more
+
+- 1
++ 2"
     );
+    let exec = serde_json::json!({ "target": "pod/api-0", "shown": "ls -la" });
     assert_eq!(
-        said("create_mr", serde_json::json!({ "title": "feat: two" })),
-        "feat: two"
+        crate::said("kube_exec", &exec),
+        "pod/api-0
+
+ls -la"
     );
-    assert_eq!(
-        said("resolve_thread", serde_json::json!({ "thread": "t-1" })),
-        "t-1"
-    );
-    assert_eq!(said("git_push", serde_json::json!({})), "");
 }
 
 #[test]

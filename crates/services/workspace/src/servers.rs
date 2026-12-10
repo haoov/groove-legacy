@@ -237,6 +237,7 @@ impl Servers {
         }
     }
 
+    #[cfg(test)]
     pub fn is_down(&self, key: &ServerKey) -> bool {
         matches!(self.running.get(key), Some(Running::Down))
     }

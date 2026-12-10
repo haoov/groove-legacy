@@ -1,11 +1,21 @@
-//! What a press on the agent's pane does: its screen, its face, its conversation and its prompt.
+//! What a press on the agent's pane does: its screen, its face, its conversation, its prompt and its review.
 
-use groove_controllers::{AppState, Command, session, workspace};
+use groove_controllers::{AppState, Command, agent, session, workspace};
 use groove_types::{Caret, Edit, Selection};
 
 use crate::hit::{Hits, Target, read};
 use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
+
+/// A write the agent asks, approved or refused from the review band.
+pub(super) fn reviewed(target: &Target) -> Option<Vec<Command>> {
+    let command = match target {
+        Target::Approve(id) => agent::Command::Approve { id: id.clone() },
+        Target::Refuse(id) => agent::Command::Refuse { id: id.clone() },
+        _ => return None,
+    };
+    Some(vec![Command::Agent(command)])
+}
 
 /// The agent's own targets; anything else is not its to answer.
 pub(super) fn acted(
@@ -21,15 +31,7 @@ pub(super) fn acted(
         Target::ModeTab(mode) => Some(moded(ui, app, *mode)),
         Target::Chat => Some(reading(ui, hits, point)),
         Target::Prompt => Some(typing(ui, hits, point, metrics)),
-        Target::Subagent(id) => {
-            if !ui.agent.opened.contains(id) {
-                ui.agent.opened.push(id.clone());
-            }
-            if let Some(scroll) = hits.sent(id) {
-                ui.agent.scroll = scroll;
-            }
-            Some(Vec::new())
-        }
+        Target::Subagent(id) => Some(unfolded(ui, hits, id)),
         Target::Offered(at) => {
             let offers = crate::views::session::agent_pane::offered::offered(app, ui);
             if let Some(name) = offers.get(*at).map(|one| one.label.to_string()) {
@@ -45,7 +47,11 @@ pub(super) fn acted(
             let session = id.clone();
             Some(vec![Command::Session(session::Command::Resume { session })])
         }
-        Target::Answer(button) => Some(crate::input::answer::answered(ui, app, button.clone())),
+        Target::Answer(id, button) => Some(crate::input::answer::answered(
+            ui,
+            app,
+            (id, button.clone()),
+        )),
         Target::Edited { path, line } => Some(crate::input::reveal::opened(ui, app, path, *line)),
         Target::Investigate(key) => Some(investigated(app, key)),
         Target::Picker(_) => {
@@ -54,6 +60,17 @@ pub(super) fn acted(
         }
         _ => toggled(target, ui).then(Vec::new),
     }
+}
+
+/// A sent agent's block opened, the conversation scrolled to it.
+fn unfolded(ui: &mut Ui, hits: &Hits, id: &str) -> Vec<Command> {
+    if !ui.agent.opened.iter().any(|one| one == id) {
+        ui.agent.opened.push(id.to_string());
+    }
+    if let Some(scroll) = hits.sent(id) {
+        ui.agent.scroll = scroll;
+    }
+    Vec::new()
 }
 
 /// The alert's session opened, or started on it, from the selected session.
@@ -89,7 +106,7 @@ fn toggled(target: &Target, ui: &mut Ui) -> bool {
         }
         Target::ViewTab(mode) => {
             ui.session.pick(*mode);
-            ui.aside = 0.0;
+            ui.session.aside = 0.0;
         }
         Target::ActivityShown(one) => ui.session.activity = *one,
         Target::StageFold(name) => {
@@ -198,7 +215,7 @@ fn moded(ui: &mut Ui, app: &AppState, mode: crate::views::session::Mode) -> Vec<
     let offered = crate::views::session::View::offered(app);
     if let Some(view) = ui.session.brought(mode, &offered) {
         ui.session.pick(view);
-        ui.aside = 0.0;
+        ui.session.aside = 0.0;
     }
     Vec::new()
 }

@@ -121,6 +121,9 @@ impl ApplicationHandler<Message> for App {
                 is_synthetic: true, ..
             } => {}
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.repeat && groove_ui::input::asks(&self.ui, &self.state) {
+                    return;
+                }
                 if self.pasting(&event) {
                     self.paste(input_of(&event, self.modifiers));
                 } else if let Some(input) = input_of(&event, self.modifiers) {

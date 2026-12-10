@@ -12,15 +12,15 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::{NOTE_BY, NOTE_SLACK};
 use groove_ui_kit::layout::{Boxes, Spec};
 
-/// The characters a row of the file view holds, kept for the wrap to read; the view drawn.
+/// The characters a row of code holds, kept for the wrap to read; the view drawn.
 pub(super) fn code_cols(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), rect: Rect) -> Face {
     let view = ui.session.face();
-    if view == Face::File {
-        let chars = chars_of(ctx, numbers(app, ui, view), rect, (0.0, 0.0));
-        let room = rect.right() - chars.left - ctx.tokens.md;
-        ui.wrapping
-            .measured((room / chars.advance).floor().max(0.0) as usize);
-    }
+    let chars = chars_of(ctx, numbers(app, ui, view), rect, (0.0, 0.0));
+    let room = rect.right() - chars.left - ctx.tokens.md;
+    ui.session
+        .kept
+        .wrapping
+        .measured((room / chars.advance).floor().max(0.0) as usize);
     view
 }
 

@@ -5,7 +5,8 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::{Repo, Worktree};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_top, top_rule};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::top_rule;
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::flat_row;
 
@@ -30,13 +31,15 @@ pub(super) fn draw(
         return;
     }
     if held.is_empty() {
-        let line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [line, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        room = rest;
         let line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
         Label::new("No worktree.", ctx.styles.body(Role::Faint)).draw(ctx, line);
     }
     for one in held {
         let delivery = app.delivery.row(&one.id, open.status_of(&one.id));
-        let line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [line, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        room = rest;
         top_rule(ctx, line, ctx.styles.panel_edge());
         flat_row(ctx, line, Target::Worktree(one.id.clone()), false);
         worktree_row::draw(ctx, line, one, Some(&delivery));

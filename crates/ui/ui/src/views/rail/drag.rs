@@ -102,7 +102,7 @@ pub(crate) fn landing(app: &AppState, ui: &Ui) -> Option<(SessionId, Section, us
     let (id, _) = carried(ui)?;
     let slot = ui.rail.drop?;
     let open = app.session.get(id)?;
-    let tops = app.session.tops(open.state.section);
+    let tops = app.session.in_section(open.state.section);
     let own = tops.iter().position(|one| &one.session.id == id);
     let mut index = slot.index;
     if open.state.section == slot.section

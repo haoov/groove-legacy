@@ -4,7 +4,7 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::chat::{Edit, Entry};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::from_top;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{changes, glass_hoverable};
 
@@ -40,7 +40,8 @@ pub(super) fn draw(ctx: &mut Ctx, open: &Open, whole: Rect, edits: &[Entry]) {
     changes(ctx, &mut top, total, |ctx, role| ctx.styles.log(role));
     cap(ctx, &mut top, &title, Role::Faint);
     for edit in written(edits) {
-        let line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [line, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+        room = rest;
         file(ctx, open, line, edit);
     }
 }

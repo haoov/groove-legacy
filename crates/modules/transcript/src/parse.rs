@@ -265,6 +265,12 @@ fn looked_at(input: Option<&Value>) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The whole input field worth showing, its hidden characters made visible.
+pub fn asked(input: &Value) -> Option<String> {
+    let found = DETAILS.iter().find_map(|key| input.get(key)?.as_str())?;
+    Some(groove_types::shown::shown(found))
+}
+
 /// The first line of the input field worth showing, cut short.
 pub fn detail(input: Option<&Value>) -> Option<String> {
     let found = DETAILS.iter().find_map(|key| input?.get(key)?.as_str())?;

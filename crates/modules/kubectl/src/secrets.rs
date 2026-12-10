@@ -88,9 +88,13 @@ fn metadata_path(path: &str) -> bool {
     }
 }
 
-/// `.key` or `['key']` after `annotations`, never the last applied copy of the object.
+/// `.key` or `['key']` after `annotations`, a literal key and never the last applied copy.
 fn one_annotation(key: &str) -> bool {
     let key = key.trim_start_matches('.');
     let key = key.trim_start_matches("['").trim_end_matches("']");
-    !key.is_empty() && !key.contains("last-applied")
+    let key = key.replace("\\.", ".");
+    let literal = key
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '/' | '_' | '-'));
+    literal && !key.is_empty() && !key.contains("last-applied")
 }

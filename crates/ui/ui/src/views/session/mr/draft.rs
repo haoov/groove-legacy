@@ -7,8 +7,9 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{ReviewDraft, ReviewVerdict};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::markdown::{height as prose_height, prose};
-use groove_ui_kit::shape::{Panel, from_top, top_rule};
+use groove_ui_kit::shape::{Panel, top_rule};
 use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::{Button, Side, Tab, cap, tab_group};
 use groove_ui_kit::widgets::{Origin, Pane};
@@ -77,31 +78,34 @@ pub(super) fn draw(
         .headed(true)
         .draw(ctx, rect);
     headed(ctx, paned.head.unwrap_or_default(), draft);
-    let room = paned.room;
-    let mut room = room.pad(Edges::all(ctx.tokens.md));
+    let room = paned.room.pad(Edges::all(ctx.tokens.md));
+    let (row, md) = (ctx.tokens.row, ctx.tokens.md);
     let Some(draft) = draft else {
-        let line = from_top(&mut room, ctx.tokens.row, 0.0);
+        let [line, _] = column_in(room, [Spec::tall(row), Spec::fill()]);
         let ask = "No review drafted yet: REVIEW asks the agent for one.";
         Label::new(ask, ctx.styles.body(Role::Faint)).draw(ctx, line);
         return;
     };
-    verdicts(ctx, from_top(&mut room, ctx.tokens.row, 0.0), draft);
-    from_top(&mut room, ctx.tokens.md, 0.0);
-    let mut line = from_top(&mut room, ctx.tokens.row, 0.0);
+    let heads = [
+        Spec::tall(row),
+        Spec::tall(md),
+        Spec::tall(row),
+        Spec::fill(),
+    ];
+    let [verdict, _, mut line, room] = column_in(room, heads);
+    verdicts(ctx, verdict, draft);
     cap(ctx, &mut line, "says", Role::Ghost);
     pencil(ctx, &mut line, Drafted::Says);
-    part(ctx, (&mut room, area), (&draft.says, Drafted::Says), noting);
-    from_top(&mut room, ctx.tokens.md, 0.0);
-    capped(
-        ctx,
-        &mut room,
-        &format!("findings · {}", draft.findings.len()),
-    );
+    let room = part(ctx, (room, area), (&draft.says, Drafted::Says), noting);
+    let capped = [Spec::tall(md), Spec::tall(row), Spec::fill()];
+    let [_, mut line, mut room] = column_in(room, capped);
+    let findings = format!("findings · {}", draft.findings.len());
+    cap(ctx, &mut line, &findings, Role::Ghost);
     for (at, one) in draft.findings.iter().enumerate() {
-        found(ctx, (&mut room, area), (at, one), noting);
+        room = found(ctx, (room, area), (at, one), noting);
     }
-    from_top(&mut room, ctx.tokens.md, 0.0);
-    posted(ctx, from_top(&mut room, ctx.tokens.row, 0.0));
+    let [_, line, _] = column_in(room, [Spec::tall(md), Spec::tall(row), Spec::fill()]);
+    posted(ctx, line);
 }
 
 /// The pencil that writes a part again, from the left of `line`.
@@ -113,22 +117,17 @@ fn pencil(ctx: &mut Ctx, line: &mut Rect, part: Drafted) {
         .left(ctx, line, 0.0);
 }
 
-fn capped(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-    let mut line = from_top(room, ctx.tokens.row, 0.0);
-    cap(ctx, &mut line, word, Role::Ghost);
-}
-
 /// One finding: ruled off, its label in its colour, its line, its pencil and cross, its words.
 fn found(
     ctx: &mut Ctx,
-    (room, area): (&mut Rect, Rect),
+    (room, area): (Rect, Rect),
     (at, one): (usize, &groove_types::Finding),
     noting: Option<&Noting>,
-) {
-    from_top(room, ctx.tokens.sm, 0.0);
-    top_rule(ctx, *room, ctx.styles.panel_edge());
-    from_top(room, ctx.tokens.sm, 0.0);
-    let mut line = from_top(room, ctx.tokens.row, 0.0);
+) -> Rect {
+    let (sm, row) = (ctx.tokens.sm, ctx.tokens.row);
+    let [_, ruled] = column_in(room, [Spec::tall(sm), Spec::fill()]);
+    top_rule(ctx, ruled, ctx.styles.panel_edge());
+    let [_, mut line, room] = column_in(ruled, [Spec::tall(sm), Spec::tall(row), Spec::fill()]);
     if let Some(said) = groove_types::labelled(&one.body) {
         let label = groove_types::Labelled::prefix(said.label, &said.decorations);
         let style = ctx.styles.label(crate::components::label_role(said.label));
@@ -146,7 +145,7 @@ fn found(
         .hover(hover)
         .right(ctx, &mut line, 0.0);
     let words = (shown(&one.body), Drafted::Finding(at));
-    part(ctx, (room, area), words, noting);
+    part(ctx, (room, area), words, noting)
 }
 
 /// How many findings go with it, and the button that posts it.
@@ -202,21 +201,23 @@ fn verdicts(ctx: &mut Ctx, mut line: Rect, draft: &ReviewDraft) {
     tab_group(ctx, &mut line, tabs, (Side::Left, ctx.tokens.sm));
 }
 
-/// One part's words in their sunk box, or the box that writes them again.
+/// One part's words in their sunk box, or the box that writes them again; the room under it.
 fn part(
     ctx: &mut Ctx,
-    (room, area): (&mut Rect, Rect),
+    (room, area): (Rect, Rect),
     (text, part): (&str, Drafted),
     noting: Option<&Noting>,
-) {
+) -> Rect {
     if let Some(draft) = noting.filter(|one| one.drafted == Some(part)) {
         let tall = typing_height(ctx, draft);
-        return typing(ctx, from_top(room, tall, 0.0), draft);
+        let [typed, rest] = column_in(room, [Spec::tall(tall), Spec::fill()]);
+        typing(ctx, typed, draft);
+        return rest;
     }
     let sm = ctx.tokens.sm;
     let inner = room.w - sm * 2.0;
     let tall = prose_height(ctx, text, inner, Role::Text).max(ctx.tokens.line) + sm * 2.0;
-    let well = from_top(room, tall, 0.0);
+    let [well, rest] = column_in(room, [Spec::tall(tall), Spec::fill()]);
     Panel::default()
         .ground(ctx.styles.well())
         .border(ctx.styles.panel_edge())
@@ -224,8 +225,9 @@ fn part(
     let at = well.pad(Edges::all(sm));
     if text.is_empty() {
         Label::new("Say something…", ctx.styles.body(Role::Faint)).draw(ctx, at);
-        return;
+        return rest;
     }
     let link = |url: &str| Target::Link(url.to_string());
     prose(ctx, (at, area), text, Role::Text, link);
+    rest
 }

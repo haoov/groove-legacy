@@ -12,7 +12,7 @@ use crate::{AppState, Continuation, Services, Spawner};
 /// How much of the drift the rail's text carries.
 const SHOWN: usize = 8 * 1024;
 
-/// The drift the sync would apply, read and queued with what it changes, whatever auto-approve says.
+/// The drift the sync would apply, read and queued with what it changes.
 pub(super) fn asked(state: &mut AppState, spawner: &dyn Spawner, write: Write) {
     let (app, asked) = match scoped(state, &write) {
         Ok(scoped) => scoped,
@@ -154,13 +154,7 @@ fn queued(
     write.arguments["changes"] = json!(kept.files);
     write.arguments["fingerprint"] = fingerprint(&kept.files).into();
     write.arguments["diff"] = shown(&kept.files).into();
-    if state.agent.agent(&write.session).is_none() {
-        return write
-            .reply
-            .failed("the session closed before argo_sync ran");
-    }
-    super::queued(state, write);
-    crate::workspace::review::show(state, spawner);
+    super::reviewed(state, spawner, write);
 }
 
 /// The drift as one number: a sync runs only on the drift its user saw.
@@ -172,14 +166,5 @@ fn fingerprint(files: &[DriftFile]) -> String {
 
 /// The drift as unified text, cut for the rail.
 fn shown(files: &[DriftFile]) -> String {
-    let mut out = String::new();
-    for (path, old, new) in files {
-        let one = groove_workspace_service::unified(path, old, new);
-        if out.len() + one.len() > SHOWN {
-            out.push_str("… cut");
-            break;
-        }
-        out.push_str(&one);
-    }
-    out
+    crate::tools::unified_cut(files, SHOWN, "… cut")
 }

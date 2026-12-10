@@ -7,7 +7,7 @@ use groove_types::{KubeKind, ObjectRow, WatchKey};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Cell, Column, Laid, Rows, Shown, Sorted, Table, Width};
+use groove_ui_kit::widgets::{Column, Rows, Sorted, Table, Width};
 
 mod cells;
 mod order;
@@ -77,8 +77,8 @@ pub(super) fn rows(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut body: Rect) {
         body = rest;
     }
     let kind = scope::kind(app, open, held).map(|one| one.plural);
-    let asked = match ui.losing() {
-        Some(crate::Losing::Row(written)) => Some(&**written),
+    let asked = match ui.asking() {
+        Some(crate::Asking::Row(written)) => Some(&**written),
         _ => None,
     };
     let kind = kind.unwrap_or_default();
@@ -157,29 +157,25 @@ fn listed(
     let sorted = order::mark(&plan, held.sort.as_ref());
     let columns = columns_of(&plan, held.widths.get(kind));
     let rows = rows.as_slice();
+    let at = asked.and_then(|one| rows.iter().position(|(_, row)| row.uid == one.uid));
     let table = Table {
         columns: &columns,
         rows: Rows {
             first: ctx.tokens.row,
             under: 0.0,
             ruled: false,
-            carded: false,
             gridded: true,
             bare: true,
         },
         count: rows.len(),
         offset: held.scroll,
-        selected: None,
+        selected: at,
         sorted: Some(sorted.unwrap_or(Sorted::NONE)),
         cushion: ctx.app.cushion,
     };
     let (_, names) = scope::search(held);
     let body = body.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-    let at = asked.and_then(|one| rows.iter().position(|(_, row)| row.uid == one.uid));
-    let laid = table.draw(ctx, body, |row| {
-        shown(app, rows[row], (&plan, &names), Some(row) == at)
-    });
-    asking(ctx, &laid, at.zip(asked));
+    let laid = table.draw(ctx, body, |row| one(app, rows[row], (&plan, &names)));
     ctx.app.hits.scrolls(Scroller::Resources, laid.extent);
 }
 
@@ -199,29 +195,4 @@ fn columns_of<'a>(
         column(label, width)
     })
     .collect()
-}
-
-/// The row's cells, or none while a question stands in its place.
-fn shown<'a>(
-    app: &AppState,
-    row: (&'a WatchKey, &'a ObjectRow),
-    read: (&self::plan::Plan, &[&str]),
-    asked: bool,
-) -> Shown<'a, Target> {
-    match asked {
-        true => Shown::row(Vec::<Cell>::new()),
-        false => one(app, row, read),
-    }
-}
-
-/// The write asked across the row's whole width, a scale's count stepped before the answers.
-fn asking(ctx: &mut Ctx, laid: &Laid, asked: Option<(usize, &Written)>) {
-    let Some((at, written)) = asked else {
-        return;
-    };
-    let (line, room) = (laid.across(at), laid.body);
-    if line.y < room.y || line.y + line.h > room.y + room.h {
-        return;
-    }
-    super::written::ask(ctx, line, written);
 }

@@ -8,6 +8,6 @@ use super::shared::shared;
 
 pub(super) fn agent(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
     let mut out = shared(app, settings);
-    out.extend(super::skills::skills(app, settings));
+    out.extend(super::skills::skills(app));
     out
 }

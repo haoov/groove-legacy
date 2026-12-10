@@ -120,7 +120,7 @@ fn asks(record: &Value) -> Option<Heard> {
     Some(Heard::Asks(Permission {
         id: record.get("request_id")?.as_str()?.to_string(),
         tool: request.get("tool_name")?.as_str()?.to_string(),
-        detail: groove_transcript::detail(Some(&input)),
+        detail: groove_transcript::asked(&input),
         questions: questions(&input),
         input,
     }))

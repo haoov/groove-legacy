@@ -59,11 +59,13 @@ pub struct State {
     /// What the last environment check found; `None` before the first one ends.
     pub tools: Option<Vec<Tool>>,
     pub checking: bool,
-    /// The source a connect is reading, and why the last one was refused.
+    /// The source a connect is reading.
     pub connecting: Option<groove_types::ProviderId>,
+    /// Why the last connect was refused.
     pub refused: Option<String>,
-    /// What each source was last read to hold, and the sources being read.
+    /// What each source was last read to hold.
     pub schemas: Vec<(groove_types::ProviderId, Vec<groove_types::Property>)>,
+    /// The sources being read.
     pub reading: Vec<groove_types::ProviderId>,
     /// The sign-in Setup or Alerts runs, while it runs.
     pub login: Option<groove_terminal::Terminal>,
@@ -90,8 +92,8 @@ pub async fn versions(programs: Vec<String>) -> Vec<Option<String>> {
 }
 
 /// The file under the app's config dir, read once at start.
-pub fn load(config_dir: &Path) -> Result<Option<Config>, Error> {
-    Ok(groove_config::load(&groove_config::path(config_dir))?)
+pub async fn load(config_dir: &Path) -> Result<Option<Config>, Error> {
+    Ok(groove_config::load(&groove_config::path(config_dir)).await?)
 }
 
 /// `<config dir>/config.json`.

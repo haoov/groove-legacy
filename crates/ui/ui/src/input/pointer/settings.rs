@@ -7,7 +7,7 @@ use crate::hit::{Hits, Target};
 use crate::keymap;
 use crate::views::settings::Draft;
 use crate::views::settings::rows::choices;
-use crate::{Corner, Menu, Of, Overlay, Ui};
+use crate::{Asking, Corner, Menu, Of, Overlay, Ui};
 
 pub(super) fn acted(
     target: &Target,
@@ -61,8 +61,17 @@ fn login(to: SignIn) -> config::Command {
     config::Command::Login { to, cols, rows }
 }
 
-/// A task source turned on through its fields, or off once confirmed.
+/// A task source turned on through its fields, or asked off in the popup.
 fn sourced(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
+    let asked = match target {
+        Target::SettingsTurnOff(source) => Some(Asking::TurnOff(*source)),
+        Target::SettingsUnshare => Some(Asking::Unshare),
+        _ => None,
+    };
+    if let Some(asked) = asked {
+        ui.ask(asked);
+        return Some(Vec::new());
+    }
     let settings = &mut ui.settings;
     match target {
         Target::SettingsTurnOn(source) => {
@@ -81,20 +90,9 @@ fn sourced(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
             return Some(vec![draft.command()]);
         }
         Target::SettingsDraftCancel => settings.draft = None,
-        Target::SettingsTurnOff(source) => settings.leaving = Some(*source),
-        Target::SettingsTurnOffSure(source) => {
-            settings.leaving = None;
-            return Some(vec![Command::Config(config::Command::TurnOff(*source))]);
-        }
         Target::SettingsShare => {
             settings.draft = Some(Draft::shared());
             settings.typing = false;
-        }
-        Target::SettingsUnshare => settings.unsharing = true,
-        Target::SettingsUnshareSure => {
-            settings.unsharing = false;
-            settings.draft = None;
-            return Some(vec![Command::Config(config::Command::LeaveShared)]);
         }
         _ => return None,
     }
@@ -126,25 +124,16 @@ fn chosen(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     Some(Vec::new())
 }
 
-/// A skill switched, or one of the user's own deleted once confirmed.
+/// A skill switched, or one of the user's own asked deleted in the popup.
 fn skilled(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
-    let settings = &mut ui.settings;
     let asked = match target {
         Target::SkillSwitch(id, on) => agent::Command::SwitchSkill {
             id: id.clone(),
             on: *on,
         },
         Target::SkillDelete(id) => {
-            settings.deleting = Some(id.clone());
+            ui.ask(Asking::DeleteSkill(id.clone()));
             return Some(Vec::new());
-        }
-        Target::SkillDeleteKeep => {
-            settings.deleting = None;
-            return Some(Vec::new());
-        }
-        Target::SkillDeleteSure(id) => {
-            settings.deleting = None;
-            agent::Command::DeleteSkill { id: id.clone() }
         }
         _ => return None,
     };

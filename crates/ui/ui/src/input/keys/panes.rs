@@ -47,6 +47,9 @@ pub(super) fn in_file(
 fn along(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
     use crate::views::session::diff::{edited, text_at, wrapping};
     use groove_controllers::workspace_service::{column_of, display_of};
+    if ui.session.face() != crate::views::session::Face::File {
+        return None;
+    }
     let (starts, cols) = wrapping::wrap_of(app, ui)?;
     let editor = edited(app, ui)?;
     let caret = editor.buffer.caret();

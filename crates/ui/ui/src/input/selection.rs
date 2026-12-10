@@ -1,6 +1,6 @@
 //! A selection of our own on a shell's grid: press, drag, let go.
 
-use groove_controllers::agent_service::Select;
+use groove_controllers::shell_service::Select;
 use groove_controllers::{AppState, Command, shell};
 
 use crate::hit::{Hits, Target};
@@ -15,7 +15,7 @@ pub(super) fn pressed(
     grid: Grid,
     cell: (usize, usize),
 ) -> Vec<Command> {
-    if reads_mouse(app, grid) && !ui.agent.bypassed {
+    if reads_mouse(app, grid) && !ui.session.grids.bypassed {
         ui.held = Some(Held::Clicking(grid));
         return sent(app, grid, cell, Some(true));
     }

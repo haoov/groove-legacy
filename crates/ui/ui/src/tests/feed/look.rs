@@ -1,8 +1,8 @@
-//! How the feed stands on the rail's glass: its open runs, its errors, a line's entry.
+//! How the feed stands on the rail: its open runs, and a line's entry.
 
 use groove_gfx::{Color, Fonts};
 use groove_types::{TimelineKind, Timestamp};
-use groove_ui_kit::base::style::{Role, Styles};
+use groove_ui_kit::base::style::Styles;
 use groove_ui_kit::base::tokens::Tokens;
 
 use super::{fed, on_feed, runs};
@@ -37,35 +37,6 @@ fn an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it() {
         shut + 1,
         "the run's own line, its three lines bare"
     );
-}
-
-#[test]
-fn an_error_lies_on_its_colour_s_tint() {
-    let mut app = fed();
-    let tint = |styles: &Styles| styles.row_tint(Role::Bad);
-    assert_eq!(grounds(&app, &on_feed(), tint), 0);
-    let failed = groove_types::Error::new(groove_types::ErrorKind::Internal, "the walk failed");
-    app.errors.push(groove_controllers::Told::now(failed));
-    assert_eq!(grounds(&app, &on_feed(), tint), 1);
-}
-
-#[test]
-fn the_rail_s_head_lights_edge_to_edge_under_the_pointer() {
-    let app = fed();
-    let layout = crate::layout::Layout::of(window(), &Ui::default());
-    let hover = Styles::new(app.config.theme(), Tokens::new(1.0)).glass_hover();
-    let lit = Ui {
-        hover: Some(Target::RailFold),
-        ..Ui::default()
-    };
-    let (frame, hits) = view(&app, &lit, window(), &mut Fonts::embedded());
-    let head = hits.rect_of(&Target::RailFold).expect("the head");
-    assert_eq!((head.x, head.w), (layout.sessions.x, layout.sessions.w));
-    let ground = frame.layers()[0]
-        .quads
-        .iter()
-        .find(|quad| quad.rect == head && quad.color == hover);
-    assert_eq!(ground.expect("lit").shape.radius, 0.0, "square");
 }
 
 #[test]

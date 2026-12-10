@@ -78,7 +78,9 @@ fn a_preference_set_is_read_at_once_and_written_to_the_file() {
         120,
         "every reader sees it now"
     );
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     let written = written.expect("the file is there");
     assert_eq!(written.preferences.poll_interval_secs, 120);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
@@ -90,7 +92,9 @@ fn a_theme_picked_is_the_one_drawn_and_the_one_written() {
     let set = Command::SetPreference(Preference::Theme(ThemeName::Mocha));
     dispatch(Cmd::Config(set), &mut state, &services, &spawner);
     assert_eq!(state.config.theme(), ThemeName::Mocha);
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     assert_eq!(
         written.expect("the file is there").ui.theme,
         ThemeName::Mocha
@@ -103,7 +107,9 @@ fn a_mono_family_picked_is_read_and_written() {
     let set = Command::SetPreference(Preference::MonoFamily(FontFamily::Lilex));
     dispatch(Cmd::Config(set), &mut state, &services, &spawner);
     assert_eq!(state.config.mono_family(), FontFamily::Lilex);
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     let ui = written.expect("the file is there").ui;
     assert_eq!(ui.mono_font_family, "Lilex");
 }

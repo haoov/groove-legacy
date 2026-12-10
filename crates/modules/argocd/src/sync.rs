@@ -1,6 +1,9 @@
 //! A sync and a refresh asked of Argo CD for one Application.
 
+use groove_types::Error;
 use serde_json::{Value, json};
+
+use crate::{first_line, refused};
 
 /// One resource a sync is limited to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,7 +16,7 @@ pub struct Resource {
 
 /// Where a sync of the Application `name` is asked.
 pub fn sync_path(name: &str) -> String {
-    let name = crate::segment(name);
+    let name = groove_types::percent_encoded(name);
     format!("/api/v1/applications/{name}/sync")
 }
 
@@ -33,20 +36,19 @@ pub fn sync_body(namespace: &str, prune: bool, resources: &[Resource]) -> Vec<u8
 /// The Application `namespace/name` read again from its sources; `hard` skips the manifest cache.
 pub fn refresh_path(namespace: &str, name: &str, hard: bool) -> String {
     let how = if hard { "hard" } else { "normal" };
-    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
+    let (name, namespace) = (
+        groove_types::percent_encoded(name),
+        groove_types::percent_encoded(namespace),
+    );
     format!("/api/v1/applications/{name}?appNamespace={namespace}&refresh={how}")
 }
 
 /// Whether Argo CD took the ask: it answers with the Application, else with why not.
-pub fn taken(body: &str) -> Result<(), String> {
-    let json: Value = serde_json::from_str(body).map_err(|_| first_line(body))?;
+pub fn taken(body: &str) -> Result<(), Error> {
+    let json: Value = serde_json::from_str(body).map_err(|_| refused(body))?;
     if json["metadata"].is_object() {
         return Ok(());
     }
     let said = json["message"].as_str().map(String::from);
-    Err(said.unwrap_or_else(|| first_line(body)))
-}
-
-fn first_line(body: &str) -> String {
-    body.lines().next().unwrap_or_default().to_string()
+    Err(Error::invalid(said.unwrap_or_else(|| first_line(body))))
 }

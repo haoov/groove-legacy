@@ -15,15 +15,15 @@ fn texts(app: &groove_controllers::AppState, ui: &Ui) -> Vec<String> {
     all_texts(&frame)
 }
 
-fn committing() -> groove_controllers::AppState {
-    let mut one = ask("ap-1", "git_commit", "fix: one");
-    one.text = "fix: one\n\nthe body of it".into();
+fn deleting() -> groove_controllers::AppState {
+    let mut one = ask("ap-1", "kube_delete", "pod/api-0");
+    one.text = "pod/api-0\n\nits whole yaml".into();
     asking(vec![one])
 }
 
 #[test]
 fn a_row_that_asks_says_what_it_asks_and_offers_no_buttons() {
-    let app = committing();
+    let app = deleting();
     let ui = session_ui();
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let id = ApprovalId::new("ap-1");
@@ -33,8 +33,10 @@ fn a_row_that_asks_says_what_it_asks_and_offers_no_buttons() {
         "no answer on the row"
     );
     assert!(
-        texts(&app, &ui).iter().any(|one| one == "asks to commit"),
-        "the row says what it asks, whole"
+        texts(&app, &ui)
+            .iter()
+            .any(|one| one.starts_with("asks to delete")),
+        "the row says what it asks"
     );
     let height = |app: &groove_controllers::AppState| {
         let (_, hits) = crate::view(app, &ui, window(), &mut Fonts::embedded());
@@ -50,7 +52,7 @@ fn a_row_that_asks_says_what_it_asks_and_offers_no_buttons() {
 
 #[test]
 fn a_click_on_a_row_that_asks_opens_its_session() {
-    let app = committing();
+    let app = deleting();
     let mut ui = Ui::default();
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let row = hits

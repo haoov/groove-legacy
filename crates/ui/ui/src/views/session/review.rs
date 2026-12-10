@@ -11,7 +11,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::Panel;
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::Button;
+use groove_ui_kit::widgets::{Button, lead_button};
 
 /// The ask over the diff, which holds the write's change once it is read.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
@@ -34,8 +34,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
 /// The cluster write the selected session waits on.
 fn waiting(app: &AppState) -> Option<Ask> {
     let session = app.session.selected.as_ref()?;
-    let asks = &app.agent.activity(session)?.asks;
-    asks.first().cloned()
+    app.agent.asks(session).into_iter().next()
 }
 
 /// The band on the attention tint: what the write asks, then what it acts on, and its answers
@@ -51,7 +50,7 @@ fn asking(ctx: &mut Ctx, band: Rect, ask: &Ask, shown: bool) {
         groove_controllers::agent_service::tools::APPLY_EDIT => {
             groove_controllers::agent_service::tools::verb(&ask.op).to_uppercase()
         }
-        op => crate::views::rail::asks_to(op).to_uppercase(),
+        op => crate::components::asks_to(op).to_uppercase(),
     };
     Label::new(&asks, ctx.styles.heading(Role::Attention)).draw(ctx, first);
     let mut second = second;
@@ -64,17 +63,8 @@ fn asking(ctx: &mut Ctx, band: Rect, ask: &Ask, shown: bool) {
 /// Approve in peach, and refuse, from the right of `room`: bordered words in capitals.
 fn answers(ctx: &mut Ctx, room: &mut Rect, id: &ApprovalId) {
     let gap = ctx.tokens.sm;
-    let (ground, peach) = (
-        ctx.styles.band_tint(Role::Attention),
-        ctx.styles.band_edge(Role::Attention),
-    );
-    let approve = Button::new(
-        "APPROVE",
-        Target::Approve(id.clone()),
-        Role::Attention,
-        ground,
-    );
-    approve.edged(peach).right(ctx, room, gap);
+    let approve = lead_button(ctx, "APPROVE", Target::Approve(id.clone()), Role::Attention);
+    approve.right(ctx, room, gap);
     let raised = ctx.styles.panel_head();
     let refuse = Button::new("REFUSE", Target::Refuse(id.clone()), Role::Muted, raised);
     refuse.right(ctx, room, gap);

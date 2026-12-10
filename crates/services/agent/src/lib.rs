@@ -3,31 +3,25 @@
 mod asks;
 mod chat;
 mod files;
-mod hooked;
 pub(crate) mod launch;
 mod streamed;
 
 #[cfg(test)]
 mod tests;
 
-use groove_types::{AgentStatus, Error, HookKind, SessionActivity, SessionId, Timestamp, ToolCall};
+use groove_types::{AgentStatus, Error, SessionActivity, SessionId, Timestamp};
 
-pub use groove_agent_launch::{forget, fresh, transcript};
-pub use groove_approvals::{New as NewAsk, Queue};
-pub use groove_hooks::{Post, Receiver};
-pub use groove_mcp::{Answer, Call, Reply, Server};
-pub use groove_terminal::{Hooks, PtySpec, Select, Terminal};
-pub use groove_tools as tools;
-pub use groove_types::Screen;
-
-/// The tool Claude calls to put a question to the user.
-const ASKS_THE_USER: &str = "AskUserQuestion";
 pub use chat::follower;
 pub use files::Held;
+pub use groove_agent_launch::{forget, transcript, transcript_file};
 pub use groove_agent_stream::{Heard as StreamHeard, Hooks as StreamHooks, Stream};
+pub use groove_approvals::New as NewAsk;
+use groove_approvals::Queue;
+pub use groove_mcp::{Answer, Call, Reply, Server};
 pub use groove_sync::Turn;
+pub use groove_tools as tools;
 pub use groove_transcript::Heeded;
-pub use launch::{LaunchPaths, launch, palette};
+pub use launch::{LaunchPaths, launch};
 
 /// One session's agent, headless on its stream; none when the launch failed.
 #[derive(Debug)]
@@ -41,12 +35,8 @@ pub struct Agent {
     pub limits: groove_types::chat::Limits,
     /// How many tokens each model the agent used can hold.
     pub windows: Vec<(String, u64)>,
-    /// The model the user switched the agent to.
-    pub chosen: Option<String>,
     pub activity: SessionActivity,
-    /// When this agent was launched, which says whether a skill is newer than it.
-    pub started_at: Timestamp,
-    /// Which launch of its session it is, as `State::launch` numbered it.
+    /// Which launch of its session it is, as `State::next_launch` numbered it.
     pub launch: u64,
 }
 
@@ -84,7 +74,7 @@ impl State {
     }
 
     /// The number the next launch of `session` goes by, which its exit carries; the one it waits on.
-    pub fn launch(&mut self, session: &SessionId) -> u64 {
+    pub fn next_launch(&mut self, session: &SessionId) -> u64 {
         self.launches += 1;
         self.pending.retain(|(id, _)| id != session);
         self.pending.push((session.clone(), self.launches));
@@ -116,19 +106,18 @@ impl State {
             commands: Vec::new(),
             limits: Default::default(),
             windows: Vec::new(),
-            chosen: None,
             activity: activity(status, now),
-            started_at: now,
             launch,
         };
-        let displaced = self.end(&session).and_then(|one| one.stream);
-        self.agents.push((session, agent));
+        let displaced = self.sleep(&session).and_then(|one| one.stream);
+        self.agents.push((session.clone(), agent));
         displaced
     }
 
-    /// Removes the agent and any launch it waits on; the caller ends its stream.
+    /// Removes the agent, its conversation and its model; the caller ends its stream.
     pub fn end(&mut self, session: &SessionId) -> Option<Agent> {
         self.unfollow(session);
+        self.models.retain(|(id, _)| id != session);
         self.sleep(session)
     }
 
@@ -165,14 +154,12 @@ impl State {
 pub(crate) fn activity(status: AgentStatus, now: Timestamp) -> SessionActivity {
     SessionActivity {
         status,
-        tool: None,
-        asks: Vec::new(),
         changed_at: now,
         seen_at: None,
     }
 }
 
-/// The agent's stream, the hook receiver and the transcript's follower speak here.
+/// The agent's stream and the transcript's follower speak here.
 #[derive(Debug)]
 pub enum Event {
     /// The process of one launch ended; a launch since then is not its to mark.
@@ -180,12 +167,6 @@ pub enum Event {
         session: SessionId,
         launch: u64,
         code: u32,
-        at: Timestamp,
-    },
-    Hook {
-        session: SessionId,
-        kind: HookKind,
-        tool: Option<ToolCall>,
         at: Timestamp,
     },
     /// One read of the session's transcript.
@@ -219,16 +200,6 @@ pub fn apply(state: &mut State, event: Event) {
             if let Some(activity) = state.activity_mut(&session).filter(|_| current) {
                 activity.status = AgentStatus::Exited { code: code as i32 };
                 activity.changed_at = at;
-            }
-        }
-        Event::Hook {
-            session,
-            kind,
-            tool,
-            at,
-        } => {
-            if let Some(activity) = state.activity_mut(&session) {
-                hooked::hook(activity, kind, tool, at);
             }
         }
         Event::Heard {

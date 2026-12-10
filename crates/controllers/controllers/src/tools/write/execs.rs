@@ -11,7 +11,7 @@ use super::Write;
 use crate::cluster::writes::allowed;
 use crate::{AppState, Continuation, Services, Spawner};
 
-/// A command checked against the session, then waiting with what it runs, whatever auto-approve says.
+/// A command checked against the session, then waiting with what it runs.
 pub(super) fn asked(state: &mut AppState, spawner: &dyn Spawner, mut write: Write) {
     let exec = match named(&write) {
         Ok(exec) => exec,
@@ -20,10 +20,6 @@ pub(super) fn asked(state: &mut AppState, spawner: &dyn Spawner, mut write: Writ
     if let Err(why) = runnable(state, &write, &exec) {
         return write.reply.failed(why);
     }
-    if state.agent.agent(&write.session).is_none() {
-        let gone = "the session closed before kube_exec ran";
-        return write.reply.failed(gone);
-    }
     let container = exec.container.as_deref().unwrap_or("default");
     let (context, namespace) = (&exec.context, &exec.namespace);
     let path = format!("{context}/{namespace}/{}/{container}.sh", exec.pod);
@@ -31,8 +27,7 @@ pub(super) fn asked(state: &mut AppState, spawner: &dyn Spawner, mut write: Writ
     write.arguments["target"] = pod(&exec).label().into();
     write.arguments["change"] = json!([path, "", format!("{shown}\n")]);
     write.arguments["shown"] = shown.into();
-    super::queued(state, write);
-    crate::workspace::review::show(state, spawner);
+    super::reviewed(state, spawner, write);
 }
 
 /// The command the user approved, run where it was shown.

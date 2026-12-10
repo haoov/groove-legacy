@@ -4,7 +4,8 @@ use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_top, strip};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::strip;
 use groove_ui_kit::widgets::{Button, Piece, Said, popup};
 
 use super::line::{act, said};
@@ -73,8 +74,8 @@ pub(crate) fn draw(ctx: &mut Ctx) {
     let rect = popup(ctx, tip.at, &tip.said, Role::Faint);
     ctx.hit(tip.bridge, tip.line.clone());
     ctx.hit(rect, tip.line);
-    let mut room = rect.pad(Edges::all(ctx.tokens.xs));
-    let mut head = from_top(&mut room, ctx.tokens.row, 0.0);
+    let room = rect.pad(Edges::all(ctx.tokens.xs));
+    let [mut head, _] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
     let copy = Button::icon(Mark::Copy, 0, Target::FeedCopy(tip.copy), Role::Faint);
     copy.right(ctx, &mut head, 0.0);
 }

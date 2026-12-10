@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use groove_agent_service::{Receiver, Server};
+use groove_agent_service::Server;
 
 /// The app's directories, and the loopbacks the binary opened for the agents.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -12,7 +12,6 @@ pub struct Env {
     pub config_dir: PathBuf,
     /// `~/.local/share/groove`
     pub data_dir: PathBuf,
-    pub hooks: Option<Receiver>,
     pub tools: Option<Server>,
     /// The login shell a terminal of the manual section runs.
     pub shell: String,

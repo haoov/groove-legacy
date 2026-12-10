@@ -81,3 +81,23 @@ fn the_agent_drafts_the_review_and_the_user_edits_it_then_drops_it() {
         .unwrap();
     assert!(stored.is_empty(), "gone from the disk too");
 }
+
+#[test]
+fn a_review_on_a_worktree_the_session_does_not_hold_is_refused() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    pooled_clone(home.path());
+    fixture::worktree(&mut state, &services, &spawner);
+    let worktree = state.session.selected().expect("the session").worktrees[0]
+        .id
+        .clone();
+    let draft = json!({ "worktree_id": worktree.as_str(), "says": "fine" });
+    let answer = asked(
+        &mut state,
+        &services,
+        &spawner,
+        "another",
+        "write_review",
+        draft,
+    );
+    assert!(answer.failed, "{}", answer.text);
+}

@@ -10,9 +10,6 @@ use crate::base::ctx::{App, Ctx};
 use crate::base::style::Role;
 use crate::text::row;
 
-/// The fewest rows a chart's card stands.
-pub const CARD_ROWS: u8 = 12;
-
 /// One line: its points in seconds, its colour.
 pub struct Drawn<'a> {
     pub points: &'a [(i64, f64)],

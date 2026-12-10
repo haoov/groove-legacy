@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use groove_argo_client::{ArgoApp, ArgoSync, Treed};
 use groove_objects::{DriftFile, Stop, SyncResource};
+use groove_types::Result;
 
 /// An Application's resource health from Argo CD, followed until `stop`; each read goes through `send`.
 pub fn argo_tree(
@@ -16,7 +17,10 @@ pub fn argo_tree(
 }
 
 /// An Application's resource health from Argo CD, read once.
-pub async fn argo_tree_once(paths: (Vec<PathBuf>, PathBuf), app: ArgoApp) -> Treed {
+pub async fn argo_tree_once(
+    paths: (Vec<PathBuf>, PathBuf),
+    app: ArgoApp,
+) -> Result<Vec<groove_types::ResourceHealth>> {
     groove_objects::argo_tree_once(paths, app).await
 }
 
@@ -25,7 +29,7 @@ pub async fn argo_revision_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
     asked: (Option<usize>, String),
-) -> std::result::Result<groove_types::RevisionMeta, String> {
+) -> Result<groove_types::RevisionMeta> {
     groove_argo_client::argo_revision_once(paths, app, asked).await
 }
 
@@ -33,7 +37,7 @@ pub async fn argo_revision_once(
 pub async fn argo_windows_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
-) -> std::result::Result<groove_types::SyncWindows, String> {
+) -> Result<groove_types::SyncWindows> {
     groove_argo_client::argo_windows_once(paths, app).await
 }
 
@@ -42,7 +46,7 @@ pub async fn argo_sync_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
     sync: ArgoSync,
-) -> std::result::Result<(), String> {
+) -> Result<()> {
     groove_argo_client::argo_sync_once(paths, app, sync).await
 }
 
@@ -51,7 +55,7 @@ pub async fn argo_refresh_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
     hard: bool,
-) -> std::result::Result<(), String> {
+) -> Result<()> {
     groove_argo_client::argo_refresh_once(paths, app, hard).await
 }
 
@@ -59,7 +63,7 @@ pub async fn argo_refresh_once(
 pub async fn argo_drifted_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
-) -> std::result::Result<Vec<(SyncResource, DriftFile)>, String> {
+) -> Result<Vec<(SyncResource, DriftFile)>> {
     groove_objects::argo_drifted_once(paths, app).await
 }
 
@@ -67,6 +71,6 @@ pub async fn argo_drifted_once(
 pub async fn argo_drift_once(
     paths: (Vec<PathBuf>, PathBuf),
     app: ArgoApp,
-) -> std::result::Result<Vec<DriftFile>, String> {
+) -> Result<Vec<DriftFile>> {
     groove_objects::argo_drift_once(paths, app).await
 }

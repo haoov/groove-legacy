@@ -16,7 +16,7 @@ impl App {
                 .agent
                 .agents
                 .iter()
-                .any(|(_, agent)| agent.activity.class() == AttentionClass::Moving)
+                .any(|(_, agent)| agent.activity.class(false) == AttentionClass::Moving)
             || groove_ui::spins(&self.state, &self.ui);
         let tick = self.started.elapsed().as_millis() as u64;
         if self.ui.motion.moving(tick) {

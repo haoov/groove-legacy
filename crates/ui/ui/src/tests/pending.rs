@@ -5,14 +5,14 @@ use groove_types::SessionId;
 use crate::keymap::Action;
 use crate::tests::{full_app, typed};
 use crate::views::session::View;
-use crate::{Losing, Overlay, Ui};
+use crate::{Asking, Overlay, Ui};
 
 #[test]
 fn a_question_about_a_session_left_behind_goes_with_it() {
     let mut app = full_app();
     let mut ui = Ui::default();
     ui.settle(&app);
-    ui.overlay = Some(Overlay::Losing(Losing::Tab("a.rs".into())));
+    ui.overlay = Some(Overlay::Asking(Asking::Tab("a.rs".into())));
     ui.session.going = Some((View::Diff, None));
     ui.settle(&app);
     assert!(ui.overlay.is_some(), "it stands while nothing moves");
@@ -96,7 +96,7 @@ fn a_draft_with_no_field_steps_nowhere() {
 
 #[test]
 fn a_folded_sidebar_keeps_its_fields_but_gives_them_no_keys() {
-    use crate::views::session::{Asked, Naming};
+    use crate::views::session::{NameFor, Naming};
     let app = full_app();
     let mut ui = Ui {
         focus: crate::Focus::Workspace,
@@ -104,7 +104,7 @@ fn a_folded_sidebar_keeps_its_fields_but_gives_them_no_keys() {
     };
     ui.session.folded = true;
     ui.session.view = View::Files;
-    ui.session.naming = Some(Naming::new(Asked::File, "src", ""));
+    ui.session.naming = Some(Naming::new(NameFor::File, "src", ""));
     typed("x", &mut ui, &app);
     let named = ui
         .session

@@ -69,10 +69,14 @@ its row.
   Enforced by `the_list_s_rows_walk_and_open_on_describe_yaml_or_logs` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or the
-  palette), the editor wraps each line to its width; the arrows step row by row, a click
-  lands along the line, and nothing scrolls sideways. A note wraps in its card, and a reply
-  while it is typed. Without wrap, the diff and the editor scroll sideways to keep the caret in view.
-  Enforced by `down_steps_along_a_wrapped_line_before_the_next_one`.
+  palette), the editor and the diff wrap each line to its width; the editor's arrows step row
+  by row, a click lands along the line, its number stands on its first row only, and nothing
+  scrolls sideways. In split, a row takes the rows of its longer side. A cluster write under
+  review always wraps. A note wraps in its card, and a reply while it is typed. Without wrap,
+  the diff and the editor scroll sideways to keep the caret in view.
+  Enforced by `down_steps_along_a_wrapped_line_before_the_next_one`,
+  `a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it` and
+  `the_diff_wraps_as_the_setting_says_and_a_cluster_write_always`.
 - **The editor shows each scope's shape.** A block the syntax tree opens takes a guide down
   its indent, in the comment colour, and a caret in the column after the line numbers. A
   click on the caret folds the block under its line, which then says how many lines it
@@ -162,9 +166,8 @@ No timeline, no activity heatmap, no *blocked by*: the task tools draw those bet
 
 ## Rail — mid scope
 
-The rail is one glass panel inside its place, a small gap from the window's edges. Nothing else
-stands in it; Settings opens from its chord and the palette. Enforced by
-`the_rail_stands_as_one_glass_panel_inside_its_place` and `the_rail_holds_no_settings_row`.
+Nothing but the sessions and the feed stands in the rail; Settings opens from its chord and the
+palette. Enforced by `the_rail_holds_no_settings_row`.
 Its head holds two tabs, `SESSIONS · 4` and `FEED`, the one up underlined in the accent, then
 how many rows ask and a `+` that opens a new explorer. Enforced by
 `the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer` and
@@ -206,7 +209,7 @@ Each row:
 1. **Title** — alone on the first line, so a long one reads.
 2. **Number** — on the second line, faint: `#148` for a GitHub issue or PR, `!88` for a GitLab
    MR, a Notion task's own id, `explore` for an explorer.
-3. **Agent status** — after the number, in the state's colour: `working`, `asks to commit`,
+3. **Agent status** — after the number, in the state's colour: `working`, `asks to patch a cluster object`,
    `done`, `idle`, `exited`, `error`. Truncated, never wrapped.
 4. **Relative time, right-aligned** — how long the agent has waited, or since it finished.
 5. **Plan** — left of the time, a meter and `1/2`, the steps done of all, once the plan has a step.
@@ -220,9 +223,9 @@ Each row:
      Agent conversation
      #150 idle                            1h
      flaky ci on macos
-     explore asks to approve a push       3m
+     explore asks to patch a cluster object
  shop-deploy argo sync
- !88 asks to approve a push               2m
+ !88 asks to sync an Argo CD application
  PAUSED · 1
  Cluster writes
  #141 idle                                2d
@@ -235,8 +238,8 @@ tint, a done one not yet seen on the done colour's; the rest are bare. Headings 
 padding. Enforced by
 `the_selected_row_stands_edge_to_edge_on_the_held_ground_and_the_hovered_one_lit`.
 
-A row carries no button. An ask's text is peach, and a click on its row opens the session,
-which stands on its Diff until the ask is answered. Enforced by
+A row carries no button. An ask's text is peach, and a click on its row opens the session.
+Enforced by
 `a_click_on_a_row_that_asks_opens_its_session`. A working status is blue and its glyph moves.
 
 Opening a session shows its conversation; its agent starts on the first words it is told.
@@ -247,22 +250,18 @@ first: commits, pushes, MR events, notes, cluster reads and Groove's own errors 
 notes. The agent's turns and asks are never in the feed; asks live on the row. Enforced by
 `the_agent_s_turns_stay_out_of_the_feed`.
 It reads as a log: one mono line an event, in three columns — how long ago, a short code for its
-kind (`git`, `mr`, `note`, `rtn`, `kube`, `err`, `job`), then what happened, cut with `…` when
+kind (`git`, `mr`, `note`, `kube`, `err`, `job`), then what happened, cut with `…` when
 the panel is narrow; the text leads with the session's number, `#150` or `!88`, else its id. Colour marks
-state only: a running job is blue and stands first, its age `··`; an error is red on its colour's
-tint; every other code is faint. Back-to-back events of one kind from one session fold into one
+state only: a running job is blue and stands first, its age `··`; an error is red; every other code is faint. Back-to-back events of one kind from one session fold into one
 line, `commit ×3 ▸`; a click opens it, held, its events hanging under it by `│` and `└`. A line
 takes the user to its session. Under the pointer, a line floats its whole entry beside the rail, a small gap away; the pointer
 crosses to it without losing it, and a copy button that puts the entry on the clipboard. Enforced by
 `a_line_under_the_pointer_floats_its_entry_the_pointer_reaches_it_and_its_copy_copies_it`.
-The rail's head lights under the pointer, square and edge to edge. Enforced by
-`the_rail_s_head_lights_edge_to_edge_under_the_pointer`.
 Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 `back_to_back_events_of_one_kind_fold_into_one_row`,
 `a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session`,
-`an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it`,
-`the_feed_is_monochrome_but_for_its_errors` and
-`an_error_lies_on_its_colour_s_tint`.
+`an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it` and
+`the_feed_is_monochrome_but_for_its_errors`.
 
 ## Session — small scope
 
@@ -459,10 +458,9 @@ picks another. One band over its rows holds the file's name, folder and counts, 
 the modes and its read box. A thin map of that file stands beside the rows, all on the ground. A
 commit shown says so in a band over the file, with what puts the working tree back. Its sidebar
 heads on the whole change, its files and what it added and removed, then the changed files;
-the MR's threads live on `MR`. The files stand as a tree whose directories fold, or as a list,
+the MR's threads live on `FORGE`. The files stand as a tree whose directories fold, or as a list,
 a right click switching the two. An edit's link in the conversation opens `DIFF` on that file
-at its hunk. A cluster write takes the session to
-`DIFF` until it is answered, then back. Enforced by
+at its hunk. Enforced by
 `the_middle_shows_the_first_file_alone_when_none_is_chosen`,
 `a_click_on_a_file_in_the_sidebar_shows_it_in_the_middle`,
 `the_sidebar_s_head_holds_the_whole_change_s_totals`,
@@ -472,8 +470,7 @@ at its hunk. A cluster write takes the session to
 `the_file_s_head_and_its_switches_share_one_band_over_its_rows`,
 `a_commit_says_so_over_the_file_and_offers_the_working_tree_back`,
 `a_press_low_on_the_sidebar_s_scrollbar_takes_the_list_to_its_end`,
-`an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk` and
-`a_cluster_write_takes_the_session_to_diff_and_back_once_answered`.
+`an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk`.
 
 **`FILES` shows the open file on the ground under one band**: its path, then its unsaved dot,
 counts, faults and language servers. Its sidebar heads on the repo, then holds `OPEN · n`, a row
@@ -533,12 +530,13 @@ sum; each file is a link to its hunk in the Diff with its `+N -N`. Enforced by
 
 **What asks stands over the pane's foot.** A tool Claude asks leave for is glass ringed in the ask's
 colour: `BASH ASKS LEAVE` and where, what it runs in a sunk box, *Refuse* on `ESC` and *Allow*
-on `ENTER`. A question shows one at a time, its options on their digits with what each means,
+on `ENTER`. The box holds the whole command; past its height, the wheel scrolls it. A question shows one at a time, its options on their digits with what each means,
 and *Back* undoes the last pick. While the pane has the keys and the prompt is shut, Enter
 allows, Escape refuses and a digit picks. With nothing asked, Escape interrupts the turn. Enforced by
 `a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt`,
 `a_question_s_options_are_picked_one_question_at_a_time_then_sent_together`,
-`back_undoes_the_last_pick_of_a_question` and
+`back_undoes_the_last_pick_of_a_question`,
+`a_command_longer_than_the_card_shows_its_last_line_once_scrolled` and
 `escape_on_an_empty_prompt_interrupts_the_agent_when_nothing_is_asked`.
 
 **What goes wrong is red.** An API error, a reached limit or the agent ending by itself is a
@@ -594,8 +592,7 @@ and nothing else. Enforced by `a_press_on_a_boundary_takes_hold_of_it`,
 
 **Actions are palette rows.** Finishing the task and deleting the session here are palette
 rows. A button that is one icon alone is a circle. Enforced by
-`a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not` and
-`an_icon_alone_is_a_circle_under_the_pointer`.
+`a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not`.
 
 **The scope only tells.** `alt+n` opens the finder's CLUSTER on the contexts, from any mode. CLUSTER holds two columns: every
 context Settings knows, in its order and in its hue, ticked when the session shows it, at the
@@ -662,23 +659,11 @@ Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
 - **Where am I.** In the file view, the scopes the visible rows sit in pin at the top, stacked
   as they nest, read from the syntax tree.
 - **What is left.** One column down the edge holds the focused file: its band, its hunks as
-  marks, the viewport as a lens that drags. A file marked read dims. A file is marked read by
-  the user, never by scrolling past it. The marks belong to the session and outlive the window.
+  marks, the viewport as a lens that drags. A file marked read dims.
   Enforced by `the_map_holds_the_focused_file_s_band_and_a_lens_over_the_rows`.
 
-**Manual section.** Where the user acts by hand, as the agent pane is where the agent acts.
-Terminals for the session, opened in its own directory, splittable, resizable, collapsible;
-its bar alone when collapsed.
-
-**Git.** The palette's Git group acts on the selected worktree: push, pull and the MR's
-own actions. No box in the window commits: the agent or a terminal
-does.
-
 **One deep ground, panels on it.** The deepest ground the theme has holds the session's
-middle, the terminal widget and Settings. The panels that stand beside each other on
-it — the rail's two windows, the sidebar, the terminals' drawer, Settings' sections — are
-opaque: the theme's base, edged by a hairline.
-Nothing passes under a panel, so glass would only show the same ground through it.
+middle, the terminal widget and Settings. Its panels stand on it, each edged by a hairline.
 The defense themes, dark and light, lay a hex lattice on that deepest ground: the faint edges of
 hexes 18 pixels from centre to corner, pointy at the top, counted from the window's corner, under
 everything — the panels cover it, and it runs faintly behind the agent's conversation. No other theme
@@ -703,17 +688,11 @@ shows the hex blurred under a see-through tint of the theme's base. Floating ove
 the palette, every menu, the prompt and the pinned scopes, it takes the denser glass. Set into a
 pane, it takes the band's ground. Its origin sets its colours: Groove's grey for the rail, the
 sidebar, the terminals and Groove's own cards; the accent for what the agent writes, as RESUME and the review draft; orange for what the forge holds, as the MR and its
-threads. Nothing bends, magnifies or lights a pane. The completion list stays solid. A row on glass takes a rounded, see-through ground under the pointer and when selected; a row of the rail, a sidebar or a table takes its square, edge to edge. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
+threads. Nothing bends, magnifies or lights a pane. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
 between them, their ground rounded only where it meets the menu's corners. Enforced by
 `a_menu_s_rows_span_its_whole_width_and_a_click_at_its_side_edge_hits_one`. A button on
-glass is a pill of glass, lit whole under the pointer. Enforced by
-`the_rail_stands_as_one_glass_panel_inside_its_place`,
-`a_flat_button_lights_on_a_rounded_ground_and_a_worktree_row_on_a_square_one`,
-`the_palette_is_glass`,
-`a_menu_is_glass`,
-`the_hover_popup_is_glass`,
-`the_completion_list_stays_solid` and
-`a_palette_row_under_the_pointer_takes_a_square_see_through_ground`.
+glass lights under the pointer. Enforced by
+`a_button_or_a_row_lights_a_ground_under_the_pointer`.
 
 **The code's popups are cards.** The language servers' popup is ringed and tinted in the worst
 diagnostic's colour, muted without one. Each diagnostic stands under a head in small capitals,
@@ -730,12 +709,8 @@ ground, the accent dimmed into it. The rail is the exception: see below.
 
 **The palette stands as the rest does.** Its glass is ringed in the accent, for it has the
 keys; the query stands on its band, ruled off across the panel's width, with no line of its own; a group's heading carries its
-count, `GIT · 2`; its rows are lit and held square, edge to edge; and a chord stands as its keys,
-each in its own hairline box, `ALT` `⇧` `B`, shift as its sign; the last row meets the panel's
-bottom edge.
-Enforced by `a_chord_stands_as_its_keys_each_in_a_hairline_box`,
-`a_palette_row_under_the_pointer_takes_a_square_see_through_ground` and
-`the_last_row_selected_reaches_the_panels_bottom`.
+count, `GIT · 2`; and the last row meets the panel's bottom edge.
+Enforced by `the_last_row_selected_reaches_the_panels_bottom`.
 
 **The palette keeps its groups while it filters.** Each group runs under its heading, the
 group with the best match first. A first word that starts a group's name keeps that group
@@ -784,10 +759,13 @@ Enforced by `the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked`,
 create, update, comment on, approve or close the MR are palette rows of the selected
 worktree. No box in the window holds them.
 
-**A question takes the place of what asked it.** Closing an open file with unsaved edits,
-deleting a path or a write on a resource's row turns that line into the question, square across its
-whole width. Its two answers follow the words, no modal, and nothing destructive within a
-click of something ordinary.
+**A write or a loss asks in a popup.** Closing a file with unsaved edits, deleting a path,
+a restart, scale, delete or sync of a cluster object, turning a task source off, letting the
+shared repo go and deleting a skill open a popup in the middle of the window,
+over the window dimmed. Its head names the act and the object; its body holds what the
+act sets, a scale's count or a sync's prune, and a sync's counts, never its resources. `ENTER`
+answers, `ESC` or a click outside keeps. No row turns into a question. Enforced by
+`a_source_turns_off_only_once_confirmed`.
 
 ### Kubernetes mode
 
@@ -848,10 +826,10 @@ click of something ordinary.
   the sync state with the resources out of sync and whether the target moved, in yellow while
   out of sync; its sync policy, automated or not, the sync options, the retry and the
   project's sync windows, open or shut, read again each minute; its heading's REFRESH runs
-  at once and its SYNC asks over the diff it would apply, a prune toggle off until switched on, then
-  opens the resources on the sync; a row's menu offers sync, sync with prune, refresh and
-  hard refresh; a resource out of sync or to prune offers its own sync, asked over the
-  resources. A sync sends no sync options, so the Application's own apply; and
+  at once and its SYNC opens the diff it would apply and asks in a popup, a prune toggle off
+  until switched on, then opens the resources on the sync; a row's menu offers sync, sync with
+  prune, refresh and hard refresh; a resource out of sync or to prune offers its own sync,
+  asked in the popup. A sync sends no sync options, so the Application's own apply; and
   where it syncs to. The summary names the context the
   destination stands on: the Application's own for the in-cluster address, else the one
   added whose server matches, read once from the kubeconfig without a sign-in check. A
@@ -951,6 +929,7 @@ server fields. Esc, Enter, the `a` key and the palette decide nothing, and closi
 deleting or reloading the session is refused until it is answered. Another session can be
 selected meanwhile; back on this one, the change shows again. Once the write is answered,
 the session goes back to the mode it stood on. Enforced by
+`a_cluster_write_takes_the_session_to_diff_and_back_once_answered`,
 `the_diff_holds_the_ask_then_the_change_whatever_tab_was_asked`,
 `once_the_write_is_answered_the_session_goes_back_to_the_mode_it_stood_on`,
 `a_on_the_rail_does_not_approve_the_ask`,
@@ -964,17 +943,17 @@ the session goes back to the mode it stood on. Enforced by
 
 **An object scales, restarts and goes from its row.** A list row's right-click offers
 **scale** on a Deployment or a StatefulSet, **restart** on those and a DaemonSet, and
-**delete** on every object, above the skills of its kind. Picking one turns the row into the
-question. A scale shows the count the row wants between **−** and **+**, no **−** at none,
+**delete** on every object, above the skills of its kind. Picking one asks in the popup. A scale shows the count the row wants between **−** and **+**, no **−** at none,
 and sends the count set to the `scale` subresource. A restart stamps the pod template, as
 `kubectl rollout restart` does. A delete takes the object's dependents after it. **keep**
 sends nothing; the timeline says what landed. An open object's row offers its own menu, not
 the skills. Enforced by
-`a_deployment_s_row_asks_its_restart_in_its_place_and_restart_sends_it`,
+`a_deployment_s_row_asks_its_restart_in_a_popup_and_restart_sends_it`,
 `keep_leaves_the_deployment_as_it_is`,
 `a_scale_starts_from_the_count_the_row_wants_and_steps_before_it_is_sent`,
 `a_scale_to_none_offers_no_step_down`,
-`a_pod_s_row_offers_its_shell_then_its_delete_asked_in_its_place`,
+`enter_answers_the_popup_and_a_click_outside_keeps`,
+`a_pod_s_row_offers_its_shell_then_its_delete_asked_in_a_popup`,
 `an_open_object_s_row_opens_its_own_menu_and_not_the_skills`,
 `a_restart_stamps_the_pod_template_of_a_workload_and_refuses_a_pod`,
 `a_scale_patches_the_scale_subresource_of_a_deployment_and_refuses_a_daemonset` and
@@ -1001,7 +980,7 @@ the server writes, and tries it on the version the draft started from: an object
 since is refused there. The edit then waits as a cluster write does, on the Diff under
 **APPLY EDIT TO A CLUSTER OBJECT**; **Approve** makes it on that version and ends the draft,
 **Refuse** keeps it. Enforced by
-`an_edit_of_the_yaml_is_reviewed_then_lands_on_its_version_and_ends_the_draft`,
+`an_edit_of_the_yaml_is_reviewed_with_the_agent_asleep_then_lands_and_ends_the_draft`,
 `an_edit_of_what_the_server_writes_is_refused_and_says_which`,
 `the_yaml_stands_read_only_until_edit_is_pressed`,
 `a_draft_takes_every_edit_and_stands_while_the_object_moves_on` and
@@ -1011,8 +990,7 @@ since is refused there. The edit then waits as a cluster write does, on the Diff
 
 Config's surface. Takes the whole window, the rail included; Esc or *back* returns to where
 the user was. Reached from its chord, `alt+,`, and the palette. A section list on the left,
-on a floating pane of glass as the rail's — Setup, Providers, Clusters, Alerts, Agent,
-Appearance, Preferences, Keymap — under the title, *back* and a search field: typing filters every
+on a floating pane of glass as the rail's, under the title, *back* and a search field: typing filters every
 section to the matching rows, each shown with its section. The selected section's form on
 the right: labels left, controls right as glass buttons, one row per setting, each group a
 rounded card under its name, paths and ids in mono. Clusters alone is a table on its card,
@@ -1025,7 +1003,7 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 
 | Section | Rows |
 |---|---|
-| Setup | environment check — git, gh, glab, curl, kubectl, jq — each with its version and a mark · claude login · the config file, the state database and the worktree root as paths · next, Providers, while no task source stands |
+| Setup | the environment check of [config](capabilities/config.md#setup), each program with its version and a mark · claude login · the config file, the state database and the worktree root as paths · next, Providers, while no task source stands |
 | Providers | each task source, Notion or GitHub: its toggle with its gaps counted, where it is read from, then its fields, its status values and its priority values under their own headings, each a picker with what its gap costs beside it · forge tokens, gh and glab, present or missing |
 | Clusters | a table, not rows: each added context with its hue and name, its read-only and Argo hub toggles, its login and remove; only the toggles and buttons act · then the kubeconfig's other contexts, each with add |
 | Alerts | incident.io: the `inc` login as the last alerts read found it, with *log in*, which runs `inc auth login` on Settings' terminal · the poll interval |
@@ -1034,5 +1012,3 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |
 | Preferences | the forge poll's interval and its stale threshold |
 | Keymap | every action with its chords; a chord is rebound by pressing it |
-
-Every change saves to the config file on the spot. No save button.

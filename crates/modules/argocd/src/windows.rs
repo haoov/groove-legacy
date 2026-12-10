@@ -1,20 +1,25 @@
 //! The sync windows an Application's project puts on it, as Argo CD answers for the Application.
 
-use groove_types::{SyncWindow, SyncWindows};
+use groove_types::{Error, SyncWindow, SyncWindows};
 use serde_json::Value;
+
+use crate::{first_line, refused};
 
 /// The windows of the Application `namespace/name`.
 pub fn windows_path(namespace: &str, name: &str) -> String {
-    let (name, namespace) = (crate::segment(name), crate::segment(namespace));
+    let (name, namespace) = (
+        groove_types::percent_encoded(name),
+        groove_types::percent_encoded(namespace),
+    );
     format!("/api/v1/applications/{name}/syncwindows?appNamespace={namespace}")
 }
 
 /// Its windows; `Err` holds what Argo CD said when the body is none.
-pub fn windows(body: &str) -> Result<SyncWindows, String> {
-    let json: Value = serde_json::from_str(body).map_err(|_| first_line(body))?;
+pub fn windows(body: &str) -> Result<SyncWindows, Error> {
+    let json: Value = serde_json::from_str(body).map_err(|_| refused(body))?;
     let Some(can_sync) = json["canSync"].as_bool() else {
         let said = json["message"].as_str().map(String::from);
-        return Err(said.unwrap_or_else(|| first_line(body)));
+        return Err(Error::invalid(said.unwrap_or_else(|| first_line(body))));
     };
     Ok(SyncWindows {
         can_sync,
@@ -37,8 +42,4 @@ fn window(one: &Value) -> SyncWindow {
         time_zone: text("timeZone"),
         manual: one["manualSync"].as_bool().unwrap_or_default(),
     }
-}
-
-fn first_line(body: &str) -> String {
-    body.lines().next().unwrap_or_default().to_string()
 }

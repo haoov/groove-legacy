@@ -37,8 +37,8 @@ pub(super) fn keyed((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) 
     if mods != Modifiers::default() {
         return Vec::new();
     }
-    if let Some(button) = answer::keyed(app, ui, key) {
-        return answer::answered(ui, app, button);
+    if let Some((id, button)) = answer::keyed(app, ui, key) {
+        return answer::answered(ui, app, (&id, button));
     }
     match key {
         Key::Escape => interrupted(app),

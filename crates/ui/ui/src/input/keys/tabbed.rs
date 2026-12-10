@@ -25,5 +25,5 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
         return;
     }
     ui.session.pick(view);
-    ui.aside = 0.0;
+    ui.session.aside = 0.0;
 }

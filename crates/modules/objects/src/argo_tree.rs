@@ -24,7 +24,7 @@ pub fn argo_tree(
                 ended = cycle((&paths, &home), &app, &send, &mut backoff) => ended,
             };
             if let Err(why) = ended {
-                send(Err(why));
+                send(Err(why.message));
             }
             if !heard.rest(backoff.grow()).await {
                 return;
@@ -39,7 +39,7 @@ async fn cycle(
     app: &ArgoApp,
     send: &impl Fn(Treed),
     backoff: &mut Backoff,
-) -> Result<(), String> {
+) -> groove_types::Result<()> {
     let mut opened = Opened::of((paths, home), app).await?;
     send(Ok(opened.read(app).await?));
     let streamed = groove_argocd::tree_path(&app.namespace, &app.name, true);
@@ -55,14 +55,14 @@ async fn cycle(
         let line = match line {
             Ok(line) => line,
             Err(groove_kube::Error::Unreachable { .. }) => return Ok(()),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(opened.failed(e)),
         };
         match groove_argocd::streamed(&line) {
             Some(Ok(tree)) => {
                 backoff.reset();
                 send(Ok(tree))
             }
-            Some(Err(why)) => return Err(opened.refused(&why)),
+            Some(Err(why)) => return Err(opened.refused(why)),
             None => {}
         }
     }
@@ -70,7 +70,10 @@ async fn cycle(
 }
 
 /// `app`'s tree read once.
-pub async fn argo_tree_once((paths, home): (Vec<PathBuf>, PathBuf), app: ArgoApp) -> Treed {
+pub async fn argo_tree_once(
+    (paths, home): (Vec<PathBuf>, PathBuf),
+    app: ArgoApp,
+) -> groove_types::Result<Vec<groove_types::ResourceHealth>> {
     let mut opened = Opened::of((&paths, &home), &app).await?;
     opened.read(&app).await
 }

@@ -10,9 +10,9 @@ code holds the how. [trace.md](trace.md) follows one action through all of it.
 flowchart TD
     ui["ui — groove (bin) · ui · ui-kit<br/>present, translate input"]
     controllers["controllers<br/>one function per user action"]
-    services["services — task · session · workspace · delivery · agent · skill · shell · config · cluster<br/>one part of the app each"]
+    services["services<br/>one part of the app each"]
     modules["modules<br/>one concern each"]
-    base["base — db · http · exec · gfx · loopback · kube<br/>one way out of the process each"]
+    base["base<br/>one way out of the process each"]
     shared["shared — types<br/>the vocabulary and its pure rules"]
     ui --> controllers --> services --> modules --> base
     ui -. "ui-kit draws on" .-> base
@@ -153,7 +153,7 @@ flowchart LR
     dispatch -->|sync part| state[("AppState<br/>main thread")]
     dispatch -->|Job| pool["tokio pool<br/>all IO"]
     pool -->|Continuation via EventLoopProxy| cont["continuation"]
-    world["hooks, pty exit, file watcher,<br/>window focus, poll"] -->|Event via EventLoopProxy| apply
+    world["agent stream, pty exit, file watcher,<br/>window focus, poll"] -->|Event via EventLoopProxy| apply
     cont --> state
     apply --> state
     state -->|"&AppState"| view["view → Frame"]
@@ -190,8 +190,8 @@ world. One thread applies all three.
 - **Generation.** A read that can be overtaken carries a number, or what it was asked
   for; its continuation drops an answer a newer read replaced. *Example:* `load` in
   `crates/controllers/controllers/src/workspace/diff.rs` counts `workspace.reads`.
-- **Event.** External input with no originating command, applied by `apply`: a hook, an
-  agent exit, terminal damage, a decision, a poll, a file change, window focus, a config
+- **Event.** External input with no originating command, applied by `apply`: an agent
+  stream record, an agent exit, terminal damage, a poll, a file change, window focus, a config
   change.
 
 **Firehoses never enter the loop.** The terminal's reader thread parses bytes into the

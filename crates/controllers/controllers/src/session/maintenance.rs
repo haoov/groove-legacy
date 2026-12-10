@@ -114,8 +114,7 @@ fn created(services: &Services, spawner: &dyn Spawner, made: Made, now: Timestam
         } = made;
         let written = async {
             service.create_for_alert(&session, &link, now).await?;
-            service.hold_clusters(&session.id, writes);
-            service.flush_clusters().await?;
+            service.write_clusters(&session.id, writes).await?;
             match chart {
                 Some(new) => service
                     .add_chart(&session.id, &new, groove_types::Place::default_at())

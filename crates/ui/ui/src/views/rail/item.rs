@@ -4,12 +4,14 @@ use groove_gfx::{Edges, Rect};
 use groove_types::{AgentStatus, Ask, AttentionClass, SessionId};
 
 use super::kind;
+use crate::components::asks_to;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
-use groove_ui_kit::shape::{from_left, from_right, from_top, ground, square};
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::{ground, square};
 use groove_ui_kit::text::{Label, ago};
 use groove_ui_kit::widgets::flat_row;
 
@@ -23,10 +25,16 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, rect: Rect, open: &Open) {
     let id = &open.session.id;
     let row = grounded(ctx, app, rect, id);
     let (xs, sm, md) = (ctx.tokens.xs, ctx.tokens.sm, ctx.tokens.md);
-    let mut body = row.pad(Edges::across(md, md));
-    from_top(&mut body, 0.0, sm);
-    let head = from_top(&mut body, ctx.tokens.line, xs);
-    let under = from_top(&mut body, head.h, 0.0);
+    let body = row.pad(Edges::across(md, md));
+    let line = ctx.tokens.line;
+    let specs = [
+        Spec::tall(sm),
+        Spec::tall(line),
+        Spec::tall(xs),
+        Spec::tall(line),
+        Spec::fill(),
+    ];
+    let [_, head, _, under, _] = column_in(body, specs);
     Label::new(&open.session.title, ctx.styles.label(Role::Text)).draw(ctx, head);
     second(ctx, app, under, open);
 }
@@ -54,7 +62,8 @@ fn progress(ctx: &mut Ctx, room: &mut Rect, open: &Open) {
     let said = format!("{done}/{all}");
     Label::new(&said, ctx.styles.small(Role::Faint)).right(ctx, room, sm);
     let wide = (ctx.tokens.xl * 2.0 + ctx.tokens.lg).min(room.w / 2.0);
-    let gauge = from_right(room, wide, sm);
+    let gauge;
+    [*room, _, gauge] = row_in(*room, [Spec::fill(), Spec::wide(sm), Spec::wide(wide)]);
     let share = crate::views::session::plan::share(&open.plan);
     groove_ui_kit::widgets::meter(ctx, gauge, share, Role::Working);
 }
@@ -70,26 +79,20 @@ fn grounded(ctx: &mut Ctx, app: &AppState, rect: Rect, id: &SessionId) -> Rect {
 
 /// Attention while it asks, done while done and unseen.
 fn tint_of(app: &AppState, id: &SessionId) -> Option<Role> {
-    let activity = app.agent.activity(id)?;
-    match (&activity.status, activity.asks.is_empty()) {
-        (_, false) | (AgentStatus::Asking, _) => Some(Role::Attention),
-        (AgentStatus::Done { seen: false }, _) => Some(Role::Ok),
+    if !app.agent.asks(id).is_empty() {
+        return Some(Role::Attention);
+    }
+    match &app.agent.activity(id)?.status {
+        AgentStatus::Asking => Some(Role::Attention),
+        AgentStatus::Done { seen: false } => Some(Role::Ok),
         _ => None,
     }
 }
 
 /// The first write the session waits on, and how many wait in all.
 fn asked(app: &AppState, id: &SessionId) -> Option<(Ask, usize)> {
-    let asks = &app.agent.activity(id)?.asks;
+    let asks = app.agent.asks(id);
     Some((asks.first()?.clone(), asks.len()))
-}
-
-/// `asks to commit`: what a write does, as the rail and the sheet say it.
-pub(crate) fn asks_to(op: &str) -> String {
-    format!(
-        "asks to {}",
-        groove_controllers::agent_service::tools::verb(op)
-    )
 }
 
 /// The write in the attention colour where the state stands.
@@ -110,7 +113,7 @@ fn activity_age(ctx: &Ctx, app: &AppState, id: &SessionId) -> Option<String> {
 fn waited(ctx: &mut Ctx, app: &AppState, room: &mut Rect, id: &SessionId) {
     let sm = ctx.tokens.sm;
     let Some(text) = activity_age(ctx, app, id) else {
-        from_right(room, 0.0, sm);
+        [*room, _] = row_in(*room, [Spec::fill(), Spec::wide(sm)]);
         return;
     };
     Label::new(&text, ctx.styles.small(Role::Ghost)).right(ctx, room, sm);
@@ -121,7 +124,10 @@ fn state(ctx: &mut Ctx, app: &AppState, room: &mut Rect, open: &Open) {
     let (label, role) = state_of(app, open);
     let style = ctx.styles.small(role);
     if role == Role::Working {
-        let box_ = square(from_left(room, style.size, ctx.tokens.xs), style.size);
+        let (size, xs) = (style.size, ctx.tokens.xs);
+        let mark;
+        [mark, _, *room] = row_in(*room, [Spec::wide(size), Spec::wide(xs), Spec::fill()]);
+        let box_ = square(mark, size);
         groove_ui_kit::widgets::busy(ctx, box_, role);
     }
     Label::new(&label, style).left(ctx, room, 0.0);
@@ -140,7 +146,7 @@ pub(crate) fn state_of(app: &AppState, open: &Open) -> (String, Role) {
         AgentStatus::Exited { code } => format!("exited {code}"),
         AgentStatus::Error { message } => format!("error: {message}"),
     };
-    let role = match activity.class() {
+    let role = match app.agent.class(&open.session.id) {
         AttentionClass::NeedsYou => Role::Attention,
         AttentionClass::Moving => Role::Working,
         AttentionClass::ActWhenYouLook => Role::Ok,

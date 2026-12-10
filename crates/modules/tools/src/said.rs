@@ -1,4 +1,4 @@
-//! What a write says to the human who decides on it: its verb and its whole text.
+//! What a reviewed cluster write says to the user: its verb and its whole text.
 
 use serde_json::Value;
 
@@ -10,36 +10,14 @@ pub fn verb(tool: &str) -> &'static str {
     crate::named(tool).map_or("write", |one| one.verb)
 }
 
-/// Everything the write carries that a human reads before deciding on it.
+/// Everything the write carries that the user reads before deciding on it.
 pub fn said(tool: &str, arguments: &Value) -> String {
     let said = |name: &str| arguments[name].as_str().unwrap_or_default().to_string();
-    match tool {
-        "git_commit" => said("message"),
-        "create_mr" | "update_mr" => joined(&said("title"), &said("description")),
-        "comment_mr" | "reply_thread" => said("body"),
-        "save_user_skill" => joined(&said("name"), &said("body")),
-        "add_task_repo" => joined(&said("repo"), &said("branch")),
-        "add_task_worktree" => said("branch"),
-        "log_task_hours" => joined("the hours the clock measured", &said("task")),
-        "bind_task" => said("task"),
-        "git_push" => joined(&said("branch"), &listed(&arguments["commits"])),
-        "kube_exec" => joined(&said("target"), &said("shown")),
-        "kube_patch" | "kube_delete" | "argo_sync" | crate::APPLY_EDIT => {
-            joined(&said("target"), &said("diff"))
-        }
-        _ => shown(arguments),
-    }
-}
-
-/// The worktree a write acts in, when its arguments name one.
-pub fn acts_in(arguments: &Value) -> Option<String> {
-    arguments["worktree_id"].as_str().map(str::to_string)
-}
-
-fn listed(lines: &Value) -> String {
-    let lines = lines.as_array().map(Vec::as_slice).unwrap_or_default();
-    let lines: Vec<&str> = lines.iter().filter_map(Value::as_str).collect();
-    lines.join("\n")
+    let body = match tool {
+        "kube_exec" => said("shown"),
+        _ => said("diff"),
+    };
+    joined(&said("target"), &body)
 }
 
 fn joined(head: &str, body: &str) -> String {
@@ -47,19 +25,4 @@ fn joined(head: &str, body: &str) -> String {
         true => head.to_string(),
         false => format!("{head}\n\n{body}"),
     }
-}
-
-/// The arguments as they are, for a write with no text of its own.
-fn shown(arguments: &Value) -> String {
-    let mut out = String::new();
-    if let Some(map) = arguments.as_object() {
-        for (name, value) in map.iter().filter(|(name, _)| *name != "worktree_id") {
-            let value = value
-                .as_str()
-                .map(str::to_string)
-                .unwrap_or(value.to_string());
-            out.push_str(&format!("{name}: {value}\n"));
-        }
-    }
-    out.trim_end().to_string()
 }

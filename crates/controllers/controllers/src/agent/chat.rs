@@ -1,25 +1,17 @@
-//! The agent's conversation: its hooks name the transcript, the transcript is followed, and the user speaks to it.
+//! The agent's conversation: its transcript is followed, and the user speaks to it.
 
 use std::path::PathBuf;
 
-use groove_agent_service::{Event as AgentEvent, Post};
+use groove_agent_service::Event as AgentEvent;
 use groove_types::{SessionId, Timestamp};
 
 use crate::{AppState, Event, Services, Spawner, apply};
 
-/// One hook applied; the transcript it names is followed once it is new.
-pub fn hooked(state: &mut AppState, spawner: &dyn Spawner, post: Post) {
-    let (session, transcript) = (post.session.clone(), post.transcript);
-    let event = AgentEvent::Hook {
-        session: post.session,
-        kind: post.kind,
-        tool: post.tool,
-        at: Timestamp::now(),
-    };
-    apply(Event::Agent(event), state);
-    if let Some(path) = transcript {
-        follow(state, spawner, session, path);
-    }
+/// The transcript the session's agent writes to, followed before it exists.
+pub(super) fn follow_own(state: &mut AppState, spawner: &dyn Spawner, session: SessionId) {
+    let cwd = state.config.worktree_root(&state.env.home);
+    let path = groove_agent_service::transcript_file(&state.env.home, &cwd, session.as_str());
+    follow(state, spawner, session, path);
 }
 
 pub(super) fn follow(
@@ -63,12 +55,10 @@ pub(crate) fn say(state: &mut AppState, spawner: &dyn Spawner, session: &Session
     apply(Event::Agent(said), state);
 }
 
-/// The agent switched to `model`, kept as the one it answers with.
+/// The agent switched to `model`, kept as the one it answers with, and the one its next launch takes.
 pub(super) fn model(state: &mut AppState, session: &SessionId, model: String) {
-    let Some(stream) = state.agent.stream(session) else {
-        return;
-    };
-    if stream.set_model(&model).is_ok() {
+    let set = state.agent.stream(session).map(|one| one.set_model(&model));
+    if set.is_none_or(|set| set.is_ok()) {
         state.agent.chose(session, model);
     }
 }

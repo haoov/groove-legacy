@@ -85,6 +85,7 @@ pub(super) fn revision(state: &mut AppState, spawner: &dyn Spawner, revised: Rev
     };
     spawner.spawn(Box::pin(async move {
         let read = groove_cluster_service::argo_revision_once(paths, app, (source, sha)).await;
+        let read = read.map_err(String::from);
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             state.cluster.store.revisions.set(revised, read)
         }) as Continuation
@@ -105,6 +106,7 @@ pub(super) fn windows(state: &mut AppState, spawner: &dyn Spawner, named: Named)
     };
     spawner.spawn(Box::pin(async move {
         let read = groove_cluster_service::argo_windows_once(paths, app).await;
+        let read = read.map_err(String::from);
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             state
                 .cluster

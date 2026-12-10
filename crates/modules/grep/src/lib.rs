@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use groove_types::{Error, Result};
+use groove_types::Result;
 use ignore::WalkBuilder;
 
 mod text;
@@ -28,9 +28,7 @@ pub async fn paths(dir: &Path, cap: usize) -> Result<Vec<String>> {
 }
 
 async fn off<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|e| Error::internal(format!("the walk failed: {e}")))
+    groove_sync::blocking(move || Ok(work())).await
 }
 
 pub(crate) fn listed(dir: &Path, cap: usize) -> Vec<String> {

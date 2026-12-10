@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use groove_terminal::{Hooks, Terminal};
+use groove_terminal::{Hooks, PtySpec, Terminal};
 use groove_types::{AnsiPalette, Error, ErrorKind};
 
 /// The CLI a login runs.
@@ -24,11 +24,23 @@ pub async fn login(
 ) -> Result<Terminal, Error> {
     let spec = match which {
         SignIn::Claude => groove_agent_launch::login(home, cols, rows).await,
-        SignIn::Inc => groove_agent_launch::inc_login(home, cols, rows),
+        SignIn::Inc => inc_login(home, cols, rows),
     };
     Terminal::spawn(spec, palette, hooks)
         .await
         .map_err(|e| Error::new(ErrorKind::Agent, e.to_string()))
+}
+
+/// `inc auth login` in `home`, for the incident.io login the alerts read with.
+fn inc_login(home: &Path, cols: u16, rows: u16) -> PtySpec {
+    PtySpec {
+        program: "inc".into(),
+        args: vec!["auth".into(), "login".into()],
+        cwd: home.to_path_buf(),
+        env: Vec::new(),
+        rows,
+        cols,
+    }
 }
 
 /// The `claude` the environment check and a launch run.

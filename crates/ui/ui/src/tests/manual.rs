@@ -171,8 +171,8 @@ fn a_program_that_reads_the_mouse_hears_it_and_shift_selects_instead() {
 }
 
 /// A terminal whose program has asked for the mouse.
-fn mouse_reader() -> groove_controllers::agent_service::Terminal {
-    use groove_controllers::agent_service::{Hooks, PtySpec, Terminal};
+fn mouse_reader() -> groove_controllers::shell_service::Terminal {
+    use groove_controllers::shell_service::{Hooks, PtySpec, Terminal};
     let spec = PtySpec {
         program: "sh".into(),
         args: vec![

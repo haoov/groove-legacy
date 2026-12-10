@@ -32,6 +32,7 @@ pub(crate) fn rename(dir: &Path, from: &str, to: &str) -> Result<()> {
 
 pub(crate) fn copy(dir: &Path, from: &str, to: &str) -> Result<()> {
     let (old, new) = ends(dir, from, to)?;
+    within(dir, &old, from)?;
     if new.starts_with(&old) {
         return Err(Error::new(
             ErrorKind::Invalid,
@@ -82,14 +83,16 @@ fn parent(full: &Path, path: &str) -> Result<()> {
     std::fs::create_dir_all(parent).map_err(|e| failed("make", path, &e))
 }
 
-/// A directory and everything under it, onto a path that stands nowhere yet.
+/// A directory and everything under it but its links, onto a path that stands nowhere yet.
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)?.flatten() {
         let (here, there) = (entry.path(), to.join(entry.file_name()));
-        match entry.file_type()?.is_dir() {
-            true => copy_dir(&here, &there)?,
-            false => {
+        let kind = entry.file_type()?;
+        match (kind.is_symlink(), kind.is_dir()) {
+            (true, _) => {}
+            (false, true) => copy_dir(&here, &there)?,
+            (false, false) => {
                 std::fs::copy(&here, &there)?;
             }
         }
