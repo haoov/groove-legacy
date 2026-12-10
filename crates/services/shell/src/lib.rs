@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use groove_types::{Error, SessionId, ThemeName};
 
 pub use bound::{Bound, NAME as BOUND, Reported as Where};
-pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Select, Terminal, bash};
+pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Select, Terminal, bash, full_screen};
 pub use prompt::{Reported, prompt};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.

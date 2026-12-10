@@ -591,7 +591,10 @@ on Enter, and the prompt stays open for the next line. A `$` stands before the l
 top bar shows the user, the folder and the kube context and namespace, which Groove computes
 itself. Backspace on the empty line returns to the agent; `\$` sends a `$` to the agent. The
 bash sources `~/.bashrc` unless `shell.bashrc` is off, then `~/.config/groove/shell.bash`.
-Enforced by `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,
+A line that runs a full-screen program fails before it runs, and the bash's pagers print and
+its editors fail. The mode is a badge: AGENT in the accent, `$ SHELL` in green.
+Enforced by `a_full_screen_program_is_refused_before_the_bash_starts`,
+`a_full_screen_program_is_found_in_any_command_of_the_line`, `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,
 `backspace_on_the_empty_line_returns_to_the_agent`,
 `a_dollar_after_a_backslash_goes_to_the_agent_as_a_dollar` and
 `a_line_run_starts_groove_s_bash_beside_the_tab_shown_and_reads_the_user_s_file`.

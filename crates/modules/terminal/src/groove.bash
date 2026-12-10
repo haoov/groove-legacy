@@ -1,3 +1,5 @@
+export PAGER=cat GIT_PAGER=cat MANPAGER=cat SYSTEMD_PAGER=cat GH_PAGER=cat AWS_PAGER=
+export EDITOR=false VISUAL=false GIT_EDITOR=false KUBE_EDITOR=false
 __groove_mark() { printf '\033]133;%s\007' "$1"; }
 __groove_ran=0
 __groove_ready=0

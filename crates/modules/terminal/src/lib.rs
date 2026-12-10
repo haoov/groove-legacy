@@ -8,6 +8,7 @@ mod marks;
 mod mouse;
 mod reader;
 mod screen;
+mod screens;
 mod size;
 mod writer;
 
@@ -28,6 +29,7 @@ pub use commands::Run;
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
+pub use screens::full_screen;
 
 use commands::Commands;
 use groove_sync::lock;

@@ -17,7 +17,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::{band, bottom_rule};
 use groove_ui_kit::text::{Label, row};
-use groove_ui_kit::widgets::{Depth, Pane, cap, focus_ring, typed_line};
+use groove_ui_kit::widgets::{Badge, Depth, Pane, focus_ring, typed_line};
 
 /// The most rows the prompt grows to; past them it scrolls.
 const PROMPT_LINES: usize = 8;
@@ -70,7 +70,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
 fn led(ctx: &mut Ctx, ui: &Ui, mut inside: Rect, gutter: f32) -> Rect {
     let (line, prompt) = (ctx.tokens.code_line, &ui.agent.prompt);
     if prompt.shell {
-        let dollar = ctx.styles.code(Role::Accent);
+        let dollar = ctx.styles.code(Role::Ok);
         row(ctx, band(inside, 0.0, line), 0.0, "$", dollar);
         inside = inside.pad(Edges::across(gutter, 0.0));
     }
@@ -86,10 +86,12 @@ fn led(ctx: &mut Ctx, ui: &Ui, mut inside: Rect, gutter: f32) -> Rect {
 fn moded(ctx: &mut Ctx, app: &AppState, head: Rect, shell: bool) {
     bottom_rule(ctx, head, ctx.styles.panel_edge());
     let mut room = head.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    match shell {
-        true => cap(ctx, &mut room, "shell", Role::Accent),
-        false => cap(ctx, &mut room, "agent", Role::Muted),
+    let mode = match shell {
+        true => Badge::new("$ SHELL", Role::Ok),
+        false => Badge::new("AGENT", Role::Accent),
     };
+    let badge = mode.at(ctx, room, room.x);
+    room = room.pad(Edges::across(badge.w + ctx.tokens.md, 0.0));
     let session = app.session.selected.as_ref();
     let bound = session.and_then(|one| app.shell.bound(one));
     let Some(line) = bound.and_then(|one| one.line.as_ref()) else {

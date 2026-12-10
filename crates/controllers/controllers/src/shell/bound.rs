@@ -1,6 +1,6 @@
 //! Groove's own bash of a session, which the prompt's `$` commands run in.
 
-use groove_shell_service::{PtySpec, Rc, Reported, bash, prompt, spec};
+use groove_shell_service::{PtySpec, Rc, Reported, bash, full_screen, prompt, spec};
 use groove_types::{Error, ErrorKind, SessionId};
 
 use super::Made;
@@ -45,13 +45,17 @@ pub(super) fn bind(
     super::start::start(state, services, spawner, (session, id), made);
 }
 
-/// A line run in the session's bash, started first when it has none.
+/// A line run in the session's bash, started first when it has none; a full-screen program refused.
 pub(super) fn run(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
     (session, line): (SessionId, String),
 ) {
+    if let Some(program) = full_screen(&line) {
+        let said = format!("{program} takes the whole screen: run it in a terminal tab");
+        return state.failed(Error::new(ErrorKind::Invalid, said));
+    }
     bind(state, services, spawner, session.clone());
     state.shell.run(&session, &line);
 }
