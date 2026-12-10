@@ -108,3 +108,21 @@ fn a_finished_turn_stays_done_and_an_earlier_launch_s_stream_is_not_heard() {
     );
     assert_eq!(status(&state), AgentStatus::Done { seen: false });
 }
+
+#[test]
+fn a_turn_the_agent_starts_itself_sets_it_working() {
+    let mut state = state();
+    let settled = || StreamHeard::Settled {
+        windows: Vec::new(),
+        printed: None,
+    };
+    hear(&mut state, 7, settled());
+    assert_eq!(status(&state), AgentStatus::Done { seen: false });
+    let ran = groove_types::chat::Heard::Ran {
+        id: "t1".into(),
+        command: "cargo test".into(),
+        about: None,
+    };
+    hear(&mut state, 7, StreamHeard::Chat(ran));
+    assert_eq!(status(&state), AgentStatus::Working);
+}

@@ -1,7 +1,7 @@
 //! A headless agent: the tools it waits to be let run, the turn its stream says ended, and what
 //! the stream adds to its conversation.
 
-use groove_types::chat::Permission;
+use groove_types::chat::{Heard, Permission};
 use groove_types::{AgentStatus, SessionId, Timestamp};
 
 use crate::{Agent, State, Stream, StreamHeard};
@@ -68,7 +68,10 @@ pub(crate) fn heard(
             set(agent, AgentStatus::Asking, at);
         }
         StreamHeard::Withdrawn(id) => agent.permissions.retain(|one| one.id != id),
-        StreamHeard::Chat(one) => state.streamed(session, one),
+        StreamHeard::Chat(one) => {
+            woke(agent, &one, at);
+            state.streamed(session, one)
+        }
         StreamHeard::Commands(listed) => agent.commands = listed,
         StreamHeard::Limits { limits, refused } => {
             agent.limits = limits;
@@ -80,23 +83,54 @@ pub(crate) fn heard(
             if let Some(text) = printed {
                 state.streamed(session, groove_types::chat::Heard::Said(text));
             }
-            let Some(agent) = state.agent_mut(session) else {
-                return;
-            };
-            for (model, window) in windows {
-                agent.windows.retain(|(one, _)| *one != model);
-                agent.windows.push((model, window));
-            }
-            agent.permissions.clear();
-            let busy = matches!(
-                agent.activity.status,
-                AgentStatus::Working | AgentStatus::Asking
-            );
-            if busy {
-                set(agent, AgentStatus::Done { seen: false }, at);
+            if let Some(agent) = state.agent_mut(session) {
+                settled(agent, windows, at);
             }
         }
     }
+}
+
+/// A quiet agent set working by a record of work.
+fn woke(agent: &mut Agent, heard: &Heard, at: Timestamp) {
+    let quiet = matches!(
+        agent.activity.status,
+        AgentStatus::Idle | AgentStatus::Done { .. }
+    );
+    if quiet && acts(heard) {
+        set(agent, AgentStatus::Working, at);
+    }
+}
+
+/// A turn's end: the windows its models hold kept, its asks dropped, a busy agent done.
+fn settled(agent: &mut Agent, windows: Vec<(String, u64)>, at: Timestamp) {
+    for (model, window) in windows {
+        agent.windows.retain(|(one, _)| *one != model);
+        agent.windows.push((model, window));
+    }
+    agent.permissions.clear();
+    let busy = matches!(
+        agent.activity.status,
+        AgentStatus::Working | AgentStatus::Asking
+    );
+    if busy {
+        set(agent, AgentStatus::Done { seen: false }, at);
+    }
+}
+
+/// The records that show the agent at work.
+fn acts(heard: &Heard) -> bool {
+    matches!(
+        heard,
+        Heard::Said(_)
+            | Heard::Thought
+            | Heard::Look(_)
+            | Heard::Searched(_)
+            | Heard::Edit { .. }
+            | Heard::Ran { .. }
+            | Heard::Tool { .. }
+            | Heard::Subagent { .. }
+            | Heard::Within { .. }
+    )
 }
 
 fn set(agent: &mut Agent, status: AgentStatus, at: Timestamp) {
