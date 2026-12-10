@@ -61,8 +61,8 @@ its row.
   does what a click does, Left and Right fold a folder, and `[` and `]` change the list.
   Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`.
 - **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
-  `alt+]` and `alt+[` step through the session's tabs, or the terminals' tabs while they have
-  the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
+  `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
+  they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** In the list the arrows walk the rows; Enter opens one on Describe, `y` on
   its YAML, `l` on its logs. `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or
   terminals, `ctrl+w` closes the one shown.
@@ -283,13 +283,15 @@ title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `A
 cluster with a metrics service. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
 `FILES`, a strip at the top of its pane picking them; its tab brings back the view last shown.
 `alt+1` to `alt+5` pick the tabs and refuse one not offered; `alt+]` and `alt+[` step through
-them. The bar stands on nothing of its own. Enforced by
+the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
+`KUBERNETES`. The bar stands on nothing of its own. Enforced by
 `change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown`,
 `the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
 `the_bar_names_the_worktree_after_the_title_and_a_click_picks_another`,
 `a_long_title_is_cut_so_the_worktree_stays_inside_the_header`,
-`alt_brackets_step_through_the_modes_elsewhere`,
+`alt_brackets_step_through_the_views_of_the_tab_shown`,
+`alt_brackets_step_through_the_open_object_s_views`,
 `alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
 `alt_4_opens_the_kubernetes_tab_while_the_session_holds_a_cluster`.
 

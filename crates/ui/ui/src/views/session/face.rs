@@ -88,7 +88,7 @@ impl SessionUi {
         self.object_view().is_some_and(ObjectView::edits)
     }
 
-    fn shows_drift(&self) -> bool {
+    pub(crate) fn shows_drift(&self) -> bool {
         self.object_view() == Some(ObjectView::Diff)
     }
 

@@ -51,6 +51,13 @@ pub enum Focus {
     Sidebar,
 }
 
+impl Focus {
+    /// The middle has the keys: its code, its agent or a terminal.
+    pub fn in_middle(self) -> bool {
+        matches!(self, Focus::Terminal | Focus::Agent | Focus::Workspace)
+    }
+}
+
 /// A boundary under the pointer: which one, and where the pointer took hold of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Drag {

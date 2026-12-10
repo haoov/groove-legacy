@@ -28,6 +28,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): 
 fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, (row, shown): (Rect, bool)) {
     match ui.session.view {
         View::Diff => files::moded::head(ctx, app, row, shown),
+        View::Kubernetes(_) if files::moded::drifting(app, ui) => {
+            files::moded::head(ctx, app, row, shown)
+        }
         View::Files => files::moded::browsed::head(ctx, app, row, shown),
         View::Kubernetes(_) => resources::moded::aside::head(ctx, app, row, shown),
         View::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
@@ -40,8 +43,9 @@ fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, (row, shown): (
 }
 
 fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, room: Rect) {
+    let changed = ui.session.view == View::Diff || files::moded::drifting(app, ui);
     let (which, body, extent) = match ui.session.view {
-        View::Diff => {
+        _ if changed => {
             let (body, extent) = files::moded::body(ctx, app, ui, room);
             (Scroller::Files, body, extent)
         }

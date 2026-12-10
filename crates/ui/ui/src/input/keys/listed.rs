@@ -56,7 +56,7 @@ fn stepped(
         return Vec::new();
     };
     ui.hover = Some(stop.target.clone());
-    followed(stop, ui, hits, metrics);
+    followed(stop, (ui, app), hits, metrics);
     Vec::new()
 }
 
@@ -77,12 +77,9 @@ fn first_shown(rows: &[Stop], app: &AppState, hits: &Hits) -> Option<usize> {
 }
 
 /// The list scrolled until the row stands whole inside it.
-fn followed(stop: &Stop, ui: &mut Ui, hits: &Hits, metrics: Metrics) {
+fn followed(stop: &Stop, (ui, app): (&mut Ui, &AppState), hits: &Hits, metrics: Metrics) {
     let bottom = Layout::of(metrics, ui).sidebar.bottom();
-    let which = match crate::views::session::files::moded::kubing(ui) {
-        true => crate::hit::Scroller::Kinds,
-        false => crate::hit::Scroller::Files,
-    };
+    let which = crate::views::session::files::moded::listed_by(app, ui);
     let offset = ui.offset(which);
     let to = match hits.rect_of(&stop.target) {
         Some(rect) if rect.bottom() > bottom => offset + rect.bottom() - bottom,

@@ -220,24 +220,47 @@ fn alt_brackets_step_through_the_terminal_tabs() {
 }
 
 #[test]
-fn alt_brackets_step_through_the_modes_elsewhere() {
+fn alt_brackets_step_through_the_views_of_the_tab_shown() {
     let app = full_app();
     let mut ui = Ui::default();
+    ui.session.view = View::Diff;
+    press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
+    assert_eq!(ui.session.view, View::Files);
+    press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
+    assert_eq!(ui.session.view, View::Forge, "round to the first view");
+    press(Key::Char('['), crate::tests::ALT, &mut ui, &app);
+    assert_eq!(ui.session.view, View::Files);
+
     ui.session.view = View::Overview;
     press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.view, View::Agent);
-    press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(ui.session.view, View::Diff, "Change opens on the diff");
-    press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(
-        ui.session.view,
-        View::Overview,
-        "no cluster held: Kubernetes is skipped"
-    );
-    press(Key::Char('['), crate::tests::ALT, &mut ui, &app);
-    assert_eq!(
-        ui.session.view,
-        View::Diff,
-        "back to Change, on the view last shown"
-    );
+    assert_eq!(ui.session.view, View::Overview, "a tab of one view stays");
+}
+
+#[test]
+fn the_chord_walks_each_half_of_a_split_and_enters_the_near_one() {
+    let app = full_app();
+    let (mut ui, _) = on_diff(&app);
+    ui.session.split(true, &[View::Diff, View::Agent]);
+    ui.focus = Focus::Workspace;
+    let walk = [
+        (Key::Right, Focus::Agent, View::Agent),
+        (Key::Right, Focus::Sidebar, View::Agent),
+        (Key::Left, Focus::Agent, View::Agent),
+        (Key::Left, Focus::Workspace, View::Diff),
+        (Key::Left, Focus::Rail, View::Diff),
+        (Key::Right, Focus::Workspace, View::Diff),
+    ];
+    for (key, focus, view) in walk {
+        press(key, ALT_SHIFT, &mut ui, &app);
+        assert_eq!((ui.focus, ui.session.view), (focus, view));
+    }
+}
+
+#[test]
+fn the_chord_skips_a_folded_sidebar() {
+    let app = full_app();
+    let mut ui = Ui::default();
+    ui.session.folded = true;
+    press(Key::Right, ALT_SHIFT, &mut ui, &app);
+    assert_eq!(ui.focus, Focus::Agent);
 }

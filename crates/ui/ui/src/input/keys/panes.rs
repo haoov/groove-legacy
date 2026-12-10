@@ -158,7 +158,7 @@ pub(super) fn rail(ui: &mut Ui) {
     let held = !ui.rail.stowed && ui.focus == crate::Focus::Rail;
     ui.rail.stowed = held;
     ui.focus = match held {
-        true => crate::Focus::Agent,
+        true => super::app::middle(ui),
         false => crate::Focus::Rail,
     };
 }

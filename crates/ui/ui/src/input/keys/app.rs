@@ -8,7 +8,7 @@ use crate::finder::Source;
 use crate::input::finding;
 use crate::keymap::Action;
 use crate::palette::Palette;
-use crate::views::session::{Mode, View};
+use crate::views::session::View;
 use crate::{Focus, Overlay, Ui};
 
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
@@ -92,19 +92,37 @@ fn aside(ui: &mut Ui) {
     };
 }
 
-/// The pane beside the one with the keys: the rail, the middle, the sidebar; this one at the edge.
-fn beside(ui: &Ui, right: bool) -> Focus {
-    let panes = [Focus::Rail, middle(ui), Focus::Sidebar];
-    let from = match ui.focus {
-        Focus::Terminal | Focus::Agent | Focus::Workspace => middle(ui),
-        one => one,
+/// The pane beside the one with the keys: the rail, each half of the middle, the sidebar.
+fn beside(ui: &mut Ui, right: bool) -> Focus {
+    let inside = ui.focus.in_middle();
+    if inside && ui.session.step_half(true, right) {
+        return middle(ui);
+    }
+    let shown = |one: &Focus| match one {
+        Focus::Rail => !ui.rail.stowed,
+        Focus::Sidebar => !ui.session.folded,
+        _ => true,
     };
-    let at = panes.iter().position(|one| *one == from).unwrap_or(1);
+    let panes: Vec<Focus> = [Focus::Rail, Focus::Agent, Focus::Sidebar]
+        .into_iter()
+        .filter(shown)
+        .collect();
+    let from = if inside { Focus::Agent } else { ui.focus };
+    let Some(at) = panes.iter().position(|one| *one == from) else {
+        return ui.focus;
+    };
     let next = match right {
         true => at + 1,
         false => at.saturating_sub(1),
     };
-    panes.get(next).copied().unwrap_or(from)
+    match panes.get(next).copied() {
+        Some(Focus::Agent) if !inside => {
+            ui.session.step_half(true, !right);
+            middle(ui)
+        }
+        Some(one) if one != from => one,
+        _ => ui.focus,
+    }
 }
 
 /// The palette on the selected worktree's files.
@@ -130,16 +148,6 @@ fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<C
         cols,
         rows,
     })]
-}
-
-/// The mode beside `mode` among those `up`, from the last back to the first.
-fn stepped(mode: Mode, forward: bool, up: &[Mode]) -> Mode {
-    let at = up.iter().position(|one| *one == mode).unwrap_or(0);
-    let len = up.len();
-    match forward {
-        true => up[(at + 1) % len],
-        false => up[(at + len - 1) % len],
-    }
 }
 
 /// The selected session's next or previous terminal tab, from the last back to the first.
@@ -178,7 +186,9 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     }
     let beside = matches!(action, Action::HalfLeft | Action::HalfRight);
     let forward = matches!(action, Action::HalfRight | Action::HalfDown);
-    if ui.focus == Focus::Workspace && ui.session.step_half(beside, forward) {
+    let inside = ui.focus.in_middle();
+    if inside && ui.session.step_half(beside, forward) {
+        ui.focus = middle(ui);
         return;
     }
     match beside {
@@ -187,20 +197,52 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     }
 }
 
-/// The next or the previous terminal while one has the keys, else the next or previous mode.
+/// The next or the previous terminal while one has the keys, else the tab's next or previous view.
 fn tabbed(forward: bool, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if ui.focus == Focus::Terminal {
         return terminal_tab(app, forward);
     }
+    if let View::Kubernetes(pinned) = ui.session.view {
+        return object_view(forward, ui, app, pinned.is_some());
+    }
     let offered = View::offered(app);
-    let tabs: Vec<(Mode, View)> = Mode::ALL
-        .into_iter()
-        .filter_map(|mode| Some((mode, ui.session.brought(mode, &offered)?)))
+    let mode = ui.session.view.mode();
+    let views: Vec<View> = mode
+        .views()
+        .iter()
+        .copied()
+        .filter(|one| offered.contains(one))
         .collect();
-    let here: Vec<Mode> = tabs.iter().map(|(mode, _)| *mode).collect();
-    let next = stepped(ui.session.view.mode(), forward, &here);
-    if let Some((_, view)) = tabs.into_iter().find(|(mode, _)| *mode == next) {
-        ui.session.pick(view);
+    if !views.is_empty() {
+        ui.session.pick(stepped(ui.session.view, forward, &views));
     }
     Vec::new()
+}
+
+/// The open object's next or previous view: the pane's own when pinned, else the tab's.
+fn object_view(forward: bool, ui: &mut Ui, app: &AppState, pinned: bool) -> Vec<Command> {
+    use crate::views::session::resources::object_views;
+    let Some(shown) = ui.session.object_view() else {
+        return Vec::new();
+    };
+    let Some(tab) = ui.session.resources.tab_mut() else {
+        return Vec::new();
+    };
+    let next = stepped(shown, forward, object_views(app, tab));
+    match pinned {
+        true => ui.session.view = View::Kubernetes(Some(next)),
+        false => (tab.view, tab.scroll) = (next, 0.0),
+    }
+    Vec::new()
+}
+
+fn stepped<T: Copy + PartialEq>(at: T, forward: bool, up: &[T]) -> T {
+    let Some(here) = up.iter().position(|one| *one == at) else {
+        return up.first().copied().unwrap_or(at);
+    };
+    let len = up.len();
+    match forward {
+        true => up[(here + 1) % len],
+        false => up[(here + len - 1) % len],
+    }
 }

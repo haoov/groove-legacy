@@ -235,7 +235,8 @@ fn one_task(command: task::Command) -> Vec<Command> {
 
 /// In the Diff, the file focused; anything else, the file in the Files mode.
 fn opened(ui: &mut Ui, app: &AppState, path: String) -> Vec<Command> {
-    if crate::views::session::files::moded::diffing(ui) {
+    use crate::views::session::files::moded::{diffing, drifting};
+    if diffing(ui) || drifting(app, ui) {
         return sidebar::shown(ui, path);
     }
     in_files(ui, app, path)

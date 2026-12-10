@@ -76,7 +76,12 @@ pub(super) fn badges(ctx: &mut Ctx, room: Rect, object: Option<&Described>) {
     }
 }
 
-/// The views the object offers, from the right.
+/// The views the open object offers, from the left.
+pub fn object_views(app: &AppState, tab: &Opened) -> &'static [ObjectView] {
+    views(tab.link.read(app).map(|one| &**one))
+}
+
+/// The views the object offers, from the left.
 pub(super) fn views(object: Option<&Described>) -> &'static [ObjectView] {
     match object {
         Some(one) if one.pod.is_some() => &[

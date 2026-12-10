@@ -22,7 +22,7 @@ pub use opened::{Link, Opens, Section};
 pub use scope::{ResourcesUi, WHOLE_MARK, WHOLE_NAME, contexts, kind, shows, wants};
 pub use scoping::{How, ScopeLine, Scoping, choose, lines as scope_lines};
 pub use sidebar::served;
-pub use tab::{due as tab_due, schema_key, wants as tab_wants};
+pub use tab::{due as tab_due, object_views, schema_key, wants as tab_wants};
 pub use written::{Write, Written, desired};
 
 use groove_controllers::{Command, cluster};

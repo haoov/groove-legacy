@@ -145,6 +145,24 @@ pub(crate) fn diffing(ui: &Ui) -> bool {
     ui.session.view == crate::views::session::View::Diff
 }
 
+/// Whether the middle is an Application's drift, read for the tab shown.
+pub(crate) fn drifting(app: &AppState, ui: &Ui) -> bool {
+    let Some(tab) = ui.session.resources.tab() else {
+        return false;
+    };
+    let key = tab.link.pod();
+    let read = app.workspace.drift().is_some_and(|(one, _)| *one == key);
+    kubing(ui) && ui.session.shows_drift() && read
+}
+
+/// What the sidebar's list scrolls: the kinds on the Kubernetes mode, else the files.
+pub(crate) fn listed_by(app: &AppState, ui: &Ui) -> Scroller {
+    match kubing(ui) && !drifting(app, ui) {
+        true => Scroller::Kinds,
+        false => Scroller::Files,
+    }
+}
+
 /// Whether the middle is the Kubernetes mode.
 pub(crate) fn kubing(ui: &Ui) -> bool {
     ui.session.view == crate::views::session::View::KUBERNETES

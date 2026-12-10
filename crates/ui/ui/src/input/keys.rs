@@ -59,7 +59,8 @@ pub(super) fn key_input(
     let reached = |one: &Action| !panel || board::reaches(*one);
     if let Some(action) = keymap.app(key, mods).filter(reached) {
         if let Some(nudge) = moves::nudge(action) {
-            if ui.focus == Focus::Workspace && ui.session.nudge_half(nudge) {
+            let inside = ui.focus.in_middle();
+            if inside && ui.session.nudge_half(nudge) {
                 return Vec::new();
             }
             super::pointer::nudged(ui, nudge, seen.1);

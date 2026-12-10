@@ -67,7 +67,7 @@ fn routed(
         return shelled(ui, app, delta, point, hits, metrics);
     }
     if !layout.sidebar.is_empty() && x >= layout.sidebar.x {
-        ui.wheeled(beside(ui), pixels(tokens.row), hits);
+        ui.wheeled(beside(app, ui), pixels(tokens.row), hits);
         return Vec::new();
     }
     in_tab(ui, hits, delta, &tokens);
@@ -128,13 +128,10 @@ fn middled(ui: &Ui) -> bool {
 }
 
 /// What the sidebar holds: the kinds on the Kubernetes tab, else the files.
-fn beside(ui: &Ui) -> Scroller {
-    if !middled(ui) {
-        return Scroller::Aside;
-    }
-    match ui.session.view {
-        View::Kubernetes(_) => Scroller::Kinds,
-        _ => Scroller::Files,
+fn beside(app: &AppState, ui: &Ui) -> Scroller {
+    match middled(ui) {
+        true => crate::views::session::files::moded::listed_by(app, ui),
+        false => Scroller::Aside,
     }
 }
 

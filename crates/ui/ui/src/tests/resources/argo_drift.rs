@@ -222,3 +222,72 @@ fn a_cluster_write_waiting_keeps_the_diff_from_the_drift() {
         "leaving keeps the write: {asked:?}"
     );
 }
+
+#[test]
+fn the_sidebar_lists_the_drifted_resources_and_a_click_shows_one() {
+    let (mut app, mut ui) = opened_application(failing());
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
+    let path = |name: &str| format!("argo/billing-acc/Deployment/{name}.yaml");
+    let pairs = vec![
+        (
+            path("billing-api"),
+            "replicas: 2\n".into(),
+            "replicas: 3\n".into(),
+        ),
+        (
+            path("billing-web"),
+            "replicas: 1\n".into(),
+            "replicas: 4\n".into(),
+        ),
+    ];
+    app.workspace.drifted((key(), "1".into()), prepare(pairs));
+    let mut fonts = groove_gfx::Fonts::embedded();
+    let (_, hits) = crate::view(&app, &ui, window(), &mut fonts);
+    let row = hits
+        .rect_of(&Target::File(path("billing-web")))
+        .expect("the second resource in the sidebar");
+    let asked = crate::tests::click(row, &mut ui, &app, &hits);
+    let focus = Workspace::Focus {
+        path: Some(path("billing-web")),
+    };
+    assert!(asked.contains(&Command::Workspace(focus)), "{asked:?}");
+}
+
+#[test]
+fn the_wheel_scrolls_the_drifted_resources_in_the_sidebar() {
+    let (mut app, mut ui) = opened_application(failing());
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
+    let pairs = (0..80)
+        .map(|n| {
+            let path = format!("argo/billing-acc/ConfigMap/cm-{n:02}.yaml");
+            (path, "a: 1\n".into(), "a: 2\n".into())
+        })
+        .collect();
+    app.workspace.drifted((key(), "1".into()), prepare(pairs));
+    let mut fonts = groove_gfx::Fonts::embedded();
+    let (_, hits) = crate::view(&app, &ui, window(), &mut fonts);
+    let first = Target::File("argo/billing-acc/ConfigMap/cm-00.yaml".into());
+    let row = hits.rect_of(&first).expect("the first resource");
+    let wheel = crate::input::Input::Scroll {
+        x: row.x + 10.0,
+        y: row.y + 10.0,
+        delta: crate::input::Delta::Pixels {
+            across: 0.0,
+            down: -120.0,
+        },
+    };
+    crate::input::handle(wheel, &mut ui, &app, &hits, window());
+    assert!(ui.offset(crate::hit::Scroller::Files) > 0.0);
+}
+
+#[test]
+fn alt_brackets_step_through_the_open_object_s_views() {
+    let (app, mut ui) = opened_application(failing());
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
+    let alt = crate::tests::ALT;
+    crate::tests::press(crate::input::Key::Char(']'), alt, &mut ui, &app);
+    assert_eq!(ui.session.object_view(), Some(ObjectView::Diff));
+    crate::tests::press(crate::input::Key::Char('['), alt, &mut ui, &app);
+    crate::tests::press(crate::input::Key::Char('['), alt, &mut ui, &app);
+    assert_eq!(ui.session.object_view(), Some(ObjectView::Yaml));
+}

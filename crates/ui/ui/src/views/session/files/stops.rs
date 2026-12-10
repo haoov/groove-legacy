@@ -24,6 +24,10 @@ pub(crate) fn stops(app: &AppState, ui: &Ui, tokens: &Tokens) -> Vec<Stop> {
         }
         return rows.out;
     }
+    if super::moded::drifting(app, ui) {
+        moded(&mut rows, app, ui, row);
+        return rows.out;
+    }
     if super::moded::kubing(ui) {
         for one in crate::views::session::resources::moded::aside::lines(app, ui) {
             rows.push(one.target(), row);

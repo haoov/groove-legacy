@@ -185,6 +185,7 @@ impl State {
     /// The changed files, and nothing at all when they are another worktree's.
     pub fn files_of(&self, worktree: Option<&WorktreeId>) -> &[FileDiff] {
         match worktree {
+            _ if self.stand_in.is_some() => &self.files,
             Some(id) if self.holds(id) => &self.files,
             _ => &[],
         }

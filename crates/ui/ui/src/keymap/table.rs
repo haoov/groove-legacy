@@ -166,8 +166,12 @@ pub const TABLE: [Spec; 59] = [
         ("pane.shorter", "boundary down"),
         &["ctrl+alt+j"],
     ),
-    pane(A::NextTab, ("tab.next", "next tab"), &["alt+]"]),
-    pane(A::PreviousTab, ("tab.previous", "previous tab"), &["alt+["]),
+    pane(A::NextTab, ("tab.next", "next view of the tab"), &["alt+]"]),
+    pane(
+        A::PreviousTab,
+        ("tab.previous", "previous view of the tab"),
+        &["alt+["],
+    ),
     opened(
         A::CloseOpen,
         ("open.close", "close the open tab"),
