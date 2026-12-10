@@ -73,6 +73,7 @@ fn first() -> Config {
         language_servers: None,
         alerts: None,
         sandbox_hosts: Vec::new(),
+        shell: Default::default(),
     }
 }
 

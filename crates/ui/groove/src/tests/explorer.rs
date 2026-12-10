@@ -58,6 +58,7 @@ pub(super) fn working(home: &std::path::Path, spawner: &SyncSpawner) -> (AppStat
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: Vec::new(),
+        user: "me".into(),
         cache_dir: Default::default(),
     });
     let config: groove_types::Config =
@@ -197,6 +198,7 @@ fn a_session_with_no_worktree_says_there_is_none_to_read() {
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: Vec::new(),
+        user: "me".into(),
         cache_dir: Default::default(),
     });
     dispatch(

@@ -1,5 +1,6 @@
 //! The manual section's terminals: where they open, and that they go with their session.
 
+mod bound;
 mod pods;
 
 use crate::session::Command as SessionCommand;

@@ -8,6 +8,8 @@ use groove_agent_service::Server;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Env {
     pub home: PathBuf,
+    /// `$USER`, which Groove's prompt line names.
+    pub user: String,
     /// `~/.config/groove`
     pub config_dir: PathBuf,
     /// `~/.local/share/groove`

@@ -22,6 +22,7 @@ fn with(font_size: f32, code_font_size: f32) -> State {
         language_servers: None,
         alerts: None,
         sandbox_hosts: Vec::new(),
+        shell: Default::default(),
     };
     State {
         config: Some(config),

@@ -2,10 +2,12 @@ mod clusters;
 mod names;
 mod properties;
 mod servers;
+mod shell;
 mod sources;
 
 pub use clusters::{ClusterChange, ClusterConfig, Hue};
 pub use servers::LanguageServer;
+pub use shell::ShellConfig;
 
 pub use properties::{EstimateUnit, PriorityMap, PropertyNames, StatusMap};
 pub use sources::{FilterConfig, GithubConfig, GithubView, NotionConfig, NotionView, REDACTED};
@@ -42,6 +44,8 @@ pub struct Config {
     /// The hosts the agent's sandboxed commands reach beside the built-in ones, such as a forge.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sandbox_hosts: Vec<String>,
+    #[serde(default, skip_serializing_if = "ShellConfig::is_default")]
+    pub shell: ShellConfig,
 }
 
 /// The repo a team shares its skills through, and the branch Groove follows in it.

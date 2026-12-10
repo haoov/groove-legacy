@@ -585,6 +585,17 @@ Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
 `a_double_click_in_the_prompt_takes_its_word` and
 `the_prompt_follows_its_caret_past_its_tallest_and_the_wheel_scrolls_it`.
 
+**`$` turns the prompt to Groove's bash.** `$` on an empty prompt starts the session's own bash
+in a `groove` tab of its terminals, the tab shown staying shown. What is typed then runs there
+on Enter, and the prompt stays open for the next line. A `$` stands before the line, and the
+foot shows the user, the folder and the kube context and namespace, which Groove computes
+itself. Backspace on the empty line returns to the agent; `\$` sends a `$` to the agent. The
+bash sources `~/.bashrc` unless `shell.bashrc` is off, then `~/.config/groove/shell.bash`.
+Enforced by `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,
+`backspace_on_the_empty_line_returns_to_the_agent`,
+`a_dollar_after_a_backslash_goes_to_the_agent_as_a_dollar` and
+`a_line_run_starts_groove_s_bash_beside_the_tab_shown_and_reads_the_user_s_file`.
+
 The rail and the sidebar each have a width the user drags, kept between runs; the middle takes
 what is left and never less than its minimum. A boundary moves the two parts it stands between
 and nothing else. Enforced by `a_press_on_a_boundary_takes_hold_of_it`,

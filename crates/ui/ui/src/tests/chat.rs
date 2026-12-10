@@ -22,6 +22,7 @@ mod blocks;
 mod prompt;
 mod reading;
 mod sent;
+mod shell;
 
 const WORKTREE: &str = "/code/worktrees/a/kiwi/explorer/alpha";
 

@@ -22,13 +22,17 @@ use groove_ui_kit::widgets::{Depth, Pane, focus_ring, typed_line};
 /// The most rows the prompt grows to; past them it scrolls.
 const PROMPT_LINES: usize = 8;
 
-const HINT: &str = "Reply to the agent, or / for commands";
+const HINT: &str = "Reply to the agent, / for commands, $ for a shell command";
+
+const SHELL_HINT: &str = "A command for Groove's bash; Backspace returns to the agent";
 
 /// The open prompt, dropping into place as it appears by `open`.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
     let (line, md) = (ctx.tokens.code_line, ctx.tokens.md);
     let wide = ctx.tokens.palette.min(ctx.window.w - ctx.tokens.xl);
-    let cols = ((wide - md * 2.0) / ctx.advance).floor().max(1.0) as usize;
+    let shell = ui.agent.prompt.shell;
+    let gutter = if shell { ctx.advance * 2.0 } else { 0.0 };
+    let cols = ((wide - md * 2.0 - gutter) / ctx.advance).floor().max(1.0) as usize;
     let rows = pieces(&ui.agent.prompt.text(), cols);
     let shown = rows.len().clamp(1, PROMPT_LINES);
     let (offers, own) = offered::grouped(app, ui);
@@ -54,18 +58,12 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: f32) {
     commands::draw(ctx, list, (&offers, own), ui.agent.offered);
     let [rest, keys] = column_in(room, [Spec::fill(), Spec::tall(ctx.tokens.bar)]);
     room = rest;
-    keyed(ctx, app, keys);
-    let inside = room.pad(Edges::all(md));
-    let prompt = &ui.agent.prompt;
-    if prompt.is_empty() {
-        row(
-            ctx,
-            band(inside, 0.0, line),
-            0.0,
-            HINT,
-            ctx.styles.code(Role::Faint),
-        );
+    match shell {
+        true => lined(ctx, app, keys),
+        false => keyed(ctx, app, keys),
     }
+    let inside = led(ctx, ui, room.pad(Edges::all(md)), gutter);
+    let prompt = &ui.agent.prompt;
     let scroll = scrolled(prompt, &rows, (shown, line));
     let typed = typed(ctx, prompt, (inside, scroll), (&rows, focused));
     ctx.app
@@ -80,6 +78,42 @@ fn keyed(ctx: &mut Ctx, app: &AppState, keys: Rect) {
     let room = keys.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
     let used = crate::views::session::agent_pane::model::summary(app);
     Label::new(&used, ctx.styles.log(Role::Ghost)).draw(ctx, room);
+}
+
+/// The `$` before a shell line and the hint over an empty prompt; the room left for the rows.
+fn led(ctx: &mut Ctx, ui: &Ui, mut inside: Rect, gutter: f32) -> Rect {
+    let (line, prompt) = (ctx.tokens.code_line, &ui.agent.prompt);
+    if prompt.shell {
+        let dollar = ctx.styles.code(Role::Accent);
+        row(ctx, band(inside, 0.0, line), 0.0, "$", dollar);
+        inside = inside.pad(Edges::across(gutter, 0.0));
+    }
+    if prompt.is_empty() {
+        let hint = if prompt.shell { SHELL_HINT } else { HINT };
+        let faint = ctx.styles.code(Role::Faint);
+        row(ctx, band(inside, 0.0, line), 0.0, hint, faint);
+    }
+    inside
+}
+
+/// Where Groove's bash stands: the user, its folder, and its kube context and namespace.
+fn lined(ctx: &mut Ctx, app: &AppState, keys: Rect) {
+    top_rule(ctx, keys, ctx.styles.panel_edge());
+    let mut room = keys.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+    let session = app.session.selected.as_ref();
+    let bound = session.and_then(|one| app.shell.bound(one));
+    let Some(line) = bound.and_then(|one| one.line.as_ref()) else {
+        let starting = Label::new("groove's bash starts", ctx.styles.log(Role::Ghost));
+        starting.draw(ctx, room);
+        return;
+    };
+    let gap = ctx.tokens.sm;
+    Label::new(&line.user, ctx.styles.log(Role::Muted)).left(ctx, &mut room, gap);
+    Label::new(&line.dir, ctx.styles.log(Role::Text)).left(ctx, &mut room, gap);
+    if let Some((context, namespace)) = &line.kube {
+        let kube = format!("{context}/{namespace}");
+        Label::new(&kube, ctx.styles.log(Role::Accent)).left(ctx, &mut room, gap);
+    }
 }
 
 /// How far the rows scroll: as the wheel left them, or to keep the caret in sight.

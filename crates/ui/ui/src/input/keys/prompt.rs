@@ -1,7 +1,7 @@
 //! Keys for the agent: at rest they answer what it asks, Escape interrupts it; in the open prompt
 //! they type as into a note, Enter sends and closes, Escape closes and keeps the draft.
 
-use groove_controllers::{AppState, Command, agent};
+use groove_controllers::{AppState, Command, agent, shell};
 use groove_types::Edit;
 use groove_types::chat::Entry;
 
@@ -54,13 +54,16 @@ pub(super) fn typed(
     (keymap, hits): (&Keymap, &Hits),
 ) -> Vec<Command> {
     let plain = mods == Modifiers::default();
+    if let Some(took) = shelled((key, mods), ui, app) {
+        return took;
+    }
     if let Some(took) = offering(key, plain, ui, app) {
         return took;
     }
     let prompt = &mut ui.agent.prompt;
     prompt.scroll = hits.typed().scroll;
     match key {
-        Key::Up if plain && (prompt.is_empty() || prompt.recalled.is_some()) => {
+        Key::Up if plain && !prompt.shell && (prompt.is_empty() || prompt.recalled.is_some()) => {
             let back = prompt.recalled.unwrap_or(0) + 1;
             recalled(ui, app, back);
         }
@@ -69,6 +72,7 @@ pub(super) fn typed(
             recalled(ui, app, back);
         }
         Key::Enter if mods.shift => prompt.edit(&Edit::Newline),
+        Key::Enter if prompt.shell => return ran(ui, app),
         Key::Enter => return said(ui, app),
         Key::Escape => _ = closed(ui),
         key => {
@@ -81,6 +85,36 @@ pub(super) fn typed(
         }
     }
     Vec::new()
+}
+
+/// `$` on an empty prompt turns it to Groove's bash; Backspace on an empty one, back to the agent.
+fn shelled((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+    let session = app.session.selected.clone()?;
+    let prompt = &mut ui.agent.prompt;
+    match key {
+        Key::Char('$') if !mods.ctrl && !mods.alt && !prompt.shell && prompt.is_empty() => {
+            prompt.shell = true;
+            Some(vec![Command::Shell(shell::Command::Bind { session })])
+        }
+        Key::Backspace if prompt.shell && prompt.is_empty() => {
+            prompt.shell = false;
+            Some(Vec::new())
+        }
+        _ => None,
+    }
+}
+
+/// The line typed, run in the session's bash; the prompt empties and stays open for the next.
+fn ran(ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    let Some(session) = app.session.selected.clone() else {
+        return Vec::new();
+    };
+    let line = ui.agent.prompt.text();
+    ui.agent.prompt = crate::views::session::Prompt {
+        shell: true,
+        ..Default::default()
+    };
+    vec![Command::Shell(shell::Command::Run { session, line })]
 }
 
 /// A key on the commands `/` offers: Up and Down choose, Tab or Enter takes one, Escape puts them away.
@@ -137,6 +171,10 @@ fn said(ui: &mut Ui, app: &AppState) -> Vec<Command> {
         return Vec::new();
     };
     let text = ui.agent.prompt.text().trim().to_string();
+    let text = match text.strip_prefix("\\$") {
+        Some(rest) => format!("${rest}"),
+        None => text,
+    };
     if text.is_empty() {
         return Vec::new();
     }

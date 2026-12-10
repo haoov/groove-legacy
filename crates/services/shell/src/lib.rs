@@ -1,5 +1,6 @@
 //! The shell capability. Each session's own terminals, opened in its directory.
 
+mod bound;
 mod closing;
 mod prompt;
 #[cfg(test)]
@@ -9,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use groove_types::{Error, SessionId, ThemeName};
 
-pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Select, Terminal};
+pub use bound::{Bound, NAME as BOUND, Reported as Where};
+pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Select, Terminal, bash};
 pub use prompt::{Reported, prompt};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
@@ -36,6 +38,8 @@ pub struct Tab {
 pub struct Shells {
     pub tabs: Vec<Tab>,
     pub selected: Option<u64>,
+    /// Groove's own bash, which the prompt's commands run in.
+    pub bound: Option<Bound>,
 }
 
 impl Shells {
@@ -163,6 +167,7 @@ impl State {
             Ok(terminal) => shell.terminal = Some(terminal),
             Err(e) => shell.failed = Some(e.message),
         }
+        self.flush(session, id);
     }
 
     /// Names the tab the terminal `id` stands in.

@@ -36,7 +36,8 @@ pub(super) fn shell(
         Err(e) => return state.failed(e),
     };
     let home = state.env.home.clone();
-    let made: Made = Box::new(move |cwd| kubectl(argv, (cwd, &home), SIZE));
+    let made: Made =
+        Box::new(move |cwd| Box::pin(async move { Ok(kubectl(argv, (cwd, &home), SIZE)) }));
     let id = super::open(state, services, spawner, (session.clone(), false), made);
     let name = match container {
         Some(container) => format!("{} · {container}", pod.name),
