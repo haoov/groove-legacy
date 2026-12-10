@@ -560,9 +560,9 @@ as do Escape and a send. A click or a chord elsewhere leaves it open, the keys g
 text can be copied into it, and the wheel scrolls what stands under the pointer; `alt+a` or a click on it takes the keys back. It is glass a layer
 over the window, undimmed, as wide as the palette and centred over the window's foot, in the
 focus ring while it has the keys. It holds
-the commands `/` offers, the agent's then Groove's, each group under its head; then what is
-typed, growing to eight rows and then scrolling; then the model and the context, with no
-key hints. Escape keeps the draft. Enter sends, shift+Enter breaks the line, Up in an empty
+a top bar with its mode, AGENT or SHELL, and where Groove's bash stands once it runs; then the
+commands `/` offers, the agent's then Groove's, each group under its head; then what is
+typed, growing to eight rows and then scrolling. Escape keeps the draft. Enter sends, shift+Enter breaks the line, Up in an empty
 prompt brings back the user's last message. *Ask the agent*, in the menu of the diff's lines,
 puts where they stand in the prompt and opens it. A drag over the transcript selects text and
 copies it.
@@ -588,7 +588,7 @@ Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
 **`$` turns the prompt to Groove's bash.** `$` on an empty prompt starts the session's own bash
 in a `groove` tab of its terminals, the tab shown staying shown. What is typed then runs there
 on Enter, and the prompt stays open for the next line. A `$` stands before the line, and the
-foot shows the user, the folder and the kube context and namespace, which Groove computes
+top bar shows the user, the folder and the kube context and namespace, which Groove computes
 itself. Backspace on the empty line returns to the agent; `\$` sends a `$` to the agent. The
 bash sources `~/.bashrc` unless `shell.bashrc` is off, then `~/.config/groove/shell.bash`.
 Enforced by `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,

@@ -46,22 +46,6 @@ pub(crate) fn named(app: &AppState) -> Option<String> {
     current(Read::of(app, session)).map(model_name)
 }
 
-/// `opus 5.5 · context 62%` for the selected session's agent, as far as it is known.
-pub(crate) fn summary(app: &AppState) -> String {
-    let Some(session) = app.session.selected.as_ref() else {
-        return String::new();
-    };
-    let Some(agent) = app.agent.agent(session) else {
-        return String::new();
-    };
-    let read = Read::of(app, session);
-    let model = current(read).map(model_name);
-    let held = context(read, agent).and_then(|(held, size)| Some(held as f32 / size? as f32));
-    let context = held.map(|share| format!("context {}", percent(share)));
-    let parts: Vec<String> = model.into_iter().chain(context).collect();
-    parts.join(" · ")
-}
-
 fn gauge_role(share: f32) -> Role {
     if share >= HIGH {
         Role::Attention
