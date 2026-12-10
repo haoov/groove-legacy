@@ -6,7 +6,7 @@ use crate::tests::fixture::until;
 use crate::{AppState, Command as Cmd, dispatch};
 
 #[test]
-fn a_line_run_starts_groove_s_bash_beside_the_tab_shown_and_reads_the_user_s_file() {
+fn a_line_run_starts_groove_s_bash_apart_from_the_tabs_and_reads_the_user_s_file() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     std::fs::create_dir_all(home.path().join("config")).unwrap();
     let own = home.path().join("config/shell.bash");
@@ -43,7 +43,8 @@ fn a_line_run_starts_groove_s_bash_beside_the_tab_shown_and_reads_the_user_s_fil
         ran(s).iter().filter(|one| one.exit.is_some()).count() == 2
     });
     assert_eq!(ran(&state)[0].output.trim(), "sourced cat");
-    assert_eq!(state.shell.shells(&session).unwrap().selected, shown);
+    let shells = state.shell.shells(&session).unwrap();
+    assert_eq!((shells.selected, shells.tabs.len()), (shown, 1));
     until(&spawner, &services, &mut state, |s| {
         let line = s.shell.bound(&session).and_then(|one| one.line.as_ref());
         line.is_some_and(|one| one.dir == "/")

@@ -585,8 +585,8 @@ Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
 `a_double_click_in_the_prompt_takes_its_word` and
 `the_prompt_follows_its_caret_past_its_tallest_and_the_wheel_scrolls_it`.
 
-**`$` turns the prompt to Groove's bash.** `$` on an empty prompt starts the session's own bash
-in a `groove` tab of its terminals, the tab shown staying shown. What is typed then runs there
+**`$` turns the prompt to Groove's bash.** `$` on an empty prompt starts the session's own bash,
+apart from its terminal tabs. What is typed then runs there
 on Enter, and the prompt stays open for the next line. A `$` stands before the line, and the
 top bar shows the user, the folder and the kube context and namespace, which Groove computes
 itself. Backspace on the empty line returns to the agent; `\$` sends a `$` to the agent. The
@@ -594,11 +594,18 @@ bash sources `~/.bashrc` unless `shell.bashrc` is off, then `~/.config/groove/sh
 A line that runs a full-screen program fails before it runs, and the bash's pagers print and
 its editors fail. The mode is a badge: AGENT in the accent, `$ SHELL` in green, the focus ring green with it. The
 kube context stands in the hue Settings gave it.
-Enforced by `a_full_screen_program_is_refused_before_the_bash_starts`,
+Each command shows in the conversation at its time and costs no tokens. Quick ones back to
+back fold into one `YOU RAN n` line that opens on a click; a failed, long or running one keeps
+a block of its own with its last lines, and so does the newest quick one that printed while
+nothing follows it.
+Enforced by `quick_commands_fold_and_a_failed_or_long_one_stands_alone_before_what_follows`,
+`the_newest_quick_command_that_printed_stands_alone_until_something_follows`,
+`a_command_still_running_stands_alone`,
+`a_full_screen_program_is_refused_before_the_bash_starts`,
 `a_full_screen_program_is_found_in_any_command_of_the_line`, `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,
 `backspace_on_the_empty_line_returns_to_the_agent`,
 `a_dollar_after_a_backslash_goes_to_the_agent_as_a_dollar` and
-`a_line_run_starts_groove_s_bash_beside_the_tab_shown_and_reads_the_user_s_file`.
+`a_line_run_starts_groove_s_bash_apart_from_the_tabs_and_reads_the_user_s_file`.
 
 The rail and the sidebar each have a width the user drags, kept between runs; the middle takes
 what is left and never less than its minimum. A boundary moves the two parts it stands between

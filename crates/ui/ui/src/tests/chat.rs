@@ -20,6 +20,7 @@ use crate::{Focus, Ui};
 mod asked;
 mod blocks;
 mod prompt;
+mod ran;
 mod reading;
 mod sent;
 mod shell;

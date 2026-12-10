@@ -10,8 +10,10 @@ use std::path::{Path, PathBuf};
 
 use groove_types::{Error, SessionId, ThemeName};
 
-pub use bound::{Bound, NAME as BOUND, Reported as Where};
-pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Select, Terminal, bash, full_screen};
+pub use bound::{Bound, Reported as Where};
+pub use groove_terminal::{
+    AnsiPalette, Hooks, PtySpec, Rc, Run, Select, Terminal, bash, full_screen,
+};
 pub use prompt::{Reported, prompt};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
@@ -43,11 +45,11 @@ pub struct Shells {
 }
 
 impl Shells {
+    /// A terminal of a tab, or Groove's own bash.
     pub fn get(&self, id: u64) -> Option<&Shell> {
-        self.tabs
-            .iter()
-            .flat_map(|tab| &tab.panes)
-            .find(|one| one.id == id)
+        let bound = self.bound.as_ref().map(|one| &one.shell);
+        let panes = self.tabs.iter().flat_map(|tab| &tab.panes);
+        panes.chain(bound).find(|one| one.id == id)
     }
 
     pub fn tab(&self) -> Option<&Tab> {
@@ -99,15 +101,18 @@ impl State {
         held.map(|(_, one)| one)
     }
 
-    /// A session whose last tab closed holds no entry.
+    /// A session whose last tab closed, with no bash of its own, holds no entry.
     fn emptied(&mut self) {
-        self.sessions.retain(|(_, one)| !one.tabs.is_empty());
+        self.sessions
+            .retain(|(_, one)| !one.tabs.is_empty() || one.bound.is_some());
     }
 
     fn shell_mut(&mut self, session: &SessionId, id: u64) -> Option<&mut Shell> {
-        let held = self.sessions.iter_mut().find(|(one, _)| one == session)?;
-        let tabs = held.1.tabs.iter_mut();
-        tabs.flat_map(|tab| &mut tab.panes).find(|one| one.id == id)
+        let held = &mut self.sessions.iter_mut().find(|(one, _)| one == session)?.1;
+        let bound = held.bound.as_mut().map(|one| &mut one.shell);
+        let tabs = held.tabs.iter_mut();
+        let mut panes = tabs.flat_map(|tab| &mut tab.panes).chain(bound);
+        panes.find(|one| one.id == id)
     }
 
     pub fn terminal(&self, session: &SessionId, id: u64) -> Option<&Terminal> {
@@ -116,8 +121,11 @@ impl State {
 
     /// Every running terminal of every session in these colours.
     pub fn recolor(&self, palette: AnsiPalette) {
-        let tabs = self.sessions.iter().flat_map(|(_, one)| &one.tabs);
-        let panes = tabs.flat_map(|tab| &tab.panes);
+        let held = self.sessions.iter().map(|(_, one)| one);
+        let panes = held.flat_map(|one| {
+            let bound = one.bound.as_ref().map(|bound| &bound.shell);
+            one.tabs.iter().flat_map(|tab| &tab.panes).chain(bound)
+        });
         let running = panes.filter_map(|one| one.terminal.as_ref());
         running.for_each(|one| one.recolor(palette));
     }

@@ -114,6 +114,7 @@ fn ran(ui: &mut Ui, app: &AppState) -> Vec<Command> {
         shell: true,
         ..Default::default()
     };
+    ui.agent.scroll = 0.0;
     vec![Command::Shell(shell::Command::Run { session, line })]
 }
 

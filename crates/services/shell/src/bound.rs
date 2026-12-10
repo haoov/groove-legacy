@@ -1,16 +1,14 @@
-//! Groove's own bash of a session: the commands typed at the prompt run in it.
+//! Groove's own bash of a session, apart from its tabs: the commands typed at the prompt run in it.
 
 use groove_types::{Prompt, SessionId};
 
-use crate::{Shell, State, Tab};
+use crate::{Shell, State};
 
-/// The tab Groove's bash stands in.
-pub const NAME: &str = "groove";
-
-/// Where Groove's bash stands: the cwd and the kubeconfig it last reported, and the line they make.
-#[derive(Debug, Default)]
+/// Groove's bash: the cwd and the kubeconfig it last reported, and the line they make.
+#[derive(Debug)]
 pub struct Bound {
     pub id: u64,
+    pub shell: Shell,
     /// The lines typed while it starts, written once it runs.
     queued: Vec<String>,
     reported: Option<Reported>,
@@ -21,11 +19,8 @@ pub struct Bound {
 pub type Reported = (Option<String>, Option<String>);
 
 impl State {
-    /// The session's bash, when it still stands among its terminals.
     pub fn bound(&self, session: &SessionId) -> Option<&Bound> {
-        let shells = self.shells(session)?;
-        let bound = shells.bound.as_ref()?;
-        shells.get(bound.id).map(|_| bound)
+        self.shells(session)?.bound.as_ref()
     }
 
     /// Whether the session's bash runs, or is starting.
@@ -33,32 +28,29 @@ impl State {
         let Some(bound) = self.bound(session) else {
             return false;
         };
-        let shell = self.shells(session).and_then(|one| one.get(bound.id));
-        shell.is_some_and(|one| one.exited.is_none() && one.failed.is_none())
+        bound.shell.exited.is_none() && bound.shell.failed.is_none()
     }
 
-    /// A place for the session's bash, in a tab of its own; the tab shown stays shown.
-    pub fn bind(&mut self, session: &SessionId) -> u64 {
-        self.next += 2;
-        let (id, tab) = (self.next - 1, self.next);
-        let shells = self.shells_mut(session);
-        shells.tabs.push(Tab {
-            id: tab,
-            name: Some(NAME.into()),
-            panes: vec![Shell {
-                id,
-                terminal: None,
-                failed: None,
-                exited: None,
-            }],
-            focused: id,
-        });
-        shells.selected = shells.selected.or(Some(tab));
-        shells.bound = Some(Bound {
+    /// A place for the session's bash while it starts; the one it replaces, for the caller to end.
+    pub fn bind(&mut self, session: &SessionId) -> (u64, Option<Shell>) {
+        self.next += 1;
+        let id = self.next;
+        let shell = Shell {
             id,
-            ..Bound::default()
-        });
-        id
+            terminal: None,
+            failed: None,
+            exited: None,
+        };
+        let bound = Bound {
+            id,
+            shell,
+            queued: Vec::new(),
+            reported: None,
+            line: None,
+        };
+        let shells = self.shells_mut(session);
+        let gone = shells.bound.replace(bound);
+        (id, gone.map(|one| one.shell))
     }
 
     /// A line for the session's bash: written when it runs, kept while it starts. False when
@@ -67,8 +59,7 @@ impl State {
         if !self.live(session) {
             return false;
         }
-        let id = self.bound(session).map(|one| one.id).unwrap_or_default();
-        let shell = self.shells(session).and_then(|one| one.get(id));
+        let shell = self.bound(session).map(|one| &one.shell);
         if let Some(terminal) = shell.and_then(|one| one.terminal.as_ref()) {
             let _ = terminal.write(format!("{line}\r").as_bytes());
             return true;
@@ -90,7 +81,7 @@ impl State {
             return;
         };
         let queued = std::mem::take(&mut bound.queued);
-        if let Some(terminal) = shells.get(id).and_then(|one| one.terminal.as_ref()) {
+        if let Some(terminal) = &bound.shell.terminal {
             for line in queued {
                 let _ = terminal.write(format!("{line}\r").as_bytes());
             }
@@ -99,11 +90,9 @@ impl State {
 
     /// What the bash reports now, when it differs from what its line was made from.
     pub fn moved(&mut self, session: &SessionId) -> Option<Reported> {
-        let shells = self.held_mut(session)?;
-        let id = shells.bound.as_ref()?.id;
-        let terminal = shells.get(id)?.terminal.as_ref()?;
+        let bound = self.held_mut(session)?.bound.as_mut()?;
+        let terminal = bound.shell.terminal.as_ref()?;
         let now = (terminal.cwd(), terminal.kubeconfig());
-        let bound = shells.bound.as_mut()?;
         if bound.reported.as_ref() == Some(&now) {
             return None;
         }

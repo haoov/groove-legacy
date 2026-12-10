@@ -57,7 +57,9 @@ impl State {
         let Some(at) = self.sessions.iter().position(|(id, _)| id == session) else {
             return Vec::new();
         };
-        let tabs = self.sessions.remove(at).1.tabs;
-        tabs.into_iter().flat_map(|tab| tab.panes).collect()
+        let shells = self.sessions.remove(at).1;
+        let bound = shells.bound.map(|one| one.shell);
+        let panes = shells.tabs.into_iter().flat_map(|tab| tab.panes);
+        panes.chain(bound).collect()
     }
 }

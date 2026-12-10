@@ -37,7 +37,7 @@ fn tail(text: &str) -> Vec<&str> {
 }
 
 /// The sunk box's room under a step's row.
-fn sunk(ctx: &Ctx, text: &str) -> f32 {
+pub(super) fn sunk(ctx: &Ctx, text: &str) -> f32 {
     tail(text).len() as f32 * ctx.tokens.code_line + ctx.tokens.sm * 2.0 + ctx.tokens.xs
 }
 
@@ -124,7 +124,7 @@ fn table(ctx: &mut Ctx, mut room: Rect, glance: &Glance) {
     }
 }
 
-fn sunk_box(ctx: &mut Ctx, rect: Rect, text: &str, failed: bool) {
+pub(super) fn sunk_box(ctx: &mut Ctx, rect: Rect, text: &str, failed: bool) {
     let panel = Panel::default().ground(ctx.styles.deep());
     panel.border(ctx.styles.panel_edge()).draw(ctx, rect);
     let inside = rect.pad(Edges::xy(ctx.tokens.sm, ctx.tokens.sm));

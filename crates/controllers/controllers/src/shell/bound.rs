@@ -9,7 +9,7 @@ use crate::{AppState, Continuation, Services, Spawner};
 /// Its grid until the section shows it.
 const SIZE: (u16, u16) = (120, 32);
 
-/// The session's bash started, unless one runs; one that ended is taken away first.
+/// The session's bash started, unless one runs; one that ended is ended for good.
 pub(super) fn bind(
     state: &mut AppState,
     services: &Services,
@@ -19,10 +19,10 @@ pub(super) fn bind(
     if state.shell.live(&session) {
         return;
     }
-    if let Some(dead) = state.shell.bound(&session).map(|one| one.id) {
-        super::close(state, &session, dead);
+    let (id, dead) = state.shell.bind(&session);
+    if let Some(terminal) = dead.and_then(|one| one.terminal) {
+        let _ = terminal.terminate();
     }
-    let id = state.shell.bind(&session);
     let dir = state.env.data_dir.join("shell");
     let own = state.env.config_dir.join("shell.bash");
     let config = state.config.config.as_ref();

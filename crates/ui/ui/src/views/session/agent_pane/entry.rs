@@ -1,6 +1,7 @@
 //! One block of the transcript: how tall it stands at a width, and how it draws.
 
 use groove_controllers::session_service::Open;
+use groove_controllers::shell_service::Run;
 use groove_gfx::{Align, Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Entry, Tool};
@@ -18,7 +19,7 @@ use groove_ui_kit::widgets::{cap, cap_right};
 /// A block the transcript draws: an entry with when it was said, a run of edits, or a message
 /// waiting for the agent's turn.
 #[derive(Clone, Copy)]
-pub(super) enum Row<'a> {
+pub(crate) enum Row<'a> {
     /// `head` when it opens the agent's turn.
     Entry {
         entry: &'a Entry,
@@ -27,6 +28,10 @@ pub(super) enum Row<'a> {
     },
     Edits(&'a [Entry]),
     Queued(&'a str),
+    /// A command run at the prompt, in a block of its own.
+    Ran(&'a Run),
+    /// Quick commands back to back, folded into one line.
+    Fold(&'a [Run]),
 }
 
 /// How a block is seen: the session, whether it is the live one, and the blocks opened.
@@ -40,6 +45,8 @@ pub(super) fn height(
     let (entry, head) = match shown {
         Row::Queued(text) => return you_height(ctx, text, width),
         Row::Edits(edits) => return super::edits::height(ctx, edits),
+        Row::Ran(run) => return super::ran::height(ctx, run),
+        Row::Fold(runs) => return super::ran::fold_height(ctx, runs, opened),
         Row::Entry { entry, head, .. } => (entry, head),
     };
     match entry {
@@ -62,6 +69,8 @@ pub(super) fn draw(ctx: &mut Ctx, seen: Seen, shown: Row, (whole, visible): (Rec
     let (entry, at, head) = match shown {
         Row::Queued(text) => return you(ctx, whole, text, None),
         Row::Edits(edits) => return super::edits::draw(ctx, open, whole, edits),
+        Row::Ran(run) => return super::ran::draw(ctx, whole, run),
+        Row::Fold(runs) => return super::ran::fold_draw(ctx, whole, runs, opened),
         Row::Entry { entry, at, head } => (entry, at, head),
     };
     match entry {

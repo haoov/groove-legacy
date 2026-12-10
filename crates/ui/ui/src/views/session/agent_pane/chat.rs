@@ -1,6 +1,7 @@
 //! The transcript's column, laid from its end up: what shows at the scroll, and how far it scrolls.
 
 use groove_controllers::session_service::Open;
+use groove_controllers::shell_service::Run as Ran;
 use groove_gfx::{Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry};
@@ -23,7 +24,7 @@ const EMPTY: &str = "The conversation shows here once the agent writes its trans
 pub(super) fn draw(
     ctx: &mut Ctx,
     (open, chat, working): (&Open, Option<&Chat>, bool),
-    ui: &Ui,
+    (ui, ran): (&Ui, &[Ran]),
     (ends, wanted): (f32, &[&str]),
 ) {
     let pane = ctx.app.layout.agent;
@@ -41,7 +42,8 @@ pub(super) fn draw(
         ],
     )[0];
     let body = body.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
-    if entries.is_empty() && queued.is_empty() && sent.is_empty() && !working {
+    let quiet = entries.is_empty() && queued.is_empty() && sent.is_empty() && ran.is_empty();
+    if quiet && !working {
         let style = ctx.styles.body(Role::Faint);
         return row(ctx, band(body, 0.0, ctx.tokens.row), 0.0, EMPTY, style);
     }
@@ -50,9 +52,9 @@ pub(super) fn draw(
         ctx.clipped(room, |ctx| {
             let waiting = queued.iter().chain(sent).rev();
             let shown = waiting.map(|one| Row::Queued(one));
-            let laid = blocks(chat);
+            let (laid, after) = super::ran::merged(blocks(chat), ran);
             let shown = shown.chain(laid.into_iter().rev());
-            let live = working.then_some(queued.len() + sent.len());
+            let live = working.then_some(queued.len() + sent.len() + after);
             let seen = (open, live, &ui.agent.opened[..]);
             extent = rows(ctx, (seen, shown, wanted), ui.agent.scroll, (body, room))
         })
