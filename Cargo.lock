@@ -1826,6 +1826,7 @@ dependencies = [
  "groove-exec",
  "groove-sync",
  "groove-types",
+ "tempfile",
  "tokio",
 ]
 

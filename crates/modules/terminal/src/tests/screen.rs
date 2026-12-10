@@ -5,10 +5,10 @@ use groove_types::{AnsiPalette, Rgb};
 
 use crate::{Hooks, PtySpec, Terminal};
 
-const P: AnsiPalette = AnsiPalette::MOCHA;
+pub(super) const P: AnsiPalette = AnsiPalette::MOCHA;
 
 /// `sh -c script` on a terminal; the receiver gets the exit code.
-fn run(script: &str, cols: u16, rows: u16) -> (Terminal, mpsc::Receiver<u32>) {
+pub(super) fn run(script: &str, cols: u16, rows: u16) -> (Terminal, mpsc::Receiver<u32>) {
     let (tx, rx) = mpsc::channel();
     let spec = PtySpec {
         program: "sh".into(),
@@ -51,7 +51,7 @@ fn shown(term: &Terminal, text: &str) {
     }
 }
 
-fn wait(rx: &mpsc::Receiver<u32>) -> u32 {
+pub(super) fn wait(rx: &mpsc::Receiver<u32>) -> u32 {
     rx.recv_timeout(Duration::from_secs(10))
         .expect("the child exits")
 }

@@ -1,7 +1,11 @@
 //! A terminal: a reader thread feeds the grid, a writer thread owns the PTY's input.
 
+mod bash;
 mod color;
+mod commands;
 mod listener;
+mod marks;
+mod mouse;
 mod reader;
 mod screen;
 mod size;
@@ -19,12 +23,16 @@ use alacritty_terminal::grid::{Dimensions, Scroll};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::{Config, Term, TermMode};
+pub use bash::{Rc, bash};
+pub use commands::Run;
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
 
+use commands::Commands;
 use groove_sync::lock;
 use listener::Listener;
+use mouse::{DRAGGING, LEFT, WHEEL_DOWN, WHEEL_UP, report};
 use size::Size;
 use writer::Op;
 
@@ -43,6 +51,7 @@ pub struct Terminal {
     size: Arc<Size>,
     palette: Arc<Mutex<AnsiPalette>>,
     held: Mutex<Option<Selection>>,
+    commands: Arc<Mutex<Commands>>,
 }
 
 impl Terminal {
@@ -62,7 +71,9 @@ impl Terminal {
         let listener = Listener::new(ops.clone(), size.clone(), palette.clone());
         let term = Term::new(Config::default(), &size.dims(), listener);
         let term = Arc::new(Mutex::new(term));
-        reader::start(spawned.reader, spawned.child, term.clone(), hooks)?;
+        let commands = Arc::new(Mutex::new(Commands::default()));
+        let fed = (term.clone(), commands.clone());
+        reader::start(spawned.reader, spawned.child, fed, hooks)?;
         Ok(Self {
             term,
             ops,
@@ -70,6 +81,7 @@ impl Terminal {
             size,
             palette,
             held: Mutex::new(None),
+            commands,
         })
     }
 
@@ -96,6 +108,20 @@ impl Terminal {
         self.apply();
         let palette = *lock(&self.palette);
         screen::snapshot(&lock(&self.term), &palette)
+    }
+
+    /// Every command the shell marked, the one running last.
+    pub fn runs(&self) -> Vec<Run> {
+        lock(&self.commands).runs.clone()
+    }
+
+    /// The folder the shell last reported.
+    pub fn cwd(&self) -> Option<String> {
+        lock(&self.commands).cwd.clone()
+    }
+
+    pub fn running(&self) -> bool {
+        lock(&self.commands).running()
     }
 
     /// The colours the next screen and the next colour query read.
@@ -247,33 +273,4 @@ fn point<L: EventListener>(term: &Term<L>, cell: (usize, usize)) -> Point {
     let row = cell.1 as i32 - scrolled;
     let col = cell.0.min(term.columns().saturating_sub(1));
     Point::new(Line(row), Column(col))
-}
-
-/// The buttons a report names.
-const LEFT: u8 = 0;
-const DRAGGING: u8 = 32;
-const WHEEL_UP: u8 = 64;
-const WHEEL_DOWN: u8 = 65;
-
-/// One mouse report at a cell, as the program asked to be told.
-fn report(button: u8, cell: (usize, usize), pressed: bool, sgr: bool) -> Vec<u8> {
-    let (col, row) = (cell.0 + 1, cell.1 + 1);
-    if sgr {
-        let end = match pressed {
-            true => 'M',
-            false => 'm',
-        };
-        return format!("\x1b[<{button};{col};{row}{end}").into_bytes();
-    }
-    let button = match pressed {
-        true => button,
-        false => 3,
-    };
-    x10(button, col, row)
-}
-
-/// The older encoding: one raw byte a coordinate, which cannot go past 223.
-fn x10(button: u8, col: usize, row: usize) -> Vec<u8> {
-    let byte = |one: usize| 32u8.saturating_add(one.min(223) as u8);
-    vec![0x1b, b'[', b'M', 32 + button, byte(col), byte(row)]
 }
