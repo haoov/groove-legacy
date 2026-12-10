@@ -38,8 +38,8 @@ Read it before editing that repo.
 ## Never write in a clone
 
 Reading a repo this session has not checked out means reading its clone, whose
-path `list_repos` gives you. Nothing keeps those up to date, so pull it first —
-`git -C <local_path> pull --ff-only` — then read, and write nothing there. No
+path `list_repos` gives you. Nothing keeps those up to date, so call `pull_repo`
+first — your own shell cannot pull — then read, and write nothing there. No
 edit, no commit, no branch: your work goes in this session's worktrees.
 
 Local commits or a dirty tree stop a clone fast-forwarding, so the next worktree

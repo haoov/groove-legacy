@@ -16,10 +16,27 @@ fn read(name: &'static str, description: &str, schema: serde_json::Value) -> Too
 
 pub(crate) fn all() -> Vec<Tool> {
     let mut out = about();
+    out.push(pulled());
     out.extend(work());
     out.extend(skills());
     out.extend(files());
     out
+}
+
+/// The clone brought up to date.
+fn pulled() -> Tool {
+    read(
+        "pull_repo",
+        "Fast-forward a clone from its origin and give its `local_path`. Call it before \
+         reading a repo this session has not checked out: your own shell cannot pull.",
+        takes(
+            &["repo"],
+            vec![(
+                "repo",
+                text("Slug or project name, as list_repos gives it."),
+            )],
+        ),
+    )
 }
 
 /// What the session can be sent.

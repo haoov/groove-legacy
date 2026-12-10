@@ -40,6 +40,32 @@ pub(super) fn repos(state: &AppState, services: &Services, spawner: &dyn Spawner
     });
 }
 
+/// One clone fast-forwarded from its origin, named by slug or project name.
+pub(super) fn pull(services: &Services, spawner: &dyn Spawner, call: Call) {
+    let Some(repo) = call.text("repo").map(str::to_string) else {
+        return call.reply.failed("name the repo to pull");
+    };
+    let service = services.session.clone();
+    crate::spawn::answered(spawner, async move {
+        let pool = match service.list_pool().await {
+            Ok(pool) => pool,
+            Err(e) => return call.reply.failed(e.message),
+        };
+        let named = |one: &&groove_types::PoolEntry| {
+            one.slug == repo || one.slug.rsplit('/').next() == Some(repo.as_str())
+        };
+        let Some(entry) = pool.iter().find(named) else {
+            return call
+                .reply
+                .failed(format!("no clone in the pool is named {repo}"));
+        };
+        match groove_workspace_service::pull(&entry.path).await {
+            Ok(()) => call.reply.json(&answers::pooled(entry, false)),
+            Err(e) => call.reply.failed(e.message),
+        }
+    });
+}
+
 /// Every skill this session can be sent, with what each one is for.
 pub(super) fn skills(state: &AppState, call: Call) {
     let Some(open) = state.session.get(&super::session(&call)) else {

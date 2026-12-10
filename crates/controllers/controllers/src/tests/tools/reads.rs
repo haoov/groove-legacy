@@ -357,3 +357,29 @@ fn the_forge_reads_name_a_worktree_of_an_open_session() {
         assert!(answer.failed, "{tool}: {}", answer.text);
     }
 }
+
+#[test]
+fn pull_repo_fast_forwards_the_clone_it_names() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    let clone = fixture::pooled_clone(home.path());
+    let seed = home.path().join("seed");
+    std::fs::write(seed.join("a.txt"), "two\n").unwrap();
+    fixture::sh(&seed, &["commit", "-am", "second"]);
+    fixture::sh(&seed, &["push", "origin", "main"]);
+    worktree(&mut state, &services, &spawner);
+    let id = state.session.selected.clone().unwrap();
+
+    let answer = asked(
+        &mut state,
+        &services,
+        &spawner,
+        id.as_str(),
+        "pull_repo",
+        json!({ "repo": "kiwi" }),
+    );
+    assert_eq!(said(&answer)["repo"], "gitlab.example.com/g/kiwi");
+    assert_eq!(
+        std::fs::read_to_string(clone.join("a.txt")).unwrap(),
+        "two\n"
+    );
+}
