@@ -120,6 +120,11 @@ impl Terminal {
         lock(&self.commands).cwd.clone()
     }
 
+    /// The shell's `KUBECONFIG` at its last prompt; empty when unset, `None` before any prompt.
+    pub fn kubeconfig(&self) -> Option<String> {
+        lock(&self.commands).kubeconfig.clone()
+    }
+
     pub fn running(&self) -> bool {
         lock(&self.commands).running()
     }

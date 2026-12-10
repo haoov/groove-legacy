@@ -1,6 +1,7 @@
 //! The shell capability. Each session's own terminals, opened in its directory.
 
 mod closing;
+mod prompt;
 #[cfg(test)]
 mod tests;
 
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 use groove_types::{Error, SessionId, ThemeName};
 
 pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Select, Terminal};
+pub use prompt::{Reported, prompt};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
 #[derive(Debug)]

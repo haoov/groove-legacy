@@ -114,7 +114,7 @@ pub use session::{Section, Session, SessionState, Skill};
 pub use sought::{Sought, ranked, runs, sought, spans};
 pub use syntax::{Capture, Highlight, spans_within};
 pub use task::{Priority, ProviderId, StatusIntent, Task, TaskDates, TaskKey, TimeSummary, hours};
-pub use terminal::{AnsiPalette, Rgb, Screen, ScreenCell, Selected};
+pub use terminal::{AnsiPalette, Prompt, Rgb, Screen, ScreenCell, Selected};
 pub use time::{Day, Timestamp};
 pub use timeline::{TimelineEvent, TimelineKind};
 pub use toggle::toggle;

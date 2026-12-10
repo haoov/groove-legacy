@@ -7,8 +7,13 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+groove-contexts = { path = "../../modules/contexts" }
 groove-terminal = { path = "../../modules/terminal" }
 groove-types = { path = "../../shared/types" }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

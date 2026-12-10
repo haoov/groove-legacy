@@ -42,7 +42,10 @@ fn groove_bash(home: &Path) -> Terminal {
         program,
         args,
         cwd: home.into(),
-        env: vec![("HOME".into(), home.display().to_string())],
+        env: vec![
+            ("HOME".into(), home.display().to_string()),
+            ("KUBECONFIG".into(), "/k/one".into()),
+        ],
         rows: 20,
         cols: 60,
     };
@@ -102,5 +105,6 @@ fn groove_s_bash_marks_each_command_past_a_prompt_rewritten_each_time() {
         term.runs()
     );
     assert_eq!(term.cwd().as_deref(), Some("/"));
+    assert_eq!(term.kubeconfig().as_deref(), Some("/k/one"));
     let _ = term.terminate();
 }

@@ -35,3 +35,17 @@ fn other_sequences_are_no_marks() {
     let found = Scanner::default().scan(b"\x1b]0;title\x07\x1b[31mred\x1b]133;Z\x07");
     assert!(found.is_empty());
 }
+
+#[test]
+fn the_shell_s_kubeconfig_comes_from_osc_633() {
+    let found =
+        Scanner::default().scan(b"\x1b]633;P;Kubeconfig=/a:/b\x07\x1b]633;P;Kubeconfig=\x07");
+    let marks: Vec<Mark> = found.into_iter().map(|(_, one)| one).collect();
+    assert_eq!(
+        marks,
+        [
+            Mark::Kubeconfig("/a:/b".into()),
+            Mark::Kubeconfig(String::new())
+        ]
+    );
+}

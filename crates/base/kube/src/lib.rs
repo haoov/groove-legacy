@@ -20,7 +20,7 @@ pub use client::Client;
 pub use delete::Delete;
 pub use discovery::Kind;
 pub use error::{Error, Result};
-pub use kubeconfig::{Auth, Context, contexts};
+pub use kubeconfig::{Auth, Context, contexts, current};
 pub use logs::{LogQuery, Start};
 pub use objects::{Listed, Narrowed, Seen};
 pub use patch::Patch;

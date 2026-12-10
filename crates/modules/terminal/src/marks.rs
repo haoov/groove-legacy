@@ -1,4 +1,5 @@
-//! The marks a shell writes among its bytes: OSC 133 around each command, OSC 7 for its folder.
+//! The marks a shell writes among its bytes: OSC 133 around each command, OSC 7 for its folder,
+//! OSC 633 for its `KUBECONFIG`.
 
 /// One mark: the prompt drawn, the line typed, its output begun, its end, the folder now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -8,6 +9,8 @@ pub(crate) enum Mark {
     Output,
     Done(Option<i32>),
     Cwd(String),
+    /// The shell's `KUBECONFIG`, empty when it is unset.
+    Kubeconfig(String),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +72,9 @@ fn parse(osc: &[u8]) -> Option<Mark> {
             "D" => Some(Mark::Done(parts.next().and_then(|one| one.parse().ok()))),
             _ => None,
         };
+    }
+    if let Some(value) = text.strip_prefix("633;P;Kubeconfig=") {
+        return Some(Mark::Kubeconfig(value.to_string()));
     }
     let url = text.strip_prefix("7;")?.strip_prefix("file://")?;
     let path = &url[url.find('/')?..];

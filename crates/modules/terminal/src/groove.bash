@@ -12,6 +12,7 @@ __groove_after() {
   if [ "$__groove_ran" = 1 ]; then __groove_mark "D;$__groove_code"; fi
   __groove_ran=0
   printf '\033]7;file://%s%s\007' "${HOSTNAME:-}" "$PWD"
+  printf '\033]633;P;Kubeconfig=%s\007' "${KUBECONFIG:-}"
   case "$PS1" in
     *'133;A'*) ;;
     *) PS1="\[\033]133;A\007\]${PS1}\[\033]133;B\007\]" ;;

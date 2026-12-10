@@ -1,5 +1,5 @@
 use crate::tests::{file, token_context};
-use crate::{Auth, contexts};
+use crate::{Auth, contexts, current};
 
 const EXEC_AND_CERT: &str = "apiVersion: v1
 kind: Config
@@ -68,4 +68,19 @@ async fn no_file_at_all_is_no_context() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let found = contexts(&[dir.path().join("none")]).await.expect("read");
     assert!(found.is_empty());
+}
+
+#[tokio::test]
+async fn the_current_context_comes_with_its_namespace_and_none_is_none() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let with = format!("{EXEC_AND_CERT}current-context: platform-lab\n");
+    let with = with.replace(
+        "    cluster: lab\n",
+        "    cluster: lab\n    namespace: pricing\n",
+    );
+    let path = file(dir.path(), "config", &with);
+    let found = current(&[path]).await.expect("read");
+    assert_eq!(found, Some(("platform-lab".into(), Some("pricing".into()))));
+    let none = file(dir.path(), "none", EXEC_AND_CERT);
+    assert_eq!(current(&[none]).await.expect("read"), None);
 }

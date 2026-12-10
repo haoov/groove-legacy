@@ -32,6 +32,7 @@ struct Spot {
 pub(crate) struct Commands {
     pub runs: Vec<Run>,
     pub cwd: Option<String>,
+    pub kubeconfig: Option<String>,
     input: Option<Spot>,
     output: Option<(Spot, Instant)>,
 }
@@ -44,6 +45,7 @@ impl Commands {
             Mark::Output => self.started(term),
             Mark::Done(exit) => self.ended(exit, term),
             Mark::Cwd(path) => self.cwd = Some(path),
+            Mark::Kubeconfig(value) => self.kubeconfig = Some(value),
         }
     }
 

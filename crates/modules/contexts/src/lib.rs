@@ -25,6 +25,12 @@ pub async fn found(paths: &[PathBuf]) -> Result<Vec<KubeContext>> {
     Ok(contexts.into_iter().map(of).collect())
 }
 
+/// The current context and its namespace, `default` when it names none; `None` when none is current or the files do not read.
+pub async fn current(paths: &[PathBuf]) -> Option<(String, String)> {
+    let (context, namespace) = groove_kube::current(paths).await.ok()??;
+    Some((context, namespace.unwrap_or_else(|| "default".into())))
+}
+
 /// Whether `context` signs in. A refusal reads the files again and runs the plugin once more.
 pub async fn check(paths: &[PathBuf], context: &str) -> Login {
     match version(paths, context).await {
