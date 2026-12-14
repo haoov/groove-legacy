@@ -41,8 +41,8 @@ pub use drift::{DriftKey, DriftRead};
 pub use git::{commit, pull, push};
 pub use paths::{PathOp, path_op};
 pub use read::{
-    COMMITS_MAX, HEAD, PATHS_MAX, Peeked, against, at_commit, changes, commits, derived, files_in,
-    opened, opened_at, opens_in, painted, paths, peek, reopened, revision, search_text, summary,
+    COMMITS_MAX, HEAD, PATHS_MAX, against, at_commit, changes, commits, derived, files_in, opened,
+    opened_at, opens_in, painted, paths, reopened, revision, search_text, summary,
 };
 pub use revision::{Revision, Step};
 pub use rows::Way;
@@ -78,8 +78,6 @@ pub struct State {
     paths_stamp: u64,
     /// A walk of the worktree is out.
     pub walking: bool,
-    /// One file's lines, for the finder's preview.
-    pub peeked: Option<Peeked>,
     /// The finder's last text search: what it asked, and the lines that hold it.
     pub found: Option<(String, Vec<Found>)>,
     /// Moves on with each text search asked; only the last one asked lands.

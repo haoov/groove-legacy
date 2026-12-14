@@ -21,6 +21,7 @@ mod review;
 mod state;
 pub(crate) mod working;
 
+pub(crate) use manual::{foot_band, told_row};
 pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};
 
 use groove_controllers::AppState;

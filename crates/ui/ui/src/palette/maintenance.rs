@@ -1,4 +1,4 @@
-//! A task marked as maintenance or no longer, from the palette.
+//! A task marked as maintenance or no longer.
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{Command, session};
@@ -15,6 +15,6 @@ pub(super) fn entries(open: &Open) -> Vec<Entry> {
         true => "Mark as maintenance task",
         false => "Unmark maintenance task",
     };
-    let mark = session::Command::SetMaintenance { session: id, on };
-    vec![Entry::command("Session", label, Command::Session(mark))]
+    let mark = Command::Session(session::Command::SetMaintenance { session: id, on });
+    vec![Entry::command("session maintenance", label, mark)]
 }

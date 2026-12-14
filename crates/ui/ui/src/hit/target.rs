@@ -20,10 +20,6 @@ pub enum Target {
     Worktree(WorktreeId),
     /// The overview's ground, under its rows.
     Overview,
-    /// A palette row, by its place in the list.
-    PaletteRow(usize),
-    /// The palette's box; a click on it does nothing.
-    Palette,
     /// The board's panel, under its parts; a click on it does nothing.
     BoardPanel,
     /// One list's tab on the board, a row of the list shown by its place, a column's header and its edge.
@@ -156,14 +152,6 @@ pub enum Target {
     FeedLine(Option<SessionId>, groove_types::Timestamp),
     /// What copies a feed line's whole entry.
     FeedCopy(String),
-    /// The finder's box, which keeps a click from what it covers.
-    Finder,
-    /// One of the finder's sources.
-    FinderSource(crate::finder::Source),
-    /// The finder's nth hit.
-    FinderHit(usize),
-    /// CLUSTER's nth context, or nth namespace of the context held.
-    FinderSide(bool, usize),
     /// A folded run of the feed, opened or folded again.
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.
@@ -249,8 +237,6 @@ pub enum Target {
     Prompt,
     /// A block that opens and folds: steps by their key, a sent agent by its id.
     Commands(String),
-    /// The block of the command running in Groove's bash.
-    Running,
     /// An answer to the headless agent's ask of this id.
     Answer(String, Answering),
     /// The command the agent's ask of this id shows, which the wheel scrolls.
@@ -268,4 +254,9 @@ pub enum Target {
     Chart(crate::views::session::graphs::ChartHit),
     /// A container's cell in describe whose metric a click charts.
     ChartThis(String, crate::views::session::graphs::Metric),
+    /// A card of a command the agent proposed, by its tool call.
+    Proposed(
+        String,
+        crate::views::session::agent_pane::proposed::ProposedAct,
+    ),
 }

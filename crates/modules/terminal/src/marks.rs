@@ -1,5 +1,5 @@
 //! The marks a shell writes among its bytes: OSC 133 around each command, OSC 7 for its folder,
-//! OSC 633 for its `KUBECONFIG`.
+//! OSC 633 for its `KUBECONFIG` and for a command whose output goes to the agent.
 
 /// One mark: the prompt drawn, the line typed, its output begun, its end, the folder now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +11,10 @@ pub(crate) enum Mark {
     Cwd(String),
     /// The shell's `KUBECONFIG`, empty when it is unset.
     Kubeconfig(String),
+    /// The folder's git branch, empty outside a repository.
+    Branch(String),
+    /// The next command's output goes to the agent.
+    Send,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -73,8 +77,14 @@ fn parse(osc: &[u8]) -> Option<Mark> {
             _ => None,
         };
     }
+    if text == "633;GrooveSend" {
+        return Some(Mark::Send);
+    }
     if let Some(value) = text.strip_prefix("633;P;Kubeconfig=") {
         return Some(Mark::Kubeconfig(value.to_string()));
+    }
+    if let Some(value) = text.strip_prefix("633;P;Branch=") {
+        return Some(Mark::Branch(value.to_string()));
     }
     let url = text.strip_prefix("7;")?.strip_prefix("file://")?;
     let path = &url[url.find('/')?..];

@@ -19,7 +19,7 @@ pub use around::row_link;
 pub use list::uids as row_uids;
 pub use logs::{LogsUi, ObjectView, RANGES, first as first_container, log_key};
 pub use opened::{Link, Opens, Section};
-pub use scope::{ResourcesUi, WHOLE_MARK, WHOLE_NAME, contexts, kind, shows, wants};
+pub use scope::{ResourcesUi, WHOLE_MARK, WHOLE_NAME, contexts, kind, wants};
 pub use scoping::{How, ScopeLine, Scoping, choose, lines as scope_lines};
 pub use sidebar::served;
 pub use tab::{due as tab_due, object_views, schema_key, wants as tab_wants};

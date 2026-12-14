@@ -1,4 +1,11 @@
-//! The terminals' drawer at the middle's foot, on glass: their bar alone while folded, then their grids.
+//! The command line at the middle's foot, on glass: its bar alone while folded, then the
+//! terminals' grids, the agent's line at its foot while it stands open.
+
+mod grid;
+mod told;
+
+pub(crate) use grid::foot_band;
+pub(crate) use told::told_row;
 
 use groove_controllers::AppState;
 use groove_controllers::shell_service::{Shell, Shells};
@@ -12,7 +19,7 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Depth, Pane, Side, Tab, fold_turn, screen, tab_group};
+use groove_ui_kit::widgets::{Button, Depth, Pane, Side, Tab, fold_turn, tab_group};
 
 /// What the pointer does to a terminal's grid between events.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -49,8 +56,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, session: &SessionId) {
     let panes = ctx.app.layout.shell_panes(&ctx.tokens, shown.len());
     let typing = ui.focus == crate::Focus::Terminal;
     for (shell, pane) in shown.iter().zip(panes) {
-        let focused = typing && shells.focused() == Some(shell.id);
-        grid(ctx, pane, shell, (focused, shown.len() > 1));
+        let up = shells.focused() == Some(shell.id);
+        let seen = (typing && up, ui.prompting() && up);
+        grid(ctx, (pane, app), shell, (seen, shown.len() > 1));
     }
 }
 
@@ -60,7 +68,7 @@ fn bar(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
     let mut room = line.pad(Edges::across(sm, sm));
     actions(ctx, &mut room);
     folder(ui.session.manual).left(ctx, &mut room, md);
-    let named = Label::new("terminals", ctx.styles.label(Role::Muted));
+    let named = Label::new("command line", ctx.styles.label(Role::Muted));
     named.left(ctx, &mut room, md);
     let held = tabs(shells);
     let shown: Vec<_> = held
@@ -86,7 +94,7 @@ fn across(ctx: &mut Ctx, line: Rect, ui: &Ui, shells: Option<&Shells>) {
         .map(|(name, id, on)| tab(name, *id, *on))
         .collect();
     tab_group(ctx, &mut room, shown, (Side::Right, ctx.tokens.md));
-    let heading = groove_ui_kit::widgets::Heading::new("terminals").count(held.len());
+    let heading = groove_ui_kit::widgets::Heading::new("command line").count(held.len());
     heading.fold(ui.session.manual).within(ctx, row, room);
 }
 
@@ -132,13 +140,17 @@ fn tab(name: &str, id: u64, selected: bool) -> Tab<'_, Target> {
         .close(Mark::Close, Target::ShellCloseTab(id))
 }
 
-/// One terminal's grid, or what stands in its place; a pane of several can close alone.
-fn grid(ctx: &mut Ctx, pane: Rect, shell: &Shell, (focused, closable): (bool, bool)) {
+/// One terminal's grid, or what stands in its place; a pane of several can close alone. `seen`:
+/// whether it has the keys, whether the agent's line stands for its prompt.
+fn grid(
+    ctx: &mut Ctx,
+    (pane, app): (Rect, &AppState),
+    shell: &Shell,
+    (seen, closable): ((bool, bool), bool),
+) {
     ctx.hit(pane, Target::Shell(shell.id));
-    let inner = pane.pad(Edges::all(ctx.tokens.sm));
-    let origin = (inner.x, inner.y);
     match (&shell.terminal, &shell.failed) {
-        (Some(terminal), _) => screen(ctx, pane, origin, (&terminal.screen(), focused)),
+        (Some(terminal), _) => grid::anchored(ctx, (pane, shell, app), terminal, seen),
         (None, Some(why)) => said(ctx, pane, why),
         (None, None) => said(ctx, pane, "starting the shell…"),
     }

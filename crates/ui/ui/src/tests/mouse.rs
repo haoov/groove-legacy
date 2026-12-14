@@ -51,13 +51,9 @@ fn alt_w_finds_a_worktree_by_repo_and_branch_ranked() {
         ..Default::default()
     };
     press(Key::Char('w'), alt, &mut ui, &app);
-    let rows = |ui: &Ui| match &ui.overlay {
-        Some(crate::Overlay::Finder(finder)) => finder
-            .hits(&app)
-            .into_iter()
-            .map(|one| one.label)
-            .collect::<Vec<_>>(),
-        _ => panic!("the finder"),
+    let rows = |ui: &Ui| {
+        let rows = crate::finder::line::rows(&app, &ui.recent, &ui.agent.find.text());
+        rows.into_iter().map(|one| one.name).collect::<Vec<_>>()
     };
     assert_eq!(
         rows(&ui),
@@ -139,35 +135,6 @@ fn the_selected_tab_stands_on_a_rounded_ground_as_a_rail_row() {
         !held(Target::ModeTab(crate::views::session::Mode::Overview)),
         "not the others"
     );
-}
-
-#[test]
-fn a_click_on_a_palette_row_runs_it() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    let hits = regions(&app, &ui);
-    let rect = hits
-        .rect_of(&Target::PaletteRow(0))
-        .expect("the palette lists its rows");
-    click(rect, &mut ui, &app, &hits);
-    assert!(ui.board.open, "the first row is Go › Board");
-    assert!(ui.palette().is_none());
-}
-
-#[test]
-fn a_click_outside_the_palette_closes_it() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    let hits = regions(&app, &ui);
-    let palette = hits.rect_of(&Target::Palette).expect("the palette");
-    let rect = groove_gfx::Rect::new(palette.x - 40.0, palette.y + 40.0, 10.0, 10.0);
-    assert!(
-        click(rect, &mut ui, &app, &hits).is_empty(),
-        "the click closes the palette and does nothing else"
-    );
-    assert!(ui.palette().is_none());
 }
 
 #[test]

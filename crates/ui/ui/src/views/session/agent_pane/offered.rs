@@ -14,16 +14,13 @@ pub(crate) fn offered<'a>(app: &'a AppState, ui: &Ui) -> Vec<Offer<'a>> {
 /// The commands offered, the agent's then Groove's, and how many are the agent's.
 pub(crate) fn grouped<'a>(app: &'a AppState, ui: &Ui) -> (Vec<Offer<'a>>, usize) {
     let text = ui.agent.prompt.text();
-    if ui.agent.prompt.shell {
-        return (Vec::new(), 0);
-    }
     let Some(asked) = text
         .strip_prefix('/')
         .filter(|one| !one.contains(char::is_whitespace))
     else {
         return (Vec::new(), 0);
     };
-    if ui.agent.hushed {
+    if ui.agent.hushed || ui.agent.band != super::Band::Agent {
         return (Vec::new(), 0);
     }
     let asked = asked.to_lowercase();

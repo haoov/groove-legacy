@@ -24,10 +24,6 @@ pub enum Command {
     BrowseMr { url: String },
     /// `delivery.review_queue`: the MRs the forges ask this user to review.
     ReviewQueue,
-    /// `delivery.create_mr`: the worktree's branch offered to its base.
-    CreateMr,
-    /// `delivery.update_mr`: its title and body written again from the box.
-    UpdateMr,
     /// `delivery.close_mr`: closed, with nothing merged.
     CloseMr,
     /// A thread opened on lines of the diff, or one of the MR's threads answered or resolved.
@@ -54,8 +50,6 @@ impl Command {
             Command::RefreshMr => "delivery.refresh_mr",
             Command::BrowseMr { .. } => "delivery.browse_mr",
             Command::ReviewQueue => "delivery.review_queue",
-            Command::CreateMr => "delivery.create_mr",
-            Command::UpdateMr => "delivery.update_mr",
             Command::CloseMr => "delivery.close_mr",
             Command::Thread(act) => act.id(),
             Command::Say(say) => say.id(),
@@ -99,8 +93,6 @@ pub fn dispatch(
                 job.show(section);
             }
         }
-        Command::CreateMr => mr::here(state, services, spawner, MrAct::Open),
-        Command::UpdateMr => mr::here(state, services, spawner, MrAct::Edit),
         Command::CloseMr => mr::here(state, services, spawner, MrAct::Close),
         Command::Thread(act) => threads::here(state, services, spawner, act),
         Command::Say(say) => threads::say_here(state, services, spawner, say),

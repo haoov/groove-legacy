@@ -1,4 +1,4 @@
-//! A session's clusters: attached and detached from the palette, named on the overview.
+//! A session's clusters: attached and detached from the `:` line, named on the overview.
 
 use groove_controllers::session::Command as Session;
 use groove_controllers::{AppState, Command};
@@ -6,8 +6,8 @@ use groove_types::{Attached, SessionId};
 
 use crate::Ui;
 use crate::input::Key;
-use crate::palette::Palette;
-use crate::tests::{full_app, metrics, render, typed_into};
+use crate::palette::line::{Entered, entered};
+use crate::tests::{full_app, metrics, render};
 
 fn on(context: &str, namespace: Option<&str>) -> Attached {
     Attached {
@@ -31,22 +31,14 @@ fn attaching() -> AppState {
     app
 }
 
-fn asked(app: &AppState, flow: &str, answers: &[&str]) -> Command {
-    let mut palette = Palette::default();
-    typed_into(&mut palette, flow, app);
-    palette.key(Key::Enter, app);
-    for answer in answers {
-        typed_into(&mut palette, answer, app);
-        let done = palette.key(Key::Enter, app);
-        let session = done
-            .commands
-            .into_iter()
-            .find(|one| matches!(one, Command::Session(_)));
-        if let Some(command) = session {
-            return command;
-        }
-    }
-    panic!("{flow} asked for more than {answers:?}")
+fn asked(app: &AppState, line: &str) -> Command {
+    let Entered::Ran(outcome) = entered(app, line, 0) else {
+        panic!("{line} runs nothing");
+    };
+    let mut session = outcome.commands.into_iter();
+    session
+        .find(|one| matches!(one, Command::Session(_)))
+        .expect("a session command")
 }
 
 #[test]
@@ -57,7 +49,7 @@ fn attach_picks_a_context_groove_knows_and_holds_its_whole_cluster() {
         attached: on("staging", None),
     };
     assert_eq!(
-        asked(&app, "attach cluster", &["staging"]),
+        asked(&app, "cluster attach staging"),
         Command::Session(whole)
     );
 }
@@ -69,10 +61,7 @@ fn detach_picks_one_context_and_namespace_the_session_holds() {
         session: SessionId::new("a"),
         attached: on("hub", None),
     };
-    assert_eq!(
-        asked(&app, "detach cluster", &["hub"]),
-        Command::Session(detach)
-    );
+    assert_eq!(asked(&app, "cluster detach hub"), Command::Session(detach));
 }
 
 #[test]

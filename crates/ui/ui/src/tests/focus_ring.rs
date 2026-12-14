@@ -56,17 +56,26 @@ fn the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else() {
 fn the_open_prompt_stands_in_the_ring() {
     let mut app = crate::tests::agent::asking(Vec::new());
     crate::tests::agent::headless(&mut app);
-    let ui = Ui {
+    let mut ui = Ui {
         focus: Focus::Agent,
-        overlay: Some(crate::Overlay::Prompt),
         ..Ui::default()
     };
+    ui.open_prompt();
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let prompt = hits
         .rect_of(&crate::hit::Target::Prompt)
         .expect("the prompt");
     let ring = in_colour(&frame, styles(&app).focus());
-    assert!(ring.iter().any(|one| prompt.contains(one.x, one.y)));
+    let left = ring.iter().map(|one| one.x).fold(f32::MAX, f32::min);
+    let top = ring.iter().map(|one| one.y).fold(f32::MAX, f32::min);
+    let right = ring.iter().map(|one| one.right()).fold(f32::MIN, f32::max);
+    let bottom = ring.iter().map(|one| one.bottom()).fold(f32::MIN, f32::max);
+    let around = Rect::new(left, top, right - left, bottom - top);
+    assert!(
+        around.contains(prompt.x, prompt.y)
+            && around.contains(prompt.right() - 1.0, prompt.bottom() - 1.0),
+        "the command line's ring goes around the agent's line"
+    );
 }
 
 #[test]

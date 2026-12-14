@@ -101,11 +101,7 @@ impl Ui {
             self.swap_resources(was.0.clone(), now.0.clone());
             self.swap_halves(was.0, now.0.clone());
         }
-        let ends = |one: &Overlay| match one {
-            Overlay::Asking(_) | Overlay::Menu(_) => true,
-            Overlay::Finder(_) => session_left,
-            _ => false,
-        };
+        let ends = |one: &Overlay| matches!(one, Overlay::Asking(_) | Overlay::Menu(_));
         if self.overlay.as_ref().is_some_and(ends) {
             self.overlay = None;
         }

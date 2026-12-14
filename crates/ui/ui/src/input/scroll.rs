@@ -173,7 +173,7 @@ fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, 
     let tokens = metrics.tokens();
     match hits.at(point.0, point.1) {
         Some(Target::Prompt) => {
-            ui.agent.prompt.scroll = hits.typed().scroll;
+            ui.agent.line_mut().scroll = hits.typed().scroll;
             return ui.wheeled(Scroller::Prompt, delta.down(tokens.code_line), hits);
         }
         Some(Target::AskedCommand(id)) => {

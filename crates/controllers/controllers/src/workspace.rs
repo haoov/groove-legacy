@@ -14,7 +14,6 @@ pub(crate) mod review;
 mod search;
 mod servers;
 
-use crate::asker::Asker;
 pub(crate) use asked::Asked;
 pub use asked::stale;
 pub(crate) use commits::{due as revision_due, ended as revision_ended};
@@ -24,7 +23,6 @@ pub(crate) use servers::{programs as server_programs, reconfigured as servers_re
 
 use self::diff::{mark_read, reread, show};
 use self::editor::{close_file, copy, cut, edit_file, open_file, paste, save_file};
-use self::git::Remote;
 use self::search::list_paths;
 use crate::{AppState, Services, Spawner};
 
@@ -69,14 +67,8 @@ pub enum Command {
     Paste,
     /// `workspace.read_clipboard`: the clipboard read off the main thread, for the surface to paste.
     ReadClipboard,
-    /// `workspace.push`: the branch to its own name on origin.
-    Push,
-    /// `workspace.pull`: origin's own head, fast-forward only.
-    Pull,
     /// `workspace.list_paths`: every file of the worktree, for the path term.
     ListPaths,
-    /// `workspace.peek`: one file's lines from `from` on, for the finder's preview.
-    Peek { path: String, from: usize },
     /// `workspace.search_text`: the worktree's lines that hold `needle`, in `only` when it names files.
     SearchText { needle: String, only: Vec<String> },
     /// `workspace.list_commits`: the branch's commits, for the finder.
@@ -137,10 +129,7 @@ impl Command {
             Command::CopyText { .. } => "workspace.copy_text",
             Command::Paste => "workspace.paste",
             Command::ReadClipboard => "workspace.read_clipboard",
-            Command::Push => "workspace.push",
-            Command::Pull => "workspace.pull",
             Command::ListPaths => "workspace.list_paths",
-            Command::Peek { .. } => "workspace.peek",
             Command::SearchText { .. } => "workspace.search_text",
             Command::ListCommits => "workspace.list_commits",
             Command::Path(_) => "workspace.path",
@@ -195,10 +184,7 @@ pub fn dispatch(
         Command::CopyText { text } => copied(services, spawner, text),
         Command::Paste => paste(state, services, spawner),
         Command::ReadClipboard => editor::read_clipboard(services, spawner),
-        Command::Push => on_remote(state, services, spawner, Remote::Push),
-        Command::Pull => on_remote(state, services, spawner, Remote::Pull),
         Command::ListPaths => list_paths(state, spawner),
-        Command::Peek { path, from } => search::peek(state, spawner, (path, from)),
         Command::SearchText { needle, only } => search::text(state, spawner, (needle, only)),
         Command::ListCommits => search::commits(state, spawner),
         Command::Path(op) => paths::act(state, spawner, op),
@@ -224,12 +210,4 @@ fn read_of_file(state: &mut AppState, spawner: &dyn Spawner, command: Command) {
         Command::Dismiss => state.workspace.servers.dismiss(),
         _ => {}
     }
-}
-
-/// A push or a pull of the selected worktree, from the surface.
-fn on_remote(state: &mut AppState, services: &Services, spawner: &dyn Spawner, act: Remote) {
-    let Some(worktree) = state.session.selected_worktree().cloned() else {
-        return;
-    };
-    git::remote(state, services, spawner, worktree, act, Asker::Ui);
 }

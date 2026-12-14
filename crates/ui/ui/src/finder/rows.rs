@@ -1,4 +1,4 @@
-//! The finder's lines for each source: sections before a letter is typed, the best match first after.
+//! The `?` line's hits for each source: sections before a letter is typed, the best match first after.
 
 use groove_controllers::AppState;
 use groove_types::{FileStatus, SessionId};
@@ -31,9 +31,6 @@ pub enum Line {
     Head(String),
     Hit(Hit),
 }
-
-/// How many lines a found line's preview keeps above it.
-pub const ABOVE: usize = 5;
 
 pub fn lines(app: &AppState, source: Source, query: &str, recent: &[String]) -> Vec<Line> {
     if source == Source::Text {
@@ -232,17 +229,4 @@ fn commits(app: &AppState) -> (Vec<Line>, Vec<Hit>) {
         })
         .collect();
     (all.iter().cloned().map(Line::Hit).collect(), all)
-}
-
-/// The paths FILES lists for `query`, every one of them; none when the query is empty.
-pub fn listed_paths(app: &AppState, query: &str) -> Vec<String> {
-    let query: String = query.split_whitespace().collect();
-    if query.is_empty() {
-        return Vec::new();
-    }
-    let paths = app.workspace.paths().iter().map(|one| one.path.as_str());
-    paths
-        .filter(|path| groove_types::sought(path, &query).is_some())
-        .map(str::to_string)
-        .collect()
 }

@@ -4,6 +4,8 @@ use groove_controllers::{AppState, Command, agent, session, workspace};
 use groove_types::{Caret, Edit, Selection};
 
 use crate::hit::{Hits, Target, read};
+use crate::input::keys::{commanded, found};
+use crate::views::session::agent_pane::Band;
 use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -33,6 +35,11 @@ pub(super) fn acted(
         Target::Prompt => Some(typing(ui, hits, point, metrics)),
         Target::Subagent(id) => Some(unfolded(ui, hits, id)),
         Target::Offered(at) => {
+            match ui.agent.band {
+                Band::Command => return Some(commanded::row_taken(ui, app, *at)),
+                Band::Find => return Some(found::row_taken(ui, app, *at)),
+                Band::Agent => {}
+            }
             let offers = crate::views::session::agent_pane::offered::offered(app, ui);
             if let Some(name) = offers.get(*at).map(|one| one.label.to_string()) {
                 crate::input::ask::command(ui, &name);
@@ -54,10 +61,7 @@ pub(super) fn acted(
         )),
         Target::Edited { path, line } => Some(crate::input::reveal::opened(ui, app, path, *line)),
         Target::Investigate(key) => Some(investigated(app, key)),
-        Target::Picker(_) => {
-            let worktrees = crate::finder::Source::Worktrees;
-            Some(crate::input::finding::opened(ui, app, worktrees))
-        }
+        Target::Picker(_) => Some(found::opened(ui, app, crate::finder::Source::Worktrees)),
         _ => toggled(target, ui).then(Vec::new),
     }
 }
@@ -137,7 +141,7 @@ fn typing(ui: &mut Ui, hits: &Hits, point: (f32, f32), metrics: Metrics) -> Vec<
     let Some(caret) = caret_at(hits, point, metrics) else {
         return Vec::new();
     };
-    let prompt = &mut ui.agent.prompt;
+    let prompt = ui.agent.line_mut();
     prompt.buffer.follow(caret);
     prompt.scroll = hits.typed().scroll;
     match ui.clicked.map_or(1, |click| click.count) {
@@ -161,7 +165,7 @@ pub(super) fn dragged(ui: &mut Ui, hits: &Hits, point: (f32, f32), metrics: Metr
             let Some(head) = caret_at(hits, point, metrics) else {
                 return;
             };
-            let buffer = &mut ui.agent.prompt.buffer;
+            let buffer = &mut ui.agent.line_mut().buffer;
             let anchor = buffer.selections().first().map_or(head, |one| one.anchor);
             buffer.holding(Selection { anchor, head });
         }

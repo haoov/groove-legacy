@@ -8,7 +8,6 @@ mod marks;
 mod mouse;
 mod reader;
 mod screen;
-mod screens;
 mod size;
 mod writer;
 
@@ -25,11 +24,10 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::{Config, Term, TermMode};
 pub use bash::{Rc, bash};
-pub use commands::{KEPT, Run};
+pub use commands::{KEPT, Run, Told};
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
-pub use screens::full_screen;
 
 use commands::Commands;
 use groove_sync::lock;
@@ -112,14 +110,9 @@ impl Terminal {
         screen::snapshot(&lock(&self.term), &palette)
     }
 
-    /// Every command the shell marked, the one running last.
-    pub fn runs(&self) -> Vec<Run> {
-        lock(&self.commands).runs.clone()
-    }
-
-    /// The folder the shell last reported.
-    pub fn cwd(&self) -> Option<String> {
-        lock(&self.commands).cwd.clone()
+    /// The folder, the branch and the last command the shell last reported.
+    pub fn told(&self) -> Told {
+        lock(&self.commands).told.clone()
     }
 
     /// The shell's `KUBECONFIG` at its last prompt; empty when unset, `None` before any prompt.
@@ -127,16 +120,26 @@ impl Terminal {
         lock(&self.commands).kubeconfig.clone()
     }
 
+    /// A marked command runs.
     pub fn running(&self) -> bool {
         lock(&self.commands).running()
     }
 
-    /// While a command runs, the screen and the row its output starts on.
-    pub fn live(&self) -> Option<(Screen, usize)> {
+    /// The row in sight the prompt starts on, while the shell waits on a line.
+    pub fn prompt_from(&self) -> Option<usize> {
         let term = lock(&self.term);
-        let from = lock(&self.commands).live_from(&term);
-        drop(term);
-        Some((self.screen(), from?))
+        lock(&self.commands).prompt_from(&term)
+    }
+
+    /// The commands sent to the agent that ended since the last call.
+    pub fn take_sent(&self) -> Vec<Run> {
+        std::mem::take(&mut lock(&self.commands).sent)
+    }
+
+    /// The rows stand against the foot: the main screen, not scrolled back.
+    pub fn anchored(&self) -> bool {
+        let term = lock(&self.term);
+        !term.mode().contains(TermMode::ALT_SCREEN) && term.grid().display_offset() == 0
     }
 
     /// The colours the next screen and the next colour query read.

@@ -42,8 +42,8 @@ pub use heading::Heading;
 pub use icon::{busy, dot, icon, lead, turned};
 pub use input::{Lead, caret_after, input_at, stepped_input, typed_line};
 pub use inset::{
-    flat_ground, flat_row, focus_ring, focus_ring_in, glass_chosen, glass_field, glass_hoverable,
-    glass_lit, rounded_slice,
+    flat_ground, flat_row, focus_ring, glass_chosen, glass_field, glass_hoverable, glass_lit,
+    rounded_slice,
 };
 pub use list::{Row, glass_list, list};
 pub use menu::{glass_menu, glass_size, menu_pane, menu_row};

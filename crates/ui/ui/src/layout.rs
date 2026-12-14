@@ -26,8 +26,10 @@ pub struct Layout {
     pub agent: Rect,
     /// The session's sidebar at the window's right edge: its head alone while folded.
     pub sidebar: Rect,
-    /// The terminals at the middle's foot: their bar alone while folded.
+    /// The command line at the middle's foot: its bar alone while folded.
     pub manual: Rect,
+    /// The agent's line at the command line's foot, while it stands open.
+    pub band: f32,
     /// The window but the rail: the session's ground.
     pub stage: Rect,
     /// The session's bar: its title and its tabs.
@@ -54,6 +56,7 @@ impl Layout {
             sidebar: none,
             stage,
             manual: none,
+            band: 0.0,
             top: none,
         }
     }
@@ -62,13 +65,19 @@ impl Layout {
     fn folded(metrics: Metrics, ui: &Ui, folds: Folds) -> Self {
         let tokens = metrics.tokens();
         let held = Self::new(metrics.size, &tokens, ui.split);
-        held.rail_folds(&tokens, folds).moded(&tokens, ui, folds)
+        held.rail_folds(&tokens, folds).moded(
+            (&tokens, (metrics.cell.height, metrics.cell.width)),
+            ui,
+            folds,
+        )
     }
 
-    /// The manual section's grids under its bar: `count` side by side, a hairline between.
+    /// The command line's grids under its bar, over the agent's line: `count` side by side, a
+    /// hairline between.
     pub fn shell_panes(&self, tokens: &Tokens, count: usize) -> Vec<Rect> {
         let mut body = self.manual;
         body.take_top(tokens.bar);
+        body.take_bottom(self.band.min(body.h));
         let count = count.max(1);
         let rules = tokens.hairline * (count - 1) as f32;
         let wide = ((body.w - rules) / count as f32).floor();

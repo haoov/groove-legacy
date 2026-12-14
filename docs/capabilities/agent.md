@@ -103,6 +103,11 @@ kubectl stops, and the answer says the command may still run in the pod. Enforce
 `a_command_runs_in_its_pod_s_container_after_a_double_dash` and
 `what_does_not_print_shows_escaped`.
 
+**The agent proposes a command for the user's terminal with `propose_command`.** The answer
+comes at once and nothing runs; the user runs it or edits it from its card, and its output
+comes back as their message. Enforced by
+`a_proposed_command_is_answered_at_once_and_nothing_runs`.
+
 ## Conversation
 
 **Read from the transcript, never stored.** The transcript's path comes from the session's id;

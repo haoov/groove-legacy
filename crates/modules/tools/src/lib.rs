@@ -4,6 +4,7 @@ pub mod answers;
 mod arguments;
 mod charts;
 mod cluster;
+mod commands;
 mod plan;
 mod reads;
 mod review;
@@ -50,6 +51,7 @@ pub fn all() -> Vec<Tool> {
     out.extend(plan::all());
     out.push(review::write_review());
     out.extend(charts::all());
+    out.push(commands::propose_command());
     out.extend(writes::all());
     out
 }

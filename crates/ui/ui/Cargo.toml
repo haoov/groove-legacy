@@ -14,8 +14,6 @@ groove-types = { path = "../../shared/types" }
 
 [dev-dependencies]
 serde_json.workspace = true
-tempfile.workspace = true
-tokio = { workspace = true, features = ["rt"] }
 
 [lints]
 workspace = true

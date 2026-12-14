@@ -66,7 +66,7 @@ The crate that owns one part of the app: its slice of `AppState` and the operati
 The module that holds one function per user action and calls the services in order.
 
 ### Command
-One variant per controller function. Input, the palette, a keybinding and an agent tool all produce one.
+One variant per controller function. Input, the `:` line, a keybinding and an agent tool all produce one.
 
 ### `dispatch`
 The one match that runs a `Command`: the sync part now, the async part through the `Spawner`.

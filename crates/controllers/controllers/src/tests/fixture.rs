@@ -64,7 +64,6 @@ pub fn state(home: &Path) -> AppState {
         data_dir: home.join("data"),
         tools: None,
         shell: "/bin/sh".into(),
-        user: "me".into(),
         kubeconfig: vec![home.join(".kube/config")],
         cache_dir: home.join("cache"),
     });

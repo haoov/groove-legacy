@@ -126,6 +126,9 @@ struct Coded {
     caret: Option<(f32, f32)>,
 }
 
+/// The row a grid's prompt starts on and how far the rows above it are raised.
+pub type Lifted = Option<(usize, f32)>;
+
 /// Where everything was drawn this frame.
 #[derive(Debug, Default)]
 pub struct Hits {
@@ -140,12 +143,27 @@ pub struct Hits {
     typed: read::Typed,
     /// Each subagent's card, by the conversation's scroll that shows it whole.
     sent: Vec<(String, f32)>,
+    /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
+    grids: Vec<(u64, (f32, f32), Lifted)>,
 }
 
 impl Hits {
     #[cfg(test)]
     pub fn regions(&self) -> &[(Rect, Target)] {
         &self.regions
+    }
+
+    /// The terminal `id`'s grid drawn from `origin`, its rows above `lifted`'s row raised by its height.
+    pub fn grid_at(&mut self, id: u64, origin: (f32, f32), lifted: Lifted) {
+        self.grids.push((id, origin, lifted));
+    }
+
+    /// Where the terminal `id`'s grid was drawn from, and its lifted rows.
+    pub fn grid(&self, id: u64) -> Option<((f32, f32), Lifted)> {
+        self.grids
+            .iter()
+            .find(|(one, ..)| *one == id)
+            .map(|(_, at, lifted)| (*at, *lifted))
     }
 
     pub fn push(&mut self, rect: Rect, target: Target) {

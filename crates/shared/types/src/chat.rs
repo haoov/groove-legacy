@@ -11,8 +11,8 @@ pub use usage::{MODELS, model_name, percent, resets, tokens};
 pub use asked::{Permission, Question};
 pub use heard::Heard;
 pub use rows::{
-    Edit, Entry, Glance, Kind, Limits, Outcome, Patch, Run, Sent, Slash, Step, Subagent, Tool,
-    Window,
+    Edit, Entry, Glance, Kind, Limits, Outcome, Patch, Proposed, Run, Sent, Slash, Step, Subagent,
+    Tool, Window,
 };
 
 use crate::Timestamp;
@@ -108,6 +108,7 @@ impl Chat {
             Heard::Recalled => return self.queued.clear(),
             Heard::Edit { id, path, created } => edited(id, path, created),
             Heard::Tool { id, name, detail } => called(id, name, detail),
+            Heard::Proposed { id, line, reason } => Entry::Proposed(Proposed { id, line, reason }),
             Heard::Result { id, outcome } => return self.answered(&id, outcome),
         };
         self.push(entry);

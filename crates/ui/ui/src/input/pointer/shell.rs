@@ -72,7 +72,7 @@ fn pressed(
 }
 
 /// The grid each of `panes` terminals side by side holds in the open section.
-fn sized(ui: &Ui, metrics: Metrics, panes: usize) -> (u16, u16) {
+pub(super) fn sized(ui: &Ui, metrics: Metrics, panes: usize) -> (u16, u16) {
     let (layout, tokens) = (Layout::of(metrics, ui), metrics.tokens());
     let first = layout.shell_panes(&tokens, panes)[0];
     grid_in(first, &tokens, metrics.cell)

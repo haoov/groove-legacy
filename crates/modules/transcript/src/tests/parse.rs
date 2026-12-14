@@ -287,3 +287,17 @@ fn claude_code_s_own_synthetic_answer_says_no_model() {
         "usage": {"input_tokens": 0}, "content": [{"type": "text", "text": "No response requested."}]}});
     assert_eq!(said(answer), [Heard::Said("No response requested.".into())]);
 }
+
+#[test]
+fn a_proposed_command_is_heard_with_its_line_and_reason() {
+    let proposed = assistant(
+        json!([{"type": "tool_use", "id": "p1", "name": "mcp__groove__propose_command",
+        "input": {"line": "kubectl get pods", "reason": "the pods of prod"}}]),
+    );
+    let heard = Heard::Proposed {
+        id: "p1".into(),
+        line: "kubectl get pods".into(),
+        reason: Some("the pods of prod".into()),
+    };
+    assert_eq!(said(proposed), [heard]);
+}

@@ -24,7 +24,7 @@ before each cut. A repo the pool lacks is cloned into it.
 source branch and measured against a target branch. Both pickers list `origin`'s heads.
 
 **Closing is not deleting.** A closed session keeps its worktrees, its repos and its row.
-It leaves the rail and stays in the finder's SESSIONS; picking it there puts it back
+It leaves the rail and stays in `? session`; picking it there puts it back
 on the rail. Only `session.delete` takes it away.
 
 **Taking a worktree away never loses work by itself.** Uncommitted changes refuse it, and so
@@ -35,12 +35,12 @@ or not. *Force close worktree* takes it away whatever it holds.
 project and the MR number, so opening the same MR again finds the session it already has.
 Someone else's MR, as its forge reads it or as the review queue names its branch, makes a
 worktree foreign: the rail tags the session
-`MR` or `PR`, the Diff opens on the whole change, and the palette offers the verdict.
+`MR` or `PR`, the Diff opens on the whole change, and `: mr` offers the verdict.
 
 ## Clusters management
 
 **A session holds cluster and namespace pairs, as it holds repos.** It attaches only a
-context Groove knows, from Settings › Clusters, from the context panel or the palette, and
+context Groove knows, from Settings › Clusters, from the context panel or `: cluster attach`, and
 the user attaches the whole cluster. A pair names one namespace, or the whole cluster.
 Attaching the whole cluster replaces that context's namespaces. Attaching a namespace
 replaces a whole cluster held. The agent attaches namespaces only. The namespace panel picks what the list shows and
@@ -88,7 +88,7 @@ most 20 series a context, those that reach highest, and downsampled data past tw
 
 ## Maintenance tasks
 
-**The user marks a task as [maintenance](../glossary.md#maintenance-task) in Groove**, from the palette; nothing reads it off the
+**The user marks a task as [maintenance](../glossary.md#maintenance-task) in Groove**, with `: session maintenance`; nothing reads it off the
 title. Only a task is marked. Enforced by `only_a_task_is_marked_as_maintenance`.
 
 **A maintenance task reads the Platform team's firing alerts** from incident.io's API, at the
@@ -127,7 +127,7 @@ before. The wait ends when the summary lands, on an interrupt, or when the agent
 `a_session_keeps_its_plan_with_resume_s_undo_and_lets_it_go_with_itself`.
 
 A worktree row joins its git status to its MR. Its skill button sends the skill that
-fits the row's state, with `agent.send_skill`. Finish is a palette row.
+fits the row's state, with `agent.send_skill`. Finish is `: task finish`.
 
 The clusters name what is attached and nothing else: each context once, in its hue, its
 namespaces under it. No health, no counts. A session with none has no clusters section.
@@ -137,8 +137,8 @@ A maintenance task's firing alerts are read and kept, and none is drawn yet.
 ## Agent session
 
 **The pane draws the agent's conversation**; the agent runs headless, and `alt+a` opens
-Groove's own prompt over the window. A skill is sent from the prompt's `/` or from the palette.
+the agent's line at the command line's foot. A skill is sent from its `/`.
 A cluster write asked stands on the rail row and on the Diff.
 
-**Skills are scoped per launch**: the `/` offers and the palette list exactly what this agent
-was started with. A skill saved later shows after a reload, from the palette.
+**Skills are scoped per launch**: the `/` offers list exactly what this agent
+was started with. A skill saved later shows after `: agent reload`.

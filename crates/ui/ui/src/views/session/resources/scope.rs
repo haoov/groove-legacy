@@ -103,11 +103,6 @@ pub fn held(open: &Open, ui: &ResourcesUi) -> Vec<Attached> {
         .collect()
 }
 
-/// Whether the list reads `pair` as it stands.
-pub fn shows(open: &Open, ui: &ResourcesUi, pair: &Attached) -> bool {
-    !ui.hidden_contexts.contains(&pair.context) && showing(open, ui, &pair.context).contains(pair)
-}
-
 /// The list on `pair` alone.
 pub fn focus(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
     held.hidden_contexts = contexts(open)

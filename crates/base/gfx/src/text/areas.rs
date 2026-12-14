@@ -20,7 +20,7 @@ pub(super) fn shape_glyph(
 ) -> Buffer {
     let mut buffer = Buffer::new(&mut fonts.system, Metrics::new(size, cell.height));
     buffer.set_size(Some(cell.width * 2.0), Some(cell.height));
-    let weight = if bold { Weight::Bold } else { Weight::Regular };
+    let weight = if bold { Weight::Bold } else { Weight::Light };
     let mut text = [0u8; 4];
     let text = ch.encode_utf8(&mut text);
     let attrs = fonts.attrs(Font::Mono, weight);

@@ -6,7 +6,7 @@ use groove_types::SessionId;
 use crate::columns::{Columns, hold};
 use crate::hit::{Hits, Target};
 use crate::views::board::{self, Item, Offered};
-use crate::{Held, Of, Overlay, Ui};
+use crate::{Held, Of, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::CLICK_SLOP;
 
@@ -18,9 +18,7 @@ pub(crate) fn toggled(ui: &mut Ui) -> Vec<Command> {
     }
     ui.board.open = true;
     ui.board.selected = None;
-    if !matches!(ui.overlay, Some(Overlay::Palette(_))) {
-        ui.overlay = None;
-    }
+    ui.overlay = None;
     reads()
 }
 

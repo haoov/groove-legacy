@@ -1771,11 +1771,8 @@ dependencies = [
 name = "groove-shell-service"
 version = "1.0.0-beta.2"
 dependencies = [
- "groove-contexts",
  "groove-terminal",
  "groove-types",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
@@ -1908,8 +1905,6 @@ dependencies = [
  "groove-types",
  "groove-ui-kit",
  "serde_json",
- "tempfile",
- "tokio",
 ]
 
 [[package]]

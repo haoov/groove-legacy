@@ -5,21 +5,21 @@ use groove_controllers::{AppState, Command, session, shell, workspace};
 use super::super::Key;
 use super::panes::{in_rail, rail};
 use crate::finder::Source;
-use crate::input::finding;
 use crate::keymap::Action;
-use crate::palette::Palette;
 use crate::views::session::View;
-use crate::{Focus, Overlay, Ui};
+use crate::views::session::agent_pane::Band;
+use crate::{Focus, Ui};
 
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let selected = app.session.selected.clone();
     match action {
-        Action::Palette => return palette(ui),
-        Action::FindFile => return finding::opened(ui, app, Source::Files),
-        Action::SelectNamespace => return finding::opened(ui, app, Source::Cluster),
-        Action::SelectKind => return finding::opened(ui, app, Source::Kinds),
-        Action::SelectWorktree => return finding::opened(ui, app, Source::Worktrees),
-        Action::SelectSession => return finding::opened(ui, app, Source::Sessions),
+        Action::Palette => return super::prompt::toggled(ui, app, Band::Command),
+        Action::FindLine => return super::prompt::toggled(ui, app, Band::Find),
+        Action::FindFile => return super::found::opened(ui, app, Source::Files),
+        Action::SelectNamespace => return super::found::opened(ui, app, Source::Cluster),
+        Action::SelectKind => return super::found::opened(ui, app, Source::Kinds),
+        Action::SelectWorktree => return super::found::opened(ui, app, Source::Worktrees),
+        Action::SelectSession => return super::found::opened(ui, app, Source::Sessions),
         Action::Settings if ui.settings.open => return ui.close_settings(),
         Action::Settings => return ui.open_settings(),
         Action::Board => return crate::input::pointer::board_toggled(ui),
@@ -40,7 +40,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::HalfUp
         | Action::HalfDown => halved(action, ui, app),
         Action::FocusRail => rail(ui),
-        Action::FocusAgent => super::prompt::toggled(ui, app),
+        Action::FocusAgent => return super::prompt::toggled(ui, app, Band::Agent),
         Action::FocusWorkspace => ui.focus = middle(ui),
         Action::FocusSidebar => aside(ui),
         Action::NextTab | Action::PreviousTab => return tabbed(action == Action::NextTab, ui, app),
@@ -57,15 +57,6 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         _ => {}
     }
     Vec::new()
-}
-
-/// The palette, or closed when it stands open.
-fn palette(ui: &mut Ui) -> Vec<Command> {
-    if ui.close(|one| matches!(one, Overlay::Palette(_))).is_some() {
-        return Vec::new();
-    }
-    ui.overlay = Some(Overlay::Palette(Palette::default()));
-    vec![Command::Session(session::Command::ListRepos)]
 }
 
 fn new_explorer() -> Vec<Command> {
@@ -125,7 +116,6 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
     }
 }
 
-/// The palette on the selected worktree's files.
 /// The terminals up and given the keys, or folded away when they have them.
 fn terminals(ui: &mut Ui) {
     let held = ui.session.manual && ui.focus == Focus::Terminal;

@@ -7,6 +7,8 @@ mod budget;
 mod chat;
 mod chords;
 mod clusters;
+mod colon_line;
+mod command_line;
 mod completion;
 mod definition;
 mod diagnostics;
@@ -15,6 +17,7 @@ mod editing;
 mod feed;
 mod field;
 mod files;
+mod finder_picks;
 mod finder_sources;
 mod finding;
 mod first_run;
@@ -33,10 +36,6 @@ mod motion;
 mod mouse;
 mod overview;
 mod painted;
-mod palette;
-mod palette_look;
-mod palette_more;
-mod palette_skills;
 mod panels;
 mod pasting;
 mod pending;
@@ -100,13 +99,6 @@ fn typed(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         last = press(Key::Char(c), Modifiers::default(), ui, app);
     }
     last
-}
-
-/// Each character of `text` as a key in the palette.
-fn typed_into(palette: &mut crate::palette::Palette, text: &str, app: &AppState) {
-    for c in text.chars() {
-        palette.key(Key::Char(c), app);
-    }
 }
 
 /// A click in the middle of what was drawn there.

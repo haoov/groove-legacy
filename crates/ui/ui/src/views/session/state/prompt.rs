@@ -12,14 +12,12 @@ pub struct Prompt {
     pub follow: bool,
     /// How many messages back it holds, while it holds that message unedited.
     pub recalled: Option<usize>,
-    /// What is typed runs in Groove's bash, not to the agent.
-    pub shell: bool,
 }
 
 impl PartialEq for Prompt {
     fn eq(&self, other: &Self) -> bool {
         let held = |one: &Self| (one.buffer.text(), one.buffer.selections().to_vec());
-        let rest = |one: &Self| (one.scroll, one.follow, one.recalled, one.shell);
+        let rest = |one: &Self| (one.scroll, one.follow, one.recalled);
         held(self) == held(other) && rest(self) == rest(other)
     }
 }

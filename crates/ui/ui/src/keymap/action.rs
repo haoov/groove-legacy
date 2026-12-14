@@ -3,6 +3,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Action {
     Palette,
+    FindLine,
     Settings,
     Board,
     NewExplorer,

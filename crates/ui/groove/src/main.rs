@@ -114,7 +114,6 @@ fn env() -> Env {
         cache_dir: cache.join("groove"),
         tools: None,
         shell: std::env::var("SHELL").unwrap_or_default(),
-        user: std::env::var("USER").unwrap_or_default(),
         kubeconfig: groove_controllers::cluster_service::paths(
             std::env::var_os("KUBECONFIG").as_deref(),
             &home,

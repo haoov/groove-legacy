@@ -185,6 +185,14 @@ impl Styles {
         }
     }
 
+    /// The terminal's text at its font `size`, light as the editor's source.
+    pub fn shell(&self, role: Role, size: f32) -> TextStyle {
+        TextStyle {
+            size,
+            ..self.source(role)
+        }
+    }
+
     /// The editor's own text: light where the mono family has a light face, else regular.
     pub fn source(&self, role: Role) -> TextStyle {
         TextStyle {

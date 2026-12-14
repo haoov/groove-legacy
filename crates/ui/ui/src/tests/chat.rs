@@ -20,11 +20,9 @@ use crate::{Focus, Ui};
 mod asked;
 mod blocks;
 mod prompt;
-mod ran;
+mod proposed;
 mod reading;
-mod running;
 mod sent;
-mod shell;
 
 const WORKTREE: &str = "/code/worktrees/a/kiwi/explorer/alpha";
 
@@ -68,10 +66,9 @@ pub(super) fn chat_ui() -> Ui {
 
 /// The same, the prompt open.
 pub(super) fn prompt_ui() -> Ui {
-    Ui {
-        overlay: Some(crate::Overlay::Prompt),
-        ..chat_ui()
-    }
+    let mut ui = chat_ui();
+    ui.open_prompt();
+    ui
 }
 
 fn edit(path: &str, line: u32) -> Vec<Heard> {

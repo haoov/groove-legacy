@@ -50,6 +50,14 @@ const fn code(
     spec(action, (id, label, "Code"), Ring::Code, chords)
 }
 
+const fn general(
+    action: Action,
+    (id, label): (&'static str, &'static str),
+    chords: &'static [&'static str],
+) -> Spec {
+    spec(action, (id, label, "General"), Ring::App, chords)
+}
+
 const fn pane(
     action: Action,
     (id, label): (&'static str, &'static str),
@@ -61,31 +69,20 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 59] = [
-    spec(
+pub const TABLE: [Spec; 60] = [
+    general(
         A::Palette,
-        ("palette.open", "palette", "General"),
-        App,
+        ("palette.open", "Groove's `:` line"),
         &["alt+shift+;"],
     ),
-    spec(
-        A::Settings,
-        ("settings.open", "settings", "General"),
-        App,
-        &["alt+,"],
+    general(
+        A::FindLine,
+        ("finder.open", "Groove's `?` line"),
+        &["alt+shift+/"],
     ),
-    spec(
-        A::Board,
-        ("board.toggle", "board", "General"),
-        App,
-        &["alt+b"],
-    ),
-    spec(
-        A::FindFile,
-        ("palette.files", "find a file", "General"),
-        App,
-        &["alt+f"],
-    ),
+    general(A::Settings, ("settings.open", "settings"), &["alt+,"]),
+    general(A::Board, ("board.toggle", "board"), &["alt+b"]),
+    general(A::FindFile, ("palette.files", "find a file"), &["alt+f"]),
     spec(
         A::NewExplorer,
         ("session.open_explorer", "new explorer", "Sessions"),

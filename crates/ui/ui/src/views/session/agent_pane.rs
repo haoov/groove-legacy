@@ -2,13 +2,14 @@
 
 pub(crate) mod aside;
 mod asked;
+pub(crate) mod attached;
 mod chat;
 mod edits;
-pub(crate) mod entry;
+mod entry;
 pub(crate) mod model;
 pub(crate) mod offered;
 mod parts;
-pub(crate) mod ran;
+pub(crate) mod proposed;
 mod state;
 pub(crate) mod steps;
 mod subagent;
@@ -18,7 +19,7 @@ use groove_controllers::agent_service::Agent;
 use groove_controllers::session_service::Open;
 use groove_types::{AgentStatus, Worktree};
 
-pub use state::AgentUi;
+pub use state::{AgentUi, Band};
 
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -60,18 +61,11 @@ fn conversation(
     let ends = asked::ends(ctx, asked, foot);
     let sent = subagent::docked(chat);
     let wanted: Vec<&str> = sent.iter().map(|one| one.id.as_str()).collect();
-    let bound = app.shell.bound(&open.session.id);
-    let terminal = bound.and_then(|one| one.shell.terminal.as_ref());
-    let ran = terminal.map(|one| one.runs()).unwrap_or_default();
-    let live = terminal
-        .and_then(|one| one.live())
-        .map(|(screen, from)| ran::Live {
-            screen,
-            from,
-            focused: ui.agent.run_keys && ui.focus == crate::Focus::Agent,
-        });
-    let seen = (ui, &ran[..], live.as_ref());
-    chat::draw(ctx, (open, chat, working), seen, (ends, &wanted));
+    let decided = proposed::Decided {
+        typed: &ui.agent.typed,
+        dropped: &ui.agent.dropped,
+    };
+    chat::draw(ctx, (open, chat, working), (ui, decided), (ends, &wanted));
     ctx.layer();
     if let Some((one, picked)) = asked {
         let scrolled = ui.agent.asked_scroll(&one.id);

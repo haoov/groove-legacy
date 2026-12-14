@@ -16,15 +16,14 @@ its row.
 - **Colour means state. Motion means activity.** One colour per state: an ask is peach, a
   working agent is blue, CI and diff carry green and red. Text carries the colour, never a
   background. If it moves, an agent works, or the user just opened it: what opens
-  over the window — the palette, a menu, a scope panel — fades in over 140 ms, the palette dropping
-  into its place; closing is a cut. A panel folds and opens at once. Nothing moves by itself, and
+  over the window — a menu, a scope panel — fades in over 140 ms; closing is a cut. A panel folds and opens at once. Nothing moves by itself, and
   with *reduce motion* on nothing moves at all. Enforced by `a_fold_stands_at_once`,
-  `the_palette_fades_in_as_it_opens_then_stands_whole` and
-  `with_reduced_motion_the_palette_stands_at_once`.
+  `a_menu_fades_in_as_it_opens_then_stands_whole` and
+  `with_reduced_motion_a_menu_stands_at_once`.
 - **A fact clears when the world changes, never when the user looks at it.** No dismiss.
 - **Suggest, never auto-send.** The action of a state is the skill that fixes it, shown as
   a button. Groove never runs it by itself.
-- **Everything is reachable from the keyboard.** The palette is the front door to every
+- **Everything is reachable from the keyboard.** The `:` line is the front door to every
   action. The mouse is a shortcut.
 - **Selection is a background**: a ground one step above the hover's, neutral wherever it
   stands. A selected tab is held the same way.
@@ -35,7 +34,7 @@ its row.
   a container. Enforced by `a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box`.
 - **Focus is a ring**: the region that has the keys — the sessions' window, the sidebar, the
   terminals — stands in a thin ring in the accent, read as half its strength on either theme.
-  The middle has no edge to ring: the agent's prompt, open, takes the ring, and the code its
+  The middle has no edge to ring: the command line takes it while the agent's line is open, and the code its
   caret. A terminal shows them by a solid cursor. Enforced by
   `the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else`,
   `the_open_prompt_stands_in_the_ring` and
@@ -51,13 +50,14 @@ its row.
   `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it` and
   `ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way`.
 - **Alt reaches the session, ctrl what is in it.** An `alt` chord works from every region,
-  the agent and the terminals included: a palette, a region, the board on `alt+b`,
+  the agent and the terminals included: the `:` line, a region, the board on `alt+b`,
   closing the session on `alt+shift+q`. A `ctrl` chord acts inside the region and leaves the
   terminals' keys to them, except `ctrl+w` and `ctrl+tab`.
   Enforced by `alt_shift_q_closes_the_session`.
-- **A list walks from the keyboard.** `ctrl+j` and `ctrl+k` step down and up any list, a
-  palette's included, as the arrows do. Enforced by
-  `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do`. In the sidebar the arrows step through the rows, Enter
+- **A list walks from the keyboard.** `ctrl+j` and `ctrl+k` step down and up any list,
+  the rows of the band at the command line's foot included, as the arrows do. Enforced by
+  `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
+  `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. In the sidebar the arrows step through the rows, Enter
   does what a click does, Left and Right fold a folder, and `[` and `]` change the list.
   Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`.
 - **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
@@ -68,8 +68,8 @@ its row.
   terminals, `ctrl+w` closes the one shown.
   Enforced by `the_list_s_rows_walk_and_open_on_describe_yaml_or_logs` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
-- **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or the
-  palette), the editor and the diff wrap each line to its width; the editor's arrows step row
+- **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
+  `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
   by row, a click lands along the line, its number stands on its first row only, and nothing
   scrolls sideways. In split, a row takes the rows of its longer side. A cluster write under
   review always wraps. A note wraps in its card, and a reply while it is typed. Without wrap,
@@ -101,14 +101,12 @@ its row.
 ## Board — large scope
 
 The board is a panel of glass over the session, centred on the window with a margin around it,
-the window dimmed under it as under the palette. `alt+b`
-or the palette's `Board` opens it and reads its lists again; a second press, a click outside
+the window dimmed under it. `alt+b` opens it and reads its lists again; a second press, a click outside
 it or Escape closes it. The session under it stays as it was. Enforced by
 `alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged`.
 
 **One list at a time.** Its head holds the two lists as tabs, each with its count:
-`UP NEXT 8`, `REVIEW 5`. Every session, open or closed, is reached through the finder's
-SESSIONS, not here. Nothing else stands on the head. `TAB` and `shift+TAB`
+`UP NEXT 8`, `REVIEW 5`. Every session, open or closed, is reached through `? session`, not here. Nothing else stands on the head. `TAB` and `shift+TAB`
 walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
 `tab_walks_the_lists_and_shift_tab_walks_back`.
 
@@ -166,8 +164,8 @@ No timeline, no activity heatmap, no *blocked by*: the task tools draw those bet
 
 ## Rail — mid scope
 
-Nothing but the sessions and the feed stands in the rail; Settings opens from its chord and the
-palette. Enforced by `the_rail_holds_no_settings_row`.
+Nothing but the sessions and the feed stands in the rail; Settings opens from its chord and
+`: settings`. Enforced by `the_rail_holds_no_settings_row`.
 Its head holds two tabs, `SESSIONS · 4` and `FEED`, the one up underlined in the accent, then
 how many rows ask and a `+` that opens a new explorer. Enforced by
 `the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer` and
@@ -188,7 +186,7 @@ section to it, and a second click opens it. A folded section's rows are not walk
 `a_section_s_heading_folds_its_sessions_away_and_opens_them_again`.
 
 One action, `session.place`, puts a session at an index of a section. Drag and drop, the
-palette and the row's menu all send it. Enforced by
+`:` line and the row's menu all send it. Enforced by
 `pausing_moves_the_session_and_keeps_it_on_disk` and
 `a_move_within_its_section_reorders_it`.
 
@@ -198,7 +196,7 @@ it lands. Released, it lands there. Enforced by `a_row_dropped_lower_in_its_sect
 `a_row_dropped_under_the_paused_heading_is_paused` and
 `a_press_that_does_not_move_places_nothing`.
 
-**Palette and menu.** The palette offers `Pause session` or `Resume session`, and `Move to top`,
+**The `:` line and the menu.** The `:` line offers `session pause` or `session resume`, and `session top`,
 on the selected session. The row's right-click menu offers the same, and `Close`. No chord.
 Enforced by `a_row_s_menu_pauses_its_session_and_a_paused_one_s_resumes_it`.
 
@@ -266,7 +264,7 @@ Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 ## Session — small scope
 
 The rail at the left, then the session: a bar of its title and its tabs, the
-[mode](glossary.md#mode) up in the middle under it, the sidebar at the right and the terminals' drawer at the middle's foot.
+[mode](glossary.md#mode) up in the middle under it, the sidebar at the right and the command line at the middle's foot.
 
 | Part | Holds |
 |---|---|
@@ -274,7 +272,7 @@ The rail at the left, then the session: a bar of its title and its tabs, the
 | **Bar** | the session's title, the worktree it follows, the tabs |
 | **Middle** | the mode up: the agent's conversation, the overview, the diff, a file or the cluster |
 | **Sidebar** | the mode's own list, at the window's right edge; folds to its head |
-| **Terminals** | a drawer at the middle's foot: their bar alone while folded, the grids open |
+| **Command line** | a drawer at the middle's foot: its bar alone while folded, the grids open, the agent's line at its foot |
 
 **The bar picks the mode.** Its title stands at the left, then the worktree every mode
 follows, `repo · branch`, which a click opens the worktree picker on, as `alt+w` does; a long
@@ -390,13 +388,21 @@ middle runs left across the rail's column, its head standing over it as the side
 `with_the_rail_folded_the_agent_takes_the_whole_width` and
 `the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does`.
 
-**The terminals rise from the middle's foot.** Their drawer is nothing while the session has no
-terminal; folded, it is its head across the middle's width as a rail window's is: `TERMINALS`
-and their count, the fold, the tabs and the actions. Open, it rises to the height the user
-dragged. The transcript stops at the middle's top; at its foot it scrolls on under the
-terminals' head; scrolled to either end, no row stands under them. Enforced by
+**The command line rises from the middle's foot.** It is nothing while the session has no
+terminal; folded, it is its head across the middle's width as a rail window's is: `COMMAND LINE`
+and its count, the fold, the tabs and the actions. Each tab reads its name. Open, it rises to the height the user
+dragged. A screen stands against its pane's foot: the rows in use end at the foot, and the
+pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
+the agent's line's own, a gap above it; while a command runs, no band. Groove sets bash's prompt
+to `$ ` and draws its own row over it in that band, as over the agent's line: the folder's last name, the
+branch, the cluster and the last command's exit and time. Its text takes the mono font's light face where the font has one, bold kept bold. A full-screen program or a scrolled screen fills the pane from
+its top. The transcript stops at the middle's top; at its foot it scrolls on under the
+command line's head; scrolled to either end, no row stands under them. Enforced by
 `the_terminals_bar_shows_only_with_a_terminal_and_then_runs_the_middle_s_width`,
-`plus_opens_the_section_with_a_terminal_its_grid_holds` and
+`plus_opens_the_section_with_a_terminal_its_grid_holds`,
+`a_short_screen_stands_at_the_foot_and_the_pointer_finds_its_first_row`,
+`the_prompt_row_is_known_while_the_shell_waits_and_not_while_a_command_runs`,
+`a_line_after_two_chevrons_sends_its_output_once_and_a_plain_one_sends_nothing` and
 `the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one`.
 
 **The agent at work shows on every mode.** While the agent works, one bar stands at the middle's
@@ -554,19 +560,49 @@ scrolls to it. Enforced by
 `a_working_agent_keeps_a_row_in_the_sidebar_that_opens_its_card_far_up_the_conversation` and
 `a_finished_agent_leaves_the_sidebar_once_the_user_speaks_again`.
 
-**The prompt opens over everything.** At rest the pane has no prompt: the transcript runs to its
-foot. `alt+a` opens the prompt, `alt+a` again closes it,
-as do Escape and a send. A click or a chord elsewhere leaves it open, the keys going there, so
-text can be copied into it, and the wheel scrolls what stands under the pointer; `alt+a` or a click on it takes the keys back. It is glass a layer
-over the window, undimmed, as wide as the palette and centred over the window's foot, in the
-focus ring while it has the keys. It holds
-a top bar with its mode, AGENT or SHELL, and where Groove's bash stands once it runs; then the
-commands `/` offers, the agent's then Groove's, each group under its head; then what is
-typed, growing to eight rows and then scrolling. Escape keeps the draft. Enter sends, shift+Enter breaks the line, Up in an empty
-prompt brings back the user's last message. *Ask the agent*, in the menu of the diff's lines,
-puts where they stand in the prompt and opens it. A drag over the transcript selects text and
-copies it.
+**The agent's line stands at the command line's foot.** There is no other prompt: the
+transcript runs to the middle's foot. `alt+a` opens the command line with the agent's line in
+place of the shell's prompt band, and opens a terminal when the session has none; `alt+a`
+again closes it, as do Escape and a send, and the keys go back to the shell. Over a running
+program the line stands under its grid. A click or a chord elsewhere leaves it open, the keys
+going there; `alt+a` or a click on it takes the keys back. It stands on the command line's
+ground under a hairline, the command line in the focus ring while it has the keys. Groove's own
+row tops it; under it, the commands `/` offers, the agent's then Groove's, each group under its
+head, rows of the band up to ten that grow it and push the output up; then what is typed,
+growing to the command line's height and then scrolling. Escape keeps the draft. Enter sends, shift+Enter
+breaks the line, Up in an empty line brings back the user's last message. *Ask the agent*, in
+the menu of the diff's lines, puts where they stand in the line and opens it. A drag over the
+transcript selects text and copies it.
+
+**Groove's commands stand on a `:` line in the same band.** `alt+:` turns the band to it, and
+`alt+a` back to the agent's line, and `alt+?` to the `?` line; each keeps its own text. A command is words: a noun, a verb,
+its arguments, and a flag such as `--force`. A noun that is a view opens it. The list shows the
+commands the words begin, or the options of the argument they reached, else every command the
+text finds. Tab takes the next word of the chosen row. Enter runs a whole line and gives the keys
+back to the shell; on a line that misses a word it takes the chosen row and runs nothing.
+Enforced by `the_line_offers_the_commands_its_words_begin_and_tab_takes_the_next_word`,
+`enter_runs_a_whole_line_and_gives_the_keys_back_to_the_shell`,
+`enter_on_an_unfinished_line_takes_the_chosen_row_and_runs_nothing` and
+`an_argument_and_a_flag_make_the_flow_s_command`.
+
+**A line typed after `>>` goes to the agent.** Groove's bash strips the `>>` and runs the line;
+once it ends, its line, exit code and last 2000 lines go to the agent once, as the user's
+message, shown as a chip. A line typed without it stays the user's. A command the agent
+proposes stands as a card: *Run* types `>>`, the line and Enter into the last terminal at its
+next prompt, *Edit* types them without Enter and gives that terminal the keys, *Drop* does
+nothing. Enforced by
+`groove_s_bash_sends_a_line_typed_after_two_chevrons_and_runs_it_without_them`,
+`a_tagged_command_is_sent_once_with_its_line_output_and_exit_code`,
+`a_command_not_tagged_is_never_sent`,
+`run_types_the_line_after_two_chevrons_and_enter_and_the_card_stands_typed`,
+`edit_types_the_line_without_enter_and_gives_the_terminal_the_keys`,
+`drop_types_nothing_and_the_card_stays_dropped_across_frames`,
+`a_sent_output_reads_back_as_one_chip_and_no_text` and
+`a_proposed_command_is_answered_at_once_and_nothing_runs`.
+
 Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
+`alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none`,
+`alt_a_over_a_terminal_opens_none_and_escape_gives_the_keys_back`,
 `escape_closes_the_prompt_and_keeps_its_draft`,
 `enter_sends_the_message_and_closes_the_prompt`,
 `the_prompt_stays_open_while_the_keys_go_elsewhere_and_alt_a_takes_them_back`,
@@ -576,6 +612,7 @@ Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
 `picking_a_model_switches_the_agent_to_it`,
 `a_slash_offers_the_agent_s_commands_and_tab_takes_the_chosen_one`,
 `the_slash_offers_the_agent_s_commands_then_groove_s_under_their_heads`,
+`the_offers_are_rows_of_the_band_and_grow_it`,
 `asking_the_agent_about_lines_puts_where_they_stand_in_its_prompt`,
 `a_long_line_of_code_the_agent_shows_wraps_instead_of_running_out_of_sight`,
 `a_drag_over_the_conversation_copies_what_it_holds`,
@@ -585,35 +622,6 @@ Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
 `a_double_click_in_the_prompt_takes_its_word` and
 `the_prompt_follows_its_caret_past_its_tallest_and_the_wheel_scrolls_it`.
 
-**`$` turns the prompt to Groove's bash.** `$` on an empty prompt starts the session's own bash,
-apart from its terminal tabs. What is typed then runs there
-on Enter, and the prompt stays open for the next line. A `$` stands before the line, and the
-top bar shows the user, the folder and the kube context and namespace, which Groove computes
-itself. Backspace on the empty line returns to the agent; `\$` sends a `$` to the agent. The
-bash sources `~/.bashrc` unless `shell.bashrc` is off, then `~/.config/groove/shell.bash`.
-A line that runs a full-screen program fails before it runs, and the bash's pagers print and
-its editors fail. The mode is a badge: AGENT in the accent, `$ SHELL` in green, the focus ring green with it. The
-kube context stands in the hue Settings gave it.
-Each command shows in the conversation at its time and costs no tokens. Quick ones back to
-back fold into one `YOU RAN n` line that opens on a click; a failed, long or running one keeps
-a block of its own with its last lines, and so does the newest quick one that printed while
-nothing follows it.
-While a command runs, its block is a terminal on Groove's bash, as wide as the conversation,
-and the prompt shows `RUNNING` and takes no line. A click on the block gives it the keys;
-`alt+a` or a click elsewhere takes them back, and the end of the command gives them back. Each
-command starts on a cleared scrollback, and its run keeps its last 2,000 lines.
-Enforced by `while_a_command_runs_the_prompt_takes_no_line_and_its_block_takes_the_keys_once_clicked`,
-`a_long_output_keeps_its_last_lines_and_the_next_command_reads_true`,
-`a_running_command_shows_from_the_row_its_output_starts_on`,
-`quick_commands_fold_and_a_failed_or_long_one_stands_alone_before_what_follows`,
-`the_newest_quick_command_that_printed_stands_alone_until_something_follows`,
-`a_command_still_running_stands_alone`,
-`a_full_screen_program_is_refused_before_the_bash_starts`,
-`a_full_screen_program_is_found_in_any_command_of_the_line`, `dollar_on_an_empty_prompt_starts_the_bash_and_enter_runs_each_line_there`,
-`backspace_on_the_empty_line_returns_to_the_agent`,
-`a_dollar_after_a_backslash_goes_to_the_agent_as_a_dollar` and
-`a_line_run_starts_groove_s_bash_apart_from_the_tabs_and_reads_the_user_s_file`.
-
 The rail and the sidebar each have a width the user drags, kept between runs; the middle takes
 what is left and never less than its minimum. A boundary moves the two parts it stands between
 and nothing else. Enforced by `a_press_on_a_boundary_takes_hold_of_it`,
@@ -621,23 +629,20 @@ and nothing else. Enforced by `a_press_on_a_boundary_takes_hold_of_it`,
 
 ### Workspace
 
-**Actions are palette rows.** Finishing the task and deleting the session here are palette
-rows. A button that is one icon alone is a circle. Enforced by
+**Actions are `:` commands.** Finishing the task and deleting the session here are `:`
+commands. A button that is one icon alone is a circle. Enforced by
 `a_task_is_deleted_here_from_the_palette_and_a_session_with_none_is_not`.
 
-**The scope only tells.** `alt+n` opens the finder's CLUSTER on the contexts, from any mode. CLUSTER holds two columns: every
-context Settings knows, in its order and in its hue, ticked when the session shows it, at the
-left; the namespaces of the one held at the right, `*` its whole cluster first, ticked when the
-list shows them. The arrows and `ctrl+h`/`ctrl+l` cross between them, and the query narrows the
-column the cursor stands in. A context is shown or not: space shows its whole cluster or lets go
-of it, and Enter shows one not shown or crosses to its namespaces. No namespace is attached
-alone, by the user or the agent. On a namespace, space shows one more and Enter shows it alone
-and gives the list the keys; either brings `KUBERNETES` up. Enforced by
-`alt_n_opens_cluster_on_every_context_settings_knows_and_again_closes_it`,
-`space_shows_a_context_whole_or_lets_go_of_one_shown`,
-`enter_on_a_namespace_shows_it_alone_and_space_adds_one`,
-`the_arrows_cross_between_the_contexts_and_the_namespaces_of_the_one_held` and
-`enter_on_a_known_context_attaches_it_whole`. A title or a label too long
+**The scope only tells.** `alt+n` opens `? ns`, from any mode. It lists every namespace the
+session holds as `context/namespace`, `context/*` its whole cluster, then the contexts Settings
+knows that the session does not hold. The query matches the whole row: `elpis/staging` finds
+`eu-cayzn-elpis/testack-staging-client`. Enter on a namespace shows it alone, shuts the band and
+brings `KUBERNETES` up. Enter on a context not held attaches it whole and goes on to
+`ns context/`. No namespace is attached alone, by the user or the agent. Letting a cluster go
+is `: cluster detach`. Enforced by `alt_n_lists_every_held_namespace_then_the_contexts_not_held`,
+`a_query_finds_a_namespace_across_its_context_and_its_name_and_shows_it_alone`,
+`enter_on_a_known_context_attaches_it_whole_and_goes_on_to_its_namespaces` and
+`a_context_held_by_its_namespaces_offers_those_alone`. A title or a label too long
 for its line is cut with an ellipsis; no line wraps; an object's status badges keep their room
 before the cut, and a badge with no room left is dropped.
 
@@ -679,9 +684,9 @@ writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
 **Search.** In the surface, `ctrl+f` opens a row over the band with the count at its end; it
 finds in the file shown. Enter and shift+enter step to the next and the previous match, esc ends
-it and leaves the caret on the match. `alt+f` opens the finder on the worktree's files.
+it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+f` shuts it.
 Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
-`alt_f_opens_the_finder_on_the_worktree_s_files_and_a_second_closes_it`.
+`alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_closes_it`.
 
 **Finding your way in a big change.** Three answers, and none of them is a bigger tree:
 
@@ -716,7 +721,7 @@ and a changed row says so by its ground alone, its numbers left quiet.
 
 **Every pane is glass.** One kit `Pane` draws every panel and card. Raised on the lattice, it
 shows the hex blurred under a see-through tint of the theme's base. Floating over the work, as
-the palette, every menu, the prompt and the pinned scopes, it takes the denser glass. Set into a
+every menu and the pinned scopes, it takes the denser glass. Set into a
 pane, it takes the band's ground. Its origin sets its colours: Groove's grey for the rail, the
 sidebar, the terminals and Groove's own cards; the accent for what the agent writes, as RESUME and the review draft; orange for what the forge holds, as the MR and its
 threads. Nothing bends, magnifies or lights a pane. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap
@@ -738,57 +743,33 @@ caret is, two rules stand instead of a ground: a place is not a state. The row a
 on — the open file, the shown commit, the kind listed — has the two rules over the held
 ground, the accent dimmed into it. The rail is the exception: see below.
 
-**The palette stands as the rest does.** Its glass is ringed in the accent, for it has the
-keys; the query stands on its band, ruled off across the panel's width, with no line of its own; a group's heading carries its
-count, `GIT · 2`; and the last row meets the panel's bottom edge.
-Enforced by `the_last_row_selected_reaches_the_panels_bottom`.
+**The `?` line finds; the `:` line acts.** `alt+?` opens Groove's `?` line in the band at the
+command line's foot. Its first word names a source: `file`, `grep`, `commit`, `session`,
+`worktree`, `ns` or `kind`. Until one is named the band lists the sources alone, and TAB fills
+the one chosen. Then one row a hit, ten at most, no preview. The arrows choose a row, TAB fills
+it, Enter picks it and shuts the band. A query ranks a match in the file name first. What a
+source picked lately stands first before a letter is typed, kept while Groove runs. `grep`
+searches every file of the worktree, one row a line as `path:line`, Enter opening it at that
+line. `commit` ranks the branch's commits by subject; Enter shows one in DIFF. Enforced by
+`the_find_line_lists_only_the_sources_until_one_is_named_and_tab_fills_it`,
+`the_find_line_ranks_the_worktree_files_and_opens_the_one_chosen`,
+`grep_searches_every_file_lists_a_row_a_line_and_opens_one_at_its_line`,
+`commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff`,
+`a_pick_comes_back_first_before_a_letter_is_typed`,
+`a_namespace_picked_comes_back_first_under_recent` and
+`a_text_search_finds_its_lines_and_the_commits_are_listed`.
 
-**The palette keeps its groups while it filters.** Each group runs under its heading, the
-group with the best match first. A first word that starts a group's name keeps that group
-whole and on top: `go` lists every Go entry, `git pu` finds Push.
-Enforced by `a_group_named_first_comes_first_and_whole`.
-
-**A step names what it asks.** An entry that asks several questions shows the current one,
-dimmed, before the caret: `repo`, then `branch`, then `target`. Backspace on an empty field
-takes the last answer back into it, and on the first question returns to the entries.
-Enforced by `backspace_on_an_empty_query_takes_the_last_answer_back`.
-
-**A session, a worktree, a kind and a namespace are one chord away.** `alt+s` opens the
-finder on the sessions by title, `alt+w` on the session's worktrees as `repo/branch`.
-`alt+k` opens it on KINDS: the kinds the session's contexts serve, each with its short names
-and its group; the preview its group, version, plural, short names and scope. Enter lists
-the kind. `alt+n` opens CLUSTER.
+**A session, a worktree, a kind and a namespace are one chord away.** `alt+f`, `alt+s`,
+`alt+w`, `alt+k` and `alt+n` open the `?` line on `file`, `session`, `worktree`, `kind` and
+`ns`. A session is found by its title, a worktree as `repo/branch`, a kind by its name, its
+short names or its group; Enter lists the kind. The band needs a selected session.
 Enforced by `alt_s_finds_a_session_by_its_title_and_selects_it`,
 `alt_w_finds_a_worktree_by_repo_and_branch_ranked` and
 `alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it`.
 
-**The finder finds; the palette acts.** The finder is one box over the window, as wide as the
-board: the query on the glass, its sources as tabs (FILES, TEXT, COMMITS, SESSIONS, WORKTREES, CLUSTER, KINDS), the hits at
-the left and a preview of the one under the cursor at the right, hairlines between them. TAB
-steps the sources; the arrows and `ctrl+j`/`ctrl+k` walk the hits. Before a letter is typed,
-FILES offers the open files then the others, a changed one carrying its status letter in its
-colour as the change list does; SESSIONS the open sessions then the closed ones, the preview
-their RESUME card; WORKTREES the session's own, a pick selecting it and keeping the mode up. A query ranks a match in the file name first.
-What a source picked lately stands first under RECENT before a letter is typed, kept while
-Groove runs: files, sessions, worktrees, kinds and the namespaces of CLUSTER. Enforced by
-`a_pick_comes_back_first_under_recent_before_a_letter_is_typed` and
-`a_namespace_picked_comes_back_first_under_recent`.
-SPACE ticks files and ENTER opens every one ticked in `FILES`. TEXT searches the files FILES lists:
-every file while FILES' input is empty, the files it matches once typed, a badge at the end of
-TEXT's input naming that query and its count. FILES and TEXT keep their own input; the other
-sources share one, cleared on a switch. The lines stand under their
-file and ENTER opens one at its line, the preview lit on it. COMMITS ranks the branch's commits
-by subject, the preview its author, age and body; ENTER shows one in DIFF. The palette keeps
-only actions: no session or worktree switcher.
-Enforced by `the_finder_ranks_the_worktree_files_and_opens_the_ones_ticked`,
-`text_searches_every_file_lists_lines_under_their_file_and_opens_one_at_its_line`,
-`text_searches_the_files_the_files_query_lists_and_each_source_keeps_its_own_input`,
-`commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff` and
-`a_text_search_finds_its_lines_and_the_commits_are_listed`.
-
-**Git and the MR go through the palette.** Push, pull, and
-create, update, comment on, approve or close the MR are palette rows of the selected
-worktree. No box in the window holds them.
+**The MR's text is the agent's.** `: mr` opens it, reads it again, approves or closes the
+selected worktree's MR; it writes no title, body or comment. No box in the window holds them.
+Push and pull are the shell's.
 
 **A write or a loss asks in a popup.** Closing a file with unsaved edits, deleting a path,
 a restart, scale, delete or sync of a cluster object, turning a task source off, letting the
@@ -808,7 +789,7 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   by value, a second click turns the order round and a third lets it go; its edge drags the column's width,
   kept for the kind. `ctrl+f` opens a find bar over the rows: fuzzy name words —
   `bil-eu-st` keeps `billing-eu-staging` — and `label=value` words the server filters
-  on. `alt+n` opens the finder's CLUSTER and `alt+k` its KINDS. The table
+  on. `alt+n` opens `? ns` and `alt+k` `? kind`. The table
   is a grid: its header in capitals on a band, a hairline between the columns and under each
   row; a row under the pointer or selected is tinted square, edge to edge. Enforced by
   `a_gridded_table_bands_its_header_and_rules_each_column_and_row`. The find bar is a rounded
@@ -956,7 +937,7 @@ of the worktree's, or of an Application's drift, until the write is decided, the
 worktree's is read again. Meanwhile an Application's diff view says a write waits and reads
 no drift. The object stands as `<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted
 resource stands as `argo/<namespace>/<Kind>/<name>.yaml`, both its YAML without status or
-server fields. Esc, Enter, the `a` key and the palette decide nothing, and closing,
+server fields. Esc, Enter, the `a` key and the `:` line decide nothing, and closing,
 deleting or reloading the session is refused until it is answered. Another session can be
 selected meanwhile; back on this one, the change shows again. Once the write is answered,
 the session goes back to the mode it stood on. Enforced by
@@ -1020,7 +1001,7 @@ since is refused there. The edit then waits as a cluster write does, on the Diff
 ## Settings
 
 Config's surface. Takes the whole window, the rail included; Esc or *back* returns to where
-the user was. Reached from its chord, `alt+,`, and the palette. A section list on the left,
+the user was. Reached from its chord, `alt+,`, and `: settings`. A section list on the left,
 on a floating pane of glass as the rail's, under the title, *back* and a search field: typing filters every
 section to the matching rows, each shown with its section. The selected section's form on
 the right: labels left, controls right as glass buttons, one row per setting, each group a

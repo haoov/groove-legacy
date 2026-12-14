@@ -4,7 +4,6 @@ use groove_controllers::{AppState, Command, session, workspace};
 use groove_types::WorktreeId;
 
 use crate::hit::{Hits, Target};
-use crate::input::Key;
 use crate::{Corner, Focus, Menu, Of, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -143,16 +142,6 @@ pub(super) fn select_worktree(app: &AppState, worktree: WorktreeId) -> Vec<Comma
         session,
         worktree,
     })]
-}
-
-/// A click on a row is that row selected, then confirmed.
-pub(super) fn palette_row(at: usize, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let Some(palette) = ui.palette_mut() else {
-        return Vec::new();
-    };
-    palette.selected = at;
-    let outcome = palette.key(Key::Enter, app);
-    ui.closed_palette(outcome, app)
 }
 
 /// The file opened in Files, in the other half of the middle.

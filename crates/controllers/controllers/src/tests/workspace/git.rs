@@ -1,6 +1,9 @@
 //! The commit, the push and the pull, as the controller drives them.
 
 use super::*;
+use crate::AppState;
+use crate::asker::Asker;
+use crate::workspace::git::Remote;
 
 #[test]
 fn a_commit_takes_the_index() {
@@ -115,7 +118,7 @@ fn a_commit_is_pushed_and_the_branch_stops_being_ahead() {
         s.workspace.files.is_empty()
     });
 
-    act(&mut state, &services, &spawner, workspace::Command::Push);
+    remote(&mut state, &services, &spawner, Remote::Push);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     let pushed = sh(at, &["rev-parse", "HEAD"]);
@@ -128,7 +131,7 @@ fn pulling_a_branch_that_never_moved_says_nothing_went_wrong() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
     worktree(&mut state, &services, &spawner);
-    act(&mut state, &services, &spawner, workspace::Command::Pull);
+    remote(&mut state, &services, &spawner, Remote::Pull);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(state.errors.is_empty(), "{:?}", state.errors);
 }
@@ -168,7 +171,7 @@ fn a_push_origin_refuses_says_why_and_leaves_the_branch_as_it_was() {
     sh(at, &["commit", "-am", "ours"]);
     let ours = sh(at, &["rev-parse", "HEAD"]);
 
-    act(&mut state, &services, &spawner, workspace::Command::Push);
+    remote(&mut state, &services, &spawner, Remote::Push);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     let said: Vec<&str> = state
         .errors
@@ -189,10 +192,20 @@ fn a_pull_from_an_origin_that_is_gone_says_so() {
     pooled_clone(home.path());
     worktree(&mut state, &services, &spawner);
     std::fs::remove_dir_all(home.path().join("origin.git")).unwrap();
-    act(&mut state, &services, &spawner, workspace::Command::Pull);
+    remote(&mut state, &services, &spawner, Remote::Pull);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(
         !state.errors.is_empty(),
         "the pull failed and the feed says so"
     );
+}
+
+/// The selected worktree pushed or pulled, as the agent's tool asks it.
+fn remote(state: &mut AppState, services: &Services, spawner: &SyncSpawner, act: Remote) {
+    let worktree = state
+        .session
+        .selected_worktree()
+        .cloned()
+        .expect("a worktree");
+    crate::workspace::git::remote(state, services, spawner, worktree, act, Asker::Ui);
 }

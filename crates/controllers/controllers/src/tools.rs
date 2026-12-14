@@ -2,6 +2,7 @@
 
 pub(crate) mod argo;
 mod charts;
+mod commands;
 mod files;
 mod forge;
 mod kube;
@@ -49,6 +50,7 @@ pub fn answer(state: &mut AppState, services: &Services, spawner: &dyn Spawner, 
         "chart_read" => charts::read(state, spawner, call),
         "chart_remove" => charts::remove(state, services, spawner, call),
         "chart_range" => charts::range(state, services, spawner, call),
+        "propose_command" => commands::propose(state, call),
         tool => match groove_agent_service::tools::named(tool) {
             Some(one) if one.writes => write::asked(state, services, spawner, call),
             _ => call.reply.failed(format!("groove answers no {tool} yet")),

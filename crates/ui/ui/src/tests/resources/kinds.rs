@@ -54,7 +54,7 @@ fn a_crd_stands_under_its_own_group_and_the_rbac_kinds_under_theirs() {
     assert!(at("RBAC") < at("POSTGRESQL.CNPG.IO") && at("POSTGRESQL.CNPG.IO") < at("CLUSTER"));
 }
 
-/// The finder's KINDS, as alt+k opens it and `query` narrows it.
+/// The `?` line's kind rows after alt+k and `query`.
 fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     let alt = crate::input::Modifiers {
         alt: true,
@@ -62,10 +62,8 @@ fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     };
     press(crate::input::Key::Char('k'), alt, ui, app);
     typed(query, ui, app);
-    let Some(crate::Overlay::Finder(finder)) = &ui.overlay else {
-        panic!("the finder on KINDS");
-    };
-    finder.hits(app).into_iter().map(|one| one.label).collect()
+    let rows = crate::finder::line::rows(app, &ui.recent, &ui.agent.find.text());
+    rows.into_iter().map(|one| one.name).collect()
 }
 
 #[test]

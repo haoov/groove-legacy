@@ -34,15 +34,12 @@ pub struct Ui {
 /// What stands over the surface, one at a time.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Overlay {
-    Palette(palette::Palette),
     /// What the right button opened, and where.
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
     Asking(Asking),
     /// The agent's prompt, centred at the window's foot.
     Prompt,
-    /// The finder: files, sessions and worktrees in one box.
-    Finder(crate::finder::Finder),
 }
 
 /// What the pointer's button holds while it is down.
@@ -123,25 +120,10 @@ impl Ui {
         matches!(self.held, Some(Held::Edge(_)))
     }
 
-    pub fn palette(&self) -> Option<&palette::Palette> {
-        match &self.overlay {
-            Some(Overlay::Palette(one)) => Some(one),
-            _ => None,
-        }
-    }
-
-    pub fn palette_mut(&mut self) -> Option<&mut palette::Palette> {
-        match &mut self.overlay {
-            Some(Overlay::Palette(one)) => Some(one),
-            _ => None,
-        }
-    }
-
-    pub fn finder_mut(&mut self) -> Option<&mut crate::finder::Finder> {
-        match &mut self.overlay {
-            Some(Overlay::Finder(one)) => Some(one),
-            _ => None,
-        }
+    /// The agent's line open at the command line's foot, the command line opened for it.
+    pub fn open_prompt(&mut self) {
+        self.overlay = Some(Overlay::Prompt);
+        self.session.manual = true;
     }
 
     /// Whether the agent's prompt stands open.
@@ -168,15 +150,8 @@ impl Ui {
         }
     }
 
-    /// What a palette key did, applied: the palette down, Settings up; its commands returned.
-    pub(crate) fn closed_palette(
-        &mut self,
-        outcome: palette::Outcome,
-        app: &AppState,
-    ) -> Vec<Command> {
-        if outcome.close {
-            self.overlay = None;
-        }
+    /// What a `:` line ran, applied: Settings up, the window's act done; its commands returned.
+    pub(crate) fn ran(&mut self, outcome: palette::Outcome, app: &AppState) -> Vec<Command> {
         let mut commands = outcome.commands;
         if outcome.settings {
             commands.extend(self.open_settings());

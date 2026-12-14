@@ -12,7 +12,6 @@ impl Target {
             | Target::Chat
             | Target::Shell(_)
             | Target::Pinned
-            | Target::Palette
             | Target::Overview
             | Target::Listing => Cursor::Default,
             Target::Map | Target::HalfRule(false) => Cursor::RowResize,

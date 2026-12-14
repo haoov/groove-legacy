@@ -265,8 +265,6 @@ fn the_bar_names_the_worktree_after_the_title_and_a_click_picks_another() {
         .rect_of(&Target::Picker(crate::hit::Picks::Branch))
         .expect("the worktree's label");
     click(label, &mut ui, &app, &hits);
-    assert!(
-        matches!(ui.overlay, Some(crate::Overlay::Finder(ref one)) if one.source == crate::finder::Source::Worktrees),
-        "the finder opens on the worktrees"
-    );
+    assert!(ui.prompting(), "the `?` line opens on the worktrees");
+    assert_eq!(ui.agent.find.text(), "worktree ");
 }

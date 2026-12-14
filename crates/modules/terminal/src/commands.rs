@@ -1,4 +1,5 @@
-//! The commands a marked shell ran: each line, its folder, what it printed and how it ended.
+//! What a marked shell tells: its prompt, its folder, its `KUBECONFIG`, and the commands whose
+//! output goes to the agent.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -7,25 +8,34 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
-use groove_types::Timestamp;
 
 use crate::marks::Mark;
 
-/// The last lines of a command's output that its run keeps.
+/// The last lines of a command's output that a sent run keeps.
 pub const KEPT: usize = 2000;
 
-/// One command the shell ran; `exit` and `took` stay empty while it runs.
+/// The lines a grid holds above the screen before it drops the oldest.
+const HISTORY: usize = 10_000;
+
+/// A command sent to the agent, once it ended.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
     pub line: String,
-    pub cwd: Option<String>,
     /// Its last [`KEPT`] lines.
     pub output: Arc<str>,
     /// How many lines it printed in all.
     pub lines: usize,
     pub exit: Option<i32>,
-    pub started: Timestamp,
-    pub took: Option<Duration>,
+}
+
+/// What the shell told at its last prompt.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Told {
+    pub cwd: Option<String>,
+    /// Empty outside a repository.
+    pub branch: Option<String>,
+    /// The last command's exit code and how long it ran.
+    pub last: Option<(Option<i32>, Duration)>,
 }
 
 /// A cell counted from the first line the grid holds, so it stays put as lines scroll.
@@ -37,24 +47,35 @@ struct Spot {
 
 #[derive(Debug, Default)]
 pub(crate) struct Commands {
-    pub runs: Vec<Run>,
-    pub cwd: Option<String>,
+    pub told: Told,
     pub kubeconfig: Option<String>,
+    began: Option<Instant>,
+    /// Where the prompt starts, while the shell waits on a line.
+    prompt: Option<Spot>,
     input: Option<Spot>,
-    output: Option<(Spot, Instant)>,
+    /// Where the running command's output starts.
+    output: Option<Spot>,
+    /// The next command goes to the agent.
+    tagged: bool,
+    /// The running command goes to the agent: its line.
+    sending: Option<String>,
     /// The lines the running command printed so far.
     newlines: usize,
+    /// Sent commands that ended, not yet taken.
+    pub sent: Vec<Run>,
 }
 
 impl Commands {
     pub fn mark<L: EventListener>(&mut self, mark: Mark, term: &mut Term<L>) {
         match mark {
-            Mark::Prompt => self.input = None,
+            Mark::Prompt => (self.prompt, self.input) = (Some(spot(term)), None),
             Mark::Input => self.input = Some(spot(term)),
             Mark::Output => self.started(term),
             Mark::Done(exit) => self.ended(exit, term),
-            Mark::Cwd(path) => self.cwd = Some(path),
+            Mark::Cwd(path) => self.told.cwd = Some(path),
+            Mark::Branch(name) => self.told.branch = Some(name),
             Mark::Kubeconfig(value) => self.kubeconfig = Some(value),
+            Mark::Send => self.tagged = true,
         }
     }
 
@@ -69,43 +90,52 @@ impl Commands {
         }
     }
 
-    /// Where the running command's output starts in sight, once a screen has scrolled past it.
-    pub fn live_from<L: EventListener>(&self, term: &Term<L>) -> Option<usize> {
-        let (from, _) = self.output?;
-        Some(from.line.saturating_sub(term.history_size()))
+    /// The row in sight the prompt starts on, while the shell waits on a line.
+    pub fn prompt_from<L: EventListener>(&self, term: &Term<L>) -> Option<usize> {
+        let from = self.prompt.filter(|_| !self.running())?;
+        let top = term.history_size() - term.grid().display_offset();
+        let row = from.line.checked_sub(top)?;
+        (row < term.screen_lines()).then_some(row)
     }
 
-    /// The scrollback cleared, then where the output starts marked.
-    fn started<L: EventListener>(&mut self, term: &mut Term<L>) {
-        let line = self.input.take().map(|from| text(term, from, spot(term)));
-        term.grid_mut().clear_history();
+    fn started<L: EventListener>(&mut self, term: &Term<L>) {
         let at = spot(term);
-        self.runs.push(Run {
-            line: line.unwrap_or_default().trim().to_string(),
-            cwd: self.cwd.clone(),
-            output: Arc::from(""),
-            lines: 0,
-            exit: None,
-            started: Timestamp::now(),
-            took: None,
-        });
-        self.output = Some((at, Instant::now()));
-        self.newlines = 0;
+        let line = self.input.take().map(|from| text(term, from, at));
+        let line = line.unwrap_or_default().trim().to_string();
+        self.sending = std::mem::take(&mut self.tagged).then_some(line);
+        (self.prompt, self.output, self.newlines) = (None, Some(at), 0);
+        self.began = Some(Instant::now());
     }
 
     fn ended<L: EventListener>(&mut self, exit: Option<i32>, term: &Term<L>) {
-        let Some((from, since)) = self.output.take() else {
+        let Some(from) = self.output.take() else {
             return;
         };
-        let output = text(term, from, spot(term));
-        let output = output.trim_end();
-        if let Some(run) = self.runs.last_mut() {
-            let lines: Vec<&str> = output.lines().collect();
-            run.lines = lines.len().max(self.newlines);
-            run.output = Arc::from(lines[lines.len().saturating_sub(KEPT)..].join("\n"));
-            run.exit = exit;
-            run.took = Some(since.elapsed());
-        }
+        let took = self.began.take().map(|at| at.elapsed());
+        self.told.last = Some((exit, took.unwrap_or_default()));
+        let Some(line) = self.sending.take() else {
+            return;
+        };
+        let to = spot(term);
+        let from = match term.history_size() >= HISTORY {
+            true => from.line.min(to.line.saturating_sub(self.newlines)),
+            false => from.line,
+        };
+        let output = text(
+            term,
+            Spot {
+                line: from,
+                column: 0,
+            },
+            to,
+        );
+        let lines: Vec<&str> = output.trim_end().lines().collect();
+        self.sent.push(Run {
+            line,
+            lines: lines.len().max(self.newlines),
+            output: Arc::from(lines[lines.len().saturating_sub(KEPT)..].join("\n")),
+            exit,
+        });
     }
 }
 

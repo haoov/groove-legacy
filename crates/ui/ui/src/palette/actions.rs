@@ -1,5 +1,4 @@
-//! The palette's every-day actions, beyond the session's own: where to go, the diff, git,
-//! the MR, the agent, the notes, the task and the look.
+//! The every-day commands beyond the session's own: views, diff, MR, agent, task and look.
 
 use groove_controllers::config_service::Preference;
 use groove_controllers::session_service::Open;
@@ -9,7 +8,7 @@ use groove_types::{DiffMode, DiffView, ThemeName};
 use super::{Entry, Run};
 use crate::keymap::Action;
 
-/// What a palette row asks of the window rather than of a service.
+/// What a command asks of the window rather than of a service.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Act {
     /// What the keymap action does from its chord.
@@ -21,81 +20,54 @@ pub enum Act {
     Open(String),
 }
 
-impl Act {
-    pub fn id(&self) -> &'static str {
-        match self {
-            Act::Key(action) => crate::keymap::id_of(*action),
-            Act::Layout(DiffView::Inline) => "diff.inline",
-            Act::Layout(DiffView::Split) => "diff.split",
-            Act::Against(DiffMode::Base) => "diff.base",
-            Act::Against(DiffMode::Working) => "diff.local",
-            Act::Open(_) => "workspace.open_file",
-        }
-    }
+fn act(path: &str, label: &str, act: Act) -> Entry {
+    Entry::of(path, label, Run::Act(act))
 }
 
-fn act(group: &'static str, label: impl Into<String>, act: Act) -> Entry {
-    Entry {
-        group,
-        label: label.into(),
-        run: Run::Act(act),
-    }
-}
-
-fn command(group: &'static str, label: impl Into<String>, command: Command) -> Entry {
-    Entry {
-        group,
-        label: label.into(),
-        run: Run::Command(command),
-    }
-}
-
-/// Every action that applies now, group after group.
+/// Every command that applies now.
 pub(super) fn actions(app: &AppState) -> Vec<Entry> {
-    let mut out = vec![act("Go", "Board", Act::Key(Action::Board))];
     let Some(open) = app.session.selected() else {
-        out.extend(themes(app));
-        return out;
+        return themes(app);
     };
-    out.extend(going(app, open));
+    let mut out = going(app, open);
     out.extend(diffing(app));
-    out.extend(landing(app, open));
+    if let Some(worktree) = app.session.selected_worktree() {
+        out.extend(super::mr::entries(app, open, worktree));
+    }
     out.extend(agent(open));
     out.extend(tasked(app, open));
     out.extend(super::maintenance::entries(open));
-    out.extend(super::skills::entries(app, open));
     out.extend(themes(app));
     out
 }
 
-/// The session's tabs, its sidebar and terminals, the worktree read again.
+/// The views a noun opens, a new terminal, the worktree read again.
 fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     let mut out = vec![
-        act("Go", "Overview", Act::Key(Action::Overview)),
-        act("Go", "Diff", Act::Key(Action::Diff)),
-        act("Go", "Files", Act::Key(Action::Files)),
+        act("overview", "Overview", Act::Key(Action::Overview)),
+        act("diff", "Diff", Act::Key(Action::Diff)),
+        act("files", "Files", Act::Key(Action::Files)),
     ];
     if crate::views::session::mr::held(app).is_some() {
-        out.push(act("Go", "MR", Act::Key(Action::MrTab)));
+        out.push(act("mr", "MR", Act::Key(Action::MrTab)));
     }
     if open.holds_clusters() {
-        out.push(act("Go", "Kubernetes", Act::Key(Action::Resources)));
+        out.push(act("kube", "Kubernetes", Act::Key(Action::Resources)));
     }
     if crate::views::session::View::offered(app).contains(&crate::views::session::View::Graphs) {
-        out.push(act("Go", "Graphs", Act::Key(Action::GraphsTab)));
+        out.push(act("graphs", "Graphs", Act::Key(Action::GraphsTab)));
     }
     out.extend([
-        act("Go", "Terminals", Act::Key(Action::Terminals)),
-        act("Go", "Keys to the rail", Act::Key(Action::FocusRail)),
-        act("Go", "Keys to the agent", Act::Key(Action::FocusAgent)),
         act(
-            "Go",
-            "Keys to the workspace",
-            Act::Key(Action::FocusWorkspace),
+            "terminal new",
+            "New terminal",
+            Act::Key(Action::NewTerminal),
         ),
-        act("Go", "Keys to the sidebar", Act::Key(Action::FocusSidebar)),
-        act("Go", "New terminal", Act::Key(Action::NewTerminal)),
-        act("Go", "Reload the worktree", Act::Key(Action::Reload)),
+        act(
+            "worktree reload",
+            "Reload the worktree",
+            Act::Key(Action::Reload),
+        ),
     ]);
     out
 }
@@ -107,33 +79,31 @@ fn diffing(app: &AppState) -> Vec<Entry> {
     }
     let restart = Command::Workspace(workspace::Command::RestartServers);
     vec![
-        act("Diff", "Inline view", Act::Layout(DiffView::Inline)),
-        act("Diff", "Split view", Act::Layout(DiffView::Split)),
-        act("Diff", "Against the base", Act::Against(DiffMode::Base)),
-        act("Diff", "Local changes", Act::Against(DiffMode::Working)),
-        command("Code", "Restart the language servers", restart),
+        act("diff inline", "Inline view", Act::Layout(DiffView::Inline)),
+        act("diff split", "Split view", Act::Layout(DiffView::Split)),
+        act(
+            "diff base",
+            "Against the base",
+            Act::Against(DiffMode::Base),
+        ),
+        act(
+            "diff local",
+            "Local changes",
+            Act::Against(DiffMode::Working),
+        ),
+        Entry::command("lsp restart", "Restart the language servers", restart),
     ]
-}
-
-/// Git on the selected worktree, then its MR: open it once it has one, else create it.
-fn landing(app: &AppState, open: &Open) -> Vec<Entry> {
-    let Some(worktree) = app.session.selected_worktree() else {
-        return Vec::new();
-    };
-    let git = |label: &str, one: workspace::Command| command("Git", label, Command::Workspace(one));
-    let mut out = vec![
-        git("Push", workspace::Command::Push),
-        git("Pull", workspace::Command::Pull),
-    ];
-    out.extend(super::mr::entries(app, open, worktree));
-    out
 }
 
 fn agent(open: &Open) -> Vec<Entry> {
     let reload = agent::Command::Reload {
         session: open.session.id.clone(),
     };
-    vec![command("Agent", "Reload the agent", Command::Agent(reload))]
+    vec![Entry::command(
+        "agent reload",
+        "Reload the agent",
+        Command::Agent(reload),
+    )]
 }
 
 /// A task finished, or opened where it is filed.
@@ -144,17 +114,18 @@ fn tasked(app: &AppState, open: &Open) -> Vec<Entry> {
     let finish = task::Command::Finish {
         session: open.session.id.clone(),
     };
-    let mut out = vec![command("Task", "Finish the task", Command::Task(finish))];
-    if let Some(url) = app
-        .task
-        .worked(&open.session)
-        .and_then(|one| one.url.clone())
-    {
-        let browse = task::Command::Browse { url };
-        out.push(command(
-            "Task",
+    let mut out = vec![Entry::command(
+        "task finish",
+        "Finish the task",
+        Command::Task(finish),
+    )];
+    let worked = app.task.worked(&open.session);
+    if let Some(url) = worked.and_then(|one| one.url.clone()) {
+        let browse = Command::Task(task::Command::Browse { url });
+        out.push(Entry::command(
+            "task open",
             "Open the task where it is filed",
-            Command::Task(browse),
+            browse,
         ));
     }
     out
@@ -164,24 +135,19 @@ fn tasked(app: &AppState, open: &Open) -> Vec<Entry> {
 fn themes(app: &AppState) -> Vec<Entry> {
     let on = app.config.theme();
     let wrap = app.config.wrap_code();
-    let label = if wrap {
-        "Stop wrapping long lines"
-    } else {
-        "Wrap long lines"
+    let label = match wrap {
+        true => "Stop wrapping long lines",
+        false => "Wrap long lines",
     };
     let flip = config::Command::SetPreference(Preference::WrapCode(!wrap));
-    let wrapping = command("Look", label, Command::Config(flip));
-    ThemeName::ALL
+    let wrapping = Entry::command("wrap", label, Command::Config(flip));
+    let themed = ThemeName::ALL
         .into_iter()
         .filter(|one| *one != on)
         .map(|one| {
-            let set = config::Command::SetPreference(Preference::Theme(one));
-            command(
-                "Look",
-                format!("Theme: {}", one.label()),
-                Command::Config(set),
-            )
-        })
-        .chain(std::iter::once(wrapping))
-        .collect()
+            let set = Command::Config(config::Command::SetPreference(Preference::Theme(one)));
+            let path = format!("theme {}", one.label().replace(' ', "-"));
+            Entry::command(path, format!("Theme: {}", one.label()), set)
+        });
+    themed.chain(std::iter::once(wrapping)).collect()
 }

@@ -47,7 +47,7 @@ fn time_the_frames_after_a_move() {
         let still = steady(&app, &ui, &mut renderer);
 
         press(Key::Char(';'), ALT_SHIFT, &mut ui, &app);
-        assert!(ui.palette().is_some(), "the palette opened");
+        assert!(ui.prompting(), "the `:` line opened");
         let opened = frame(&app, &ui, &mut renderer, WINDOW.0);
         let open = steady(&app, &ui, &mut renderer);
         press(Key::Char('s'), Default::default(), &mut ui, &app);

@@ -88,7 +88,7 @@ terminals. An unset terminal size is the editor's.
 ## Keymap
 
 **One table in `ui` holds every action** with its group, its ring and its default chords.
-The palette and Settings read their labels from it. The config's `keymap` block holds
+Settings reads its labels from it. The config's `keymap` block holds
 only what the user rebound.
 
 **Three rings, heard in this order:**

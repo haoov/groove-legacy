@@ -229,11 +229,3 @@ impl AnsiPalette {
         cursor: Rgb::hex(0xdc8a78),
     };
 }
-
-/// What the shell input shows before the line: the user, the shell's folder, its kube context and namespace.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Prompt {
-    pub user: String,
-    pub dir: String,
-    pub kube: Option<(String, String)>,
-}

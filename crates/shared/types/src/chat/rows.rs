@@ -11,11 +11,20 @@ pub enum Entry {
     Glance(Glance),
     Edit(Edit),
     Tool(Tool),
+    Proposed(Proposed),
     /// An agent the agent sent, its steps and its answer.
     Subagent(Subagent),
     Interrupted,
     /// What went wrong: an API error, a reached limit, or the agent ending by itself.
     Failed(String),
+}
+
+/// A command the agent proposed through `propose_command`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Proposed {
+    pub id: String,
+    pub line: String,
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,6 +162,7 @@ impl Entry {
             Entry::Glance(glance) => glance.runs().any(|one| one.id == id),
             Entry::Edit(one) => one.id == id,
             Entry::Tool(one) => one.id == id,
+            Entry::Proposed(one) => one.id == id,
             Entry::Subagent(one) => one.id == id,
             Entry::You(_) | Entry::Said(_) | Entry::Interrupted | Entry::Failed(_) => false,
         }

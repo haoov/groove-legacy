@@ -159,6 +159,11 @@ pub fn apply(state: &mut State, event: Event) {
 }
 
 /// Every context the files name.
+/// The context the files make current and its namespace, `default` when it names none.
+pub async fn current(paths: Vec<PathBuf>) -> Option<(String, String)> {
+    groove_contexts::current(&paths).await
+}
+
 pub async fn scan(paths: Vec<PathBuf>) -> Result<Vec<KubeContext>> {
     groove_contexts::found(&paths).await
 }

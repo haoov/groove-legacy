@@ -7,6 +7,7 @@ mod execs;
 mod forge;
 mod owned;
 mod patches;
+mod proposed;
 mod reads;
 mod syncs;
 mod writes;

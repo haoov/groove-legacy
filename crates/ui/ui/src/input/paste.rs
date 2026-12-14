@@ -5,7 +5,8 @@ use groove_controllers::{AppState, Command};
 use super::keys;
 use super::typed::{self, Typed};
 use crate::hit::Hits;
-use crate::{Focus, Overlay, Ui};
+use crate::views::session::agent_pane::Band;
+use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 type Seen<'a> = (&'a Hits, Metrics);
@@ -13,8 +14,6 @@ type Seen<'a> = (&'a Hits, Metrics);
 /// What holds the keyboard for a paste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sink {
-    Finder,
-    Palette,
     Settings,
     Board,
     Field(Typed),
@@ -50,12 +49,6 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
 }
 
 fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
-    if matches!(ui.overlay, Some(Overlay::Finder(_))) {
-        return Some(Sink::Finder);
-    }
-    if ui.palette().is_some() {
-        return Some(Sink::Palette);
-    }
     if ui.prompting() && ui.focus == Focus::Agent {
         return Some(Sink::Agent);
     }
@@ -85,17 +78,6 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
         return Vec::new();
     }
     match sink(ui, app) {
-        Some(Sink::Finder) => {
-            if let Some(finder) = ui.finder_mut() {
-                finder.paste(text);
-            }
-        }
-        Some(Sink::Palette) => {
-            if let Some(palette) = ui.palette_mut() {
-                palette.query.paste(text);
-                palette.selected = 0;
-            }
-        }
         Some(Sink::Settings) => return pasted_in_settings(text, ui, app),
         Some(Sink::Board) => {
             let find = ui.board.find.get_or_insert_with(Default::default);
@@ -106,8 +88,12 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
         Some(Sink::Field(typed)) => return pasted_in_field(typed, text, ui),
         Some(Sink::Find) => return pasted_in_find(text, ui, app, seen),
         Some(Sink::Agent) => {
-            ui.agent.prompt.edit(&lines(text));
-            ui.overlay = Some(Overlay::Prompt);
+            let edit = match ui.agent.band {
+                Band::Agent => lines(text),
+                _ => groove_types::Edit::Insert(one_line(text)),
+            };
+            ui.agent.line_mut().edit(&edit);
+            ui.open_prompt();
         }
         Some(Sink::Terminal) => return typed_at_shell(text, app),
         Some(Sink::Buffer) => return pasted_in_buffer(text, ui, app),
@@ -155,6 +141,12 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
 }
 
 /// Text for a buffer of many lines: as pasted, its carriage returns gone.
+/// The pasted lines joined by a space, as the `:` line holds one.
+fn one_line(text: &str) -> String {
+    let lines = text.lines().map(str::trim).filter(|one| !one.is_empty());
+    lines.collect::<Vec<_>>().join(" ")
+}
+
 fn lines(text: &str) -> groove_types::Edit {
     groove_types::Edit::Insert(text.replace('\r', ""))
 }

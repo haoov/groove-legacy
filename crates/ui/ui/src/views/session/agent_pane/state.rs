@@ -2,6 +2,17 @@
 
 use crate::views;
 
+/// Which line the band at the command line's foot holds.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Band {
+    #[default]
+    Agent,
+    /// Groove's commands, after `:`.
+    Command,
+    /// What the finder's sources find, after `?`.
+    Find,
+}
+
 /// The agent pane: its conversation, the prompt, and what the pointer does to them.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AgentUi {
@@ -20,11 +31,37 @@ pub struct AgentUi {
     pub picked: Option<(String, Vec<String>)>,
     /// How far the command on the ask that id names is scrolled down, in pixels.
     pub asked: (String, f32),
-    /// The running command's block has the keys.
-    pub run_keys: bool,
+    /// The proposed commands typed into a terminal, by their tool call.
+    pub typed: Vec<String>,
+    /// The proposed commands the user dropped, by their tool call.
+    pub dropped: Vec<String>,
+    pub band: Band,
+    pub command: views::session::Prompt,
+    pub find: views::session::Prompt,
+    /// The source and search the `?` line last asked to be read.
+    pub sought: Option<(crate::finder::Source, String)>,
+    /// The argument step whose listing the `:` line last asked for.
+    pub refreshed: Option<(crate::palette::Action, usize)>,
 }
 
 impl AgentUi {
+    /// The line the band types into: Groove's or the agent's.
+    pub fn line(&self) -> &views::session::Prompt {
+        match self.band {
+            Band::Agent => &self.prompt,
+            Band::Command => &self.command,
+            Band::Find => &self.find,
+        }
+    }
+
+    pub fn line_mut(&mut self) -> &mut views::session::Prompt {
+        match self.band {
+            Band::Agent => &mut self.prompt,
+            Band::Command => &mut self.command,
+            Band::Find => &mut self.find,
+        }
+    }
+
     /// The options picked for the ask `id`; none for any other.
     pub fn picked(&self, id: &str) -> Vec<String> {
         let held = self.picked.as_ref().filter(|(one, _)| one == id);

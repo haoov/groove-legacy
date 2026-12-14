@@ -1,20 +1,15 @@
 //! The shell capability. Each session's own terminals, opened in its directory.
 
-mod bound;
 mod closing;
-mod prompt;
 #[cfg(test)]
 mod tests;
+mod typed;
 
 use std::path::{Path, PathBuf};
 
 use groove_types::{Error, SessionId, ThemeName};
 
-pub use bound::{Bound, Reported as Where};
-pub use groove_terminal::{
-    AnsiPalette, Hooks, PtySpec, Rc, Run, Select, Terminal, bash, full_screen,
-};
-pub use prompt::{Reported, prompt};
+pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Run, Select, Terminal, bash};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
 #[derive(Debug)]
@@ -23,6 +18,12 @@ pub struct Shell {
     pub terminal: Option<Terminal>,
     pub failed: Option<String>,
     pub exited: Option<u32>,
+    /// The cluster its `KUBECONFIG` points at, `context/namespace`.
+    pub context: Option<String>,
+    /// The `KUBECONFIG` the cluster was read from.
+    pub kubeconfig: Option<String>,
+    /// A line Groove types at its next prompt.
+    pub queued: Option<String>,
 }
 
 /// One tab of the section: its terminals side by side, and the one that takes the keys.
@@ -40,16 +41,14 @@ pub struct Tab {
 pub struct Shells {
     pub tabs: Vec<Tab>,
     pub selected: Option<u64>,
-    /// Groove's own bash, which the prompt's commands run in.
-    pub bound: Option<Bound>,
 }
 
 impl Shells {
-    /// A terminal of a tab, or Groove's own bash.
     pub fn get(&self, id: u64) -> Option<&Shell> {
-        let bound = self.bound.as_ref().map(|one| &one.shell);
-        let panes = self.tabs.iter().flat_map(|tab| &tab.panes);
-        panes.chain(bound).find(|one| one.id == id)
+        self.tabs
+            .iter()
+            .flat_map(|tab| &tab.panes)
+            .find(|one| one.id == id)
     }
 
     pub fn tab(&self) -> Option<&Tab> {
@@ -101,18 +100,15 @@ impl State {
         held.map(|(_, one)| one)
     }
 
-    /// A session whose last tab closed, with no bash of its own, holds no entry.
+    /// A session whose last tab closed holds no entry.
     fn emptied(&mut self) {
-        self.sessions
-            .retain(|(_, one)| !one.tabs.is_empty() || one.bound.is_some());
+        self.sessions.retain(|(_, one)| !one.tabs.is_empty());
     }
 
     fn shell_mut(&mut self, session: &SessionId, id: u64) -> Option<&mut Shell> {
-        let held = &mut self.sessions.iter_mut().find(|(one, _)| one == session)?.1;
-        let bound = held.bound.as_mut().map(|one| &mut one.shell);
-        let tabs = held.tabs.iter_mut();
-        let mut panes = tabs.flat_map(|tab| &mut tab.panes).chain(bound);
-        panes.find(|one| one.id == id)
+        let held = self.sessions.iter_mut().find(|(one, _)| one == session)?;
+        let tabs = held.1.tabs.iter_mut();
+        tabs.flat_map(|tab| &mut tab.panes).find(|one| one.id == id)
     }
 
     pub fn terminal(&self, session: &SessionId, id: u64) -> Option<&Terminal> {
@@ -121,11 +117,8 @@ impl State {
 
     /// Every running terminal of every session in these colours.
     pub fn recolor(&self, palette: AnsiPalette) {
-        let held = self.sessions.iter().map(|(_, one)| one);
-        let panes = held.flat_map(|one| {
-            let bound = one.bound.as_ref().map(|bound| &bound.shell);
-            one.tabs.iter().flat_map(|tab| &tab.panes).chain(bound)
-        });
+        let tabs = self.sessions.iter().flat_map(|(_, one)| &one.tabs);
+        let panes = tabs.flat_map(|tab| &tab.panes);
         let running = panes.filter_map(|one| one.terminal.as_ref());
         running.for_each(|one| one.recolor(palette));
     }
@@ -142,6 +135,9 @@ impl State {
             terminal: None,
             failed: None,
             exited: None,
+            context: None,
+            kubeconfig: None,
+            queued: None,
         };
         let shells = self.shells_mut(session);
         let selected = shells.selected;

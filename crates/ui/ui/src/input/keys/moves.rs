@@ -2,24 +2,27 @@
 
 use super::super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
-use crate::{Focus, Overlay, Ui};
+use crate::views::session::agent_pane::{Band, offered};
+use crate::{Focus, Ui};
+use groove_controllers::AppState;
 
 /// The key as an arrow when a list has the keys and the key is bound to a step down or up it.
-pub(super) fn arrowed((key, mods): (Key, Modifiers), ui: &Ui, keymap: &Keymap) -> (Key, Modifiers) {
+pub(super) fn arrowed(
+    (key, mods): (Key, Modifiers),
+    (ui, app): (&Ui, &AppState),
+    keymap: &Keymap,
+) -> (Key, Modifiers) {
     let step = [(Action::ListDown, Key::Down), (Action::ListUp, Key::Up)]
         .into_iter()
         .find(|(action, _)| keymap.is(*action, key, mods));
     match step {
-        Some((_, arrow)) if listing(ui) => (arrow, Modifiers::default()),
+        Some((_, arrow)) if listing(ui) || banded(ui, app) => (arrow, Modifiers::default()),
         _ => (key, mods),
     }
 }
 
-/// A palette, a scope panel, the rail, the sidebar, the board or the Kubernetes list.
+/// A scope panel, the rail, the sidebar, the board or the Kubernetes list.
 fn listing(ui: &Ui) -> bool {
-    if matches!(ui.overlay, Some(Overlay::Palette(_) | Overlay::Finder(_))) {
-        return true;
-    }
     if ui.settings.open || ui.overlay.is_some() {
         return false;
     }
@@ -30,6 +33,17 @@ fn listing(ui: &Ui) -> bool {
         Focus::Rail | Focus::Sidebar => true,
         Focus::Workspace => ui.session.view.kube() && ui.session.resources.tab().is_none(),
         Focus::Agent | Focus::Terminal => false,
+    }
+}
+
+/// The rows the band at the command line's foot lists, while it has the keys.
+fn banded(ui: &Ui, app: &AppState) -> bool {
+    if !ui.prompting() || ui.focus != Focus::Agent {
+        return false;
+    }
+    match ui.agent.band {
+        Band::Command | Band::Find => true,
+        Band::Agent => !offered::offered(app, ui).is_empty(),
     }
 }
 

@@ -5,26 +5,50 @@ use super::screen::{run, wait};
 use crate::{Hooks, PtySpec, Rc, Terminal};
 
 #[test]
-fn a_marked_command_keeps_its_line_its_output_and_its_exit_code() {
-    let script = r"printf '\033]7;file://box/srv\007\033]133;A\007$ \033]133;B\007ls -a\r\n\033]133;C\007one\r\ntwo\r\n\033]133;D;3\007'";
+fn a_tagged_command_is_sent_once_with_its_line_output_and_exit_code() {
+    let script = r"printf '\033]7;file://box/srv\007\033]633;P;Branch=main\007\033]133;A\007$ \033]133;B\007ls -a\r\n\033]633;GrooveSend\007\033]133;C\007one\r\ntwo\r\n\033]133;D;3\007'";
     let (term, rx) = run(script, 40, 10);
     wait(&rx);
-    let runs = term.runs();
-    assert_eq!(runs.len(), 1);
-    assert_eq!(runs[0].line, "ls -a");
-    assert_eq!(&*runs[0].output, "one\ntwo");
-    assert_eq!(runs[0].exit, Some(3));
-    assert_eq!(runs[0].cwd.as_deref(), Some("/srv"));
+    let sent = term.take_sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].line, "ls -a");
+    assert_eq!(&*sent[0].output, "one\ntwo");
+    assert_eq!((sent[0].exit, sent[0].lines), (Some(3), 2));
+    assert!(term.take_sent().is_empty(), "taken once");
+    let told = term.told();
+    assert_eq!(
+        (told.cwd.as_deref(), told.branch.as_deref()),
+        (Some("/srv"), Some("main"))
+    );
+    assert_eq!(
+        told.last.map(|(exit, _)| exit),
+        Some(Some(3)),
+        "the last run's exit"
+    );
     assert!(!term.running());
 }
 
 #[test]
-fn a_command_still_running_has_no_exit_yet() {
-    let script = r"printf '\033]133;B\007sleep\r\n\033]133;C\007'; sleep 0.3";
-    let (term, rx) = run(script, 40, 5);
+fn a_command_not_tagged_is_never_sent() {
+    let script =
+        r"printf '\033]133;A\007$ \033]133;B\007ls\r\n\033]133;C\007one\r\n\033]133;D;0\007'";
+    let (term, rx) = run(script, 40, 10);
+    wait(&rx);
+    assert!(term.take_sent().is_empty());
+}
+
+#[test]
+fn the_prompt_row_is_known_while_the_shell_waits_and_not_while_a_command_runs() {
+    let script = r"printf 'a\r\nb\r\n\033]133;A\007$ \033]133;B\007'; sleep 0.3";
+    let (term, rx) = run(script, 40, 10);
     std::thread::sleep(Duration::from_millis(150));
+    assert_eq!(term.prompt_from(), Some(2));
+    wait(&rx);
+    let script = r"printf '\033]133;A\007$ \033]133;B\007x\r\n\033]133;C\007'; sleep 0.3";
+    let (term, rx) = run(script, 40, 10);
+    std::thread::sleep(Duration::from_millis(150));
+    assert_eq!(term.prompt_from(), None);
     assert!(term.running());
-    assert_eq!(term.runs()[0].exit, None);
     wait(&rx);
 }
 
@@ -58,88 +82,50 @@ fn groove_bash(home: &Path) -> Terminal {
         .unwrap()
 }
 
-/// Until `count` commands have ended.
+/// Until a sent command has ended.
 #[track_caller]
-fn ended(term: &Terminal, count: usize) -> Vec<crate::Run> {
+fn sent(term: &Terminal) -> crate::Run {
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     loop {
-        let runs = term.runs();
-        if runs.iter().filter(|one| one.exit.is_some()).count() >= count {
-            return runs;
+        if let Some(one) = term.take_sent().pop() {
+            return one;
         }
-        assert!(std::time::Instant::now() < deadline, "{runs:?}");
+        assert!(std::time::Instant::now() < deadline, "nothing was sent");
         std::thread::sleep(Duration::from_millis(20));
     }
 }
 
 #[test]
-fn groove_s_bash_marks_each_command_past_a_prompt_rewritten_each_time() {
+fn groove_s_bash_sends_a_line_typed_after_two_chevrons_and_runs_it_without_them() {
     let home = tempfile::tempdir().unwrap();
     let own = "alias hi='echo hello'\nPROMPT_COMMAND='PS1=\"x\\$ \"'\n";
     std::fs::write(home.path().join("shell.bash"), own).unwrap();
     let term = groove_bash(home.path());
-    term.write(b"hi\r").unwrap();
-    ended(&term, 1);
-    term.write(b"false\r").unwrap();
-    ended(&term, 2);
+    term.write(b"echo quiet\r").unwrap();
+    term.write(b">>  hi\r").unwrap();
+    let one = sent(&term);
+    assert_eq!(
+        (one.line.as_str(), &*one.output, one.exit),
+        ("hi", "hello", Some(0))
+    );
+    term.write(b">> false\r").unwrap();
+    assert_eq!(sent(&term).exit, Some(1));
     term.write(b"cd /\r").unwrap();
-    let runs = ended(&term, 3);
-    let seen: Vec<(&str, &str, Option<i32>)> = runs
-        .iter()
-        .map(|one| (one.line.as_str(), &*one.output, one.exit))
-        .collect();
-    assert_eq!(
-        seen,
-        [
-            ("hi", "hello", Some(0)),
-            ("false", "", Some(1)),
-            ("cd /", "", Some(0))
-        ]
-    );
-    term.write(b"\r").unwrap();
     std::thread::sleep(Duration::from_millis(300));
-    assert_eq!(
-        term.runs().len(),
-        3,
-        "an empty line runs nothing: {:?}",
-        term.runs()
-    );
-    assert_eq!(term.cwd().as_deref(), Some("/"));
+    assert!(term.take_sent().is_empty(), "a plain line is not sent");
+    assert_eq!(term.told().cwd.as_deref(), Some("/"));
     assert_eq!(term.kubeconfig().as_deref(), Some("/k/one"));
     let _ = term.terminate();
 }
 
 #[test]
-fn a_long_output_keeps_its_last_lines_and_the_next_command_reads_true() {
+fn a_long_sent_output_keeps_its_last_lines() {
     let home = tempfile::tempdir().unwrap();
     let term = groove_bash(home.path());
-    term.write(b"seq 1 12000\r").unwrap();
-    ended(&term, 1);
-    term.write(b"echo after\r").unwrap();
-    let runs = ended(&term, 2);
-    assert_eq!(runs[0].lines, 12000);
-    assert_eq!(runs[0].output.lines().count(), crate::KEPT);
-    assert_eq!(runs[0].output.lines().last(), Some("12000"));
-    assert_eq!(&*runs[1].output, "after");
-    let _ = term.terminate();
-}
-
-#[test]
-fn a_running_command_shows_from_the_row_its_output_starts_on() {
-    let home = tempfile::tempdir().unwrap();
-    let term = groove_bash(home.path());
-    term.write(b"echo one; sleep 2\r").unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    let (screen, from) = loop {
-        let shown = term
-            .live()
-            .filter(|(screen, from)| screen.line(*from).starts_with("one"));
-        if let Some(shown) = shown {
-            break shown;
-        }
-        assert!(std::time::Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(screen.line(from.saturating_sub(1)).contains("sleep 2"));
+    term.write(b">>seq 1 12000\r").unwrap();
+    let one = sent(&term);
+    assert_eq!(one.lines, 12000);
+    assert_eq!(one.output.lines().count(), crate::KEPT);
+    assert_eq!(one.output.lines().last(), Some("12000"));
     let _ = term.terminate();
 }

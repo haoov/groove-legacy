@@ -13,9 +13,9 @@ fn a_paste_that_lands_after_the_keys_moved_is_dropped() {
     let (mut state, _services) = working(home.path(), &spawner);
     let mut ui = Ui {
         focus: groove_ui::Focus::Agent,
-        overlay: Some(groove_ui::Overlay::Palette(Default::default())),
         ..Ui::default()
     };
+    ui.settings.open = true;
     let asked = |ui: &Ui, state: &AppState| {
         Some(crate::app::events::Unpasted {
             key: None,
@@ -23,11 +23,11 @@ fn a_paste_that_lands_after_the_keys_moved_is_dropped() {
         })
     };
     let mut unpasted = asked(&ui, &state);
-    ui.overlay = None;
+    ui.settings.open = false;
     state.pasted = Some(Some("git@host:g/r.git".into()));
     let aim = groove_ui::input::aim(&ui, &state);
     let landed = crate::app::events::landed(&mut state, &mut unpasted, aim.clone());
-    assert_eq!(landed, None, "the agent never gets the palette's text");
+    assert_eq!(landed, None, "the agent never gets the settings' text");
 
     let mut unpasted = asked(&ui, &state);
     state.pasted = Some(Some("one".into()));

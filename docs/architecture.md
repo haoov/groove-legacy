@@ -62,21 +62,21 @@ Not enforced by a test.
 
 **One function is one action**, whether it calls one service or four. A read is a
 controller function too, and mutates nothing.
-*Example:* `workspace.get_commits` is a read; `workspace.push` is a write. Both are one
+*Example:* `workspace.get_commits` is a read; `workspace.save_file` is a write. Both are one
 variant of `workspace::Command`.
 Not enforced by a test.
 
-**The command id is `controller.function`.** That one string is the palette entry, the
+**The command id is `controller.function`.** That one string is the `:` command's id, the
 agent's tool name and the timeline label. The keymap names its own actions, such as
-`editor.save` for `workspace.save_file`. A palette row that only moves the window, such as
+`editor.save` for `workspace.save_file`. A `:` command that only moves the window, such as
 a tab, takes its keymap id. The namespace stays flat however the code is split.
-*Example:* `workspace.push`, from `Command::id`, whether it lives in `workspace.rs` or
-`workspace/git.rs`.
+*Example:* `workspace.save_file`, from `Command::id`, whether it lives in `workspace.rs` or
+`workspace/editor.rs`.
 Not enforced by a test.
 
-**The controllers are the API.** A function nobody can reach, and a palette entry or tool
+**The controllers are the API.** A function nobody can reach, and a `:` command or tool
 that is not a function, are both defects.
-*Example:* the agent's `git_push` tool calls the same `remote` the palette's Push does.
+*Example:* `: mr create` and the agent's `create_mr` tool both open the MR through `MrAct::Open`.
 Enforced by `every_tool_groove_lists_is_one_it_answers_and_a_write_with_nothing_to_act_on_refuses`.
 
 **`AppState` is the sum of the services' slices**, owned on the main thread. A
@@ -138,7 +138,7 @@ Growth is answered inside the services and controllers that exist.
   the region, one file per part. No bucket names: a directory is a region, never
   `components`.
 - **Ui state sits with its view.** `Ui` holds one part per view. Beside those parts it
-  keeps only what crosses views: the surface, focus, the splits, the overlay the palette
+  keeps only what crosses views: the surface, focus, the splits, the overlay the `:` line
   stands in, what the pointer holds and where, and the caches the frames build.
 - **One module convention: `name.rs` beside `name/`.** No `mod.rs`. Not enforced by a test.
 - **Ceilings:** 300 lines a file, 50 lines a function; a test file may stand to 500 and a
@@ -149,7 +149,7 @@ Growth is answered inside the services and controllers that exist.
 
 ```mermaid
 flowchart LR
-    input["input, palette, keybinding, agent tool"] -->|Command| dispatch
+    input["input, : line, keybinding, agent tool"] -->|Command| dispatch
     dispatch -->|sync part| state[("AppState<br/>main thread")]
     dispatch -->|Job| pool["tokio pool<br/>all IO"]
     pool -->|Continuation via EventLoopProxy| cont["continuation"]
@@ -182,7 +182,7 @@ Commands go down as data. Results come back as continuations. Events are the out
 world. One thread applies all three.
 
 - **Command.** An enum grouped by controller, one variant per function, produced by ui
-  input, the palette, a keybinding or an agent tool, never by a direct call.
+  input, the `:` line, a keybinding or an agent tool, never by a direct call.
 - **Controller function.** The sync part changes `AppState` now. The async part is
   spawned through the `Spawner` and carries its continuation.
 - **Continuation.** Runs on the main thread. It writes the result into the owning

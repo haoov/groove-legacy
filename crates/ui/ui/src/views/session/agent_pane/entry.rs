@@ -1,7 +1,6 @@
 //! One block of the transcript: how tall it stands at a width, and how it draws.
 
 use groove_controllers::session_service::Open;
-use groove_controllers::shell_service::Run;
 use groove_gfx::{Align, Edges, Rect};
 use groove_types::Timestamp;
 use groove_types::chat::{Entry, Tool};
@@ -12,6 +11,7 @@ use groove_ui_kit::shape::{band, mid_rule, strip};
 use groove_ui_kit::text::{Label, ago, row, rows, wrapped};
 
 use super::parts::{tinted, who};
+use super::proposed::Decided;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::widgets::{cap, cap_right};
@@ -19,7 +19,7 @@ use groove_ui_kit::widgets::{cap, cap_right};
 /// A block the transcript draws: an entry with when it was said, a run of edits, or a message
 /// waiting for the agent's turn.
 #[derive(Clone, Copy)]
-pub(crate) enum Row<'a> {
+pub(super) enum Row<'a> {
     /// `head` when it opens the agent's turn.
     Entry {
         entry: &'a Entry,
@@ -28,16 +28,10 @@ pub(crate) enum Row<'a> {
     },
     Edits(&'a [Entry]),
     Queued(&'a str),
-    /// A command run at the prompt, in a block of its own.
-    Ran(&'a Run),
-    /// Quick commands back to back, folded into one line.
-    Fold(&'a [Run]),
-    /// The command running now, as a terminal.
-    Live(&'a Run, &'a super::ran::Live),
 }
 
 /// How a block is seen: the session, whether it is the live one, and the blocks opened.
-pub(super) type Seen<'a> = (&'a Open, bool, &'a [String]);
+pub(super) type Seen<'a> = (&'a Open, bool, &'a [String], Decided<'a>);
 
 pub(super) fn height(
     ctx: &mut Ctx,
@@ -47,9 +41,6 @@ pub(super) fn height(
     let (entry, head) = match shown {
         Row::Queued(text) => return you_height(ctx, text, width),
         Row::Edits(edits) => return super::edits::height(ctx, edits),
-        Row::Ran(run) => return super::ran::height(ctx, run),
-        Row::Live(_, live) => return super::ran::live_height(ctx, live),
-        Row::Fold(runs) => return super::ran::fold_height(ctx, runs, opened),
         Row::Entry { entry, head, .. } => (entry, head),
     };
     match entry {
@@ -62,19 +53,17 @@ pub(super) fn height(
         Entry::Subagent(sub) => super::subagent::height(ctx, sub, opened.contains(&sub.id), width),
         Entry::Failed(text) => failed_height(ctx, text, width),
         Entry::Edit(_) => super::edits::height(ctx, std::slice::from_ref(entry)),
+        Entry::Proposed(one) => super::proposed::height(ctx, one, width),
         Entry::Tool(_) | Entry::Interrupted => ctx.tokens.row,
     }
 }
 
 /// One block in `whole`, `visible` the part of the column in sight.
 pub(super) fn draw(ctx: &mut Ctx, seen: Seen, shown: Row, (whole, visible): (Rect, Rect)) {
-    let (open, live, opened) = seen;
+    let (open, live, opened, decided) = seen;
     let (entry, at, head) = match shown {
         Row::Queued(text) => return you(ctx, whole, text, None),
         Row::Edits(edits) => return super::edits::draw(ctx, open, whole, edits),
-        Row::Ran(run) => return super::ran::draw(ctx, whole, run),
-        Row::Live(run, live) => return super::ran::live_draw(ctx, whole, (run, live)),
-        Row::Fold(runs) => return super::ran::fold_draw(ctx, whole, runs, opened),
         Row::Entry { entry, at, head } => (entry, at, head),
     };
     match entry {
@@ -86,6 +75,7 @@ pub(super) fn draw(ctx: &mut Ctx, seen: Seen, shown: Row, (whole, visible): (Rec
         Entry::Interrupted => interrupted(ctx, whole, at),
         Entry::Subagent(sub) => super::subagent::draw(ctx, whole, sub, opened.contains(&sub.id)),
         Entry::Failed(text) => failed(ctx, whole, text, at),
+        Entry::Proposed(one) => super::proposed::draw(ctx, whole, one, decided.of(one)),
     }
 }
 
@@ -118,13 +108,16 @@ fn said(
 }
 
 fn you_height(ctx: &mut Ctx, text: &str, width: f32) -> f32 {
+    let (chips, text) = super::attached::parsed(text);
     let style = ctx.styles.body(Role::Text);
     let inner = width - ctx.tokens.lg * 2.0;
-    let lines = rows(ctx, text, &style, inner).max(1);
-    lines as f32 * ctx.tokens.line + who_height(ctx) + ctx.tokens.md * 2.0
+    let lines = rows(ctx, text, &style, inner).max(usize::from(chips.is_empty()));
+    let chips = chips.len() as f32 * super::attached::height(ctx);
+    lines as f32 * ctx.tokens.line + chips + who_height(ctx) + ctx.tokens.md * 2.0
 }
 
-/// The user's words across the column on a quiet ground, under `YOU · 2m`; a message still
+/// The user's words across the column on a quiet ground, under `YOU · 2m`, the commands sent
+/// with them as chips first; a message still
 /// waiting (`at` none) stands faint and says so.
 fn you(ctx: &mut Ctx, whole: Rect, text: &str, at: Option<Option<Timestamp>>) {
     groove_ui_kit::widgets::Pane::new().draw(ctx, whole);
@@ -151,6 +144,13 @@ fn you(ctx: &mut Ctx, whole: Rect, text: &str, at: Option<Option<Timestamp>>) {
             Role::Faint
         }
     };
+    let (chips, text) = super::attached::parsed(text);
+    for chip in &chips {
+        let tall = super::attached::height(ctx);
+        let [line, rest] = column_in(room, [Spec::tall(tall), Spec::fill()]);
+        super::attached::draw(ctx, line, chip);
+        room = rest;
+    }
     let style = ctx.styles.body(role);
     let height = ctx.tokens.line;
     for (n, one) in wrapped(ctx, text, &style, room.w).iter().enumerate() {

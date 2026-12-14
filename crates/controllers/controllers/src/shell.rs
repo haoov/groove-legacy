@@ -1,14 +1,14 @@
 //! The `shell` controller: one function per user action on a session's own terminals.
 
-mod bound;
 mod pods;
+mod sent;
 mod start;
 
 use groove_shell_service::Select;
-use groove_shell_service::spec;
 use groove_types::{SessionId, Target};
 
 use crate::{AppState, Services, Spawner};
+pub(crate) use sent::damaged;
 use start::{Made, open};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,10 +92,14 @@ pub enum Command {
     },
     /// `shell.copy`: what is selected on a terminal's grid, to the clipboard.
     Copy { session: SessionId, id: u64 },
-    /// `shell.bind`: Groove's own bash of the session, started unless it runs.
-    Bind { session: SessionId },
-    /// `shell.run`: a line typed at the prompt, run in Groove's own bash.
-    Run { session: SessionId, line: String },
+    /// `shell.type`: a line typed into the last terminal at its next prompt, run or left to
+    /// edit; a terminal opens when the session has none.
+    Type {
+        session: SessionId,
+        text: String,
+        cols: u16,
+        rows: u16,
+    },
 }
 
 impl Command {
@@ -116,8 +120,7 @@ impl Command {
             Command::Click { .. } => "shell.click",
             Command::Drag { .. } => "shell.drag",
             Command::Copy { .. } => "shell.copy",
-            Command::Bind { .. } => "shell.bind",
-            Command::Run { .. } => "shell.run",
+            Command::Type { .. } => "shell.type",
         }
     }
 }
@@ -133,23 +136,31 @@ pub fn dispatch(
             session,
             cols,
             rows,
-        } => login(state, services, spawner, (session, false), (cols, rows)),
+        } => {
+            login(state, services, spawner, (session, false), (cols, rows));
+        }
         Command::Split {
             session,
             cols,
             rows,
-        } => login(state, services, spawner, (session, true), (cols, rows)),
+        } => {
+            login(state, services, spawner, (session, true), (cols, rows));
+        }
         Command::Pod {
             session,
             pod,
             container,
         } => pods::shell(state, services, spawner, (session, *pod, container)),
         Command::Close { session, id } => close(state, &session, id),
-        Command::Bind { session } => bound::bind(state, services, spawner, session),
-        Command::Run { session, line } => bound::run(state, services, spawner, (session, line)),
         Command::CloseTab { session, tab } => ended(state.shell.close_tab(&session, tab)),
         Command::SelectTab { session, tab } => state.shell.select_tab(&session, tab),
         Command::Focus { session, id } => state.shell.focus(&session, id),
+        Command::Type {
+            session,
+            text,
+            cols,
+            rows,
+        } => typed(state, services, spawner, (session, text), (cols, rows)),
         Command::Copy { session, id } => {
             if let Some(terminal) = state.shell.terminal(&session, id) {
                 crate::grid::copy(terminal, services, spawner);
@@ -197,18 +208,32 @@ fn to_terminal(state: &AppState, command: Command) {
     };
 }
 
-/// The user's login shell, alone or `beside` the tab's.
+/// Groove's bash, alone or `beside` the tab's.
 fn login(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
     (session, beside): (SessionId, bool),
     size: (u16, u16),
+) -> u64 {
+    let made = start::groove_bash(state, size);
+    open(state, services, spawner, (session, beside), made)
+}
+
+/// `text` typed into the last terminal, or into a new one when the session has none.
+fn typed(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    (session, text): (SessionId, String),
+    size: (u16, u16),
 ) {
-    let (program, home) = (state.env.shell.clone(), state.env.home.clone());
-    let made: Made =
-        Box::new(move |cwd| Box::pin(async move { Ok(spec(&program, (cwd, &home), size)) }));
-    open(state, services, spawner, (session, beside), made);
+    let id = match state.shell.last(&session) {
+        Some(id) => id,
+        None => login(state, services, spawner, (session.clone(), false), size),
+    };
+    state.shell.focus(&session, id);
+    state.shell.type_in(&session, id, text);
 }
 
 pub fn close(state: &mut AppState, session: &SessionId, id: u64) {

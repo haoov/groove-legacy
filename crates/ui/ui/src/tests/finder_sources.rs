@@ -1,44 +1,55 @@
-//! The finder's TEXT and COMMITS: what each asks, what it lists, and what a pick opens.
+//! The `?` line's sources: named first, then what each asks, lists and opens.
 
-use groove_controllers::{Command, workspace};
+use groove_controllers::{AppState, Command, workspace};
 use groove_types::{CommitEntry, Timestamp};
 
-use crate::finder::Source;
+use crate::Ui;
+use crate::finder::line;
 use crate::input::{Key, Modifiers};
 use crate::tests::{full_app, press, typed};
-use crate::{Overlay, Ui};
 
-fn finder(ui: &Ui) -> &crate::finder::Finder {
-    match &ui.overlay {
-        Some(Overlay::Finder(one)) => one,
-        _ => panic!("the finder"),
-    }
+const FIND: Modifiers = Modifiers {
+    alt: true,
+    shift: true,
+    ctrl: false,
+};
+
+fn names(app: &AppState, ui: &Ui) -> Vec<String> {
+    let rows = line::rows(app, &ui.recent, &ui.agent.find.text());
+    rows.into_iter().map(|one| one.name).collect()
 }
 
 #[test]
-fn text_searches_every_file_lists_lines_under_their_file_and_opens_one_at_its_line() {
+fn the_find_line_lists_only_the_sources_until_one_is_named_and_tab_fills_it() {
+    let app = full_app();
+    let mut ui = Ui::default();
+    let asked = press(Key::Char('/'), FIND, &mut ui, &app);
+    assert!(ui.prompting() && asked.iter().all(|one| one.id() != "workspace.list_paths"));
+    let words = [
+        "file", "grep", "commit", "session", "worktree", "ns", "kind",
+    ];
+    assert_eq!(names(&app, &ui), words);
+    typed("co", &mut ui, &app);
+    assert_eq!(names(&app, &ui), ["commit"]);
+    let asked = press(Key::Tab, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.agent.find.text(), "commit ");
+    assert!(asked.contains(&Command::Workspace(workspace::Command::ListCommits)));
+}
+
+#[test]
+fn grep_searches_every_file_lists_a_row_a_line_and_opens_one_at_its_line() {
     let mut app = full_app();
     let mut ui = Ui::default();
-    press(Key::Char('f'), crate::tests::ALT, &mut ui, &app);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(finder(&ui).source, Source::Text);
+    press(Key::Char('/'), FIND, &mut ui, &app);
+    typed("grep ", &mut ui, &app);
     let asked = press(Key::Char('x'), Modifiers::default(), &mut ui, &app);
     let search = workspace::Command::SearchText {
         needle: "x".into(),
         only: Vec::new(),
     };
-    assert!(
-        asked.contains(&Command::Workspace(search)),
-        "every file: {asked:?}"
-    );
-    let found = |path: &str, line: u32| groove_workspace_service_found(path, line);
+    assert!(asked.contains(&Command::Workspace(search)), "{asked:?}");
     app.workspace.found = Some(("x".into(), vec![found("src/a.rs", 3), found("src/a.rs", 9)]));
-    let lines = crate::finder::lines(&app, Source::Text, finder(&ui).input().text(), &[]);
-    assert!(
-        matches!(&lines[0], crate::finder::Line::Head(head) if head == "src/a.rs"),
-        "{lines:?}"
-    );
-    assert_eq!(lines.len(), 3, "one heading, two lines");
+    assert_eq!(names(&app, &ui), ["src/a.rs:3", "src/a.rs:9"]);
     press(Key::Down, Modifiers::default(), &mut ui, &app);
     let opened = press(Key::Enter, Modifiers::default(), &mut ui, &app);
     let caret = groove_types::Caret::new(8, 0);
@@ -49,10 +60,7 @@ fn text_searches_every_file_lists_lines_under_their_file_and_opens_one_at_its_li
     assert_eq!(opened, [Command::Workspace(open)]);
 }
 
-fn groove_workspace_service_found(
-    path: &str,
-    line: u32,
-) -> groove_controllers::workspace_service::Found {
+fn found(path: &str, line: u32) -> groove_controllers::workspace_service::Found {
     groove_controllers::workspace_service::Found {
         path: path.into(),
         line,
@@ -65,10 +73,8 @@ fn groove_workspace_service_found(
 fn commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff() {
     let mut app = full_app();
     let mut ui = Ui::default();
-    press(Key::Char('f'), crate::tests::ALT, &mut ui, &app);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    let asked = press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(finder(&ui).source, Source::Commits);
+    press(Key::Char('/'), FIND, &mut ui, &app);
+    let asked = typed("commit ", &mut ui, &app);
     assert!(asked.contains(&Command::Workspace(workspace::Command::ListCommits)));
     let commit = |sha: &str, message: &str| CommitEntry {
         sha: sha.into(),
@@ -92,59 +98,7 @@ fn commits_are_asked_for_ranked_by_subject_and_one_opens_in_diff() {
 }
 
 #[test]
-fn text_searches_the_files_the_files_query_lists_and_each_source_keeps_its_own_input() {
-    let mut app = full_app();
-    let file = |path: &str| groove_types::FileDiff {
-        path: path.into(),
-        added: 0,
-        deleted: 0,
-        status: groove_types::FileStatus::Unchanged,
-        staged: None,
-    };
-    app.workspace
-        .set_paths(vec![file("src/a.rs"), file("src/b.rs")]);
-    let mut ui = Ui::default();
-    press(Key::Char('f'), crate::tests::ALT, &mut ui, &app);
-    typed("b.rs", &mut ui, &app);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(finder(&ui).input().text(), "", "TEXT has its own input");
-    let asked = press(Key::Char('x'), Modifiers::default(), &mut ui, &app);
-    let search = workspace::Command::SearchText {
-        needle: "x".into(),
-        only: vec!["src/b.rs".into()],
-    };
-    assert!(
-        asked.contains(&Command::Workspace(search)),
-        "FILES' list alone: {asked:?}"
-    );
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    typed("feat", &mut ui, &app);
-    press(Key::Tab, Modifiers::default(), &mut ui, &app);
-    assert_eq!(
-        finder(&ui).input().text(),
-        "",
-        "a shared input starts empty"
-    );
-    let back = |ui: &mut Ui| {
-        press(
-            Key::Tab,
-            crate::input::Modifiers {
-                shift: true,
-                ..Default::default()
-            },
-            ui,
-            &app,
-        )
-    };
-    back(&mut ui);
-    back(&mut ui);
-    assert_eq!(finder(&ui).input().text(), "x", "TEXT kept its own");
-    back(&mut ui);
-    assert_eq!(finder(&ui).input().text(), "b.rs", "and FILES its own");
-}
-
-#[test]
-fn a_pick_comes_back_first_under_recent_before_a_letter_is_typed() {
+fn a_pick_comes_back_first_before_a_letter_is_typed() {
     let mut app = full_app();
     app.session
         .open
@@ -154,22 +108,30 @@ fn a_pick_comes_back_first_under_recent_before_a_letter_is_typed() {
     typed("gam", &mut ui, &app);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     press(Key::Char('s'), crate::tests::ALT, &mut ui, &app);
-    let lines = crate::finder::lines(
-        &app,
-        Source::Sessions,
-        "",
-        finder(&ui).recent_of(Source::Sessions),
+    let names = names(&app, &ui);
+    assert_eq!(
+        names.first().map(String::as_str),
+        Some("Gamma"),
+        "{names:?}"
     );
-    assert!(
-        matches!(&lines[0], crate::finder::Line::Head(head) if head == "recent"),
-        "{lines:?}"
-    );
-    assert!(
-        matches!(&lines[1], crate::finder::Line::Hit(hit) if hit.label == "Gamma"),
-        "{lines:?}"
-    );
-    let gammas = lines
-        .iter()
-        .filter(|one| matches!(one, crate::finder::Line::Hit(hit) if hit.label == "Gamma"));
-    assert_eq!(gammas.count(), 1, "once, under RECENT alone");
+    let gammas = names.iter().filter(|one| *one == "Gamma").count();
+    assert_eq!(gammas, 1, "once: {names:?}");
+}
+
+#[test]
+fn ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do() {
+    let app = full_app();
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..Default::default()
+    };
+    for (key, mods) in [(Key::Char('/'), FIND), (Key::Char(';'), FIND)] {
+        let mut ui = Ui::default();
+        press(key, mods, &mut ui, &app);
+        press(Key::Char('j'), ctrl, &mut ui, &app);
+        press(Key::Char('j'), ctrl, &mut ui, &app);
+        assert_eq!(ui.agent.offered, 2, "{:?}", ui.agent.band);
+        press(Key::Char('k'), ctrl, &mut ui, &app);
+        assert_eq!(ui.agent.offered, 1, "{:?}", ui.agent.band);
+    }
 }

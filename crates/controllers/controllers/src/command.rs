@@ -20,7 +20,7 @@ pub enum Command {
 }
 
 impl Command {
-    /// `controller.function`: the palette entry, the tool name, the timeline label.
+    /// `controller.function`: the `:` command's id, the tool name, the timeline label.
     pub fn id(&self) -> &'static str {
         match self {
             Command::Task(c) => c.id(),

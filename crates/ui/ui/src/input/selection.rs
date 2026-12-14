@@ -128,11 +128,19 @@ pub(super) fn shell_cell(
 ) -> Option<(usize, usize)> {
     let pane = hits.rect_of(&Target::Shell(id))?;
     let tokens = metrics.tokens();
-    Some(cell_at(
-        (pane.x + tokens.sm, pane.y + tokens.sm),
-        metrics.cell,
-        point,
-    ))
+    let (origin, lifted) = hits
+        .grid(id)
+        .unwrap_or(((pane.x + tokens.sm, pane.y + tokens.sm), None));
+    if let Some((from, lift)) = lifted {
+        let above = cell_at((origin.0, origin.1 - lift), metrics.cell, point);
+        let below = cell_at(origin, metrics.cell, point);
+        return Some(if above.1 < from {
+            above
+        } else {
+            (below.0, below.1.max(from))
+        });
+    }
+    Some(cell_at(origin, metrics.cell, point))
 }
 
 fn said(

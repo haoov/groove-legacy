@@ -1,6 +1,7 @@
 //! The bash Groove owns: an rc that sources the user's files, then marks each command.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::Result;
 
@@ -26,7 +27,11 @@ pub async fn bash(dir: &Path, rc: Rc<'_>) -> Result<(String, Vec<String>)> {
     text.push_str(&format!("[ -f {own} ] && . {own}\n"));
     text.push_str(HOOK);
     tokio::fs::create_dir_all(dir).await?;
-    tokio::fs::write(&file, text).await?;
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let next = WRITES.fetch_add(1, Ordering::Relaxed);
+    let staged = dir.join(format!(".groove.bash.{}.{next}", std::process::id()));
+    tokio::fs::write(&staged, text).await?;
+    tokio::fs::rename(&staged, &file).await?;
     let args = vec!["--rcfile".into(), file.display().to_string(), "-i".into()];
     Ok(("bash".into(), args))
 }

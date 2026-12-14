@@ -13,6 +13,7 @@ mod lifted;
 mod menu;
 mod mr;
 mod plan;
+mod proposed;
 mod rail;
 mod resources;
 mod settings;
@@ -38,7 +39,7 @@ pub(super) use self::board::{toggled as board_toggled, went as board_went};
 pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
-use self::menu::{chosen, palette_row, select_worktree};
+use self::menu::{chosen, select_worktree};
 use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
 use super::selection;
@@ -130,7 +131,7 @@ pub(super) fn moved(
     Vec::new()
 }
 
-/// What was drawn under the point, acted on. Anywhere else closes the palette.
+/// What was drawn under the point, acted on.
 fn click(
     x: f32,
     y: f32,
@@ -140,14 +141,6 @@ fn click(
     metrics: Metrics,
 ) -> Vec<Command> {
     let target = hits.at(x, y);
-    let inside = matches!(target, Some(Target::Palette | Target::PaletteRow(_)));
-    if ui.palette().is_some() && !inside {
-        ui.overlay = None;
-        return Vec::new();
-    }
-    if let Some(commands) = crate::input::finding::clicked(&target, ui, app) {
-        return commands;
-    }
     if ui.menu().is_some() {
         return chosen(target, ui);
     }
@@ -193,7 +186,6 @@ fn acted(
             ui.thumbed(which, point.1, hits, metrics.tokens().row);
             Vec::new()
         }
-        Some(Target::PaletteRow(at)) => palette_row(at, ui, app),
         Some(Target::Commit(sha) | Target::Blamed(sha)) => blamed(ui, sha),
         Some(Target::MrAct(act)) => mr::acted(ui, app, act),
         Some(Target::Working) => one(workspace::Command::LeaveCommit),
@@ -282,6 +274,7 @@ fn elsewhere(
         .or_else(|| agent::reviewed(target))
         .or_else(|| agent::acted(target, point, ui, app, hits, metrics))
         .or_else(|| shell::acted(target, point, ui, app, (hits, metrics)))
+        .or_else(|| proposed::acted(target, ui, app, metrics))
         .or_else(|| settings::acted(target, ui, app, hits))
         .or_else(|| resources::acted(target, ui, app, hits))
 }

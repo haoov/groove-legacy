@@ -1,83 +1,20 @@
-//! The finder opened on a source, its keys and clicks, and what a pick does once it closes.
+//! What a pick on the `?` line does.
 
 use groove_controllers::{AppState, Command, session, workspace};
 
-use crate::finder::{Finder, Outcome, Picked, Source};
-use crate::hit::Target;
+use crate::finder::{Picked, Source};
 use crate::views::session::View;
-use crate::{Focus, Overlay, Ui};
+use crate::{Focus, Ui};
 
-/// The finder on `source`, or closed when it stands open on it.
-pub(crate) fn opened(ui: &mut Ui, app: &AppState, source: Source) -> Vec<Command> {
-    let same = |one: &Overlay| matches!(one, Overlay::Finder(open) if open.source == source);
-    if ui.close(same).is_some() {
-        return Vec::new();
-    }
-    let (mut finder, mut commands) = Finder::on(source, app);
-    finder.recent = ui.recent.clone();
-    commands.extend(finder.peek(app));
-    ui.overlay = Some(Overlay::Finder(finder));
-    commands
-}
-
-/// A click in the finder: a source switched to, a hit picked; outside it, the finder closed.
-pub(crate) fn clicked(
-    target: &Option<Target>,
-    ui: &mut Ui,
-    app: &AppState,
-) -> Option<Vec<Command>> {
-    let finder = ui.finder_mut()?;
-    let outcome = match target {
-        Some(Target::FinderSource(source)) => {
-            finder.switch(*source);
-            let mut commands = finder.asked(app);
-            commands.extend(finder.peek(app));
-            Outcome {
-                commands,
-                ..Outcome::default()
-            }
-        }
-        Some(Target::FinderSide(side, at)) => {
-            if *side != finder.side {
-                finder.sided(app, *side);
-            }
-            finder.selected = *at;
-            match side {
-                true => finder.key((crate::input::Key::Enter, false), app),
-                false => Outcome::default(),
-            }
-        }
-        Some(Target::FinderHit(at)) => {
-            finder.selected = *at;
-            finder.key((crate::input::Key::Enter, false), app)
-        }
-        Some(Target::Finder) => Outcome::default(),
-        _ => Outcome {
-            close: true,
-            ..Outcome::default()
-        },
-    };
-    Some(closed(ui, app, outcome))
-}
-
-/// What a key or a click left: the box closed when asked, and the pick acted on.
-pub(crate) fn closed(ui: &mut Ui, app: &AppState, outcome: Outcome) -> Vec<Command> {
-    let mut out = outcome.commands;
-    if let Some(picked) = &outcome.picked {
-        remembered(ui, picked);
-    }
-    if outcome.close {
-        ui.close(|one| matches!(one, Overlay::Finder(_)));
-    }
-    if let Some(picked) = outcome.picked {
-        out.extend(picking(ui, app, picked));
-    }
-    out
+/// A pick acted on, kept first among its source's recent ones.
+pub(crate) fn picked(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
+    remembered(ui, &picked);
+    picking(ui, app, picked)
 }
 
 fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
     match picked {
-        Picked::Files(paths) => files(ui, paths),
+        Picked::File(path) => file(ui, path),
         Picked::At(path, line) => {
             ui.session.bring(View::Files);
             ui.focus = Focus::Workspace;
@@ -114,20 +51,14 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
     }
 }
 
-/// Each file opened in `FILES`, several kept as tabs rather than replacing one another.
-fn files(ui: &mut Ui, paths: Vec<String>) -> Vec<Command> {
+/// The file opened in `FILES`.
+fn file(ui: &mut Ui, path: String) -> Vec<Command> {
     ui.session.bring(View::Files);
     ui.focus = Focus::Workspace;
-    let kept = paths.len() > 1;
-    let opened = |path: String| {
-        let open = workspace::Command::OpenFile {
-            path: path.clone(),
-            at: None,
-        };
-        let keep = kept.then_some(Command::Workspace(workspace::Command::KeepFile { path }));
-        std::iter::once(Command::Workspace(open)).chain(keep)
-    };
-    paths.into_iter().flat_map(opened).collect()
+    vec![Command::Workspace(workspace::Command::OpenFile {
+        path,
+        at: None,
+    })]
 }
 
 /// The worktree selected in its session, that session opened first when it is another; the mode stays.
@@ -174,12 +105,12 @@ fn scoped(
     out
 }
 
-/// A pick kept first among its source's recent ones, here and in the finder still open.
+/// A pick kept first among its source's recent ones.
 fn remembered(ui: &mut Ui, picked: &Picked) {
     use crate::finder::remember;
     use crate::views::session::resources::ScopeLine;
     let (source, keys): (Source, Vec<String>) = match picked {
-        Picked::Files(paths) => (Source::Files, paths.clone()),
+        Picked::File(path) => (Source::Files, vec![path.clone()]),
         Picked::Session(id) => (Source::Sessions, vec![id.to_string()]),
         Picked::Worktree(_, worktree) => (Source::Worktrees, vec![worktree.to_string()]),
         Picked::Kind(value) => (Source::Kinds, vec![value.clone()]),
@@ -188,9 +119,5 @@ fn remembered(ui: &mut Ui, picked: &Picked) {
     };
     for key in keys.iter().rev() {
         remember(&mut ui.recent, source, key);
-    }
-    let recent = ui.recent.clone();
-    if let Some(finder) = ui.finder_mut() {
-        finder.recent = recent;
     }
 }

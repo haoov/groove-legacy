@@ -4,7 +4,9 @@ mod agent;
 pub(crate) mod app;
 mod bar;
 mod board;
+pub(crate) mod commanded;
 mod copy;
+pub(crate) mod found;
 mod graphs;
 mod listed;
 mod moves;
@@ -54,7 +56,7 @@ pub(super) fn key_input(
         ui.overlay = None;
         return Vec::new();
     }
-    let (key, mods) = moves::arrowed((key, mods), ui, &keymap);
+    let (key, mods) = moves::arrowed((key, mods), (ui, app), &keymap);
     let panel = ui.board.open && ui.overlay.is_none() && !ui.settings.open;
     let reached = |one: &Action| !panel || board::reaches(*one);
     if let Some(action) = keymap.app(key, mods).filter(reached) {
@@ -69,12 +71,6 @@ pub(super) fn key_input(
         }
         return app::run(action, ui, app);
     }
-    if let Some(commands) = boxed((key, mods), ui, app) {
-        return commands;
-    }
-    if let Some(sent) = agent::to_run((key, mods), ui, app) {
-        return sent;
-    }
     if ui.prompting() && ui.focus == Focus::Agent {
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
     }
@@ -83,27 +79,6 @@ pub(super) fn key_input(
         (false, true) => board::in_board((key, mods), ui, app, seen),
         (false, false) => in_session((key, mods), ui, app, &keymap, seen),
     }
-}
-
-/// The palette's or the finder's key, when one stands open; a chord's letter is not typed.
-fn boxed((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
-    let chord = matches!(key, Key::Char(_)) && (mods.ctrl || mods.alt);
-    if let Some(palette) = ui.palette_mut() {
-        if chord {
-            return Some(Vec::new());
-        }
-        let outcome = palette.key(key, app);
-        return Some(ui.closed_palette(outcome, app));
-    }
-    let finder = ui.finder_mut()?;
-    let key = match key {
-        Key::Char('h') if mods.ctrl => Key::Left,
-        Key::Char('l') if mods.ctrl => Key::Right,
-        _ if chord => return Some(Vec::new()),
-        other => other,
-    };
-    let outcome = finder.key((key, mods.shift), app);
-    Some(crate::input::finding::closed(ui, app, outcome))
 }
 
 /// On the session: its name, note, bar, search or find field when one has the keys, else the pane.

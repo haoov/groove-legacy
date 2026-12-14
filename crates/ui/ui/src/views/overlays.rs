@@ -1,7 +1,5 @@
-//! What opens over every surface: the actions menu, the palette and the agent's prompt.
+//! What opens over every surface: the actions menu, the asking box and the command line's band.
 
 pub mod actions;
 pub mod asking;
-pub mod finder;
-pub mod palette;
 pub mod prompt;

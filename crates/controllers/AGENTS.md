@@ -9,7 +9,7 @@ no state of its own and reaches modules only through a service.
 1. A variant in the controller's `Command`, its doc opening on the id:
    `` /// `cluster.usage`: a pod's usage, read once from metrics-server. ``
 2. Its arm in `Command::id` and in `dispatch`. The id `controller.function` is the
-   palette entry, the agent's tool name and the timeline label.
+   `:` command's id, the agent's tool name and the timeline label.
 3. The sync part changes `AppState` now. The IO goes in a `Job` through the `Spawner`
    and ends in a `Continuation` that writes the result back. Read what the job needs
    inside the job: `dispatch`, `apply` and a continuation run on the main thread.

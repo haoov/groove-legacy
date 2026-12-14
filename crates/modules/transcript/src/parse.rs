@@ -216,6 +216,11 @@ fn used(block: &Value) -> Option<Heard> {
         _ if LOOKS.contains(&name) => {
             Heard::Searched(looked_at(input).unwrap_or_else(|| name.to_string()))
         }
+        _ if name.ends_with("__propose_command") => Heard::Proposed {
+            id,
+            line: text("line")?,
+            reason: text("reason"),
+        },
         _ if SILENT.contains(&name) => return None,
         _ => Heard::Tool {
             id,

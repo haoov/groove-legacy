@@ -9,7 +9,12 @@ use groove_ui_kit::base::tokens::Tokens;
 
 impl Layout {
     /// The stage right of the rail cut into the bar, the middle, the drawer and the sidebar.
-    pub(super) fn moded(mut self, tokens: &Tokens, ui: &Ui, folds: Folds) -> Self {
+    pub(super) fn moded(
+        mut self,
+        (tokens, cell): (&Tokens, (f32, f32)),
+        ui: &Ui,
+        folds: Folds,
+    ) -> Self {
         let (sm, bar) = (tokens.sm, tokens.bar);
         let (stage, window) = (self.stage, self.window);
         let side = (ui.split.sidebar * tokens.scale).floor().min(stage.w);
@@ -36,6 +41,13 @@ impl Layout {
         };
         let drawer = drawer.min((floor - self.top.bottom() - sm * 2.0).max(0.0));
         self.manual = Rect::new(stage.x, floor - drawer, (right - stage.x).max(0.0), drawer);
+        self.band = match folds.manual && ui.prompting() {
+            true => {
+                crate::views::overlays::prompt::tall(tokens, (cell.0, cell.1, self.manual.w), ui)
+                    .min((drawer - bar).max(0.0))
+            }
+            false => 0.0,
+        };
         let y = self.top.bottom() + sm;
         let gap = if drawer > 0.0 { sm } else { 0.0 };
         let foot = self.manual.y - gap;

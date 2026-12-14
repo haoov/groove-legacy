@@ -29,23 +29,6 @@ pub(super) fn list_paths(state: &mut AppState, spawner: &dyn Spawner) {
     }));
 }
 
-/// One file's lines from `from` on, read off the main thread.
-pub(super) fn peek(state: &mut AppState, spawner: &dyn Spawner, (path, from): (String, usize)) {
-    let Some(dir) = state.session.selected_worktree().map(|one| one.dir()) else {
-        return;
-    };
-    let held = state.workspace.peeked.as_ref();
-    if held.is_some_and(|one| one.path == path && one.from == from) {
-        return;
-    }
-    spawner.spawn(Box::pin(async move {
-        let peeked = groove_workspace_service::peek(&dir, &path, from).await;
-        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
-            state.workspace.peeked = Some(peeked);
-        }) as Continuation
-    }));
-}
-
 /// The worktree's lines that hold `needle`; a later search overtakes this one.
 pub(super) fn text(
     state: &mut AppState,

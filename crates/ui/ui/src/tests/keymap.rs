@@ -9,6 +9,7 @@ use crate::hit::Target;
 use crate::keymap::{Action, Keymap};
 use crate::view;
 use crate::views::session::View;
+use crate::views::session::agent_pane::Band;
 
 fn chord(text: &str) -> Chord {
     Chord::parse(text).expect(text)
@@ -38,9 +39,9 @@ fn a_chord_the_config_binds_replaces_the_default() {
     app.config.config = Some(config);
     let mut ui = Ui::default();
     press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert!(ui.palette().is_none(), "the default gave way");
+    assert!(!ui.prompting(), "the default gave way");
     press(Key::Char('j'), ALT, &mut ui, &app);
-    assert!(ui.palette().is_some());
+    assert!(ui.prompting() && ui.agent.band == Band::Command);
 }
 
 #[test]

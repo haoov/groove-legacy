@@ -22,7 +22,7 @@ impl Ui {
             Scroller::Resources => self.session.resources.scroll(),
             Scroller::Kinds => self.session.resources.kinds,
             Scroller::Chat => self.agent.scroll,
-            Scroller::Prompt => self.agent.prompt.scroll,
+            Scroller::Prompt => self.agent.line().scroll,
             Scroller::Board => self.board.scroll,
             Scroller::Asked => self.agent.asked.1,
         }
@@ -43,7 +43,7 @@ impl Ui {
             Scroller::Resources => *self.session.resources.scroll_mut() = to,
             Scroller::Kinds => self.session.resources.kinds = to,
             Scroller::Chat => self.agent.scroll = to,
-            Scroller::Prompt => self.agent.prompt.scrolled(to),
+            Scroller::Prompt => self.agent.line_mut().scrolled(to),
             Scroller::Board => self.board.scroll = to,
             Scroller::Asked => self.agent.asked.1 = to,
         }

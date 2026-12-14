@@ -27,22 +27,6 @@ pub enum Action {
     DetachCluster,
 }
 
-impl Action {
-    /// The id of the command it ends in.
-    pub fn id(self) -> &'static str {
-        match self {
-            Action::AddRepo => "session.add_repo",
-            Action::AddWorktree => "session.add_worktree",
-            Action::RemoveRepo => "session.remove_repo",
-            Action::CloseWorktree | Action::ForceCloseWorktree => "session.close_worktree",
-            Action::RenameExplorer => "session.rename_explorer",
-            Action::ForceDelete => "session.force_delete",
-            Action::AttachCluster => "session.attach_cluster",
-            Action::DetachCluster => "session.detach_cluster",
-        }
-    }
-}
-
 /// The picker row that turns *Add repo* into a clone.
 pub const CLONE: &str = "\u{0}clone";
 const CLONE_LABEL: &str = "Clone from a URL…";
@@ -54,8 +38,6 @@ pub struct Prompt {
     pub options: Vec<(String, String)>,
     pub free: bool,
     pub allow_empty: bool,
-    /// An option with a word that is the whole query comes first.
-    pub exact: bool,
 }
 
 impl Prompt {
@@ -65,7 +47,6 @@ impl Prompt {
             options,
             free: false,
             allow_empty: false,
-            exact: false,
         }
     }
 
@@ -75,7 +56,6 @@ impl Prompt {
             options: Vec::new(),
             free: true,
             allow_empty,
-            exact: false,
         }
     }
 }
@@ -86,10 +66,6 @@ pub struct Flow {
     pub action: Action,
     pub session: SessionId,
     pub answers: Vec<String>,
-    /// Each answer as the breadcrumb shows it.
-    pub said: Vec<String>,
-    /// The entry that started it, and the palette's query then; empty from a chord.
-    pub from: (String, String),
 }
 
 impl Flow {
@@ -98,20 +74,11 @@ impl Flow {
             action,
             session,
             answers: Vec::new(),
-            said: Vec::new(),
-            from: (String::new(), String::new()),
         }
     }
 
-    pub fn answer(&mut self, value: String, said: String) {
+    pub fn answer(&mut self, value: String) {
         self.answers.push(value);
-        self.said.push(said);
-    }
-
-    /// The last answer taken back, as it was said.
-    pub fn unanswer(&mut self) -> Option<String> {
-        self.answers.pop()?;
-        self.said.pop()
     }
 
     /// The next question, or `None` when every answer is in.

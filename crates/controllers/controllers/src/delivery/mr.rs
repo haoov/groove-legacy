@@ -15,7 +15,7 @@ fn label(act: MrAct) -> &'static str {
     }
 }
 
-/// The selected worktree's MR, from the palette.
+/// The selected worktree's MR, from the `:` line.
 pub(super) fn here(state: &mut AppState, services: &Services, spawner: &dyn Spawner, act: MrAct) {
     let Some(worktree) = state.session.selected_worktree().cloned() else {
         return;

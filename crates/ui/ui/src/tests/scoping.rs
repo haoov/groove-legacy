@@ -1,14 +1,14 @@
-//! CLUSTER in the finder: the contexts at the left, the namespaces of the one held at the right.
+//! `ns` on the `?` line: every held `context/namespace`, then the contexts not held.
 
 use groove_controllers::session::Command as Session;
 use groove_controllers::{AppState, Command};
 use groove_types::{Attached, SessionId};
 
-use crate::finder::Source;
+use crate::Ui;
+use crate::finder::line;
 use crate::input::{Key, Modifiers};
 use crate::tests::{ALT, full_app, press, typed};
 use crate::views::session::resources::ScopeLine;
-use crate::{Overlay, Ui};
 
 fn on(context: &str, namespace: Option<&str>) -> Attached {
     Attached {
@@ -34,20 +34,10 @@ fn holding(pairs: Vec<Attached>) -> AppState {
     app
 }
 
-fn finder(ui: &Ui) -> &crate::finder::Finder {
-    match &ui.overlay {
-        Some(Overlay::Finder(one)) => one,
-        _ => panic!("the finder"),
-    }
-}
-
-/// The labels of the column the cursor stands in.
+/// The names of the rows the line lists.
 fn labels(app: &AppState, ui: &Ui) -> Vec<String> {
-    finder(ui)
-        .hits(app)
-        .into_iter()
-        .map(|one| one.label)
-        .collect()
+    let rows = line::rows(app, &ui.recent, &ui.agent.find.text());
+    rows.into_iter().map(|one| one.name).collect()
 }
 
 /// The pairs the list reads.
@@ -59,68 +49,36 @@ fn held(app: &AppState, ui: &Ui) -> Vec<String> {
 }
 
 #[test]
-fn alt_n_opens_cluster_on_every_context_settings_knows_and_again_closes_it() {
+fn alt_n_lists_every_held_namespace_then_the_contexts_not_held() {
     let app = holding(vec![on("staging", None)]);
     let mut ui = Ui::default();
     press(Key::Char('n'), ALT, &mut ui, &app);
-    assert_eq!(finder(&ui).source, Source::Cluster);
-    assert_eq!(labels(&app, &ui), ["hub", "staging"], "in Settings' order");
-    press(Key::Char('n'), ALT, &mut ui, &app);
-    assert!(ui.overlay.is_none());
+    assert_eq!(ui.agent.find.text(), "ns ");
+    let all = [
+        "staging/*",
+        "staging/shop",
+        "staging/cnpg",
+        "staging/monitoring",
+        "hub",
+    ];
+    assert_eq!(labels(&app, &ui), all);
 }
 
 #[test]
-fn enter_on_a_namespace_shows_it_alone_and_space_adds_one() {
+fn a_query_finds_a_namespace_across_its_context_and_its_name_and_shows_it_alone() {
     let app = holding(vec![on("staging", None)]);
     let mut ui = Ui::default();
     press(Key::Char('n'), ALT, &mut ui, &app);
-    assert!(!finder(&ui).side, "on the contexts");
-    typed("staging", &mut ui, &app);
+    typed("stag/np", &mut ui, &app);
+    assert_eq!(labels(&app, &ui), ["staging/cnpg"]);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert!(finder(&ui).side, "on its namespaces");
-    let names = labels(&app, &ui);
-    assert!(names.contains(&"cnpg".to_string()), "{names:?}");
-    typed("cnpg", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert!(ui.overlay.is_none(), "shown alone, the box shuts");
+    assert!(!ui.prompting(), "a pick shuts the band");
     assert_eq!(ui.session.view, crate::views::session::View::KUBERNETES);
     assert_eq!(held(&app, &ui), ["staging/cnpg"]);
-    press(Key::Char('n'), ALT, &mut ui, &app);
-    typed("staging", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    typed("shop", &mut ui, &app);
-    press(Key::Char(' '), Modifiers::default(), &mut ui, &app);
-    assert_eq!(held(&app, &ui), ["staging/cnpg", "staging/shop"]);
-    assert!(
-        matches!(ui.overlay, Some(Overlay::Finder(_))),
-        "space keeps it"
-    );
 }
 
 #[test]
-fn the_arrows_cross_between_the_contexts_and_the_namespaces_of_the_one_held() {
-    let app = holding(vec![on("staging", None)]);
-    let mut ui = Ui::default();
-    press(Key::Char('n'), ALT, &mut ui, &app);
-    press(Key::Right, Modifiers::default(), &mut ui, &app);
-    assert!(
-        !finder(&ui).side,
-        "hub is not shown: no namespaces to cross to"
-    );
-    press(Key::Down, Modifiers::default(), &mut ui, &app);
-    let ctrl = Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    press(Key::Char('l'), ctrl, &mut ui, &app);
-    assert!(finder(&ui).side, "ctrl+l crosses as the right arrow does");
-    assert_eq!(finder(&ui).context(&app).as_deref(), Some("staging"));
-    press(Key::Char('h'), ctrl, &mut ui, &app);
-    assert!(!finder(&ui).side);
-}
-
-#[test]
-fn enter_on_a_known_context_attaches_it_whole() {
+fn enter_on_a_known_context_attaches_it_whole_and_goes_on_to_its_namespaces() {
     let app = holding(vec![on("staging", None)]);
     let mut ui = Ui::default();
     press(Key::Char('n'), ALT, &mut ui, &app);
@@ -133,11 +91,11 @@ fn enter_on_a_known_context_attaches_it_whole() {
     let listed = Command::Cluster(groove_controllers::cluster::Command::ListNamespaces {
         context: "hub".into(),
     });
-    assert_eq!(
-        attached,
-        [Command::Session(attach), listed],
-        "and its namespaces asked for"
+    assert!(
+        attached.starts_with(&[Command::Session(attach), listed]),
+        "{attached:?}"
     );
+    assert_eq!(ui.agent.find.text(), "ns hub/");
 }
 
 #[test]
@@ -148,61 +106,8 @@ fn a_context_held_by_its_namespaces_offers_those_alone() {
     ]);
     let mut ui = Ui::default();
     press(Key::Char('n'), ALT, &mut ui, &app);
-    typed("staging", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert_eq!(labels(&app, &ui), ["shop", "cnpg"]);
-}
-
-#[test]
-fn space_shows_a_context_whole_or_lets_go_of_one_shown() {
-    let app = holding(vec![on("staging", None)]);
-    let mut ui = Ui::default();
-    press(Key::Char('n'), ALT, &mut ui, &app);
-    let shown = press(Key::Char(' '), Modifiers::default(), &mut ui, &app);
-    let attach = Session::AttachCluster {
-        session: SessionId::new("a"),
-        attached: on("hub", None),
-    };
-    assert_eq!(shown[0], Command::Session(attach));
-    press(Key::Down, Modifiers::default(), &mut ui, &app);
-    let gone = press(Key::Char(' '), Modifiers::default(), &mut ui, &app);
-    let detach = Session::DetachCluster {
-        session: SessionId::new("a"),
-        attached: on("staging", None),
-    };
-    assert_eq!(gone, [Command::Session(detach)]);
-    assert!(
-        matches!(ui.overlay, Some(Overlay::Finder(_))),
-        "the box stays"
-    );
-}
-
-#[test]
-fn enter_on_a_filtered_context_crosses_to_its_namespaces_with_the_input_cleared() {
-    let app = holding(vec![on("staging", None)]);
-    let mut ui = Ui::default();
-    press(Key::Char('n'), ALT, &mut ui, &app);
-    typed("stag", &mut ui, &app);
-    let crossed = press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert!(crossed.is_empty(), "staging is shown already: {crossed:?}");
-    assert!(finder(&ui).side);
-    assert_eq!(finder(&ui).context(&app).as_deref(), Some("staging"));
-    assert_eq!(finder(&ui).query.text(), "", "the filter cleared");
-    assert!(labels(&app, &ui).contains(&"cnpg".to_string()));
-
-    press(Key::Left, Modifiers::default(), &mut ui, &app);
-    typed("hub", &mut ui, &app);
-    let shown = press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    let attach = Session::AttachCluster {
-        session: SessionId::new("a"),
-        attached: on("hub", None),
-    };
-    assert_eq!(
-        shown[0],
-        Command::Session(attach),
-        "a context not shown is shown first"
-    );
-    assert_eq!(finder(&ui).context(&app).as_deref(), Some("hub"));
+    typed("staging/", &mut ui, &app);
+    assert_eq!(labels(&app, &ui), ["staging/shop", "staging/cnpg"]);
 }
 
 #[test]
@@ -210,15 +115,11 @@ fn a_namespace_picked_comes_back_first_under_recent() {
     let app = holding(vec![on("staging", None)]);
     let mut ui = Ui::default();
     press(Key::Char('n'), ALT, &mut ui, &app);
-    typed("staging", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    typed("monitoring", &mut ui, &app);
+    typed("staging/monitoring", &mut ui, &app);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     press(Key::Char('n'), ALT, &mut ui, &app);
-    typed("staging", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert_eq!(
         labels(&app, &ui).first().map(String::as_str),
-        Some("monitoring")
+        Some("staging/monitoring")
     );
 }

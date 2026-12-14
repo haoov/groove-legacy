@@ -25,12 +25,6 @@ pub fn focus_ring<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
     ctx.ring(rect, color, ctx.tokens.glass_round, ctx.tokens.hairline);
 }
 
-/// The focus ring in a role's colour, for a field whose mode has one.
-pub fn focus_ring_in<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, role: crate::base::style::Role) {
-    let color = ctx.styles.color(role);
-    ctx.ring(rect, color, ctx.tokens.glass_round, ctx.tokens.hairline);
-}
-
 /// `rect` whole on `color`, square: a flat row's tint.
 pub fn flat_ground<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, color: Color) {
     ctx.quad(rect, color);

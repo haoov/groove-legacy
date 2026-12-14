@@ -159,6 +159,33 @@ fn a_click_on_an_offered_command_takes_it() {
 }
 
 #[test]
+fn the_offers_are_rows_of_the_band_and_grow_it() {
+    use crate::tests::typed;
+    let mut app = talking(Vec::new());
+    let review = groove_types::chat::Slash {
+        name: "review".into(),
+        about: "reviews the branch".into(),
+    };
+    app.agent.agents[0].1.commands = vec![review];
+    let mut ui = prompt_ui();
+    let band = |ui: &crate::Ui| {
+        let (_, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
+        let line = hits.rect_of(&Target::Prompt).expect("the agent's line");
+        (line, hits.rect_of(&Target::Offered(0)))
+    };
+    let (bare, none) = band(&ui);
+    assert!(none.is_none());
+    typed("/rev", &mut ui, &app);
+    let (grown, row) = band(&ui);
+    let row = row.expect("the offered command");
+    assert!(grown.h > bare.h, "the band grows by the list");
+    assert!(
+        grown.contains(row.x + 1.0, row.y + 1.0),
+        "the list stands in the band"
+    );
+}
+
+#[test]
 fn the_sidebar_holds_three_gauges_and_its_model_row_opens_the_models() {
     let used = Heard::Used {
         model: "claude-opus-5-5".into(),

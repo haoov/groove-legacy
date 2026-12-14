@@ -4,6 +4,7 @@ use groove_types::{Rgb, Screen, ScreenCell};
 
 use crate::input::{Key, Modifiers, encode};
 use crate::tests::{all_texts, metrics, press};
+use crate::views::session::agent_pane::Band;
 use crate::{Ui, view};
 use groove_ui_kit::widgets::grid_of;
 
@@ -119,25 +120,16 @@ fn keys_encode_as_a_terminal_sends_them() {
 
 #[test]
 fn chords_are_grooves_and_the_rest_is_the_agents() {
-    let app = AppState::default();
+    let app = crate::tests::full_app();
     let mut ui = Ui::default();
-    let opened = press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert_eq!(opened.len(), 1, "opening refreshes the pool");
-    assert_eq!(opened[0].id(), "session.list_repos");
-    assert!(ui.palette().is_some());
-    let (frame, _) = view(
-        &app,
-        &ui,
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    assert_eq!(frame.layers().len(), 2);
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
+    assert!(ui.prompting() && ui.agent.band == Band::Command);
     assert!(
         press(Key::Char('a'), Modifiers::default(), &mut ui, &app).is_empty(),
-        "a typed key never leaks past the palette"
+        "a typed key never leaks past the `:` line"
     );
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    assert!(ui.palette().is_none());
+    assert!(!ui.prompting());
 
     let open = press(Key::Char('n'), crate::tests::ALT_SHIFT, &mut ui, &app);
     assert_eq!(open[0].id(), "session.open_explorer");

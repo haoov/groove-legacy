@@ -21,7 +21,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
     let mut hits = Hits::default();
     {
         let drawn = Drawn {
-            layout: Layout::of(metrics, ui),
+            layout: listed(Layout::of(metrics, ui), app, ui, metrics),
             hits: &mut hits,
             cushion: 0.0,
             tip: None,
@@ -50,12 +50,6 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(ask) = ui.asking() {
             overlays::asking::draw(&mut ctx, app, ask);
         }
-        if let Some(palette) = ui.palette() {
-            overlays::palette::draw(&mut ctx, app, (palette, open));
-        }
-        if let Some(crate::Overlay::Finder(finder)) = &ui.overlay {
-            overlays::finder::draw(&mut ctx, app, ui, finder);
-        }
         if ui.prompting() {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
@@ -67,7 +61,6 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
 pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
     let mut out = walks(app, ui);
     out.extend(shells_fitted(app, ui, metrics));
-    out.extend(bound_fitted(app, ui, metrics));
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
@@ -242,28 +235,21 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
         .collect()
 }
 
-/// The rows a running command's block shows of Groove's bash.
-const LIVE_ROWS: u16 = 16;
-
-/// Groove's bash, as wide as the conversation's blocks.
-fn bound_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Option<Command> {
-    let session = app.session.selected.clone()?;
-    let bound = app.shell.bound(&session)?;
-    let terminal = bound.shell.terminal.as_ref()?;
-    let (tokens, layout) = (metrics.tokens(), Layout::of(metrics, ui));
-    let wide = layout.agent.w - (tokens.xl + tokens.md) * 2.0;
-    let cols = (wide / metrics.cell.width).floor().max(1.0) as u16;
-    let id = bound.id;
-    let resize = groove_controllers::shell::Command::Resize {
-        session,
-        id,
-        cols,
-        rows: LIVE_ROWS,
-    };
-    (terminal.size() != (cols, LIVE_ROWS)).then_some(Command::Shell(resize))
-}
-
 /// The Graphs mode in sight, no settings or board over it.
 fn charting(ui: &Ui) -> bool {
     ui.session.shows(View::Graphs) && !ui.settings.open && !ui.board.open
+}
+
+/// The band grown by the rows it lists, the command line grown up into the middle to hold it.
+fn listed(mut layout: Layout, app: &AppState, ui: &Ui, metrics: Metrics) -> Layout {
+    if layout.band <= 0.0 {
+        return layout;
+    }
+    let (tokens, row) = (metrics.tokens(), metrics.cell.height);
+    let band = layout.band + overlays::prompt::listed(app, ui, (row, tokens.xs));
+    let grow = (band + tokens.bar - layout.manual.h).clamp(0.0, layout.agent.h);
+    (layout.manual.y, layout.manual.h) = (layout.manual.y - grow, layout.manual.h + grow);
+    layout.agent.h -= grow;
+    layout.band = band.min((layout.manual.h - tokens.bar).max(0.0));
+    layout
 }

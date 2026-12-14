@@ -9,29 +9,57 @@ use super::super::{Key, Modifiers, answer};
 use super::worded::asked_of_note;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
+use crate::views::session::agent_pane::Band;
 use crate::views::session::agent_pane::offered::offered;
-use crate::views::session::agent_pane::ran::running;
 use crate::{Overlay, Ui};
 
-/// The prompt opened with the keys, given them back when they went elsewhere, or closed.
-pub(super) fn toggled(ui: &mut Ui, app: &AppState) {
-    let had = ui.focus == crate::Focus::Agent && !ui.agent.run_keys;
+/// The band's line `band`: opened, given the keys, switched to, or closed.
+pub(super) fn toggled(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
+    let had = ui.focus == crate::Focus::Agent;
     ui.focus = crate::Focus::Agent;
-    ui.agent.run_keys = false;
-    if ui.prompting() && !had {
-        return;
+    if ui.prompting() && (!had || ui.agent.band != band) {
+        ui.agent.band = band;
+        return Vec::new();
     }
     if closed(ui) {
-        return;
+        return Vec::new();
     }
-    if app.session.selected.is_some() {
-        ui.overlay = Some(Overlay::Prompt);
+    opened(ui, app, band)
+}
+
+/// The band open on `band` with the keys; a terminal opens when the session has none.
+pub(super) fn opened(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
+    let Some(session) = app.session.selected.clone() else {
+        return Vec::new();
+    };
+    ui.focus = crate::Focus::Agent;
+    ui.open_prompt();
+    ui.agent.band = band;
+    let held = app
+        .shell
+        .shells(&session)
+        .is_some_and(|one| !one.tabs.is_empty());
+    match held {
+        true => Vec::new(),
+        false => {
+            let open = shell::Command::Open {
+                session,
+                cols: 80,
+                rows: 24,
+            };
+            vec![Command::Shell(open)]
+        }
     }
 }
 
-/// The prompt closed, its draft kept; whether it stood open.
+/// The agent's line closed, its draft kept, the keys back to the shell; whether it stood open.
 pub(super) fn closed(ui: &mut Ui) -> bool {
-    ui.close(|one| matches!(one, Overlay::Prompt)).is_some()
+    let open = ui.close(|one| matches!(one, Overlay::Prompt)).is_some();
+    if open {
+        ui.focus = crate::Focus::Terminal;
+    }
+    ui.agent.band = Band::Agent;
+    open
 }
 
 /// A key while the pane has the keys and the prompt is shut.
@@ -55,20 +83,19 @@ pub(super) fn typed(
     app: &AppState,
     (keymap, hits): (&Keymap, &Hits),
 ) -> Vec<Command> {
+    match ui.agent.band {
+        Band::Command => return super::commanded::typed((key, mods), ui, app, (keymap, hits)),
+        Band::Find => return super::found::typed((key, mods), ui, app, (keymap, hits)),
+        Band::Agent => {}
+    }
     let plain = mods == Modifiers::default();
-    if let Some(took) = shelled((key, mods), ui, app) {
-        return took;
-    }
-    if ui.agent.prompt.shell && running(app).is_some() {
-        return Vec::new();
-    }
     if let Some(took) = offering(key, plain, ui, app) {
         return took;
     }
     let prompt = &mut ui.agent.prompt;
     prompt.scroll = hits.typed().scroll;
     match key {
-        Key::Up if plain && !prompt.shell && (prompt.is_empty() || prompt.recalled.is_some()) => {
+        Key::Up if plain && (prompt.is_empty() || prompt.recalled.is_some()) => {
             let back = prompt.recalled.unwrap_or(0) + 1;
             recalled(ui, app, back);
         }
@@ -77,7 +104,6 @@ pub(super) fn typed(
             recalled(ui, app, back);
         }
         Key::Enter if mods.shift => prompt.edit(&Edit::Newline),
-        Key::Enter if prompt.shell => return ran(ui, app),
         Key::Enter => return said(ui, app),
         Key::Escape => _ = closed(ui),
         key => {
@@ -90,37 +116,6 @@ pub(super) fn typed(
         }
     }
     Vec::new()
-}
-
-/// `$` on an empty prompt turns it to Groove's bash; Backspace on an empty one, back to the agent.
-fn shelled((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
-    let session = app.session.selected.clone()?;
-    let prompt = &mut ui.agent.prompt;
-    match key {
-        Key::Char('$') if !mods.ctrl && !mods.alt && !prompt.shell && prompt.is_empty() => {
-            prompt.shell = true;
-            Some(vec![Command::Shell(shell::Command::Bind { session })])
-        }
-        Key::Backspace if prompt.shell && prompt.is_empty() => {
-            prompt.shell = false;
-            Some(Vec::new())
-        }
-        _ => None,
-    }
-}
-
-/// The line typed, run in the session's bash; the prompt empties and stays open for the next.
-fn ran(ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone() else {
-        return Vec::new();
-    };
-    let line = ui.agent.prompt.text();
-    ui.agent.prompt = crate::views::session::Prompt {
-        shell: true,
-        ..Default::default()
-    };
-    ui.agent.scroll = 0.0;
-    vec![Command::Shell(shell::Command::Run { session, line })]
 }
 
 /// A key on the commands `/` offers: Up and Down choose, Tab or Enter takes one, Escape puts them away.
@@ -177,10 +172,6 @@ fn said(ui: &mut Ui, app: &AppState) -> Vec<Command> {
         return Vec::new();
     };
     let text = ui.agent.prompt.text().trim().to_string();
-    let text = match text.strip_prefix("\\$") {
-        Some(rest) => format!("${rest}"),
-        None => text,
-    };
     if text.is_empty() {
         return Vec::new();
     }

@@ -13,9 +13,9 @@ no patch parser. Expanding a gap is a slice of a document already held.
 
 **Two modes.** Base: against the merge-base with the base branch, or the MR's target in a
 review. Local: uncommitted changes against HEAD. Untracked files are all additions. A
-throttled background fetch keeps the base fresh. The diff band's tabs and the palette's *Against the base* and *Local
-changes* switch the mode. Enforced by
-`the_palette_reads_the_diff_against_the_base_or_the_local_changes`.
+throttled background fetch keeps the base fresh. The diff band's tabs and `: diff base` and `: diff local`
+switch the mode. Enforced by
+`the_colon_line_reads_the_diff_against_the_base_or_the_local_changes`.
 
 **One file of the change takes rows.** The file list is built from the numeric summary,
 with no content. The diff focuses one file, `workspace.focus`; it alone takes rows, and it
@@ -125,7 +125,7 @@ holds this end to end.
 - **Columns are characters on Groove's side**, whatever unit the server counts in.
 - **A server hears what moves under it.** The worktree's own files that the watcher sees,
   and the directories its config watches, as ty's `.venv/lib/*/site-packages`, are told
-  in batches, so a `uv sync` needs no restart; the palette restarts the servers all the
+  in batches, so a `uv sync` needs no restart; `: lsp restart` restarts the servers all the
   same. `a_package_appearing_in_a_watched_directory_is_told_as_created` holds it.
 - **A diagnostic waves under what it covers, on the new side only**, in its severity's
   colour; the line's number takes the worst one, and the file's band counts its errors and
@@ -145,7 +145,7 @@ holds this end to end.
   `down_chooses_the_next_and_tab_types_it_over_the_word` holds the keys.
 
 **The worktree's paths are walked by its ignore rules**, off the main thread, for the
-explorer's tree and the palette's `#`; they cover the whole worktree, not only the diff.
+explorer's tree and `? file`; they cover the whole worktree, not only the diff.
 
 **The clipboard** is the desktop's, or Groove's own when there is no desktop.
 
@@ -160,8 +160,8 @@ adopting the session ends its terminals.
 
 ## Git
 
-**A commit takes the index.** The agent or a terminal stages, the agent commits; the
-palette holds push and pull.
+**A commit takes the index.** The agent or a terminal stages, the agent commits; a
+terminal or the agent pushes and pulls.
 
 **A push goes to the branch's own name on origin**, and nowhere else. A pull is
 fast-forward only. [../trace.md](../trace.md) follows a push end to end.

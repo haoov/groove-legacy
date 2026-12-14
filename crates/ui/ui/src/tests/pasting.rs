@@ -16,41 +16,21 @@ fn paste(text: &str, ui: &mut Ui, app: &groove_controllers::AppState) -> Vec<Com
 const URL: &str = "git@gitlab.example.com:g/kiwi.git";
 
 #[test]
-fn the_palette_takes_what_is_pasted_into_it() {
+fn the_colon_line_takes_what_is_pasted_into_it_on_one_line() {
     let app = full_app();
-    let mut ui = Ui {
-        overlay: Some(crate::Overlay::Palette(crate::palette::Palette::default())),
-        ..Ui::default()
-    };
+    let mut ui = Ui::default();
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
     let asked = paste(URL, &mut ui, &app);
-    assert!(asked.is_empty(), "the field takes it on the spot");
-    assert_eq!(
-        ui.palette().map(|one| one.query.text()),
-        Some(URL),
-        "the url is in the query"
+    assert!(asked.is_empty(), "the line takes it on the spot");
+    assert_eq!(ui.agent.command.text(), URL);
+    let mut ui = Ui::default();
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
+    paste(
+        "one
+two
+", &mut ui, &app,
     );
-
-    paste("/second", &mut ui, &app);
-    assert_eq!(
-        ui.palette().map(|one| one.query.text()),
-        Some("git@gitlab.example.com:g/kiwi.git/second"),
-        "and a second paste follows the first"
-    );
-}
-
-#[test]
-fn a_pasted_line_break_never_reaches_a_field() {
-    let app = full_app();
-    let mut ui = Ui {
-        overlay: Some(crate::Overlay::Palette(crate::palette::Palette::default())),
-        ..Ui::default()
-    };
-    paste("one\ntwo\n", &mut ui, &app);
-    assert_eq!(
-        ui.palette().map(|one| one.query.text()),
-        Some("one two"),
-        "a field holds one line, its breaks spaces"
-    );
+    assert_eq!(ui.agent.command.text(), "one two", "its breaks are spaces");
 }
 
 #[test]

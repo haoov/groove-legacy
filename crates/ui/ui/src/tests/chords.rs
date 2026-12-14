@@ -13,15 +13,18 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 #[test]
-fn alt_f_opens_the_finder_on_the_worktree_s_files_and_a_second_closes_it() {
+fn alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_closes_it() {
     let app = full_app();
     let mut ui = Ui::default();
     let asked = press(Key::Char('f'), ALT, &mut ui, &app);
-    assert_eq!(asked[0], Command::Workspace(workspace::Command::ListPaths));
-    let open = matches!(&ui.overlay, Some(crate::Overlay::Finder(one)) if one.source == crate::finder::Source::Files);
-    assert!(open, "the finder on FILES");
+    let list = Command::Workspace(workspace::Command::ListPaths);
+    assert!(asked.contains(&list), "{asked:?}");
+    assert!(
+        ui.prompting() && ui.agent.find.text() == "file ",
+        "the `?` line on files"
+    );
     press(Key::Char('f'), ALT, &mut ui, &app);
-    assert!(ui.overlay.is_none(), "closed again");
+    assert!(!ui.prompting(), "closed again");
 }
 
 #[test]
@@ -67,20 +70,10 @@ fn ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way() {
 #[test]
 fn ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do() {
     let app = full_app();
-    let mut ui = Ui::default();
-    press(Key::Char(';'), ALT_SHIFT, &mut ui, &app);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()
     };
-    press(Key::Char('j'), ctrl, &mut ui, &app);
-    press(Key::Char('j'), ctrl, &mut ui, &app);
-    press(Key::Char('k'), ctrl, &mut ui, &app);
-    assert_eq!(ui.palette().expect("the palette").selected, 1);
-    assert!(
-        ui.palette().expect("open").query.is_empty(),
-        "nothing typed"
-    );
     let rail = |key, mods| {
         let mut ui = Ui {
             focus: Focus::Rail,

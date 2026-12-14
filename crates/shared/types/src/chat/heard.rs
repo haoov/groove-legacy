@@ -78,6 +78,11 @@ pub enum Heard {
         name: String,
         detail: Option<String>,
     },
+    Proposed {
+        id: String,
+        line: String,
+        reason: Option<String>,
+    },
     /// What came back from the tool call `id`.
     Result {
         id: String,
