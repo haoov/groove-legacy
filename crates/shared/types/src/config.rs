@@ -240,7 +240,7 @@ fn default_font_size() -> f32 {
 }
 
 fn default_code_font_size() -> f32 {
-    12.5
+    12.0
 }
 
 fn default_poll_interval() -> u64 {

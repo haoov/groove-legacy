@@ -75,49 +75,49 @@ impl Styles {
 
     /// A surface's name.
     pub fn title(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.title, Weight::Medium, role)
+        self.mono(self.tokens.title, Weight::Medium, role)
     }
 
     /// A session's name on its bar.
     pub fn session_title(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.h3, Weight::Medium, role)
+        self.mono(self.tokens.h3, Weight::Medium, role)
     }
 
     /// A section's name inside a surface; drawn upper case.
     pub fn heading(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.heading, Weight::Medium, role)
+        self.mono(self.tokens.heading, Weight::Medium, role)
     }
 
     /// A file's name where it heads its own rows.
     pub fn file_head(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.h3, Weight::Medium, role)
+        self.mono(self.tokens.h3, Weight::Medium, role)
     }
 
     pub fn body(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.text, Weight::Regular, role)
+        self.mono(self.tokens.text, Weight::Regular, role)
     }
 
     /// Prose that names something: a tab, a row, a button.
     pub fn label(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.text, Weight::Medium, role)
+        self.mono(self.tokens.text, Weight::Medium, role)
     }
 
     /// A name cut to its initials.
     pub fn initials(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Bold, role)
+        self.mono(self.tokens.small, Weight::Bold, role)
     }
 
     pub fn small(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Regular, role)
+        self.mono(self.tokens.small, Weight::Regular, role)
     }
 
     /// Markdown prose: a paragraph at level 0, a heading at 1 to 3.
     pub fn prose(&self, level: u8, role: Role) -> TextStyle {
         match level {
             0 => self.body(role),
-            1 => self.sans(self.tokens.h1, Weight::SemiBold, role),
-            2 => self.sans(self.tokens.h2, Weight::SemiBold, role),
-            _ => self.sans(self.tokens.h3, Weight::SemiBold, role),
+            1 => self.mono(self.tokens.h1, Weight::SemiBold, role),
+            2 => self.mono(self.tokens.h2, Weight::SemiBold, role),
+            _ => self.mono(self.tokens.h3, Weight::SemiBold, role),
         }
     }
 
@@ -288,9 +288,9 @@ impl Styles {
         Color::BLACK.with_alpha(self.alpha(SHADOW_ALPHA))
     }
 
-    fn sans(&self, size: f32, weight: Weight, role: Role) -> TextStyle {
+    fn mono(&self, size: f32, weight: Weight, role: Role) -> TextStyle {
         TextStyle {
-            font: Font::Sans,
+            font: Font::Mono,
             weight,
             size,
             color: self.color(role),

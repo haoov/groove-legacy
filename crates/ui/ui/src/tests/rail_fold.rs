@@ -10,7 +10,11 @@ use crate::{Ui, view};
 
 fn clicked(target: Target, ui: &mut Ui, app: &groove_controllers::AppState) {
     let (_, hits) = view(app, ui, window(), &mut Fonts::embedded());
-    let rect = hits.rect_of(&target).expect("the target");
+    let mut rect = hits.rect_of(&target).expect("the target");
+    if target == Target::RailFold {
+        let plus = hits.rect_of(&Target::NewExplorer).expect("the +");
+        rect = groove_gfx::Rect::new(plus.x - 2.0, rect.y, 1.0, rect.h);
+    }
     let acted = click(rect, ui, app, &hits);
     assert!(acted.is_empty(), "it only folds or switches: {acted:?}");
 }

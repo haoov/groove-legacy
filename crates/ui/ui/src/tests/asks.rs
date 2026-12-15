@@ -64,3 +64,17 @@ fn a_click_on_a_row_that_asks_opens_its_session() {
     };
     assert_eq!(acted, [Command::Session(open)]);
 }
+
+#[test]
+fn a_narrow_rail_gives_the_ask_the_room_before_the_kind() {
+    let app = deleting();
+    let mut ui = session_ui();
+    ui.split.rail = groove_ui_kit::base::tokens::RAIL_MIN;
+    let shown = texts(&app, &ui);
+    assert!(
+        shown.iter().any(|one| one.starts_with("asks to")),
+        "the ask: {shown:?}"
+    );
+    let kinds = shown.iter().filter(|one| *one == "explore").count();
+    assert_eq!(kinds, 1, "only the row that does not ask: {shown:?}");
+}

@@ -103,12 +103,8 @@ fn known(ctx: &mut Ctx, rect: Rect, app: &AppState, added: &[ClusterConfig]) {
         Column::plain("argo hub", Width::Fit("argo hub")),
         Column::plain("metrics", Width::Fit("prometheus-operated")),
         Column::plain("", Width::Fit("not looked yet")),
-        Column::plain(
-            "login",
-            Width::Fit("sign-in refused · log in from a terminal"),
-        ),
+        Column::plain("login", Width::Fill),
         Column::plain("", Width::Fit("remove")),
-        Column::plain("", Width::Fill),
     ];
     let line = ctx.tokens.row + ctx.tokens.sm;
     let table = table(&columns, added.len(), line);

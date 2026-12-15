@@ -45,7 +45,7 @@ fn a_long_note_wraps_onto_rows_of_its_own_and_loses_no_word() {
     let app = noted(vec![note(1, "reviewer", body)]);
     let mut ui = on_diff();
     ui.session.view = crate::views::session::View::Files;
-    ui.split.sidebar = 700.0;
+    ui.split.sidebar = 640.0;
     let drawn = row_texts(&app, &ui);
     let words = groove_types::labelled(body).expect("a label").rest;
     assert!(

@@ -25,7 +25,7 @@ pub(super) fn moved_to(ui: &mut Ui, app: &AppState, at: Caret, drawn: Metrics) {
     let rows = hits.rect_of(&Target::Code).expect("the rows");
     let chars = hits.chars(hits.laid());
     let line = drawn.tokens().code_line;
-    let x = chars.left + (at.column as f32 + 0.5) * chars.advance;
+    let x = chars.left + (at.column as f32 + 0.25) * chars.advance;
     crate::input::hover(ui, &hits, x, rows.y + (at.line as f32 + 0.5) * line);
     crate::input::pointed(ui, app, &hits, drawn);
 }

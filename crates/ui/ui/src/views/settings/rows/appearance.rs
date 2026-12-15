@@ -20,19 +20,12 @@ pub(super) fn appearance(app: &AppState) -> Vec<Row> {
     let theme = Row::new(section, "theme", words, Value::Choice(themes.to_vec()));
     let held = app.config.mono_family();
     let mono = |one: FontFamily| (one.label(), one == held, Preference::MonoFamily(one));
-    let plex = Value::Text {
-        text: "ibm plex sans".into(),
-        mono: false,
-    };
-    let mut fonts = vec![
-        Row::new(section, "ui font", "family type plex", plex),
-        Row::new(
-            section,
-            "mono font",
-            "family code diff agent terminal shell plex jetbrains lilex",
-            Value::Choice(FontFamily::ALL.map(mono).to_vec()),
-        ),
-    ];
+    let mut fonts = vec![Row::new(
+        section,
+        "font",
+        "family type mono code diff agent terminal shell plex jetbrains lilex",
+        Value::Choice(FontFamily::ALL.map(mono).to_vec()),
+    )];
     fonts.extend(sizes(app));
     let mut out = grouped("Theme", vec![theme]);
     out.extend(grouped("Fonts", fonts));

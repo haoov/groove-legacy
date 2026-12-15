@@ -314,7 +314,9 @@ fn a_button_under_the_pointer_takes_a_rounded_ground() {
             .layers()
             .iter()
             .flat_map(|layer| layer.quads.iter())
-            .filter(|quad| quad.color == styles.glass_hover() && quad.rect == at)
+            .filter(|quad| {
+                quad.color == styles.glass_hover() && crate::tests::same_rect(quad.rect, at)
+            })
             .count()
     };
     let ui = on_diff();

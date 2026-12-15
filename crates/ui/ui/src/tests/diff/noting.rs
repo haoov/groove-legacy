@@ -164,7 +164,12 @@ fn hovering_one_threads_button_leaves_the_others_alone() {
         .layers()
         .iter()
         .flat_map(|layer| layer.quads.iter())
-        .filter(|quad| quad.color == styles.glass_hover() && buttons.contains(&quad.rect))
+        .filter(|quad| {
+            quad.color == styles.glass_hover()
+                && buttons
+                    .iter()
+                    .any(|one| crate::tests::same_rect(*one, quad.rect))
+        })
         .count();
     assert_eq!(buttons.len(), 2, "a resolve under each thread");
     assert_eq!(lit, 1, "one button of one thread");

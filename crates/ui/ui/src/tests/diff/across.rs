@@ -97,7 +97,7 @@ fn a_caret_moved_off_the_view_brings_it_back() {
         "the last row ends the view"
     );
     let room = code.right() - hits.chars(hits.laid()).left - Tokens::new(1.0).md;
-    assert_eq!(ui.session.across(), 401.0 * advance - room);
+    assert!((ui.session.across() - (401.0 * advance - room)).abs() < 0.01);
 
     to(&mut app, Caret::new(0, 0));
     crate::input::follow(&mut ui, &app, &hits, window());

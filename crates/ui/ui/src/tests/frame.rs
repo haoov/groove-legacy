@@ -21,7 +21,10 @@ fn with_nothing_open_the_window_says_how_to_start() {
     let floating = (rail.x, rail.w);
     assert_eq!(
         floating,
-        (8.0, 204.0),
+        {
+            let tokens = metrics(1280, 800, 1.0).tokens();
+            (tokens.sm, tokens.rail - tokens.sm * 2.0)
+        },
         "a pane floating in the rail's place"
     );
     let texts = all_texts(&frame);

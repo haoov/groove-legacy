@@ -34,7 +34,7 @@ fn with(font_size: f32, code_font_size: f32) -> State {
 fn the_sizes_are_the_design_s_own_before_the_file_says_otherwise() {
     let state = State::default();
     assert_eq!(state.text_size(), 13.0);
-    assert_eq!(state.code_size(), 12.5);
+    assert_eq!(state.code_size(), 12.0);
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn a_size_no_font_can_read_as_is_refused() {
     for (text, code) in [(0.0, 0.0), (400.0, 400.0), (-12.0, 7.0)] {
         let state = with(text, code);
         assert_eq!(state.text_size(), 13.0, "{text} is not a size");
-        assert_eq!(state.code_size(), 12.5, "{code} is not a size");
+        assert_eq!(state.code_size(), 12.0, "{code} is not a size");
     }
 }
 
@@ -72,14 +72,14 @@ fn the_terminal_takes_the_code_size_until_it_has_its_own() {
 
 #[test]
 fn a_preference_changed_is_what_its_readers_answer_after() {
-    let mut state = with(13.0, 12.5);
+    let mut state = with(13.0, 12.0);
     assert!(state.set(Preference::PollIntervalSecs(120)).is_some());
     assert_eq!(state.poll_interval(), 120);
 }
 
 #[test]
 fn a_source_turns_on_and_off_but_the_last_one_stays() {
-    let mut state = with(13.0, 12.5);
+    let mut state = with(13.0, 12.0);
     let github = groove_types::GithubConfig::bare("github.com");
     assert!(state.set_source(Source::Github(Some(github))).is_ok());
     let refused = state.set_source(Source::Github(None));
@@ -112,7 +112,7 @@ fn a_refused_change_before_the_first_run_starts_nothing() {
 
 #[test]
 fn the_poll_never_runs_faster_than_its_floor() {
-    let mut state = with(13.0, 12.5);
+    let mut state = with(13.0, 12.0);
     state.set(Preference::PollIntervalSecs(1));
     assert_eq!(state.poll_interval(), 10);
 }
@@ -125,7 +125,7 @@ fn nothing_is_set_before_the_first_run_wrote_a_config() {
 
 #[test]
 fn a_context_is_added_once_changed_on_its_own_and_removed() {
-    let mut state = with(13.0, 12.5);
+    let mut state = with(13.0, 12.0);
     state.add_cluster("hub");
     state.add_cluster("staging");
     state.add_cluster("hub");

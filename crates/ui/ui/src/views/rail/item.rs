@@ -45,11 +45,18 @@ fn second(ctx: &mut Ctx, app: &AppState, mut room: Rect, open: &Open) {
     waited(ctx, app, &mut room, id);
     progress(ctx, &mut room, open);
     let number = kind::number(app, open).unwrap_or_else(|| "explore".to_string());
-    Label::new(&number, ctx.styles.small(Role::Faint)).left(ctx, &mut room, sm);
-    match asked(app, id) {
-        Some((ask, waiting)) => asking(ctx, &mut room, &ask, waiting),
-        None => state(ctx, app, &mut room, open),
+    let faint = ctx.styles.small(Role::Faint);
+    let Some((ask, waiting)) = asked(app, id) else {
+        Label::new(&number, faint).left(ctx, &mut room, sm);
+        return state(ctx, app, &mut room, open);
+    };
+    let label = ask_label(&ask, waiting);
+    let style = ctx.styles.small(Role::Attention);
+    let both = ctx.measure(&number, &faint) + sm + ctx.measure(&label, &style);
+    if both <= room.w {
+        Label::new(&number, faint).left(ctx, &mut room, sm);
     }
+    Label::new(&label, style).left(ctx, &mut room, 0.0);
 }
 
 /// How far the plan went, as a meter and a count left of the age; nothing without steps.
@@ -95,13 +102,12 @@ fn asked(app: &AppState, id: &SessionId) -> Option<(Ask, usize)> {
     Some((asks.first()?.clone(), asks.len()))
 }
 
-/// The write in the attention colour where the state stands.
-fn asking(ctx: &mut Ctx, line: &mut Rect, ask: &Ask, waiting: usize) {
-    let label = match waiting {
+/// What the row asks, and how many more wait.
+fn ask_label(ask: &Ask, waiting: usize) -> String {
+    match waiting {
         1 => asks_to(&ask.op),
         n => format!("{} · +{}", asks_to(&ask.op), n - 1),
-    };
-    Label::new(&label, ctx.styles.small(Role::Attention)).left(ctx, line, 0.0);
+    }
 }
 
 fn activity_age(ctx: &Ctx, app: &AppState, id: &SessionId) -> Option<String> {

@@ -27,7 +27,7 @@ const MONO: &str = "IBM Plex Mono";
 const JETBRAINS: &str = "JetBrainsMonoNL Nerd Font Mono";
 const LILEX: &str = "Lilex";
 
-const FACES: [&[u8]; 12] = [
+const FACES: [&[u8]; 16] = [
     include_bytes!("../../../../assets/fonts/Inter-Regular.ttf"),
     include_bytes!("../../../../assets/fonts/Inter-Medium.ttf"),
     include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf"),
@@ -40,6 +40,10 @@ const FACES: [&[u8]; 12] = [
     include_bytes!("../../../../assets/fonts/Lilex-Light.ttf"),
     include_bytes!("../../../../assets/fonts/Lilex-Regular.ttf"),
     include_bytes!("../../../../assets/fonts/Lilex-Bold.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-Medium.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-SemiBold.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-Italic.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-BoldItalic.ttf"),
 ];
 
 /// A vendored mono family.
@@ -149,7 +153,7 @@ impl Fonts {
     pub(crate) fn attrs(&self, font: Font, weight: Weight) -> Attrs<'static> {
         let (family, style) = match font {
             Font::Sans => (SANS, Style::Normal),
-            Font::Italic => (SANS, Style::Italic),
+            Font::Italic => (self.mono.name(), Style::Italic),
             Font::Mono => (self.mono.name(), Style::Normal),
         };
         Attrs::new()
