@@ -128,7 +128,6 @@ impl State {
         open.worktrees = contents.worktrees;
         open.status = contents.status;
         open.clusters = contents.clusters;
-        open.alerted = contents.alerted;
         open.pins = contents.pins;
         open.plan = contents.plan;
         open.drafts = contents.drafts.into_iter().collect();
@@ -184,7 +183,6 @@ impl State {
             status: BTreeMap::new(),
             read: BTreeMap::new(),
             clusters: Vec::new(),
-            alerted: Vec::new(),
             pins: Vec::new(),
             plan: Default::default(),
             resuming: false,

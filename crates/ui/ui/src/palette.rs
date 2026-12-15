@@ -4,7 +4,6 @@ mod actions;
 mod entries;
 mod flow;
 pub mod line;
-mod maintenance;
 mod mr;
 
 use groove_controllers::Command;

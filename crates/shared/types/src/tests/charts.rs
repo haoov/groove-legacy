@@ -1,6 +1,6 @@
-//! A chart's range, its series told in numbers, and the expression an alert links to.
+//! A chart's range and its series told in numbers.
 
-use crate::{ChartRange, Series, Timestamp, Trend, expression_of, tail};
+use crate::{ChartRange, Series, Timestamp, Trend, tail};
 
 fn series(points: &[(i64, f64)]) -> Series {
     Series {
@@ -58,18 +58,6 @@ fn a_tail_adds_the_new_points_and_drops_those_out_of_the_range() {
     let read = vec![series(&[(30, 3.5), (40, 4.0)])];
     let merged = tail(&held, read, 20);
     assert_eq!(merged[0].points, [(20, 2.0), (30, 3.5), (40, 4.0)]);
-}
-
-#[test]
-fn an_alert_s_graph_link_gives_up_its_expression() {
-    let url =
-        "https://thanos.example.com/graph?g0.expr=increase%28restarts%5B1h%5D%29+%3E+3&g0.tab=1";
-    assert_eq!(
-        expression_of(url).as_deref(),
-        Some("increase(restarts[1h]) > 3")
-    );
-    assert_eq!(expression_of("https://thanos.example.com/graph"), None);
-    assert_eq!(expression_of("https://x/graph?g0.expr=&g0.tab=1"), None);
 }
 
 #[test]

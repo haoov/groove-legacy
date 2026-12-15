@@ -4,7 +4,6 @@ mod bind;
 mod charts;
 mod clusters;
 mod log;
-mod maintenance;
 mod plan;
 mod repos;
 
@@ -31,7 +30,6 @@ pub struct Contents {
     /// The files marked read, by the worktree they belong to.
     pub read: Vec<(WorktreeId, String)>,
     pub clusters: Vec<groove_types::Attached>,
-    pub alerted: Vec<groove_types::AlertSession>,
     pub pins: Vec<groove_types::Pin>,
     pub plan: groove_types::Plan,
     pub drafts: Vec<(WorktreeId, groove_types::ReviewDraft)>,
@@ -208,7 +206,6 @@ impl Service {
         Ok(Contents {
             read: self.store.reads_of(id).await?,
             clusters: self.store.clusters_of(id).await?,
-            alerted: self.store.alert_sessions(id).await?,
             pins: self.store.pins_of(id).await?,
             plan: self.store.plan_of(id).await?,
             drafts: self.store.drafts_of(id).await?,

@@ -89,7 +89,6 @@ async fn services(
         task: groove_controllers::task_service::Service::new(plan, ledger),
         delivery: groove_controllers::delivery_service::Service::new(mrs),
         config: groove_controllers::config_service::Keeper::default(),
-        alert: groove_controllers::alert_service::Service::incident_io()?,
         clipboard: groove_controllers::workspace_service::Clipboard::system(),
     })
 }

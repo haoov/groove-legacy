@@ -71,7 +71,6 @@ fn first() -> Config {
         skills_off: Vec::new(),
         clusters: Vec::new(),
         language_servers: None,
-        alerts: None,
         sandbox_hosts: Vec::new(),
         shell: Default::default(),
     }

@@ -11,7 +11,6 @@ struct StateRow {
     opened_at: Option<i64>,
     seen_at: Option<i64>,
     selected_worktree_id: Option<String>,
-    maintenance: bool,
     section: String,
     rank: Option<i64>,
 }
@@ -22,7 +21,6 @@ impl From<StateRow> for SessionState {
             opened_at: row.opened_at.map(Timestamp::new),
             seen_at: row.seen_at.map(Timestamp::new),
             selected_worktree: row.selected_worktree_id.map(WorktreeId::new),
-            maintenance: row.maintenance,
             section: Section::parse(&row.section),
             rank: row.rank,
         }
@@ -32,8 +30,7 @@ impl From<StateRow> for SessionState {
 impl Store {
     pub async fn state(&self, id: &SessionId) -> Result<SessionState> {
         let row: Option<StateRow> = sqlx::query_as(
-            "SELECT opened_at, seen_at, selected_worktree_id, maintenance,
-                    section, rank
+            "SELECT opened_at, seen_at, selected_worktree_id, section, rank
              FROM session_state WHERE session_id = ?",
         )
         .bind(id.as_str())
@@ -73,11 +70,6 @@ impl Store {
 
     pub async fn set_seen(&self, id: &SessionId, at: Timestamp) -> Result<()> {
         self.upsert_state(Column::SeenAt, Some(at.seconds()), id)
-            .await
-    }
-
-    pub async fn set_maintenance(&self, id: &SessionId, on: bool) -> Result<()> {
-        self.upsert_state(Column::Maintenance, Some(i64::from(on)), id)
             .await
     }
 
@@ -144,10 +136,6 @@ impl Store {
                 "INSERT INTO session_state (session_id, seen_at) VALUES (?, ?)
                  ON CONFLICT(session_id) DO UPDATE SET seen_at = excluded.seen_at"
             }
-            Column::Maintenance => {
-                "INSERT INTO session_state (session_id, maintenance) VALUES (?, ?)
-                 ON CONFLICT(session_id) DO UPDATE SET maintenance = excluded.maintenance"
-            }
         };
         sqlx::query(sql)
             .bind(id.as_str())
@@ -162,5 +150,4 @@ impl Store {
 enum Column {
     OpenedAt,
     SeenAt,
-    Maintenance,
 }

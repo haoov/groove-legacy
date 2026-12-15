@@ -99,7 +99,6 @@ pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
         status: Default::default(),
         read: Default::default(),
         clusters: vec![],
-        alerted: vec![],
         pins: vec![],
         plan: Default::default(),
         resuming: false,

@@ -38,8 +38,6 @@ pub enum Target {
     SettingsCheck,
     SettingsLogin,
     SettingsLoginEnd,
-    /// The alerts' `inc auth login`.
-    SettingsIncLogin,
     /// The sign-in's terminal, which takes the keys while it runs.
     Login,
     /// A task source: its fields opened to turn it on, one of them given the keys, sent.
@@ -218,10 +216,6 @@ pub enum Target {
     CardFold(String),
     /// A part of the session's plan.
     Plan(crate::views::session::plan::Act),
-    /// An alert's row on the alerts card, which unfolds it, by its key.
-    AlertRow(String),
-    /// An alert's INVESTIGATE or OPEN, by its key.
-    Investigate(String),
     /// A chip over the MR's activity, which filters it.
     ActivityShown(crate::views::session::mr::Shown),
     /// A stage of the MR's pipeline, which folds its jobs.

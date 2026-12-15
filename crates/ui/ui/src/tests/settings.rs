@@ -7,7 +7,6 @@ use groove_types::{Found, ProviderId, Secret, Tool};
 use super::*;
 use crate::hit::Target;
 
-mod alerts;
 mod servers;
 
 /// The same, a lit label read back whole.

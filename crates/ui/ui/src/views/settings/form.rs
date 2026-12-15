@@ -75,7 +75,6 @@ pub(super) fn draw(ctx: &mut Ctx, area: Rect, app: &AppState, settings: &Setting
 fn login_at(app: &AppState) -> Section {
     match app.config.signing {
         SignIn::Claude => Section::Setup,
-        SignIn::Inc => Section::Alerts,
     }
 }
 

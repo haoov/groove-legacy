@@ -34,7 +34,6 @@ pub enum Preference {
     MonoFamily(FontFamily),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
-    AlertsPollSecs(u64),
     WrapCode(bool),
     ReduceMotion(bool),
     /// The language server of this name, on or off.
@@ -67,7 +66,7 @@ pub struct State {
     pub schemas: Vec<(groove_types::ProviderId, Vec<groove_types::Property>)>,
     /// The sources being read.
     pub reading: Vec<groove_types::ProviderId>,
-    /// The sign-in Setup or Alerts runs, while it runs.
+    /// The sign-in Setup runs, while it runs.
     pub login: Option<groove_terminal::Terminal>,
     /// The CLI the last sign-in asked runs.
     pub signing: SignIn,
@@ -118,17 +117,6 @@ impl State {
         self.preferences().poll_interval_secs.max(POLL_MIN) as i64
     }
 
-    /// How long the alerts wait between two reads of incident.io, in seconds.
-    pub fn alerts_poll(&self) -> i64 {
-        self.preferences().alerts_poll_secs.max(POLL_MIN) as i64
-    }
-
-    /// Which incident.io attributes the alerts read, and the alerts they keep.
-    pub fn alerts(&self) -> groove_types::AlertsConfig {
-        let held = self.config.as_ref().and_then(|c| c.alerts.clone());
-        held.unwrap_or_default()
-    }
-
     /// How old an MR's last read may be before its row says so, in seconds.
     pub fn stale_after(&self) -> i64 {
         self.preferences().stale_after_secs as i64
@@ -158,7 +146,6 @@ impl State {
             Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
-            Preference::AlertsPollSecs(secs) => held.alerts_poll_secs = secs.max(POLL_MIN),
             Preference::WrapCode(on) => ui.wrap_code = on,
             Preference::ReduceMotion(on) => ui.reduce_motion = on,
             Preference::Server(name, on) => {

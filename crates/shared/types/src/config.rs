@@ -39,8 +39,6 @@ pub struct Config {
     /// The language servers to start; the defaults when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language_servers: Option<Vec<LanguageServer>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alerts: Option<crate::AlertsConfig>,
     /// The hosts the agent's sandboxed commands reach beside the built-in ones, such as a forge.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sandbox_hosts: Vec<String>,
@@ -194,9 +192,6 @@ pub struct Preferences {
     pub poll_interval_secs: u64,
     #[serde(default = "default_stale_after")]
     pub stale_after_secs: u64,
-    /// How long the alerts wait between two reads of incident.io, in seconds.
-    #[serde(default = "default_alerts_poll")]
-    pub alerts_poll_secs: u64,
 }
 
 impl Default for Preferences {
@@ -204,13 +199,8 @@ impl Default for Preferences {
         Self {
             poll_interval_secs: default_poll_interval(),
             stale_after_secs: default_stale_after(),
-            alerts_poll_secs: default_alerts_poll(),
         }
     }
-}
-
-fn default_alerts_poll() -> u64 {
-    60
 }
 
 /// The config as the ui sees it: everything except the tokens.

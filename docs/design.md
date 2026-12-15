@@ -464,16 +464,6 @@ namespaces. Enforced by
 `a_property_the_task_lacks_is_left_out` and
 `the_overview_names_each_context_once_with_its_namespaces_under_it`.
 
-**A maintenance task's ALERTS card stands under its task**, in the forge's colours. Its head
-holds how many fire, when the last read came back and how many fire at each rank. A row holds
-the priority, the title over the cluster in its hue, the namespace, the environment and the age,
-then `INVESTIGATE`, which opens a session on the alert, or that session's state and `OPEN`. A click
-unfolds the row to the description, the source's link and the dedup key. A failed read says why
-with `LOG IN`. Enforced by `a_maintenance_task_s_overview_lists_its_alerts_the_worst_first_with_where_they_fire`,
-`investigate_opens_the_alert_s_session_and_once_it_has_one_open_goes_to_it`,
-`a_click_on_an_alert_unfolds_its_description_and_source_and_a_second_folds_it` and
-`a_failed_read_says_why_and_offers_the_login`.
-
 **The PLAN card stands under the task or the MR card.** Its head holds `PLAN`, how many steps
 are done of all and who changed them last, then `+ ADD` and `UPDATE`, which asks the agent for
 the summary and to bring the steps up to date. Its body holds RESUME's summary, when it was
@@ -1088,7 +1078,6 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 | Setup | the environment check of [config](capabilities/config.md#setup), each program with its version and a mark · claude login · the config file, the state database and the worktree root as paths · next, Providers, while no task source stands |
 | Providers | each task source, Notion or GitHub: its toggle with its gaps counted, where it is read from, then its fields, its status values and its priority values under their own headings, each a picker with what its gap costs beside it · forge tokens, gh and glab, present or missing |
 | Clusters | a table, not rows: each added context with its hue and name, its read-only and Argo hub toggles, its login and remove; only the toggles and buttons act · then the kubeconfig's other contexts, each with add |
-| Alerts | incident.io: the `inc` login as the last alerts read found it, with *log in*, which runs `inc auth login` on Settings' terminal · the poll interval |
 | Agent | the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle |
 | Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · font, mono everywhere: IBM Plex Mono, JetBrains Mono, Lilex · three sizes: interface, editor, terminal · reduce motion |
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |

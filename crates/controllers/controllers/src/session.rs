@@ -1,7 +1,6 @@
 //! The `session` controller: one function per user action on the `session` service.
 
 mod clusters;
-mod maintenance;
 
 pub(crate) use clusters::{attach as attach_cluster, detach as detach_cluster};
 mod delete;
@@ -18,8 +17,6 @@ use groove_types::{Attached, RepoId, Section, SessionId, WorktreeId, WorktreeSpe
 use crate::asker::Asker;
 
 pub use delete::{delete, delete_local, force_delete};
-pub use maintenance::set_maintenance;
-pub(crate) use maintenance::{Investigated, investigated};
 pub(crate) use open::{Start, begun_with};
 pub use open::{close, open, open_explorer, restore, select};
 pub use place::place;
@@ -153,8 +150,6 @@ pub enum Command {
     },
     /// `session.resume`: the agent asked to write where the session stands, on its Overview.
     Resume { session: SessionId },
-    /// `session.set_maintenance`: a task marked as maintenance, or no longer.
-    SetMaintenance { session: SessionId, on: bool },
     /// `session.place`: a session put at `index` of a rail section.
     Place {
         session: SessionId,
@@ -192,7 +187,6 @@ impl Command {
             Command::Pin { .. } => "session.pin",
             Command::Unpin { .. } => "session.unpin",
             Command::Resume { .. } => "session.resume",
-            Command::SetMaintenance { .. } => "session.set_maintenance",
             Command::Place { .. } => "session.place",
         }
     }
@@ -272,7 +266,7 @@ fn worktrees(command: Command, state: &mut AppState, services: &Services, spawne
             section,
             index,
         } => place(state, services, spawner, &session, section, index),
-        other => maintenance::dispatch(other, state, services, spawner),
+        other => clusters::dispatch(other, state, services, spawner),
     }
 }
 

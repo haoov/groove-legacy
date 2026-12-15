@@ -1,5 +1,4 @@
 mod agent;
-mod alerts;
 mod chat;
 mod cluster;
 mod cluster_writes;
@@ -14,7 +13,6 @@ mod landed;
 mod launches;
 mod layers;
 mod loop_;
-mod maintenance;
 mod objects;
 mod perf;
 mod placing;

@@ -81,33 +81,6 @@ most 20 series a context, those that reach highest, and downsampled data past tw
 `a_long_range_reads_downsampled_data_and_the_series_stop_at_the_cap` and
 `past_the_cap_the_series_that_reach_highest_are_kept_highest_first`.
 
-**An alert's session starts with the alert's chart.** Groove reads the expression from the
-`g0.expr` of the alert's graph link, on the alert's cluster. Enforced by
-`an_alert_s_session_starts_with_a_chart_of_its_expression` and
-`an_alert_s_graph_link_gives_up_its_expression`.
-
-## Maintenance tasks
-
-**The user marks a task as [maintenance](../glossary.md#maintenance-task) in Groove**, with `: session maintenance`; nothing reads it off the
-title. Only a task is marked. Enforced by `only_a_task_is_marked_as_maintenance`.
-
-**A maintenance task reads the Platform team's firing alerts** from incident.io's API, at the
-interval Settings › Alerts gives. incident.io filters them on the `Team` attribute's Platform entry, whose
-ids Groove holds. The key is the one `inc auth login` left: Groove asks `inc` for it and stores
-none, and the agent never runs `inc`. Settings › Alerts shows that login as the last read found
-it, and its *log in* runs `inc auth login` on Settings' terminal. The config names the attributes read as cluster,
-namespace, priority and environment. Enforced by
-`a_task_marked_as_maintenance_reads_the_firing_alerts`,
-`incident_io_is_asked_for_the_platform_team_s_firing_alerts_alone`, `a_read_follows_every_page` and
-`alerts_show_the_inc_login_and_its_poll_and_log_in_runs_inc_auth_login`.
-
-**An alert has one session.** Investigate opens the session the alert already has, or an
-explorer: `groove:investigate` started on the alert, the alert's cluster and namespace attached
-when Settings knows the cluster. Enforced by
-`investigate_opens_one_session_per_alert_on_the_alert_s_cluster`,
-`an_alert_on_a_cluster_groove_does_not_know_attaches_none` and
-`a_task_remembers_one_session_per_alert`.
-
 ## Overview
 
 One overview for every session: the task on a
@@ -131,8 +104,6 @@ fits the row's state, with `agent.send_skill`. Finish is `: task finish`.
 
 The clusters name what is attached and nothing else: each context once, in its hue, its
 namespaces under it. No health, no counts. A session with none has no clusters section.
-
-A maintenance task's firing alerts are read and kept, and none is drawn yet.
 
 ## Agent session
 

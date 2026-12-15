@@ -61,7 +61,6 @@ pub(super) fn acted(
             (id, button.clone()),
         )),
         Target::Edited { path, line } => Some(crate::input::reveal::opened(ui, app, path, *line)),
-        Target::Investigate(key) => Some(investigated(app, key)),
         Target::Picker(_) => Some(found::opened(ui, app, crate::finder::Source::Worktrees)),
         Target::Commands(id) => {
             crate::input::keys::chat::toggled(ui, app, (hits, metrics), id);
@@ -82,16 +81,6 @@ fn unfolded(ui: &mut Ui, hits: &Hits, id: &str) -> Vec<Command> {
     Vec::new()
 }
 
-/// The alert's session opened, or started on it, from the selected session.
-fn investigated(app: &AppState, key: &str) -> Vec<Command> {
-    let Some(from) = app.session.selected.clone() else {
-        return Vec::new();
-    };
-    let dedup_key = key.to_string();
-    let investigate = groove_controllers::alert::Command::Investigate { from, dedup_key };
-    vec![Command::Alert(investigate)]
-}
-
 /// What a click opens or folds, a mode picked; whether the target was one of them.
 fn toggled(target: &Target, ui: &mut Ui) -> bool {
     match target {
@@ -103,10 +92,6 @@ fn toggled(target: &Target, ui: &mut Ui) -> bool {
             }
         }
         Target::AsideFold => ui.session.folded = !ui.session.folded,
-        Target::AlertRow(key) => {
-            let open = &mut ui.session.alert;
-            *open = (open.as_ref() != Some(key)).then(|| key.clone());
-        }
         Target::CardFold(key) => {
             let shut = &mut ui.session.cards;
             if !shut.remove(key) {

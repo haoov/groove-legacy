@@ -9,7 +9,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::mid_rule;
 use groove_ui_kit::widgets::cap;
 
-use super::{alerts, task};
+use super::task;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Scroller;
@@ -26,8 +26,6 @@ enum Block<'a> {
     Head(Option<&'a str>),
     /// The task, its body as tall as it lays out.
     Task(&'a Task, Option<&'a str>, f32, bool),
-    /// A maintenance task's alerts, as tall as they lay out.
-    Alerts(f32, bool, Option<&'a str>),
     /// The session's plan under RESUME's summary, as tall as it lays out.
     Plan(
         f32,
@@ -77,12 +75,6 @@ fn blocks<'a>(
         let tall = body.map_or(0.0, |text| task::body_height(ctx, text, inner(ctx, wide)));
         out.push(Block::Task(one, body, tall, shown(TASK)));
     }
-    if open.state.maintenance {
-        let shown = shown(alerts::KEY);
-        let unfolded = ui.session.alert.as_deref();
-        let tall = alerts::height(ctx, (app, open), unfolded, (wide, shown));
-        out.push(Block::Alerts(tall, shown, unfolded));
-    }
     let planned = shown(plan::KEY);
     let tall = plan::height(ctx, open, wide, planned);
     let carried = matches!(ui.held, Some(crate::Held::Step { .. }));
@@ -111,7 +103,7 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
     match one {
         Block::Task(_, None, _, _) | Block::Task(.., false) => bar + row + md * 2.0,
         Block::Task(_, Some(_), body, true) => bar + row + body + md * 2.0 + md,
-        Block::Plan(tall, ..) | Block::Alerts(tall, ..) => *tall,
+        Block::Plan(tall, ..) => *tall,
         Block::Repos(_) => row,
         Block::Head(_) => bar,
         Block::Repo(.., false) => bar,
@@ -130,9 +122,6 @@ fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect),
         }
         Block::Plan(_, shown, planning, drop) => {
             plan::draw(ctx, open, (*planning, *drop), (rect, *shown))
-        }
-        Block::Alerts(_, shown, unfolded) => {
-            alerts::draw(ctx, (app, open), *unfolded, (rect, *shown))
         }
         Block::Repos(count) => {
             let mut line = rect;

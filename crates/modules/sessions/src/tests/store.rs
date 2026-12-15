@@ -134,15 +134,6 @@ pub(super) fn task() -> groove_types::Task {
     }
 }
 
-pub(super) fn tasked() -> Session {
-    Session {
-        id: SessionId::new("gh-haoov-groove-50"),
-        title: "Harden Groove".into(),
-        task: Some(groove_types::ExternalId::new("github.com/haoov/groove#50")),
-        created_at: Timestamp::new(20),
-    }
-}
-
 #[tokio::test]
 async fn an_explorer_bound_to_a_task_keeps_its_id_and_what_it_held() {
     let store = Store::in_memory().await.unwrap();

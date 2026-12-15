@@ -37,7 +37,6 @@ pub enum ChartOrigin {
     Agent,
     User,
     Describe,
-    Alert,
 }
 
 impl ChartOrigin {
@@ -46,7 +45,6 @@ impl ChartOrigin {
             ChartOrigin::Agent => "agent",
             ChartOrigin::User => "you",
             ChartOrigin::Describe => "describe",
-            ChartOrigin::Alert => "alert",
         }
     }
 
@@ -54,7 +52,6 @@ impl ChartOrigin {
         match name {
             "you" | "user" => ChartOrigin::User,
             "describe" => ChartOrigin::Describe,
-            "alert" => ChartOrigin::Alert,
             _ => ChartOrigin::Agent,
         }
     }
@@ -83,34 +80,4 @@ pub struct NewChart {
     pub origin: ChartOrigin,
     /// Its width in columns and height in rows.
     pub size: (u8, u8),
-}
-
-/// The PromQL a Prometheus graph link carries in `g0.expr`, as Alertmanager links an alert.
-pub fn expression_of(url: &str) -> Option<String> {
-    let (_, query) = url.split_once('?')?;
-    let query = query.split('#').next().unwrap_or_default();
-    let expr = query
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("g0.expr="))?;
-    let decoded = decoded(expr)?;
-    (!decoded.trim().is_empty()).then_some(decoded)
-}
-
-fn decoded(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        match bytes[at] {
-            b'+' => out.push(b' '),
-            b'%' => {
-                let hex = text.get(at + 1..at + 3)?;
-                out.push(u8::from_str_radix(hex, 16).ok()?);
-                at += 2;
-            }
-            other => out.push(other),
-        }
-        at += 1;
-    }
-    String::from_utf8(out).ok()
 }

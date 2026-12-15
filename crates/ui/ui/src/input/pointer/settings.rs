@@ -44,7 +44,6 @@ pub(super) fn acted(
         Target::SettingsBack => return Some(ui.close_settings()),
         Target::SettingsCheck => config::Command::CheckEnvironment,
         Target::SettingsLogin => login(SignIn::Claude),
-        Target::SettingsIncLogin => login(SignIn::Inc),
         Target::SettingsLoginEnd => config::Command::EndLogin,
         _ => {
             let picked = sourced(target, ui).or_else(|| skilled(target, ui));

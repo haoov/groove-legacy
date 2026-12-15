@@ -7,7 +7,6 @@ mod order;
 pub use drag::Slot;
 pub(crate) use drag::{landing, slot_at, top_of};
 pub(crate) use feed::tip::{Tip, draw as tip};
-pub(crate) use item::state_of;
 pub use order::Shut;
 pub(crate) use order::shown;
 

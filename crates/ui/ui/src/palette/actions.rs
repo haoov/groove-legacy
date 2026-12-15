@@ -36,7 +36,6 @@ pub(super) fn actions(app: &AppState) -> Vec<Entry> {
     }
     out.extend(agent(open));
     out.extend(tasked(app, open));
-    out.extend(super::maintenance::entries(open));
     out.extend(themes(app));
     out
 }

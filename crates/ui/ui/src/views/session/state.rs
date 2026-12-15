@@ -103,8 +103,6 @@ pub struct SessionUi {
     pub planning: Option<super::plan::Planning>,
     /// Where a carried step would land, counted over the steps.
     pub step_drop: Option<usize>,
-    /// The alert unfolded on the Overview's alerts card, by its key.
-    pub alert: Option<String>,
     /// Which of the two views the stream is drawn in.
     pub layout: DiffView,
     /// The bar over the rows, while a search of them is live.

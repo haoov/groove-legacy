@@ -21,7 +21,7 @@ fn fields(ctx: &mut Ctx, app: &AppState, open: &Open, room: &mut Rect) {
         return;
     };
     let mut said = vec![("source", one.short_id.clone(), Role::Text)];
-    said.extend(task::said(one, open.state.maintenance));
+    said.extend(task::said(one));
     for (name, value, role) in said {
         cards::field(ctx, room, (name, &value, role));
     }

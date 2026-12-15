@@ -27,9 +27,6 @@ pub struct SessionState {
     pub opened_at: Option<Timestamp>,
     pub seen_at: Option<Timestamp>,
     pub selected_worktree: Option<WorktreeId>,
-    /// The user marked this task as maintenance.
-    #[serde(default)]
-    pub maintenance: bool,
     #[serde(default)]
     pub section: Section,
     /// Its place in that section, smallest first; none stands above every ranked one.

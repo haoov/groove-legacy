@@ -88,16 +88,12 @@ fn hooks(spawner: &dyn Spawner, generation: u64) -> Hooks {
     }));
     let on_exit = Box::new(move |_code| {
         sink.deliver(Box::new(
-            move |state: &mut AppState, services: &Services, spawner: &dyn Spawner| {
+            move |state: &mut AppState, _: &Services, spawner: &dyn Spawner| {
                 if state.config.sign_in == generation {
                     state.config.login = None;
                 }
                 match state.config.signing {
                     SignIn::Claude => check(state, spawner),
-                    SignIn::Inc => {
-                        let read = crate::alert::Command::Read;
-                        crate::alert::dispatch(read, state, services, spawner);
-                    }
                 }
             },
         ));

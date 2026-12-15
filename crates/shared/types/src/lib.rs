@@ -2,7 +2,6 @@
 
 mod activity;
 mod aging;
-mod alert;
 mod approval;
 mod argo;
 mod cells;
@@ -55,7 +54,6 @@ mod tests;
 
 pub use activity::{AgentStatus, Ask, AttentionClass, SessionActivity};
 pub use aging::{Aging, agings, human_age, tells_time};
-pub use alert::{Alert, AlertSession, AlertsConfig};
 pub use approval::Approval;
 pub use argo::{
     AppCondition, AppPart, AppResource, AppSource, Destination, Operation, ResourceHealth, Retry,
@@ -66,7 +64,7 @@ pub use cells::{cell_value, compare_cells};
 pub use chart::grid;
 pub use chart::{
     COLUMNS, Chart, ChartOrigin, ChartRange, MetricsService, NewChart, POINTS, Place, SERIES_MAX,
-    Series, SeriesSummary, Trend, expression_of, tail,
+    Series, SeriesSummary, Trend, tail,
 };
 pub use chord::{Chord, Stroke};
 pub use cluster::{

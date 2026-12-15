@@ -20,7 +20,6 @@ fn with(font_size: f32, code_font_size: f32) -> State {
         skills_off: Vec::new(),
         clusters: Vec::new(),
         language_servers: None,
-        alerts: None,
         sandbox_hosts: Vec::new(),
         shell: Default::default(),
     };

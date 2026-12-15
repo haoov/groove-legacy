@@ -13,7 +13,6 @@ pub(super) fn active(state: &AppState, call: Call) {
     };
     call.reply.json(&answers::session(
         &open.session,
-        &open.state,
         &open.repos,
         &open.worktrees,
     ));

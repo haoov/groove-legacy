@@ -140,7 +140,7 @@ fn state(ctx: &mut Ctx, app: &AppState, room: &mut Rect, open: &Open) {
 }
 
 /// What the agent is doing, and its colour.
-pub(crate) fn state_of(app: &AppState, open: &Open) -> (String, Role) {
+fn state_of(app: &AppState, open: &Open) -> (String, Role) {
     let Some(activity) = app.agent.activity(&open.session.id) else {
         return ("idle".into(), Role::Ghost);
     };

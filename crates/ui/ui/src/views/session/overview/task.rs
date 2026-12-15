@@ -9,7 +9,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::markdown::{blocks, laid, prose};
 
 /// Each property the task has a value for: its name, its value, the role it reads in.
-pub(super) fn said(task: &Task, maintenance: bool) -> Vec<(&'static str, String, Role)> {
+pub(super) fn said(task: &Task) -> Vec<(&'static str, String, Role)> {
     let dates = match (task.dates.start, task.dates.due) {
         (Some(start), Some(due)) => Some(format!("{start} → {due}")),
         (Some(start), None) => Some(format!("from {start}")),
@@ -23,11 +23,6 @@ pub(super) fn said(task: &Task, maintenance: bool) -> Vec<(&'static str, String,
         ("priority", priority, Role::Text),
         ("dates", dates, Role::Text),
         ("hours", task.logged.map(hours), Role::Text),
-        (
-            "maintenance",
-            maintenance.then(|| "on".to_string()),
-            Role::Accent,
-        ),
     ]
     .into_iter()
     .filter_map(|(name, one, role)| one.map(|one| (name, one, role)))

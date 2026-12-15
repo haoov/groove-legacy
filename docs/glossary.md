@@ -16,9 +16,6 @@ A session with no task bound yet. Binding one makes it that task's session, in p
 ### Review
 An explorer holding someone else's MR, checked out to read and review.
 
-### Maintenance task
-A task the user marked as maintenance in Groove. Its Overview reads the firing alerts.
-
 ### Worktree
 A git worktree cut from a repo's clone for one session, at `<root>/worktrees/<session>/<project>/<branch>`.
 
