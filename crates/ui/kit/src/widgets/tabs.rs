@@ -8,9 +8,7 @@ use crate::base::style::Role;
 use crate::text::row;
 use crate::widgets::{Button, Text};
 
-/// One tab: a segment of a hairline box, its label small and mono, uppercased unless it is a name;
-/// held while selected and lit under the pointer, square. Alone it takes the box to itself; a
-/// set laid by `tab_group` shares one.
+/// One tab: a mono word, `[` `]` in the accent around it while selected.
 pub struct Tab<'a, T> {
     pub label: &'a str,
     pub target: T,
@@ -89,7 +87,7 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
     /// Stands at the left of `room`, which gives up its box and `gap`.
     pub fn left<A: App<Target = T>>(self, ctx: &mut Ctx<'_, A>, room: &mut Rect, gap: f32) -> Rect {
         let slot = crate::shape::stand(room, self.width(ctx), gap, crate::widgets::Side::Left);
-        self.draw(ctx, slot, true);
+        self.draw(ctx, slot);
         slot
     }
 
@@ -101,15 +99,15 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
         gap: f32,
     ) -> Rect {
         let slot = crate::shape::stand(room, self.width(ctx), gap, crate::widgets::Side::Right);
-        self.draw(ctx, slot, true);
+        self.draw(ctx, slot);
         slot
     }
 
     fn pad<A: App<Target = T>>(&self, ctx: &Ctx<'_, A>) -> f32 {
         match (self.tight, self.text) {
-            (true, _) => ctx.tokens.sm,
-            (false, Text::Body) => ctx.tokens.lg,
-            (false, _) => ctx.tokens.md,
+            (true, _) => 0.0,
+            (false, Text::Body) => ctx.tokens.sm,
+            (false, _) => ctx.tokens.xs,
         }
     }
 
@@ -119,7 +117,7 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
         } else {
             self.quiet
         };
-        ctx.styles.tab(role)
+        ctx.styles.label(role)
     }
 
     pub fn width<A: App<Target = T>>(&self, ctx: &mut Ctx<'_, A>) -> f32 {
@@ -131,8 +129,8 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
             .tally
             .map_or(0.0, |tally| crate::widgets::faults_room(ctx, tally));
         let style = self.style(ctx);
-        let lead = self.lead(ctx);
-        ctx.measure(&self.shown(), &style) + self.pad(ctx) * 2.0 + closing + tallied + lead
+        let (lead, cell) = (self.lead(ctx), ctx.measure("[", &style));
+        ctx.measure(&self.shown(), &style) + (self.pad(ctx) + cell) * 2.0 + closing + tallied + lead
     }
 
     /// The room the mark takes before the label, its gap included.
@@ -144,22 +142,14 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
         }
     }
 
-    /// The tab in `box_`, its box edged when it stands alone.
-    fn draw<A: App<Target = T>>(self, ctx: &mut Ctx<'_, A>, box_: Rect, edged: bool) {
+    fn draw<A: App<Target = T>>(self, ctx: &mut Ctx<'_, A>, box_: Rect) {
         let pill = segment(ctx, box_, self.text == Text::Body);
-        let on = ctx.interact(pill, self.target.clone());
-        let ground = match (self.selected, on) {
-            (true, _) => Some(ctx.chosen()),
-            (false, true) => Some(ctx.styles.glass_hover()),
-            (false, false) => None,
-        };
-        if let Some(color) = ground {
-            ctx.quad(pill, color);
-        }
-        if edged {
-            edge(ctx, pill);
+        if ctx.interact(pill, self.target.clone()) && !self.selected {
+            let lit = ctx.styles.glass_hover();
+            ctx.quad(pill, lit);
         }
         let (style, pad, lead) = (self.style(ctx), self.pad(ctx), self.lead(ctx));
+        let cell = ctx.measure("[", &style);
         let shown = self.shown();
         let mut end = pill;
         if let Some((mark, target)) = self.close {
@@ -168,16 +158,27 @@ impl<'a, T: Clone + PartialEq> Tab<'a, T> {
         if let Some(tally) = self.tally {
             crate::widgets::faults(ctx, &mut end, tally);
         }
-        let label = crate::text::elide(ctx, &shown, &style, (end.w - pad * 2.0 - lead).max(0.0));
+        let label = crate::text::elide(
+            ctx,
+            &shown,
+            &style,
+            (end.w - (pad + cell) * 2.0 - lead).max(0.0),
+        );
+        let wide = ctx.measure(&label, &style);
         let pad = match self.centred {
-            true => ((end.w - lead - ctx.measure(&label, &style)) / 2.0).max(pad),
+            true => ((end.w - lead - wide) / 2.0 - cell).max(pad),
             false => pad,
         };
         if let Some(mark) = self.mark {
-            let at = crate::shape::box_in(pill, pill.x + pad, ctx.tokens.icon);
+            let at = crate::shape::box_in(pill, pill.x + pad + cell, ctx.tokens.icon);
             ctx.icon(at, mark, 0, style.color);
         }
-        row(ctx, pill, pad + lead, &label, style);
+        row(ctx, pill, pad + cell + lead, &label, style);
+        if self.selected {
+            let held = ctx.styles.label(Role::Accent);
+            row(ctx, pill, pad, "[", held);
+            row(ctx, pill, pad + cell + lead + wide, "]", held);
+        }
     }
 }
 
@@ -206,16 +207,12 @@ pub fn marked_glass_tabs<A: App>(
         .map(|wide| crate::shape::from_left(&mut room, *wide, 0.0))
         .collect();
     for (tab, slot) in made.into_iter().zip(&slots) {
-        tab.draw(ctx, *slot, false);
-    }
-    if let (Some(first), Some(last)) = (slots.first(), slots.last()) {
-        let whole = Rect::new(first.x, first.y, last.right() - first.x, first.h);
-        edge(ctx, segment(ctx, whole, false));
+        tab.draw(ctx, *slot);
     }
     slots
 }
 
-/// A set of tabs edge to edge in one hairline box, standing at `side` of `room`, which gives up
+/// A set of tabs edge to edge, standing at `side` of `room`, which gives up
 /// the box and `gap`. Returns the box.
 pub fn tab_group<A: App>(
     ctx: &mut Ctx<'_, A>,
@@ -224,16 +221,12 @@ pub fn tab_group<A: App>(
     (side, gap): (crate::widgets::Side, f32),
 ) -> Rect {
     let wide: Vec<f32> = tabs.iter().map(|tab| tab.width(ctx)).collect();
-    let big = tabs.first().is_some_and(|one| one.text == Text::Body);
     let total: f32 = wide.iter().sum();
     let whole = crate::shape::stand(room, total, gap, side);
     let mut lay = whole;
     for (tab, wide) in tabs.into_iter().zip(wide) {
         let slot = crate::shape::from_left(&mut lay, wide, 0.0);
-        tab.draw(ctx, slot, false);
-    }
-    if !whole.is_empty() {
-        edge(ctx, segment(ctx, whole, big));
+        tab.draw(ctx, slot);
     }
     whole
 }
@@ -246,12 +239,6 @@ fn segment<A: App>(ctx: &Ctx<'_, A>, box_: Rect, big: bool) -> Rect {
     };
     let tall = tall.min(box_.h);
     crate::shape::band(box_, (box_.h - tall) / 2.0, tall)
-}
-
-/// The hairline box around a tab or a set of them.
-fn edge<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect) {
-    let color = ctx.styles.line();
-    ctx.ring(rect, color, ctx.tokens.round, ctx.tokens.hairline);
 }
 
 /// Each width grown by an even share of the room left, or shrunk in proportion when none is.

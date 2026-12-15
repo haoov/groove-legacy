@@ -332,9 +332,12 @@ fn the_feed_is_monochrome_but_for_its_errors() {
     );
     let layer = &frame.layers()[0];
     let feed = layer.texts.iter().filter(|run| run.x < rail.right());
+    let held = |run: &&groove_gfx::TextRun| run.text == "[" || run.text == "]";
     assert!(
-        feed.clone().all(|run| run.style.color != accent),
-        "no accent in the rail's text"
+        feed.clone()
+            .filter(|run| !held(run))
+            .all(|run| run.style.color != accent),
+        "no accent in the rail's text but the chosen tab's brackets"
     );
     let error = layer
         .texts

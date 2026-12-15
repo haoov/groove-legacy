@@ -26,12 +26,13 @@ its row.
 - **Everything is reachable from the keyboard.** The `:` line is the front door to every
   action. The mouse is a shortcut.
 - **Selection is a background**: a ground one step above the hover's, neutral wherever it
-  stands. A selected tab is held the same way.
-- **Tabs are segments of one box.** A set of tabs stands edge to edge inside a single hairline
-  box; a tab alone takes the box to itself. The selected one is held on the neutral ground,
-  square, the one under the pointer lit; the others' labels are faint. A label is small and mono,
-  a word in capitals — `DIFF`, `ALL` — and a name as it is given: a file, a terminal, an object,
-  a container. Enforced by `a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box`.
+  stands.
+- **Tabs are terminal words.** A set of tabs stands edge to edge, with no box and no ground.
+  The selected one reads `[DIFF]`, its brackets in the accent; the others keep a blank cell on
+  each side and their labels are faint; the one under the pointer is lit. A label is mono at the
+  label's size, on the grid a cell a character, a word in capitals — `DIFF`, `ALL` — and a name as it is given: a file, a terminal, an
+  object, a container. Enforced by
+  `a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_reads_in_brackets`.
 - **Focus is an edge in the accent.** The region that has the keys — the rail, the pane of the
   middle, the sidebar or the drawer — has its edge in the accent; every other edge is neutral.
   The status line of a pane or the drawer with the keys leads with the

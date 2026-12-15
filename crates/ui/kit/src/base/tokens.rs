@@ -178,7 +178,7 @@ const ICON: f32 = LOGICAL.icon / LOGICAL.text;
 const ROW: f32 = LOGICAL.row / LOGICAL.text;
 const GLASS_ROW: f32 = LOGICAL.glass_row / LOGICAL.text;
 const HEADER: f32 = LOGICAL.header / LOGICAL.text;
-const LINE: f32 = LOGICAL.line / LOGICAL.code;
+const LINE: f32 = LOGICAL.line / LOGICAL.text;
 const CODE_LINE: f32 = LOGICAL.code_line / LOGICAL.code;
 const FEED_ROW: f32 = LOGICAL.feed_row / LOGICAL.text;
 const BAR: f32 = LOGICAL.bar / LOGICAL.text;
@@ -251,7 +251,7 @@ impl Tokens {
             header: row(HEADER, text),
             rail: s(LOGICAL.rail),
             sidebar: s(LOGICAL.sidebar),
-            line: row(LINE, code),
+            line: row(LINE, text),
             code_line: row(CODE_LINE, code),
             feed_row: row(FEED_ROW, text),
             bar: row(BAR, text),

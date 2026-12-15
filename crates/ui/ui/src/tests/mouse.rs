@@ -8,7 +8,7 @@ use crate::layout::{Edge, Layout, Split};
 use crate::tests::{WINDOW, click, drag, full_app, metrics, press, release};
 use crate::views::session::View;
 use crate::{Ui, view};
-use groove_ui_kit::base::tokens::{MIDDLE_MIN, RAIL_MIN, Tokens};
+use groove_ui_kit::base::tokens::{MIDDLE_MIN, RAIL_MIN};
 
 /// What the frame drew, and where.
 fn regions(app: &AppState, ui: &Ui) -> Hits {
@@ -107,34 +107,6 @@ fn a_click_on_a_tab_shows_it() {
         .expect("the strip has one region per tab");
     assert!(click(rect, &mut ui, &app, &hits).is_empty());
     assert_eq!(ui.session.view, View::Overview);
-}
-
-#[test]
-fn the_selected_tab_stands_on_a_rounded_ground_as_a_rail_row() {
-    let app = full_app();
-    let mut ui = Ui::default();
-    let hits = regions(&app, &ui);
-    let diff = hits
-        .rect_of(&Target::ModeTab(crate::views::session::Mode::Change))
-        .expect("the diff tab");
-    click(diff, &mut ui, &app, &hits);
-    let (frame, hits) = view(&app, &ui, metrics(1280, 800, 1.0), &mut Fonts::embedded());
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let held = |target: Target| {
-        let at = hits.rect_of(&target).expect("a tab");
-        let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
-        quads
-            .into_iter()
-            .any(|quad| quad.rect == at && quad.color == styles.glass_chosen())
-    };
-    assert!(
-        held(Target::ModeTab(crate::views::session::Mode::Change)),
-        "the selected tab"
-    );
-    assert!(
-        !held(Target::ModeTab(crate::views::session::Mode::Overview)),
-        "not the others"
-    );
 }
 
 #[test]

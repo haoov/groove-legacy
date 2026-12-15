@@ -46,7 +46,7 @@ fn every_region_ends_on_its_status_line() {
 }
 
 #[test]
-fn a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box() {
+fn a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_reads_in_brackets() {
     let app = full_app();
     let mut ui = Ui::default();
     ui.session.view = View::Diff;
@@ -58,24 +58,16 @@ fn a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box() {
         (overview.right() - agent.x).abs() < 0.5 && (agent.right() - change.x).abs() < 0.5,
         "no gap between them"
     );
-    let diff = change;
-    let styles = Styles::new(app.config.theme(), Tokens::new(1.0));
-    let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
-    let boxed = quads.clone().any(|quad| {
-        quad.shape.stroke > 0.0
-            && quad.color == styles.line()
-            && (quad.rect.x - overview.x).abs() < 0.5
-            && quad.rect.right() >= change.right() - 0.5
-    });
-    assert!(boxed, "one box around the set");
-    let held = quads
-        .into_iter()
-        .find(|quad| quad.rect == diff && quad.color == styles.glass_chosen());
-    assert_eq!(held.expect("the open one held").shape.radius, 0.0, "square");
-    let texts = crate::tests::all_texts(&frame);
+    let held: Vec<String> = frame
+        .layers()
+        .iter()
+        .flat_map(|one| one.texts.iter())
+        .filter(|one| change.contains(one.x + 0.5, one.y + one.height / 2.0))
+        .map(|one| one.text.clone())
+        .collect();
     assert!(
-        texts.iter().any(|one| one == "CHANGE"),
-        "a word in capitals: {texts:?}"
+        held == ["CHANGE", "[", "]"],
+        "the chosen tab in brackets, its word in capitals: {held:?}"
     );
 }
 
