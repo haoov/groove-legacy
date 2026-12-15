@@ -65,7 +65,7 @@ fn the_rail_s_chord_opens_the_rail_with_the_keys_then_folds_it_whatever_its_tab(
     press(Key::Char('r'), ALT, &mut ui, &app);
     assert!(ui.rail.stowed, "folded");
     assert!(ui.rail.feeding, "its tab kept");
-    assert_eq!(ui.focus, crate::Focus::Agent);
+    assert_eq!(ui.focus, crate::Focus::Middle);
 }
 
 #[test]

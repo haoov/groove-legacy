@@ -43,7 +43,7 @@ fn a_folded_sidebar_lets_go_of_the_keys() {
     ui.focus = crate::Focus::Sidebar;
     ui.session.folded = true;
     ui.settle(&app);
-    assert_eq!(ui.focus, crate::Focus::Workspace);
+    assert_eq!(ui.focus, crate::Focus::Middle);
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn find_matches_follow_an_edit_of_the_file() {
     let mut app = full_app();
     crate::tests::shows(&mut app, "src/a.rs", "let one = 1;\n", "let one = 1;\n");
     let mut ui = Ui::default();
-    (ui.session.view, ui.focus) = (View::Files, crate::Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, crate::Focus::Middle);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()
@@ -99,7 +99,7 @@ fn a_folded_sidebar_keeps_its_fields_but_gives_them_no_keys() {
     use crate::views::session::{NameFor, Naming};
     let app = full_app();
     let mut ui = Ui {
-        focus: crate::Focus::Workspace,
+        focus: crate::Focus::Middle,
         ..Ui::default()
     };
     ui.session.folded = true;

@@ -17,7 +17,7 @@ fn resting() -> (AppState, Ui) {
     open.new.edit(&Edit::Move(Motion::To(Caret::new(1, 0))));
     let mut ui = on_diff();
     ui.session.view = View::Files;
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     (app, ui)
 }
 

@@ -1,4 +1,4 @@
-//! The command line: alt+a puts the agent's line at its foot, Escape gives the keys back to the
+//! The command line: alt+a puts the agent's line at its foot, alt+t gives the keys back to the
 //! shell, and a short screen stands against the foot with the pointer on the same cells.
 
 use groove_controllers::shell_service::{Hooks, PtySpec, Terminal};
@@ -17,8 +17,7 @@ fn alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none() {
     let app = full_app();
     let mut ui = Ui::default();
     let asked = press(Key::Char('a'), ALT, &mut ui, &app);
-    assert!(ui.prompting(), "the line stands open");
-    assert_eq!(ui.focus, Focus::Agent);
+    assert!(ui.on_line(), "the line has the keys");
     let open = shell::Command::Open {
         session: session(&app),
         cols: 80,
@@ -30,15 +29,17 @@ fn alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none() {
 }
 
 #[test]
-fn alt_a_over_a_terminal_opens_none_and_escape_gives_the_keys_back() {
+fn alt_a_over_a_terminal_opens_none_and_alt_t_gives_the_terminal_the_keys() {
     let mut app = full_app();
     app.shell.reserve(&session(&app), false);
     let mut ui = Ui::default();
     assert!(press(Key::Char('a'), ALT, &mut ui, &app).is_empty());
-    assert!(ui.prompting());
-    press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    assert!(!ui.prompting(), "the line closes");
-    assert_eq!(ui.focus, Focus::Terminal);
+    assert!(ui.on_line());
+    assert!(press(Key::Escape, Modifiers::default(), &mut ui, &app).is_empty());
+    assert!(ui.on_line(), "escape keeps the line");
+    press(Key::Char('t'), ALT, &mut ui, &app);
+    assert!(ui.on_terminal());
+    assert_eq!(ui.focus, Focus::Drawer);
 }
 
 #[test]

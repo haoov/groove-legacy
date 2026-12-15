@@ -149,7 +149,7 @@ fn alt_o_on_files_gives_the_keys_to_the_code() {
     let mut ui = filing(&app);
     ui.focus = crate::Focus::Rail;
     press(Key::Char('o'), ALT, &mut ui, &app);
-    assert_eq!(ui.focus, crate::Focus::Workspace);
+    assert_eq!(ui.focus, crate::Focus::Middle);
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn a_fault_s_popup_heads_on_its_kind_and_line() {
 fn ctrl_f_opens_the_search_in_a_row_over_the_file_s_band_as_wide_as_it() {
     let app = opened();
     let mut ui = filing(&app);
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let ctrl = Modifiers {
         ctrl: true,
         ..Default::default()

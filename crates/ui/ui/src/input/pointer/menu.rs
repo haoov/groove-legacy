@@ -125,7 +125,7 @@ pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
         ui.focus = Focus::Sidebar;
     }
     if picked.drawer {
-        ui.focus = Focus::Terminal;
+        ui.focus = Focus::Drawer;
     }
     if let Some(about) = picked.prompting {
         crate::input::ask::asked(ui, about);

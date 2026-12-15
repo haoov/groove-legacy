@@ -12,5 +12,5 @@ fn asking_the_agent_about_lines_puts_where_they_stand_in_its_prompt() {
     let row = hits.rect_of(&Target::MenuRow(0)).expect("the menu's row");
     assert!(click(row, &mut ui, &app, &hits).is_empty());
     assert_eq!(ui.agent.prompt.text(), "`src/lib.rs:2` ");
-    assert_eq!(ui.focus, crate::Focus::Agent);
+    assert!(ui.on_line(), "the agent's line has the keys");
 }

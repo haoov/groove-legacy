@@ -181,7 +181,7 @@ fn alt_o_on_kubernetes_gives_the_middle_the_keys_and_the_arrows_walk_its_rows() 
     let (app, mut ui) = kubed();
     ui.focus = crate::Focus::Rail;
     press(Key::Char('o'), ALT, &mut ui, &app);
-    assert_eq!(ui.focus, crate::Focus::Workspace);
+    assert_eq!(ui.focus, crate::Focus::Middle);
     texts(&app, &ui);
     press(Key::Down, Modifiers::default(), &mut ui, &app);
     assert!(

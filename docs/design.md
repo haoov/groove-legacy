@@ -39,15 +39,21 @@ its row.
   `the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else`,
   `the_open_prompt_stands_in_the_ring` and
   `a_selection_stays_neutral_in_the_region_that_has_the_keys`.
-- **A region is one chord away.** `alt+r`, `alt+a`, `alt+o` and `alt+e` hand the keys to the
-  rail, the agent, the middle and the sidebar; the terminals keep their own chord.
-  `alt+shift` with the arrows walks the rail, the middle and the sidebar. The sidebar unfolds
+- **A region is one chord away.** Four regions hold the keys: the rail, the middle, the
+  drawer under it and the sidebar. `alt+r`, `alt+o` and `alt+e` hand the keys to the rail, the
+  middle and the sidebar. The drawer's input takes a chord: `alt+t` the terminal, `alt+a` the
+  agent's line, `alt+:` the `:` line, `alt+?` the `?` line. That chord again, while the input
+  has the keys, gives them back to the middle. A region takes keys the same way whatever view
+  it shows. `alt+shift` with the arrows walks the rail, the middle and the sidebar, and `j` and
+  `k` go down to the drawer and back. The sidebar unfolds
   first, and a press while it holds the keys folds it away. `ctrl+alt` with `h`, `j`, `k` or
   `l` moves the boundary of the region that holds the keys that way.
   Enforced by `alt_and_a_region_s_letter_hand_it_the_keys`,
   `a_second_press_folds_the_sidebar_away`,
   `the_chord_walks_the_panes_left_to_right`,
-  `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it` and
+  `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it`,
+  `alt_shift_k_from_the_agent_s_line_hands_the_conversation_the_keys_and_keeps_the_line`,
+  `a_click_on_a_file_hands_the_middle_the_keys` and
   `ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way`.
 - **Alt reaches the session, ctrl what is in it.** An `alt` chord works from every region,
   the agent and the terminals included: the `:` line, a region, the board on `alt+b`,
@@ -296,7 +302,7 @@ click opens the worktree picker on, as `alt+w` does. Enforced by
 beside it; the same chord joins them, the other turns the split. A new half opens on the
 Agent, or the Overview when the Agent stands. Each half draws its view as it stands alone,
 a hairline between them that drags; a thin accent bar tops the half with the keys, and the
-status line lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, and `ctrl+alt+hjkl`
+status line lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, `alt+shift+j` under the middle to the terminal and `alt+shift+k` back; `ctrl+alt+hjkl`
 moves the hairline. A press in a half gives it the keys, and the wheel scrolls the half under
 the pointer. A tab of the other half takes the keys there; any other tab replaces the half
 with the keys. Any two views share the middle, never one twice: each code surface (the diff,
@@ -388,7 +394,7 @@ middle runs left across the rail's column, under its head, as the sidebar's does
 `the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does`.
 
 **The command line stands open at the middle's foot, as tall as its rows.** Its head is the
-status line: the tabs, what the agent does, `+` and `split`. Under it stand the rows the shown
+status line: the [key mode](glossary.md#key-mode), the tabs, what the agent does, `? keys`, `+` and `split`. Under it stand the rows the shown
 terminals use, up to the height the user dragged; the terminals keep that height, so a row
 never wraps again. With more than one tab, a list at its right holds a row a tab under the head, and the command line grows to hold it. The agent's line runs left of the list, with no hint. With no
 terminal, it says so under its head. `alt+'` gives the terminal the keys, and a second press
@@ -539,7 +545,7 @@ sum; each file is a link to its hunk in the Diff with its `+N -N`. Enforced by
 **What asks stands over the pane's foot.** A tool Claude asks leave for is glass ringed in the ask's
 colour: `BASH ASKS LEAVE` and where, what it runs in a sunk box, *Refuse* on `ESC` and *Allow*
 on `ENTER`. The box holds the whole command; past its height, the wheel scrolls it. A question shows one at a time, its options on their digits with what each means,
-and *Back* undoes the last pick. While the pane has the keys and the prompt is shut, Enter
+and *Back* undoes the last pick. While the conversation has the keys, Enter
 allows, Escape refuses and a digit picks. With nothing asked, Escape interrupts the turn. Enforced by
 `a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt`,
 `a_question_s_options_are_picked_one_question_at_a_time_then_sent_together`,
@@ -561,15 +567,15 @@ scrolls to it. Enforced by
 `a_finished_agent_leaves_the_sidebar_once_the_user_speaks_again`.
 
 **The agent's line stands at the command line's foot.** There is no other prompt: the
-transcript runs to the middle's foot. `alt+a` opens the command line with the agent's line in
+transcript runs to the middle's foot. `alt+a` gives the drawer the keys with the agent's line in
 place of the shell's prompt band, and opens a terminal when the session has none; `alt+a`
-again closes it, as do Escape and a send, and the keys go back to the shell. Over a running
-program the line stands under its grid. A click or a chord elsewhere leaves it open, the keys
-going there; `alt+a` or a click on it takes the keys back. It stands on the command line's
+again gives the keys back to the middle, and `alt+t` to the shell. Escape and a send leave the
+line open. Over a running program the line stands under its grid. A click or a chord elsewhere
+leaves it open, the keys going there; `alt+a` or a click on it takes the keys back. It stands on the command line's
 ground under a hairline, the command line in the focus ring while it has the keys. Groove's own
 row tops it; under it, the commands `/` offers, the agent's then Groove's, each group under its
 head, rows of the band up to ten that grow it and push the output up; then what is typed,
-growing to the command line's height and then scrolling. Escape keeps the draft. Enter sends, shift+Enter
+growing to the command line's height and then scrolling. Enter sends, shift+Enter
 breaks the line, Up in an empty line brings back the user's last message. *Ask the agent*, in
 the menu of the diff's lines, puts where they stand in the line and opens it. A drag over the
 transcript selects text and copies it.
@@ -600,11 +606,11 @@ nothing. Enforced by
 `a_sent_output_reads_back_as_one_chip_and_no_text` and
 `a_proposed_command_is_answered_at_once_and_nothing_runs`.
 
-Enforced by `alt_a_opens_the_prompt_and_alt_a_again_closes_it`,
+Enforced by `alt_a_gives_the_line_the_keys_and_alt_a_again_gives_them_back_to_the_middle`,
 `alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none`,
-`alt_a_over_a_terminal_opens_none_and_escape_gives_the_keys_back`,
-`escape_closes_the_prompt_and_keeps_its_draft`,
-`enter_sends_the_message_and_closes_the_prompt`,
+`alt_a_over_a_terminal_opens_none_and_alt_t_gives_the_terminal_the_keys`,
+`escape_on_the_line_leaves_it_and_its_draft_as_they_are`,
+`enter_sends_the_message_and_the_line_stays`,
 `the_prompt_stays_open_while_the_keys_go_elsewhere_and_alt_a_takes_them_back`,
 `with_the_prompt_open_the_wheel_still_scrolls_the_transcript`,
 `enter_sends_the_prompt_to_the_agent_and_shift_enter_breaks_its_line`,
@@ -677,16 +683,34 @@ below it, across the surface — never a ground.
 for one, and each row shades the words its pair does not have. A line too long, or a pair
 too far apart, is left to the row's own ground.
 
-**Editing is modeless.** Keys do what they do everywhere else: characters type, arrows
+**Keys are modal.** One [key mode](glossary.md#key-mode) holds at a time: the one of the
+region with the keys. In NORMAL a bare key commands and never types: `j`/`k` walk a list or
+move the caret, `g`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, `?` opens the
+region's keys. `i` types where the region types: the code, the terminal, or the agent's line
+from the middle. `esc` leaves INSERT in the code, `alt+esc` in a terminal. The code, the rail
+and the sidebar open in NORMAL, a terminal in INSERT; the keys leaving a region take it back
+to its own. Chords with `ctrl` or `alt` run in both. No row, band or action shows a key hint:
+the `?` popup lists the region's keys from the same table that runs them, narrowed as one
+types. Enforced by `the_code_opens_in_normal_and_types_from_i_until_esc`,
+`the_keys_leaving_a_region_take_it_back_to_normal`,
+`a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back` and
+`question_mark_lists_the_region_s_keys_narrowed_as_one_types`.
+
+**The Diff's keys edit the file it shows.** While the Diff has the keys, the file it focuses is
+the open buffer, opened at its first change. A sidebar click moves the buffer to the file; a
+jump to a definition moves the Diff to the jump's file. Enforced by
+`the_diff_with_the_keys_opens_the_file_it_shows_at_its_first_change`.
+
+**Editing in INSERT.** Keys do what they do everywhere else: characters type, arrows
 move, shift holds, `ctrl+c/x/v` carry, `ctrl+z` undoes, `ctrl+s` writes. Enter opens the
 next line at the indent of the one it left. Tab writes what the language's own formatter
 writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
 **Search.** In the surface, `ctrl+f` opens a row over the band with the count at its end; it
 finds in the file shown. Enter and shift+enter step to the next and the previous match, esc ends
-it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+f` shuts it.
+it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+f` gives the keys back to the middle.
 Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
-`alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_closes_it`.
+`alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_gives_the_middle_the_keys`.
 
 **Finding your way in a big change.** Three answers, and none of them is a bigger tree:
 

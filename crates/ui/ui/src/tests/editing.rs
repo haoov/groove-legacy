@@ -24,7 +24,7 @@ const CTRL: Modifiers = Modifiers {
 fn editing() -> Ui {
     let mut ui = Ui::default();
     ui.session.view = View::Diff;
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     ui
 }
 
@@ -32,6 +32,7 @@ fn editing() -> Ui {
 fn asked(key: Key, mods: Modifiers) -> Vec<Command> {
     let app = opened();
     let mut ui = editing();
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
     press(key, mods, &mut ui, &app)
 }
 

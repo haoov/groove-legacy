@@ -65,7 +65,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     ctx.layer();
     crate::views::session::foot_band(ctx, rect);
     ctx.hit(rect, Target::Prompt);
-    let focused = ui.focus == crate::Focus::Agent;
+    let focused = ui.on_line();
     let inside = above(ctx, app, ui, rect.pad(Edges::all(ctx.tokens.sm)));
     let (sign, empty) = marks(ui);
     let mark = Spec::wide(ctx.cell.width * 2.0);

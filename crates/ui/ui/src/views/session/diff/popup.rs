@@ -49,7 +49,7 @@ fn place(ctx: &Ctx, app: &AppState, ui: &Ui, hovered: &Hovered) -> Option<(f32, 
     if hovered.caret {
         let open = app.workspace.active()?;
         let here = open.path == hovered.path && open.new.caret() == hovered.at;
-        return (here && ui.focus == Focus::Workspace)
+        return (here && ui.focus == Focus::Middle)
             .then(|| ctx.app.hits.caret(ui.session.surface()))?;
     }
     let here = Pointed {

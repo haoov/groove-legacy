@@ -11,7 +11,7 @@ fn wrapping() -> (AppState, Ui) {
     let config = r#"{ "git": { "worktree_root": "~/code" }, "ui": { "wrap_code": true } }"#;
     app.config.config = Some(serde_json::from_str(config).expect("a config"));
     let mut ui = on_diff();
-    (ui.session.view, ui.focus) = (View::Files, crate::Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, crate::Focus::Middle);
     ui.split.sidebar = 700.0;
     (app, ui)
 }
@@ -79,7 +79,7 @@ fn the_diff_follows_the_caret_sideways() {
     let long = "y".repeat(300);
     shows(&mut app, "src/lib.rs", "x\n", &format!("x\n{long}\n"));
     let mut ui = on_diff();
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     to(&mut app, Caret::new(1, 300));
     crate::input::follow(&mut ui, &app, &hits, window());

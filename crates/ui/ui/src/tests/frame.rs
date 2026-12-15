@@ -131,8 +131,8 @@ fn chords_are_grooves_and_the_rest_is_the_agents() {
         press(Key::Char('a'), Modifiers::default(), &mut ui, &app).is_empty(),
         "a typed key never leaks past the `:` line"
     );
-    press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    assert!(!ui.prompting());
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
+    assert_eq!(ui.focus, crate::Focus::Middle);
 
     let open = press(Key::Char('n'), crate::tests::ALT_SHIFT, &mut ui, &app);
     assert_eq!(open[0].id(), "session.open_explorer");

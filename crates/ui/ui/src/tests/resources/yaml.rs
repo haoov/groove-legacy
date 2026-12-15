@@ -104,7 +104,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
         ),
         "{landed:?}"
     );
-    assert_eq!(ui.focus, crate::Focus::Workspace);
+    assert_eq!(ui.focus, crate::Focus::Middle);
     let press = |ui: &mut Ui, key, mods| crate::tests::press(key, mods, ui, &app);
     assert_eq!(
         press(&mut ui, crate::input::Key::Down, Default::default()),
@@ -161,7 +161,7 @@ fn a_long_yaml_line_scrolls_sideways_by_the_wheel_and_follows_the_caret() {
     if let Some(tab) = ui.session.resources.tab_mut() {
         tab.view = crate::views::session::resources::ObjectView::Yaml;
     }
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let metrics = crate::tests::metrics(1920, 1080, 1.0);
     let (_, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
     let rows = hits.rect_of(&Target::Code).expect("the yaml rows");
@@ -255,7 +255,7 @@ fn the_word_the_caret_rests_in_is_grounded_in_the_yaml_too() {
         &app,
         &hits,
     );
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     crate::input::word(&mut ui, &app, 0);
     crate::input::word(&mut ui, &app, groove_ui_kit::base::tokens::WORD_MS);
     let word = ui.session.word.clone().expect("the word at the caret");

@@ -122,6 +122,8 @@ pub enum Target {
     ShellNew,
     /// What opens one beside the terminals of the tab that is up.
     ShellSplit,
+    /// `? keys` on the status line.
+    KeysPopup,
     /// One tab, and the cross that ends every terminal in it.
     ShellTab(u64),
     ShellCloseTab(u64),

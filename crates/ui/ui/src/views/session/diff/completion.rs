@@ -26,7 +26,7 @@ pub(crate) fn shown<'a>(app: &'a AppState, ui: &Ui) -> Option<Shown<'a>> {
     let open = app.workspace.active()?;
     let caret = open.new.caret();
     let here = open.path == offered.path && caret == offered.at;
-    if !(here && code && ui.focus == Focus::Workspace) {
+    if !(here && code && ui.focus == Focus::Middle) {
         return None;
     }
     let (line, _) = super::text_at((app, ui), &open.path, caret.line)?;

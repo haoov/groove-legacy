@@ -1,5 +1,5 @@
-//! Keys for the agent: at rest they answer what it asks, Escape interrupts it; in the open prompt
-//! they type as into a note, Enter sends and closes, Escape closes and keeps the draft.
+//! Keys for the agent: in the middle they answer what it asks, Escape interrupts it; on its line
+//! they type as into a note, and Enter sends.
 
 use groove_controllers::{AppState, Command, agent, shell};
 use groove_types::Edit;
@@ -7,34 +7,33 @@ use groove_types::chat::Entry;
 
 use super::super::{Key, Modifiers, answer};
 use super::worded::asked_of_note;
+use crate::Ui;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
 use crate::views::session::agent_pane::Band;
 use crate::views::session::agent_pane::offered::offered;
-use crate::{Overlay, Ui};
 
-/// The band's line `band`: opened, given the keys, switched to, or closed.
-pub(super) fn toggled(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
-    let had = ui.focus == crate::Focus::Agent;
-    ui.focus = crate::Focus::Agent;
-    if ui.prompting() && (!had || ui.agent.band != band) {
-        ui.agent.band = band;
+/// The command line's input `band` given the keys, or the middle when it has them already.
+pub(super) fn toggled(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
+    if ui.focus == crate::Focus::Drawer && ui.input() == band {
+        ui.focus = crate::Focus::Middle;
         return Vec::new();
     }
-    if closed(ui) {
-        return Vec::new();
-    }
-    opened(ui, app, band)
+    inputs(ui, app, band)
 }
 
-/// The band open on `band` with the keys; a terminal opens when the session has none.
+/// The command line on the line of `band`, with the keys.
 pub(super) fn opened(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
+    inputs(ui, app, Some(band))
+}
+
+/// The command line on `band`'s line or its terminal, with the keys; a terminal opens if none.
+fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    ui.focus = crate::Focus::Agent;
-    ui.open_prompt();
-    ui.agent.band = band;
+    ui.focus = crate::Focus::Drawer;
+    ui.set_input(band);
     let held = app
         .shell
         .shells(&session)
@@ -52,14 +51,9 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
     }
 }
 
-/// The agent's line closed, its draft kept, the keys back to the shell; whether it stood open.
-pub(super) fn closed(ui: &mut Ui) -> bool {
-    let open = ui.close(|one| matches!(one, Overlay::Prompt)).is_some();
-    if open {
-        ui.focus = crate::Focus::Terminal;
-    }
-    ui.agent.band = Band::Agent;
-    open
+/// A line done with: the command line back on its terminal, the draft kept.
+pub(super) fn closed(ui: &mut Ui) {
+    ui.set_input(None);
 }
 
 /// A key while the pane has the keys and the prompt is shut.
@@ -105,7 +99,7 @@ pub(super) fn typed(
         }
         Key::Enter if mods.shift => prompt.edit(&Edit::Newline),
         Key::Enter => return said(ui, app),
-        Key::Escape => _ = closed(ui),
+        Key::Escape => {}
         key => {
             let asked = asked_of_note(&prompt.buffer, keymap, key, mods);
             if let Some(edit) = asked.edit {
@@ -177,6 +171,5 @@ fn said(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     }
     ui.agent.prompt = Default::default();
     ui.agent.scroll = 0.0;
-    closed(ui);
     vec![Command::Agent(agent::Command::Say { session, text })]
 }

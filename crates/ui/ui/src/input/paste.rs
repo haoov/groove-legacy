@@ -49,7 +49,7 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
 }
 
 fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
-    if ui.prompting() && ui.focus == Focus::Agent {
+    if ui.on_line() {
         return Some(Sink::Agent);
     }
     if ui.settings.open {
@@ -66,8 +66,8 @@ fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
         return Some(Sink::Find);
     }
     Some(match ui.focus {
-        Focus::Agent => Sink::Agent,
-        Focus::Terminal => Sink::Terminal,
+        Focus::Middle if ui.session.view == crate::View::Agent => Sink::Agent,
+        Focus::Drawer => Sink::Terminal,
         _ => Sink::Buffer,
     })
 }
@@ -93,7 +93,8 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
                 _ => groove_types::Edit::Insert(one_line(text)),
             };
             ui.agent.line_mut().edit(&edit);
-            ui.open_prompt();
+            ui.focus = Focus::Drawer;
+            ui.set_input(Some(ui.agent.band));
         }
         Some(Sink::Terminal) => return typed_at_shell(text, app),
         Some(Sink::Buffer) => return pasted_in_buffer(text, ui, app),

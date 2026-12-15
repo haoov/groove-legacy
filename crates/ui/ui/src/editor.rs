@@ -61,7 +61,15 @@ impl Editing {
                     | ObjectView::Diff => None,
                 }
             }
-            View::Diff | View::Files => app.workspace.active().map(|_| Editing::File),
+            View::Diff => {
+                let shown = app.workspace.changes.focused();
+                let active = app
+                    .workspace
+                    .active()
+                    .filter(|one| Some(one.path.as_str()) == shown);
+                active.map(|_| Editing::File)
+            }
+            View::Files => app.workspace.active().map(|_| Editing::File),
         }
     }
 

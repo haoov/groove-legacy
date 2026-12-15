@@ -1,0 +1,267 @@
+//! NORMAL and INSERT: a bare key commands until `i`, and the mode stays with its region.
+
+use groove_controllers::{Command, workspace};
+use groove_types::{Caret, Edit, Motion};
+
+use super::diff::opened;
+use super::{ALT, full_app, press};
+use crate::input::{Key, Modifiers};
+use crate::views::session::View;
+use crate::{Focus, KeyMode, Overlay, Ui};
+
+const PLAIN: Modifiers = Modifiers {
+    ctrl: false,
+    shift: false,
+    alt: false,
+};
+
+fn on_code() -> Ui {
+    let mut ui = Ui::default();
+    ui.session.view = View::Diff;
+    ui.focus = Focus::Middle;
+    ui
+}
+
+fn edited(commands: &[Command]) -> Option<&Edit> {
+    match commands.first() {
+        Some(Command::Workspace(workspace::Command::Edit(edit))) => Some(edit),
+        _ => None,
+    }
+}
+
+#[test]
+fn the_code_opens_in_normal_and_types_from_i_until_esc() {
+    let app = opened();
+    let mut ui = on_code();
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
+    for key in [Key::Char('x'), Key::Enter, Key::Backspace, Key::Tab] {
+        assert!(
+            press(key, PLAIN, &mut ui, &app).is_empty(),
+            "{key:?} edits nothing"
+        );
+    }
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Insert);
+    let typed = press(Key::Char('x'), PLAIN, &mut ui, &app);
+    assert_eq!(edited(&typed), Some(&Edit::Insert("x".into())));
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
+    assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
+}
+
+#[test]
+fn normal_keys_move_the_caret_and_g_takes_it_to_an_end() {
+    let app = opened();
+    let mut ui = on_code();
+    let down = press(Key::Char('j'), PLAIN, &mut ui, &app);
+    assert_eq!(edited(&down), Some(&Edit::Move(Motion::Down)));
+    let end = press(Key::Char('$'), PLAIN, &mut ui, &app);
+    assert_eq!(edited(&end), Some(&Edit::Move(Motion::LineEnd)));
+    let top = press(Key::Char('g'), PLAIN, &mut ui, &app);
+    let first = Edit::Move(Motion::To(Caret::new(0, 0)));
+    assert_eq!(edited(&top), Some(&first));
+}
+
+#[test]
+fn the_keys_leaving_a_region_take_it_back_to_normal() {
+    let app = opened();
+    let mut ui = on_code();
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    ui.focus = Focus::Rail;
+    ui.settle(&app);
+    ui.focus = Focus::Middle;
+    ui.settle(&app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal, "nothing carried over");
+}
+
+#[test]
+fn a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back() {
+    let mut app = full_app();
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session, false);
+    let mut ui = Ui {
+        focus: Focus::Drawer,
+        ..Ui::default()
+    };
+    assert_eq!(ui.key_mode(&app), KeyMode::Insert);
+    press(Key::Escape, ALT, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
+    assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Insert);
+}
+
+#[test]
+fn j_walks_the_rail_as_the_arrow_does() {
+    let app = full_app();
+    let mut ui = Ui {
+        focus: Focus::Rail,
+        ..Ui::default()
+    };
+    let down = press(Key::Char('j'), PLAIN, &mut ui, &app);
+    assert_eq!(down.first().map(Command::id), Some("session.select"));
+}
+
+#[test]
+fn question_mark_lists_the_region_s_keys_narrowed_as_one_types() {
+    let app = full_app();
+    let mut ui = Ui {
+        focus: Focus::Rail,
+        ..Ui::default()
+    };
+    press(Key::Char('?'), PLAIN, &mut ui, &app);
+    assert_eq!(ui.overlay, Some(Overlay::Keys(String::new())));
+    let shown = |ui: &Ui| {
+        let (frame, _) = crate::view(
+            &app,
+            ui,
+            super::window(),
+            &mut groove_gfx::Fonts::embedded(),
+        );
+        super::all_texts(&frame)
+    };
+    let all = shown(&ui);
+    assert!(all.iter().any(|one| one == "down"), "{all:?}");
+    for c in "half".chars() {
+        press(Key::Char(c), PLAIN, &mut ui, &app);
+    }
+    let narrowed = shown(&ui);
+    assert!(
+        narrowed.iter().any(|one| one == "half a page down"),
+        "{narrowed:?}"
+    );
+    assert!(!narrowed.iter().any(|one| one == "down"), "{narrowed:?}");
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert_eq!(ui.overlay, None);
+}
+
+#[test]
+fn the_status_line_names_the_key_mode() {
+    let app = opened();
+    let mut ui = on_code();
+    let said = |ui: &Ui| {
+        let (frame, _) = crate::view(
+            &app,
+            ui,
+            super::window(),
+            &mut groove_gfx::Fonts::embedded(),
+        );
+        super::all_texts(&frame)
+    };
+    assert!(said(&ui).iter().any(|one| one == "NORMAL"));
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    assert!(said(&ui).iter().any(|one| one == "INSERT"));
+}
+
+#[test]
+fn ctrl_d_takes_the_caret_half_a_page_down_and_ctrl_u_back() {
+    let text: String = (0..200).map(|at| format!("line {at}\n")).collect();
+    let mut app = opened();
+    super::shows(&mut app, "src/long.rs", &text, &text);
+    let mut ui = super::on_file();
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..PLAIN
+    };
+    let down = press(Key::Char('d'), ctrl, &mut ui, &app);
+    let Some(Edit::Move(Motion::To(to))) = edited(&down) else {
+        panic!("a move: {down:?}");
+    };
+    assert!(to.line > 1 && to.line < 199, "half a page: {to:?}");
+    let open = app.workspace.active_mut().expect("the open file");
+    open.new.edit(&Edit::Move(Motion::To(*to)));
+    let up = press(Key::Char('u'), ctrl, &mut ui, &app);
+    let back = Edit::Move(Motion::To(Caret::new(0, 0)));
+    assert_eq!(edited(&up), Some(&back));
+}
+
+#[test]
+fn ctrl_d_on_the_rail_moves_its_selection() {
+    let app = full_app();
+    let mut ui = Ui {
+        focus: Focus::Rail,
+        ..Ui::default()
+    };
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..PLAIN
+    };
+    let down = press(Key::Char('d'), ctrl, &mut ui, &app);
+    assert_eq!(down.first().map(Command::id), Some("session.select"));
+}
+
+#[test]
+fn the_code_stays_in_normal_when_the_keys_come_from_the_agent_s_line() {
+    let app = opened();
+    let mut ui = on_code();
+    ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
+    ui.focus = Focus::Drawer;
+    assert_eq!(ui.key_mode(&app), KeyMode::Insert, "the line types");
+    ui.focus = Focus::Middle;
+    ui.settle(&app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
+    assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal, "esc stops typing");
+}
+
+#[test]
+fn alt_shift_j_and_k_go_between_the_middle_and_the_terminal_while_typing() {
+    let mut app = opened();
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session, false);
+    let mut ui = on_code();
+    press(Key::Char('i'), PLAIN, &mut ui, &app);
+    let alt_shift = Modifiers {
+        alt: true,
+        shift: true,
+        ctrl: false,
+    };
+    press(Key::Char('J'), alt_shift, &mut ui, &app);
+    assert_eq!(ui.focus, Focus::Drawer, "down to the terminal");
+    press(Key::Char('K'), alt_shift, &mut ui, &app);
+    assert_eq!(ui.focus, Focus::Middle, "up to the code");
+}
+
+#[test]
+fn alt_shift_k_from_the_agent_s_line_hands_the_conversation_the_keys_and_keeps_the_line() {
+    let app = full_app();
+    let mut ui = Ui::default();
+    press(Key::Char('a'), ALT, &mut ui, &app);
+    assert!(ui.on_line());
+    let alt_shift = Modifiers {
+        alt: true,
+        shift: true,
+        ctrl: false,
+    };
+    press(Key::Char('K'), alt_shift, &mut ui, &app);
+    assert_eq!((ui.focus, ui.session.view), (Focus::Middle, View::Agent));
+    assert!(ui.prompting(), "the drawer keeps its line");
+    press(Key::Char('J'), alt_shift, &mut ui, &app);
+    assert!(ui.on_line(), "back down on the same line");
+}
+
+#[test]
+fn the_diff_with_the_keys_opens_the_file_it_shows_at_its_first_change() {
+    use groove_types::Selection;
+    let mut app = full_app();
+    super::shows(&mut app, "src/model.py", "class Quote:\n", "class Quote:\n");
+    super::changed_files(&mut app, &[("src/cache.py", "a\nb\n", "a\nc\n")]);
+    let mut ui = Ui::default();
+    ui.session.view = View::Diff;
+    assert_eq!(
+        ui.region(&app),
+        crate::Region::Reading,
+        "no key moves a hidden file"
+    );
+    let open = workspace::Command::OpenFile {
+        path: "src/cache.py".into(),
+        at: Some(Selection::at(Caret::new(1, 0))),
+    };
+    let asked = crate::frame_commands(&app, &ui, crate::tests::window());
+    assert!(asked.contains(&Command::Workspace(open)), "{asked:?}");
+    ui.focus = Focus::Sidebar;
+    let asked = crate::frame_commands(&app, &ui, crate::tests::window());
+    assert!(!asked.iter().any(|one| one.id() == "workspace.open_file"));
+}

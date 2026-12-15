@@ -60,7 +60,7 @@ fn redrafting(ui: &mut Ui, app: &AppState, thread: String) {
     let mut box_ = Noting::drafting(crate::views::session::Drafted::Finding(at), &said);
     (box_.anchor, box_.thread) = (Some(anchor), thread);
     ui.session.noting = Some(box_);
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
 }
 
 /// An empty row under the thread, for the words that answer it.
@@ -69,7 +69,7 @@ fn replying(ui: &mut Ui, app: &AppState, thread: String) {
         return;
     };
     ui.session.noting = Some(Noting::reply(anchor, thread));
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
 }
 
 fn held<'a>(app: &'a AppState, thread: &str) -> Option<&'a Note> {

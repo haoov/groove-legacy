@@ -17,7 +17,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
         Picked::File(path) => file(ui, path),
         Picked::At(path, line) => {
             ui.session.bring(View::Files);
-            ui.focus = Focus::Workspace;
+            ui.focus = Focus::Middle;
             let caret = groove_types::Caret::new(line.saturating_sub(1) as usize, 0);
             let at = Some(groove_types::Selection::at(caret));
             vec![Command::Workspace(workspace::Command::OpenFile {
@@ -45,7 +45,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             let held = &mut ui.session.resources;
             (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
             ui.session.bring(View::KUBERNETES);
-            ui.focus = Focus::Workspace;
+            ui.focus = Focus::Middle;
             Vec::new()
         }
     }
@@ -54,7 +54,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
 /// The file opened in `FILES`.
 fn file(ui: &mut Ui, path: String) -> Vec<Command> {
     ui.session.bring(View::Files);
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     vec![Command::Workspace(workspace::Command::OpenFile {
         path,
         at: None,

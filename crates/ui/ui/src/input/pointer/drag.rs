@@ -66,8 +66,8 @@ pub(in crate::input) fn nudged(ui: &mut Ui, (across, onward): (bool, bool), metr
     let edge = match (across, ui.focus) {
         (true, Focus::Rail) => Edge::Rail,
         (true, Focus::Sidebar) => Edge::Aside,
-        (false, Focus::Terminal) => Edge::Manual,
-        (false, Focus::Workspace) => Edge::Manual,
+        (false, Focus::Drawer) => Edge::Manual,
+        (false, Focus::Middle) => Edge::Manual,
         _ => return,
     };
     let step = groove_ui_kit::base::tokens::Tokens::default().row;

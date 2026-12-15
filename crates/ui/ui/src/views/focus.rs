@@ -22,8 +22,7 @@ fn region(ctx: &Ctx, app: &AppState, ui: &Ui) -> Option<Rect> {
     match ui.focus {
         Focus::Rail => Some(layout.sessions),
         Focus::Sidebar if session => Some(layout.sidebar),
-        Focus::Terminal if session => Some(layout.manual),
-        Focus::Agent if session && layout.band > 0.0 => Some(layout.manual),
+        Focus::Drawer if session => Some(layout.manual),
         _ => None,
     }
 }

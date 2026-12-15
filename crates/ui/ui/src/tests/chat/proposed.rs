@@ -55,7 +55,7 @@ fn edit_types_the_line_without_enter_and_gives_the_terminal_the_keys() {
     let mut ui = chat_ui();
     let sent = hit(&act(ProposedAct::Edit), &mut ui, &app);
     assert_eq!(typed(&sent), Some(format!(">> {LINE}").as_str()));
-    assert_eq!(ui.focus, Focus::Terminal);
+    assert_eq!(ui.focus, Focus::Drawer);
 }
 
 #[test]

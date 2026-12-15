@@ -39,7 +39,7 @@ fn a_clicked_terminal_takes_the_keys_and_the_paste() {
     let hits = drawn_hits(&app, &ui);
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     click(grid, &mut ui, &app, &hits);
-    assert_eq!(ui.focus, Focus::Terminal);
+    assert_eq!(ui.focus, Focus::Drawer);
     let typed = press(Key::Char('a'), Modifiers::default(), &mut ui, &app);
     let send = shell::Command::Send {
         session: session(&app),
@@ -119,7 +119,7 @@ fn the_copy_chord_on_a_terminal_copies_that_terminal() {
     let id = app.shell.reserve(&session(&app), false);
     app.shell.focus(&session(&app), id);
     let mut ui = Ui {
-        focus: Focus::Terminal,
+        focus: Focus::Drawer,
         ..Ui::default()
     };
     let copied = press(Key::Char('c'), CTRL_SHIFT, &mut ui, &app);

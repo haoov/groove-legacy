@@ -36,7 +36,7 @@ pub(super) fn words_of(app: &AppState, ui: &Ui, slot: Slot, inline: &Inline) -> 
             (None, _) => Words::default(),
         },
         Slot::Typed { row } => match ui.session.noting.as_ref() {
-            Some(noting) => typed(noting, (row, inline), ui.focus == crate::Focus::Workspace),
+            Some(noting) => typed(noting, (row, inline), ui.focus == crate::Focus::Middle),
             None => Words::default(),
         },
         Slot::Footer | Slot::Acts { .. } | Slot::Pad { .. } | Slot::Code(_) => Words::default(),

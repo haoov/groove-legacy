@@ -12,7 +12,7 @@ fn nothing() -> (AppState, Ui) {
     );
     let mut ui = on_diff();
     ui.session.view = crate::views::session::View::Files;
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     (app, ui)
 }
 

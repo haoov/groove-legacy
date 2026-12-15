@@ -26,6 +26,11 @@ pub use paste::{Aim, aim};
 pub use rest::{hovering, pointed, rest, resting, word};
 pub use reveal::reveal;
 
+/// Whether a session field holds the keys and types.
+pub(crate) fn field_typed(ui: &Ui, app: &AppState) -> bool {
+    typed::keyed(ui, app).is_some()
+}
+
 /// A key as the ui reads it, free of the window library's types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -209,7 +214,7 @@ pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Ve
         }
         Act::Open(path) => {
             ui.session.bring(View::Files);
-            ui.focus = crate::Focus::Workspace;
+            ui.focus = crate::Focus::Middle;
             let open = groove_controllers::workspace::Command::OpenFile { path, at: None };
             return vec![Command::Workspace(open)];
         }

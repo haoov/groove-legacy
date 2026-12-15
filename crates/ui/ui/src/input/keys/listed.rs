@@ -21,11 +21,13 @@ pub(super) fn in_list(
         .iter()
         .position(|one| ui.hover.as_ref() == Some(&one.target));
     match key {
-        Key::Up | Key::Down => stepped(key, ui, app, (&rows, at), seen),
+        Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
+            stepped(key, ui, app, (&rows, at), seen)
+        }
         Key::Enter => match at {
             Some(at) => entered(rows[at].target.clone(), ui, app, seen),
             None => {
-                ui.focus = Focus::Workspace;
+                ui.focus = Focus::Middle;
                 Vec::new()
             }
         },
@@ -49,8 +51,12 @@ fn stepped(
 ) -> Vec<Command> {
     let from = at.or_else(|| first_shown(rows, app, hits));
     let next = match (from, at) {
-        (Some(from), None) => Some(from),
-        (from, _) => super::panes::stepped(key, from, rows.len()),
+        (Some(from), None) if matches!(key, Key::Up | Key::Down) => Some(from),
+        (from, _) => {
+            let tall = Layout::of(metrics, ui).sidebar.h;
+            let half = super::panes::halved(tall, metrics.tokens().row);
+            super::panes::stepped(key, from, (rows.len(), half))
+        }
     };
     let Some(stop) = next.and_then(|next| rows.get(next)) else {
         return Vec::new();
@@ -95,7 +101,7 @@ fn entered(target: Target, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) 
     let file = matches!(target, Target::File(_) | Target::OpenTab(_));
     let commands = crate::input::pointer::act_on(target, ui, app, seen);
     if file {
-        ui.focus = Focus::Workspace;
+        ui.focus = Focus::Middle;
     }
     commands
 }

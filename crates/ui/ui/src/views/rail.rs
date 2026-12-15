@@ -1,6 +1,6 @@
 mod drag;
 mod feed;
-mod item;
+pub(crate) mod item;
 mod kind;
 mod order;
 

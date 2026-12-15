@@ -28,7 +28,7 @@ fn on_overview() -> (AppState, crate::Ui) {
     let app = talking(Vec::new());
     let mut ui = chat_ui();
     ui.session.view = View::Overview;
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     ui.settle(&app);
     (app, ui)
 }
@@ -72,7 +72,13 @@ fn alt_shift_hjkl_walks_the_keys_between_halves_and_ctrl_alt_moves_the_hairline(
         "in place"
     );
     press(Key::Char('j'), alt(true), &mut ui, &app);
-    assert_eq!(ui.session.view, View::Agent, "nothing further down");
+    assert_eq!(
+        ui.focus,
+        crate::Focus::Drawer,
+        "the terminal under the halves"
+    );
+    press(Key::Char('k'), alt(true), &mut ui, &app);
+    assert_eq!(ui.session.view, View::Agent, "back to the half above it");
     press(Key::Char('k'), alt(true), &mut ui, &app);
     assert_eq!(ui.session.view, View::Overview);
 
@@ -109,7 +115,7 @@ fn a_tab_of_the_other_half_takes_the_keys_and_any_other_replaces_the_half_with_t
 fn the_diff_and_its_file_draw_side_by_side_each_on_its_own_surface() {
     let app = crate::tests::diff::opened();
     let mut ui = crate::Ui::default();
-    (ui.session.view, ui.focus) = (View::Diff, Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Diff, Focus::Middle);
     ui.session
         .split(true, &[View::Diff, View::Files, View::Agent]);
     ui.session.pick(View::Agent);

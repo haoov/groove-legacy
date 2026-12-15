@@ -33,7 +33,7 @@ pub(super) fn typed(
             }
         }
         Key::Enter => return entered(ui, app, &text, chosen),
-        Key::Escape => _ = super::prompt::closed(ui),
+        Key::Escape => {}
         key => {
             let asked = asked_of_note(&ui.agent.command.buffer, keymap, key, mods);
             if let Some(edit) = asked.edit.filter(|one| *one != Edit::Newline) {

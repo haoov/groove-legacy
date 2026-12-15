@@ -20,6 +20,7 @@ pub enum Action {
     HalfRight,
     FocusRail,
     FocusAgent,
+    TerminalInput,
     FocusWorkspace,
     FocusSidebar,
     ResizeLeft,

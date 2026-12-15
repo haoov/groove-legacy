@@ -13,8 +13,8 @@ use crate::{Focus, Ui};
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let selected = app.session.selected.clone();
     match action {
-        Action::Palette => return super::prompt::toggled(ui, app, Band::Command),
-        Action::FindLine => return super::prompt::toggled(ui, app, Band::Find),
+        Action::Palette => return super::prompt::toggled(ui, app, Some(Band::Command)),
+        Action::FindLine => return super::prompt::toggled(ui, app, Some(Band::Find)),
         Action::FindFile => return super::found::opened(ui, app, Source::Files),
         Action::SelectNamespace => return super::found::opened(ui, app, Source::Cluster),
         Action::SelectKind => return super::found::opened(ui, app, Source::Kinds),
@@ -28,8 +28,8 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
             let close = selected.map(|session| session::Command::Close { session });
             return close.map(Command::Session).into_iter().collect();
         }
-        Action::NextSession => return in_rail(Key::Down, ui, app),
-        Action::PreviousSession => return in_rail(Key::Up, ui, app),
+        Action::NextSession => return in_rail(Key::Down, ui, app, 1),
+        Action::PreviousSession => return in_rail(Key::Up, ui, app, 1),
         Action::FocusLeft | Action::FocusRight => {
             ui.focus = beside(ui, action == Action::FocusRight);
         }
@@ -40,8 +40,9 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::HalfUp
         | Action::HalfDown => halved(action, ui, app),
         Action::FocusRail => rail(ui),
-        Action::FocusAgent => return super::prompt::toggled(ui, app, Band::Agent),
-        Action::FocusWorkspace => ui.focus = middle(ui),
+        Action::FocusAgent => return super::prompt::toggled(ui, app, Some(Band::Agent)),
+        Action::TerminalInput => return super::prompt::toggled(ui, app, None),
+        Action::FocusWorkspace => ui.focus = Focus::Middle,
         Action::FocusSidebar => aside(ui),
         Action::NextTab | Action::PreviousTab => return tabbed(action == Action::NextTab, ui, app),
         Action::Overview
@@ -64,21 +65,12 @@ fn new_explorer() -> Vec<Command> {
     vec![Command::Session(open)]
 }
 
-/// What holds the keys in the middle: the code or the cluster's, else the agent.
-pub(super) fn middle(ui: &Ui) -> Focus {
-    use crate::views::session::files::moded::{coding, kubing};
-    match coding(ui) || kubing(ui) {
-        true => Focus::Workspace,
-        false => Focus::Agent,
-    }
-}
-
 /// The sidebar given the keys, opened if folded; folded when it has them.
 fn aside(ui: &mut Ui) {
     let held = !ui.session.folded && ui.focus == Focus::Sidebar;
     ui.session.folded = held;
     ui.focus = match held {
-        true => middle(ui),
+        true => Focus::Middle,
         false => Focus::Sidebar,
     };
 }
@@ -87,18 +79,19 @@ fn aside(ui: &mut Ui) {
 fn beside(ui: &mut Ui, right: bool) -> Focus {
     let inside = ui.focus.in_middle();
     if inside && ui.session.step_half(true, right) {
-        return middle(ui);
+        return Focus::Middle;
     }
     let shown = |one: &Focus| match one {
         Focus::Rail => !ui.rail.stowed,
         Focus::Sidebar => !ui.session.folded,
         _ => true,
     };
-    let panes: Vec<Focus> = [Focus::Rail, Focus::Agent, Focus::Sidebar]
+    let panes: Vec<Focus> = [Focus::Rail, Focus::Middle, Focus::Sidebar]
         .into_iter()
         .filter(shown)
         .collect();
-    let from = if inside { Focus::Agent } else { ui.focus };
+    let under = matches!(ui.focus, Focus::Middle | Focus::Drawer);
+    let from = if under { Focus::Middle } else { ui.focus };
     let Some(at) = panes.iter().position(|one| *one == from) else {
         return ui.focus;
     };
@@ -107,9 +100,9 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
         false => at.saturating_sub(1),
     };
     match panes.get(next).copied() {
-        Some(Focus::Agent) if !inside => {
+        Some(Focus::Middle) if !inside => {
             ui.session.step_half(true, !right);
-            middle(ui)
+            Focus::Middle
         }
         Some(one) if one != from => one,
         _ => ui.focus,
@@ -118,9 +111,9 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
 
 /// The keys to the terminals, or back to the middle when they have them.
 fn terminals(ui: &mut Ui) {
-    ui.focus = match ui.focus == Focus::Terminal {
-        true => middle(ui),
-        false => Focus::Terminal,
+    ui.focus = match ui.focus == Focus::Drawer {
+        true => Focus::Middle,
+        false => Focus::Drawer,
     };
 }
 
@@ -128,7 +121,7 @@ fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<C
     let Some(session) = selected else {
         return Vec::new();
     };
-    ui.focus = Focus::Terminal;
+    ui.focus = Focus::Drawer;
     let (cols, rows) = groove_controllers::session::FIRST_SIZE;
     vec![Command::Shell(shell::Command::Open {
         session,
@@ -173,20 +166,28 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     }
     let beside = matches!(action, Action::HalfLeft | Action::HalfRight);
     let forward = matches!(action, Action::HalfRight | Action::HalfDown);
-    let inside = ui.focus.in_middle();
-    if inside && ui.session.step_half(beside, forward) {
-        ui.focus = middle(ui);
+    let shell = ui.focus == Focus::Drawer;
+    if !beside && shell {
+        if !forward {
+            ui.focus = Focus::Middle;
+        }
         return;
     }
-    match beside {
-        true => ui.focus = self::beside(ui, forward),
-        false => ui.focus = Focus::Workspace,
+    let inside = ui.focus.in_middle();
+    if inside && ui.session.step_half(beside, forward) {
+        ui.focus = Focus::Middle;
+        return;
     }
+    ui.focus = match (beside, forward) {
+        (true, _) => self::beside(ui, forward),
+        (false, true) => Focus::Drawer,
+        (false, false) => Focus::Middle,
+    };
 }
 
 /// The next or the previous terminal while one has the keys, else the tab's next or previous view.
 fn tabbed(forward: bool, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    if ui.focus == Focus::Terminal {
+    if ui.focus == Focus::Drawer {
         return terminal_tab(app, forward);
     }
     if let View::Kubernetes(pinned) = ui.session.view {

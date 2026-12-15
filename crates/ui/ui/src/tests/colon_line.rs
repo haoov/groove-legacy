@@ -59,7 +59,7 @@ fn enter_runs_a_whole_line_and_gives_the_keys_back_to_the_shell() {
         "{ran:?}"
     );
     assert!(!ui.prompting(), "the band closes once it ran");
-    assert_eq!(ui.focus, crate::Focus::Terminal);
+    assert_eq!(ui.focus, crate::Focus::Drawer);
 }
 
 #[test]

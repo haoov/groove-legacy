@@ -10,7 +10,7 @@ fn wide() -> (AppState, Ui) {
     let app = many(200);
     let mut ui = on_diff();
     ui.session.view = View::Files;
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     ui.split.sidebar = 700.0;
     (app, ui)
 }

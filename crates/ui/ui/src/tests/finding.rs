@@ -31,7 +31,7 @@ fn app() -> AppState {
 fn on_code() -> Ui {
     let mut ui = Ui::default();
     ui.session.view = View::Diff;
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     ui
 }
 

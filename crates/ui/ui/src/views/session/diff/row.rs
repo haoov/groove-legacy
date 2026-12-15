@@ -154,7 +154,7 @@ pub(crate) fn is_read(app: &AppState, path: &str) -> bool {
 
 /// Where the caret is, while the workspace holds the keyboard.
 pub(super) fn caret(ui: &Ui, buffer: &Buffer) -> Option<Caret> {
-    let here = ui.focus == Focus::Workspace && !ui.session.typing();
+    let here = ui.focus == Focus::Middle && !ui.session.typing();
     here.then(|| buffer.caret())
 }
 
@@ -206,7 +206,7 @@ pub(crate) fn text_at(
 
 /// What a caret holds on `line`, in the columns the row draws.
 pub(super) fn held(buffer: &Buffer, ui: &Ui, line: usize) -> Option<(usize, usize, bool)> {
-    if ui.focus != Focus::Workspace {
+    if ui.focus != Focus::Middle {
         return None;
     }
     let text = text_of(buffer, line);

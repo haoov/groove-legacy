@@ -36,13 +36,19 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     let Some((path, at)) = servers.landed.as_ref() else {
         return;
     };
-    let editor = crate::views::session::diff::edited(app, ui);
-    let here = editor.is_some_and(|one| one.path == *path && one.buffer.caret() == *at);
+    let active = app.workspace.active();
+    let here = active.is_some_and(|one| one.path == *path && one.new.caret() == *at);
     if !here || ui.session.centred == servers.landings {
         return;
     }
-    if ui.session.view == View::Diff && app.workspace.changes.get(path).is_none() {
-        ui.session.pick(View::Files);
+    if ui.session.view == View::Diff {
+        let changes = &app.workspace.changes;
+        if changes.get(path).is_none() {
+            ui.session.pick(View::Files);
+        } else if changes.focused() != Some(path.as_str()) {
+            ui.session.revealing = Some((path.clone(), at.line as u32));
+            return;
+        }
     }
     let (Some(rect), Some(row)) = (
         hits.code_rect(ui.session.surface()),
@@ -134,7 +140,7 @@ fn across_to(
 
 /// The caret of the file being edited, while the code holds the keyboard.
 fn caret_of(ui: &Ui, app: &AppState) -> Option<Caret> {
-    let here = ui.focus == Focus::Workspace && !ui.session.typing();
+    let here = ui.focus == Focus::Middle && !ui.session.typing();
     let editor = crate::views::session::diff::edited(app, ui).filter(|_| here)?;
     Some(editor.buffer.caret())
 }

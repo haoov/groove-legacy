@@ -19,7 +19,7 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, path: &str, line: u32) -> Vec<
     };
     ui.session.pick(View::Diff);
     ui.session.going = None;
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     ui.session.revealing = Some((inside, line));
     if open.state.selected_worktree.as_ref() == Some(&worktree.id) {
         return Vec::new();

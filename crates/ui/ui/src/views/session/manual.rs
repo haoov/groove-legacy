@@ -63,7 +63,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         .app
         .layout
         .shell_panes(&ctx.tokens, (shown.len(), listed));
-    let typing = ui.focus == crate::Focus::Terminal;
+    let typing = ui.on_terminal();
     for (shell, pane) in shown.iter().zip(panes) {
         let up = shells.focused() == Some(shell.id);
         let seen = (typing && up, ui.prompting() && up);

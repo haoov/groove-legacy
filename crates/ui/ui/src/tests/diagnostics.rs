@@ -44,7 +44,7 @@ pub(super) fn diagnosed(severity: Severity) -> AppState {
 /// The steps of every wave drawn in `severity`'s colour, a hairline square each.
 fn wave(app: &AppState, face: Face, severity: Severity) -> Vec<Quad> {
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, face);
@@ -120,7 +120,7 @@ fn a_file_its_servers_found_nothing_in_draws_no_wave() {
 /// What the frame draws in `role`'s colour: its icons and its texts.
 fn in_role(app: &AppState, face: Face, role: Role) -> (Vec<groove_gfx::Icon>, Vec<String>) {
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, face);

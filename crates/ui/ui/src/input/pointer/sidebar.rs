@@ -13,7 +13,7 @@ pub(super) fn revealed(
     if resolved && !ui.session.unfolded.iter().any(|one| one == thread) {
         ui.session.unfolded.push(thread.to_string());
     }
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     ui.session.pick(crate::views::session::View::Diff);
     ui.session.revealing = Some((anchor.path.clone(), anchor.start_line));
     shown(ui, anchor.path)

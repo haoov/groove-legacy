@@ -21,11 +21,7 @@ fn the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys() {
     key(Key::Down, &mut ui, &app);
     assert_eq!(ui.hover, Some(Target::File("b.rs".into())));
     key(Key::Enter, &mut ui, &app);
-    assert_eq!(
-        ui.focus,
-        Focus::Workspace,
-        "Enter hands the keys to the code"
-    );
+    assert_eq!(ui.focus, Focus::Middle, "Enter hands the keys to the code");
 }
 
 #[test]
@@ -60,7 +56,7 @@ fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
     crate::tests::shows(&mut app, "a.rs", "a\n", "a\nb\n");
     crate::tests::shows(&mut app, "b.rs", "c\n", "c\nd\n");
     let mut ui = Ui::default();
-    (ui.session.view, ui.focus) = (View::Files, Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, Focus::Middle);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()

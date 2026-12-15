@@ -1,4 +1,4 @@
-//! The status line: the modes, what the agent does, `+` and `split`.
+//! The status line: the key mode, the modes, what the agent does, `? keys`, `+` and `split`.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
@@ -10,17 +10,23 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::{Label, lasted};
 use groove_ui_kit::widgets::{Button, Side, Tab, Text, cap, glass_hoverable, tab_group};
 
-use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::{Mode, View};
+use crate::{KeyMode, Ui};
 
 pub(super) fn draw(ctx: &mut Ctx, line: Rect, (app, ui, open): (&AppState, &Ui, &Open)) {
     let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
     let mut room = line.pad(Edges::across(sm, sm));
     actions(ctx, &mut room);
+    let (word, role) = match ui.key_mode(app) {
+        KeyMode::Normal => ("normal", Role::Muted),
+        KeyMode::Insert => ("insert", Role::Accent),
+    };
+    cap(ctx, &mut room, word, role);
     tab_group(ctx, &mut room, modes(app, ui), (Side::Left, md));
     let mut room = room.pad(Edges::across(md, md));
+    keys(ctx, &mut room);
     match glance(app, open) {
         Some(glance) => working(ctx, room, &glance),
         None => {
@@ -53,6 +59,16 @@ fn actions(ctx: &mut Ctx, room: &mut Rect) {
     splits.flat().hover(hover).right(ctx, room, ctx.tokens.xs);
     let new = Button::icon(Mark::Add, 0, Target::ShellNew, Role::Muted);
     new.right(ctx, room, ctx.tokens.sm);
+}
+
+/// `? keys` at the right of what the modes leave, while it fits whole.
+fn keys(ctx: &mut Ctx, room: &mut Rect) {
+    let (ground, hover) = (ctx.styles.ground(), ctx.styles.glass_hover());
+    let keys = Button::new("? keys", Target::KeysPopup, Role::Faint, ground);
+    let keys = keys.flat().hover(hover);
+    if keys.width(ctx) <= room.w {
+        keys.right(ctx, room, ctx.tokens.md);
+    }
 }
 
 /// What the agent runs now, while it works and was not just interrupted.

@@ -57,7 +57,7 @@ fn pressed(
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    ui.focus = Focus::Terminal;
+    ui.focus = Focus::Drawer;
     let mut out = vec![Command::Shell(shell::Command::Focus { session, id })];
     if let Some(cell) = shell_cell(id, point, hits, metrics) {
         out.extend(pressed_on(ui, app, Grid::Shell(id), cell));

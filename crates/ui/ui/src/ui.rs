@@ -10,6 +10,8 @@ pub use views::session::agent_pane::AgentUi;
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Ui {
     pub focus: Focus,
+    /// The region whose key mode was switched from its first, and to what.
+    pub switched: Option<((Focus, crate::keymode::Region), crate::keymode::KeyMode)>,
     /// What stands over the surface and takes the next key or click.
     pub overlay: Option<Overlay>,
     pub session: SessionUi,
@@ -38,8 +40,8 @@ pub enum Overlay {
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
     Asking(Asking),
-    /// The agent's prompt, centred at the window's foot.
-    Prompt,
+    /// The keys of the region that has them, narrowed to what is typed.
+    Keys(String),
 }
 
 /// What the pointer's button holds while it is down.
@@ -120,14 +122,29 @@ impl Ui {
         matches!(self.held, Some(Held::Edge(_)))
     }
 
-    /// The agent's line open at the command line's foot.
-    pub fn open_prompt(&mut self) {
-        self.overlay = Some(Overlay::Prompt);
+    /// The command line's input: the line of `band`, or its terminal.
+    pub fn set_input(&mut self, band: Option<views::session::agent_pane::Band>) {
+        self.agent.lined = band.is_some();
+        self.agent.band = band.unwrap_or_default();
     }
 
-    /// Whether the agent's prompt stands open.
+    /// The line the command line shows, if not its terminal.
+    pub fn input(&self) -> Option<views::session::agent_pane::Band> {
+        self.agent.lined.then_some(self.agent.band)
+    }
+
     pub fn prompting(&self) -> bool {
-        matches!(self.overlay, Some(Overlay::Prompt))
+        self.agent.lined
+    }
+
+    /// Whether a line of the command line has the keys.
+    pub fn on_line(&self) -> bool {
+        self.focus == Focus::Drawer && self.prompting()
+    }
+
+    /// Whether the command line's terminal has the keys.
+    pub fn on_terminal(&self) -> bool {
+        self.focus == Focus::Drawer && !self.prompting()
     }
 
     pub fn menu(&self) -> Option<&Menu> {

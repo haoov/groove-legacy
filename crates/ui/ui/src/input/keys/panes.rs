@@ -34,8 +34,9 @@ pub(super) fn in_file(
         Key::Backspace => Edit::Backspace,
         Key::Delete => Edit::Delete,
         _ => {
+            let down = key == Key::Down;
             let wrapped = matches!(key, Key::Up | Key::Down)
-                .then(|| along(app, ui, key == Key::Down))
+                .then(|| along(app, ui, down).or_else(|| shown(app, ui, down)))
                 .flatten();
             return moved(&editing, (key, mods), wrapped).into_iter().collect();
         }
@@ -61,6 +62,65 @@ fn along(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
         line,
         column_of(&text, at, width),
     )))
+}
+
+/// On the diff, the next line up or down that a row shows; a gap's lines are skipped.
+fn shown(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
+    use crate::views::session::Face;
+    if !matches!(ui.session.face(), Face::Stream(_)) {
+        return None;
+    }
+    let buffer = crate::views::session::diff::edited(app, ui)?.buffer;
+    let line = buffer.caret().line;
+    let edge = if down {
+        line + 1 >= buffer.lines()
+    } else {
+        line == 0
+    };
+    match away(app, ui, down, 1)? {
+        Motion::To(to) if to.line.abs_diff(line) == 1 || edge => None,
+        motion => Some(motion),
+    }
+}
+
+/// The caret `count` shown lines up or down, half a page in NORMAL.
+pub(super) fn paged(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Command> {
+    let editing = Editing::keyed(app, ui)?;
+    Some(editing.edit(Edit::Move(away(app, ui, down, count)?)))
+}
+
+/// `count` lines up or down that the surface shows, kept on the last one there is.
+fn away(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Motion> {
+    use crate::views::session::{Face, diff::edited};
+    let editor = edited(app, ui)?;
+    let caret = editor.buffer.caret();
+    let lines: Vec<usize> = match ui.session.face() {
+        Face::File => (0..editor.buffer.lines().max(1)).collect(),
+        Face::Stream(_) => {
+            let file = app.workspace.changes.get(&editor.path)?;
+            let gap = |row: &groove_types::Row| matches!(row.kind, groove_types::RowKind::Gap(_));
+            let shown = file.rows().filter(|row| !gap(row));
+            shown
+                .filter_map(|row| row.new)
+                .map(|one| one as usize)
+                .collect()
+        }
+    };
+    let next = match down {
+        true => lines
+            .iter()
+            .filter(|one| **one > caret.line)
+            .take(count)
+            .last(),
+        false => lines
+            .iter()
+            .rev()
+            .filter(|one| **one < caret.line)
+            .take(count)
+            .last(),
+    };
+    let next = next.copied().unwrap_or(caret.line);
+    Some(Motion::To(groove_types::Caret::new(next, caret.column)))
 }
 
 /// A motion, extending what the caret holds while shift is down.
@@ -125,9 +185,9 @@ pub(super) fn in_sidebar(
 }
 
 /// Up and down select a session, Enter goes to its workspace.
-pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
+pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState, half: usize) -> Vec<Command> {
     if key == Key::Enter {
-        ui.focus = super::app::middle(ui);
+        ui.focus = crate::Focus::Middle;
         return Vec::new();
     }
     let shown = crate::views::rail::shown(app, &ui.rail);
@@ -135,7 +195,7 @@ pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let at = shown
         .iter()
         .position(|open| Some(&open.session.id) == selected);
-    let Some(open) = stepped(key, at, shown.len()).and_then(|next| shown.get(next)) else {
+    let Some(open) = stepped(key, at, (shown.len(), half)).and_then(|next| shown.get(next)) else {
         return Vec::new();
     };
     vec![Command::Session(session::Command::Select {
@@ -143,14 +203,30 @@ pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     })]
 }
 
-/// The row up or down from `at` in a list of `len`, the first one when none is held.
-pub(super) fn stepped(key: Key, at: Option<usize>, len: usize) -> Option<usize> {
+/// The row a key steps to from `at` in a list of `len`, half a page being `half` rows.
+pub(super) fn stepped(key: Key, at: Option<usize>, (len, half): (usize, usize)) -> Option<usize> {
+    let last = len.saturating_sub(1);
     match (key, at) {
+        (Key::Home, _) => (len > 0).then_some(0),
+        (Key::End, _) => len.checked_sub(1),
         (Key::Up, Some(at)) => Some(at.saturating_sub(1)),
-        (Key::Down, Some(at)) => Some((at + 1).min(len.saturating_sub(1))),
-        (Key::Up | Key::Down, None) => Some(0),
+        (Key::Down, Some(at)) => Some((at + 1).min(last)),
+        (Key::PageUp, Some(at)) => Some(at.saturating_sub(half)),
+        (Key::PageDown, Some(at)) => Some((at + half).min(last)),
+        (Key::Up | Key::Down | Key::PageUp | Key::PageDown, None) => (len > 0).then_some(0),
         _ => None,
     }
+}
+
+/// Half the rail's rows that stand in its panel.
+pub(super) fn rail_half(ui: &Ui, metrics: groove_ui_kit::base::ctx::Metrics) -> usize {
+    let tall = crate::layout::Layout::of(metrics, ui).sessions.h;
+    halved(tall, crate::views::rail::item::height(&metrics.tokens()))
+}
+
+/// Half the rows of `row` tall that stand in `tall`, one at least.
+pub(super) fn halved(tall: f32, row: f32) -> usize {
+    ((tall / row / 2.0) as usize).max(1)
 }
 
 /// The rail opened and given the keys, or folded away under the agent when it has them.
@@ -158,7 +234,7 @@ pub(super) fn rail(ui: &mut Ui) {
     let held = !ui.rail.stowed && ui.focus == crate::Focus::Rail;
     ui.rail.stowed = held;
     ui.focus = match held {
-        true => super::app::middle(ui),
+        true => crate::Focus::Middle,
         false => crate::Focus::Rail,
     };
 }

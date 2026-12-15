@@ -93,7 +93,7 @@ fn overlaid(
         ui.wheeled(Scroller::Board, delta.down(metrics.tokens().row), hits);
         return true;
     }
-    ui.overlay.is_some() && !ui.prompting()
+    ui.overlay.is_some()
 }
 
 /// The column of cards the wheel stands over: the Overview's, the MR's or the charts.

@@ -219,9 +219,10 @@ fn the_command_line_grows_to_hold_its_terminals_list() {
 #[test]
 fn an_empty_shell_at_its_prompt_stands_as_tall_as_the_agent_s_empty_line() {
     let mut ui = moded();
-    ui.open_prompt();
+    ui.focus = crate::Focus::Drawer;
+    ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
     let agent = Layout::of(window(), &ui).manual;
-    ui.overlay = None;
+    ui.set_input(None);
     ui.session.tabs = 1;
     ui.session.used = Some(vec![crate::layout::Used {
         output: 0,
@@ -307,10 +308,10 @@ fn alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it() {
     let mut ui = moded();
     ui.focus = crate::Focus::Rail;
     press(Key::Char('o'), ALT, &mut ui, &app);
-    assert_eq!(ui.focus, crate::Focus::Agent);
+    assert_eq!(ui.focus, crate::Focus::Middle);
     ui.session.view = View::Diff;
     press(Key::Char('o'), ALT, &mut ui, &app);
-    assert_eq!(ui.focus, crate::Focus::Workspace, "on DIFF, the code");
+    assert_eq!(ui.focus, crate::Focus::Middle, "on DIFF, the code");
     ui.session.view = View::Overview;
     press(Key::Char('e'), ALT, &mut ui, &app);
     ui.settle(&app);
@@ -322,7 +323,11 @@ fn alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it() {
     assert!(!ui.session.folded);
     press(Key::Char('e'), ALT, &mut ui, &app);
     assert!(ui.session.folded, "then folded");
-    assert_eq!(ui.focus, crate::Focus::Agent, "the keys back to the middle");
+    assert_eq!(
+        ui.focus,
+        crate::Focus::Middle,
+        "the keys back to the middle"
+    );
     press(Key::Char('e'), ALT, &mut ui, &app);
     assert!(!ui.session.folded);
     assert_eq!(ui.focus, crate::Focus::Sidebar);

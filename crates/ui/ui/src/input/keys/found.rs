@@ -36,7 +36,7 @@ pub(super) fn typed(
             }
         }
         Key::Enter => return taken(ui, app, rows.into_iter().nth(chosen)),
-        Key::Escape => _ = super::prompt::closed(ui),
+        Key::Escape => {}
         key => {
             let asked = asked_of_note(&ui.agent.find.buffer, keymap, key, mods);
             if let Some(edit) = asked.edit.filter(|one| *one != Edit::Newline) {
@@ -55,8 +55,8 @@ pub(super) fn typed(
 pub(crate) fn opened(ui: &mut Ui, app: &AppState, source: Source) -> Vec<Command> {
     let text = ui.agent.find.text();
     let on = line::sought(&text).map(|(one, _)| one) == Some(source);
-    if ui.prompting() && ui.agent.band == Band::Find && on {
-        super::prompt::closed(ui);
+    if ui.on_line() && ui.agent.band == Band::Find && on {
+        ui.focus = crate::Focus::Middle;
         return Vec::new();
     }
     let mut out = super::prompt::opened(ui, app, Band::Find);

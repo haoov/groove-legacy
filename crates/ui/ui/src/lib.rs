@@ -9,6 +9,7 @@ pub mod finder;
 mod hit;
 pub mod input;
 pub mod keymap;
+mod keymode;
 mod layout;
 mod menu;
 mod motion;
@@ -29,6 +30,7 @@ pub use groove_ui_kit::base::tokens::{SPINNER_MS, Tokens};
 pub use groove_ui_kit::widgets::Corner;
 pub use groove_ui_kit::widgets::NEURON_MS;
 pub use hit::{Cursor, Hits, Target};
+pub use keymode::{KeyMode, Region};
 pub use layout::{Edge, Split};
 pub use menu::{Menu, Of, Offer, Shelled};
 pub use motion::{MOTION_MS, Motion};
@@ -42,19 +44,17 @@ pub use views::session::{NameFor, Naming, SessionUi, View};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
     Rail,
+    /// The middle: what its view shows takes the keys.
     #[default]
-    Agent,
-    /// The middle, on the code or the cluster's list.
-    Workspace,
-    /// The manual section's selected terminal.
-    Terminal,
+    Middle,
+    /// The command line: its input takes the keys, the terminal or a line.
+    Drawer,
     Sidebar,
 }
 
 impl Focus {
-    /// The middle has the keys: its code, its agent or a terminal.
     pub fn in_middle(self) -> bool {
-        matches!(self, Focus::Terminal | Focus::Agent | Focus::Workspace)
+        self == Focus::Middle
     }
 }
 

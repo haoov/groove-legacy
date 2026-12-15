@@ -11,6 +11,7 @@ mod graphs;
 mod listed;
 mod moves;
 mod naming;
+mod normal;
 mod noting;
 mod offered;
 mod opened;
@@ -52,6 +53,12 @@ pub(super) fn key_input(
     if ui.asking().is_some() {
         return super::pointer::keyed((key, mods), ui);
     }
+    if let Some(crate::Overlay::Keys(filter)) = ui.overlay.as_mut() {
+        if keys_closed((key, mods), filter) {
+            ui.overlay = None;
+        }
+        return Vec::new();
+    }
     if ui.menu().is_some() && key == Key::Escape {
         ui.overlay = None;
         return Vec::new();
@@ -71,7 +78,7 @@ pub(super) fn key_input(
         }
         return app::run(action, ui, app);
     }
-    if ui.prompting() && ui.focus == Focus::Agent {
+    if ui.on_line() {
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
     }
     match (ui.settings.open, panel) {
@@ -103,6 +110,9 @@ fn in_session(
     if let Some(commands) = finding((key, mods), ui, app, keymap, seen) {
         return commands;
     }
+    if let Some(commands) = normal::keyed((key, mods), ui, app, (keymap, seen)) {
+        return commands;
+    }
     in_pane((key, mods), ui, app, keymap, seen)
 }
 
@@ -114,11 +124,11 @@ fn in_pane(
     keymap: &Keymap,
     seen: (&crate::hit::Hits, groove_ui_kit::base::ctx::Metrics),
 ) -> Vec<Command> {
-    let raw = ui.focus == Focus::Terminal;
+    let raw = ui.on_terminal();
     if raw && keymap.is(Action::TerminalCopy, key, mods) {
         return copy::copied(ui.focus, app);
     }
-    if ui.focus == Focus::Workspace {
+    if ui.focus == Focus::Middle {
         if let Some(commands) = opened::chord((key, mods), ui, app, (keymap, seen)) {
             return commands;
         }
@@ -129,12 +139,27 @@ fn in_pane(
             return commands;
         }
     }
-    if ui.focus == Focus::Terminal
+    if ui.focus == Focus::Drawer
         && let Some(commands) = opened::in_terminal((key, mods), app, keymap)
     {
         return commands;
     }
+    if stops_typing((key, mods), ui, app) {
+        ui.switch_mode(app, crate::KeyMode::Normal);
+        return Vec::new();
+    }
     to_focused((key, mods), ui, app, (keymap, seen))
+}
+
+/// Esc in the code, alt+esc in a terminal, while they type.
+fn stops_typing((key, mods): (Key, Modifiers), ui: &Ui, app: &AppState) -> bool {
+    let typing = ui.key_mode(app) == crate::KeyMode::Insert;
+    let esc = key == Key::Escape && !mods.ctrl && !mods.shift;
+    match ui.region(app) {
+        crate::Region::Code => typing && esc && !mods.alt,
+        crate::Region::Terminal => typing && esc && mods.alt,
+        _ => false,
+    }
 }
 
 /// The key to the pane that has the keyboard.
@@ -148,11 +173,16 @@ fn to_focused(
     ),
 ) -> Vec<Command> {
     match ui.focus {
-        Focus::Agent => prompt::keyed((key, mods), ui, app),
-        Focus::Terminal => to_shell(key, mods, app).into_iter().collect(),
-        Focus::Workspace => in_file(key, mods, (ui, app), keymap),
+        Focus::Middle if ui.session.view == crate::View::Agent => {
+            prompt::keyed((key, mods), ui, app)
+        }
+        Focus::Middle => in_file(key, mods, (ui, app), keymap),
+        Focus::Drawer => to_shell(key, mods, app).into_iter().collect(),
         Focus::Sidebar => in_sidebar((key, mods), ui, app, seen),
-        Focus::Rail => in_rail(key, ui, app),
+        Focus::Rail => {
+            let half = panes::rail_half(ui, seen.1);
+            in_rail(key, ui, app, half)
+        }
     }
 }
 
@@ -214,6 +244,18 @@ fn in_draft(key: Key, mods: Modifiers, draft: &mut Draft) -> Vec<Command> {
         }
     }
     Vec::new()
+}
+
+/// A key in the `?` popup; true when it closes it.
+fn keys_closed((key, mods): (Key, Modifiers), filter: &mut String) -> bool {
+    match key {
+        Key::Escape => return true,
+        Key::Char('?') if filter.is_empty() => return true,
+        Key::Backspace => _ = filter.pop(),
+        Key::Char(c) if !mods.ctrl && !mods.alt => filter.push(c),
+        _ => {}
+    }
+    false
 }
 
 /// What a keymap action does, as its chord does it.

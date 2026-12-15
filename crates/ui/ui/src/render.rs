@@ -53,6 +53,9 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if ui.prompting() {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
+        if let Some(crate::Overlay::Keys(filter)) = &ui.overlay {
+            overlays::keys::draw(&mut ctx, app, ui, filter);
+        }
     }
     (frame, hits)
 }
@@ -64,6 +67,7 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
     out.extend(session::files::moded::focused(app, ui));
+    out.extend(session::files::moded::keyed(app, ui));
     let up = ui
         .session
         .shows_mode(crate::views::session::Mode::Kubernetes);

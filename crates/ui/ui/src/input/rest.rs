@@ -44,7 +44,7 @@ pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
 
 /// The word the caret stands in, read once the caret and the text have rested.
 pub fn word(ui: &mut Ui, app: &AppState, tick: u64) {
-    let keyed = ui.focus == crate::Focus::Workspace && !ui.session.typing();
+    let keyed = ui.focus == crate::Focus::Middle && !ui.session.typing();
     let here = keyed.then_some(()).and_then(|_| {
         let editor = crate::views::session::diff::edited(app, ui)?;
         let at = editor.buffer.caret();

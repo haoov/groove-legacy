@@ -259,10 +259,10 @@ fn a_lone_context_picked_wears_its_hue_in_its_picker() {
 /// The focus where a session opens it, then a click on the Resources tab, as the user gives it.
 fn clicked_in(app: &AppState, ui: &mut Ui) {
     if ui.session.view.kube() {
-        ui.focus = crate::Focus::Workspace;
+        ui.focus = crate::Focus::Middle;
         return;
     }
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Middle;
     let (_, hits) = drawn(app, ui);
     let tab = hits
         .rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))

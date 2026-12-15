@@ -140,6 +140,39 @@ pub(crate) fn focused(app: &AppState, ui: &Ui) -> Option<groove_controllers::Com
     Some(groove_controllers::Command::Workspace(focus))
 }
 
+/// The Diff with the keys edits the file it focuses, opened at its first change.
+pub(crate) fn keyed(app: &AppState, ui: &Ui) -> Option<groove_controllers::Command> {
+    use groove_controllers::workspace::Command;
+    use groove_types::{Caret, RowKind, Selection};
+    let keys = ui.focus == crate::Focus::Middle && diffing(ui);
+    let path = app.workspace.changes.focused().filter(|_| keys)?;
+    let open = app.workspace.active().is_some_and(|one| one.path == path);
+    let opening = format!("opening {path}");
+    if open || app.pending.iter().any(|one| one.label == opening) {
+        return None;
+    }
+    let revealed = ui.session.revealing.as_ref().filter(|(one, _)| one == path);
+    let at = match (revealed, app.workspace.buffer(path)) {
+        (Some((_, line)), _) => Some(Selection::at(Caret::new(*line as usize, 0))),
+        (None, Some(_)) => None,
+        (None, None) => {
+            let rows: Vec<groove_types::Row> = app.workspace.changes.get(path)?.rows().collect();
+            let changed = rows
+                .iter()
+                .position(|row| matches!(row.kind, RowKind::Added | RowKind::Removed));
+            let (earlier, from) = rows.split_at(changed.unwrap_or(0));
+            let line = from.iter().find_map(|row| row.new);
+            let line = line.or_else(|| earlier.iter().rev().find_map(|row| row.new));
+            Some(Selection::at(Caret::new(line.unwrap_or(0) as usize, 0)))
+        }
+    };
+    let path = path.to_string();
+    Some(groove_controllers::Command::Workspace(Command::OpenFile {
+        path,
+        at,
+    }))
+}
+
 /// Whether the middle is the Diff.
 pub(crate) fn diffing(ui: &Ui) -> bool {
     ui.session.view == crate::views::session::View::Diff

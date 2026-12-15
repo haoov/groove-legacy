@@ -36,6 +36,7 @@ pub struct AgentUi {
     /// The proposed commands the user dropped, by their tool call.
     pub dropped: Vec<String>,
     pub band: Band,
+    pub lined: bool,
     pub command: views::session::Prompt,
     pub find: views::session::Prompt,
     /// The source and search the `?` line last asked to be read.

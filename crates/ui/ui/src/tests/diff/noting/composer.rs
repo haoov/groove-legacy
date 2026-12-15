@@ -53,6 +53,6 @@ fn the_field_s_edge_lights_while_it_has_the_keyboard() {
             .any(|quad| quad.color == styles.color(Role::Accent))
     };
     assert!(lit(&ui), "lit with the keyboard");
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Rail;
     assert!(!lit(&ui), "quiet without it");
 }

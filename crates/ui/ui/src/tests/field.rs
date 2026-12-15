@@ -80,7 +80,7 @@ fn a_field_draws_its_caret_as_a_bar_and_its_text_alone() {
     );
     let mut ui = crate::Ui::default();
     ui.session.view = crate::views::session::View::Diff;
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()

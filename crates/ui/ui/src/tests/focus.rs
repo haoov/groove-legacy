@@ -19,7 +19,7 @@ fn a_click_hands_the_keyboard_to_the_pane_it_lands_in() {
     let app = full_app();
     let mut ui = Ui::default();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    assert_eq!(ui.focus, Focus::Agent, "the agent has it at the start");
+    assert_eq!(ui.focus, Focus::Middle, "the agent has it at the start");
 
     let rail = hits
         .rect_of(&Target::Session(SessionId::new("a")))
@@ -29,7 +29,7 @@ fn a_click_hands_the_keyboard_to_the_pane_it_lands_in() {
 
     let agent = hits.rect_of(&Target::Agent).expect("the agent pane");
     click(agent, &mut ui, &app, &hits);
-    assert_eq!(ui.focus, Focus::Agent);
+    assert_eq!(ui.focus, Focus::Middle);
 }
 
 #[test]
@@ -39,11 +39,11 @@ fn the_chord_walks_the_panes_left_to_right() {
         focus: Focus::Rail,
         ..Ui::default()
     };
-    for expected in [Focus::Agent, Focus::Sidebar, Focus::Sidebar] {
+    for expected in [Focus::Middle, Focus::Sidebar, Focus::Sidebar] {
         press(Key::Right, ALT_SHIFT, &mut ui, &app);
         assert_eq!(ui.focus, expected, "right stops at the last pane");
     }
-    for expected in [Focus::Agent, Focus::Rail, Focus::Rail] {
+    for expected in [Focus::Middle, Focus::Rail, Focus::Rail] {
         press(Key::Left, ALT_SHIFT, &mut ui, &app);
         assert_eq!(ui.focus, expected, "and left at the first");
     }
@@ -53,9 +53,10 @@ fn the_chord_walks_the_panes_left_to_right() {
 fn a_key_reaches_the_agent_only_while_the_agent_has_the_keyboard() {
     let app = full_app();
     let mut ui = Ui {
-        overlay: Some(crate::Overlay::Prompt),
+        focus: Focus::Drawer,
         ..Ui::default()
     };
+    ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
     let typed = press(
         Key::Char('a'),
         crate::input::Modifiers::default(),
@@ -65,7 +66,7 @@ fn a_key_reaches_the_agent_only_while_the_agent_has_the_keyboard() {
     assert!(typed.is_empty(), "nothing is sent yet");
     assert_eq!(ui.agent.prompt.text(), "a", "the agent's prompt takes it");
 
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     let quiet = press(
         Key::Char('a'),
         crate::input::Modifiers::default(),
@@ -92,7 +93,7 @@ fn the_rail_walks_its_sessions() {
 fn a_click_on_another_pane_takes_the_keys_from_the_find_bar() {
     let app = full_app();
     let (mut ui, hits) = on_diff(&app);
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     let ctrl = crate::input::Modifiers {
         ctrl: true,
         ..Default::default()
@@ -120,7 +121,7 @@ fn a_click_on_the_overview_takes_the_keys_from_the_agent() {
     let ground = hits.rect_of(&Target::Overview).expect("the overview");
     let (x, y) = (ground.x + ground.w / 2.0, ground.bottom() - 2.0);
     crate::tests::pressed(x, y, &mut ui, &app, &hits);
-    assert_eq!(ui.focus, Focus::Workspace);
+    assert_eq!(ui.focus, Focus::Middle);
     let typed = press(
         Key::Char('a'),
         crate::input::Modifiers::default(),
@@ -137,8 +138,9 @@ fn alt_and_a_region_s_letter_hand_it_the_keys() {
     ui.session.view = View::Diff;
     for (key, focus) in [
         ('r', Focus::Rail),
-        ('a', Focus::Agent),
-        ('o', Focus::Workspace),
+        ('a', Focus::Drawer),
+        ('o', Focus::Middle),
+        ('t', Focus::Drawer),
         ('e', Focus::Sidebar),
     ] {
         press(Key::Char(key), crate::tests::ALT, &mut ui, &app);
@@ -155,11 +157,7 @@ fn a_second_press_folds_the_sidebar_away() {
     assert!(!ui.session.folded && ui.focus == Focus::Sidebar);
     press(Key::Char('e'), crate::tests::ALT, &mut ui, &app);
     assert!(ui.session.folded, "folded on the second press");
-    assert_eq!(
-        ui.focus,
-        Focus::Workspace,
-        "the keys go back to the workspace"
-    );
+    assert_eq!(ui.focus, Focus::Middle, "the keys go back to the workspace");
     press(Key::Char('e'), crate::tests::ALT, &mut ui, &app);
     assert!(!ui.session.folded && ui.focus == Focus::Sidebar, "and back");
 }
@@ -174,10 +172,10 @@ fn on_the_rail_enter_hands_the_keys_to_the_middle() {
         ..Default::default()
     };
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.focus, Focus::Agent, "the agent's middle");
+    assert_eq!(ui.focus, Focus::Middle, "the agent's middle");
     (ui.focus, ui.session.view) = (Focus::Rail, crate::views::session::View::Diff);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.focus, Focus::Workspace, "the code's");
+    assert_eq!(ui.focus, Focus::Middle, "the code's");
 }
 
 #[test]
@@ -196,7 +194,7 @@ fn alt_brackets_step_through_the_terminal_tabs() {
         .collect();
     assert_eq!(tabs.len(), 2, "{first} and {second} each in a tab");
     let mut ui = Ui {
-        focus: Focus::Terminal,
+        focus: Focus::Drawer,
         ..Ui::default()
     };
     let selected = app.shell.shells(&session).and_then(|one| one.selected);
@@ -243,14 +241,14 @@ fn the_chord_walks_each_half_of_a_split_and_enters_the_near_one() {
     let app = full_app();
     let (mut ui, _) = on_diff(&app);
     ui.session.split(true, &[View::Diff, View::Agent]);
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     let walk = [
-        (Key::Right, Focus::Agent, View::Agent),
+        (Key::Right, Focus::Middle, View::Agent),
         (Key::Right, Focus::Sidebar, View::Agent),
-        (Key::Left, Focus::Agent, View::Agent),
-        (Key::Left, Focus::Workspace, View::Diff),
+        (Key::Left, Focus::Middle, View::Agent),
+        (Key::Left, Focus::Middle, View::Diff),
         (Key::Left, Focus::Rail, View::Diff),
-        (Key::Right, Focus::Workspace, View::Diff),
+        (Key::Right, Focus::Middle, View::Diff),
     ];
     for (key, focus, view) in walk {
         press(key, ALT_SHIFT, &mut ui, &app);
@@ -264,5 +262,5 @@ fn the_chord_skips_a_folded_sidebar() {
     let mut ui = Ui::default();
     ui.session.folded = true;
     press(Key::Right, ALT_SHIFT, &mut ui, &app);
-    assert_eq!(ui.focus, Focus::Agent);
+    assert_eq!(ui.focus, Focus::Middle);
 }

@@ -16,7 +16,7 @@ pub(super) fn chord(
     app: &AppState,
     keymap: &Keymap,
 ) -> Option<Vec<Command>> {
-    let shown = ui.focus == Focus::Workspace;
+    let shown = ui.focus == Focus::Middle;
     let (open, true) = (app.session.selected()?, shown) else {
         return None;
     };
@@ -108,11 +108,10 @@ pub(super) fn in_table(
         .iter()
         .position(|uid| ui.hover.as_ref() == Some(&row(uid)));
     let view = match key {
-        Key::Up | Key::Down => {
-            let next = match at {
-                None => (!rows.is_empty()).then_some(0),
-                at => super::panes::stepped(key, at, rows.len()),
-            }?;
+        Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
+            let tall = crate::layout::Layout::of(metrics, ui).agent.h;
+            let half = super::panes::halved(tall, metrics.tokens().row);
+            let next = super::panes::stepped(key, at, (rows.len(), half))?;
             ui.hover = Some(row(&rows[next]));
             followed(ui, next, hits, metrics);
             return Some(Vec::new());

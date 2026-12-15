@@ -30,7 +30,7 @@ pub(super) fn acted(
     };
     ui.agent.typed.push(id.clone());
     if *act == ProposedAct::Edit {
-        ui.focus = Focus::Terminal;
+        ui.focus = Focus::Drawer;
     }
     let listed = app
         .shell

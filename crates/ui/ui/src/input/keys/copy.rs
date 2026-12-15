@@ -7,7 +7,7 @@ use crate::{Focus, Grid};
 /// The selection of the terminal that has the keys, to the clipboard.
 pub(super) fn copied(focus: Focus, app: &AppState) -> Vec<Command> {
     let grid = match focus {
-        Focus::Terminal => app
+        Focus::Drawer => app
             .session
             .selected
             .as_ref()

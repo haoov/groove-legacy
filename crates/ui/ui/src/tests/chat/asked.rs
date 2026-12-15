@@ -10,7 +10,7 @@ use super::{chat_ui, talking};
 use crate::hit::{Answering, Target};
 use crate::input::{Delta, Input, handle};
 use crate::input::{Key, Modifiers};
-use crate::tests::{click, press, typed, window};
+use crate::tests::{ALT, click, press, typed, window};
 
 pub(super) fn asked(app: &mut AppState, questions: Vec<Question>) {
     asked_as(app, "r1", questions);
@@ -76,7 +76,7 @@ fn a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt() {
     let plain = Modifiers::default();
     assert_eq!(press(Key::Enter, plain, &mut ui, &app), answer(true, &[]));
     assert_eq!(press(Key::Escape, plain, &mut ui, &app), answer(false, &[]));
-    ui.overlay = Some(crate::Overlay::Prompt);
+    press(Key::Char('a'), ALT, &mut ui, &app);
     typed("go", &mut ui, &app);
     let said = press(Key::Enter, plain, &mut ui, &app);
     assert!(

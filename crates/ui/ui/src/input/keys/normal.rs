@@ -1,0 +1,153 @@
+//! NORMAL: a bare key commands the region that has the keys, and never types.
+
+use groove_controllers::{AppState, Command};
+use groove_gfx::Rect;
+use groove_types::{Caret, Edit, Motion};
+
+use super::super::{Delta, Key, Modifiers};
+use crate::editor::Editing;
+use crate::hit::{Hits, Target};
+use crate::keymap::{Keymap, Normal, normal};
+use crate::layout::Layout;
+use crate::views::session::agent_pane::Band;
+use crate::{KeyMode, Overlay, Region, Ui};
+use groove_ui_kit::base::ctx::Metrics;
+
+/// What a key does in NORMAL; `None` hands it to the region's own handler.
+pub(super) fn keyed(
+    (key, mods): (Key, Modifiers),
+    ui: &mut Ui,
+    app: &AppState,
+    (keymap, seen): (&Keymap, (&Hits, Metrics)),
+) -> Option<Vec<Command>> {
+    if mods.alt || ui.key_mode(app) != KeyMode::Normal {
+        return None;
+    }
+    let region = ui.region(app);
+    let act = normal(region, key, mods.ctrl).filter(|one| *one != Normal::Own);
+    let Some(act) = act else {
+        return (!mods.ctrl && region.holds_back(key)).then(Vec::new);
+    };
+    if let Some(key) = arrowed(act).filter(|_| moves_by_keys(act, region)) {
+        return Some(super::in_pane(
+            (key, Modifiers::default()),
+            ui,
+            app,
+            keymap,
+            seen,
+        ));
+    }
+    Some(acted(act, region, ui, app, seen))
+}
+
+/// Whether the region's own handler takes the move as an arrow.
+fn moves_by_keys(act: Normal, region: Region) -> bool {
+    match region {
+        Region::Reading | Region::Terminal => false,
+        Region::Code => !matches!(
+            act,
+            Normal::Top | Normal::Bottom | Normal::HalfDown | Normal::HalfUp
+        ),
+        _ => true,
+    }
+}
+
+fn acted(
+    act: Normal,
+    region: Region,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Vec<Command> {
+    let tokens = seen.1.tokens();
+    let page = room(ui, app, region, seen).h / 2.0;
+    match (act, region) {
+        (Normal::Keys, _) => ui.overlay = Some(Overlay::Keys(String::new())),
+        (Normal::Insert, Region::Reading) => {
+            return super::prompt::opened(ui, app, Band::Agent);
+        }
+        (Normal::Insert, _) => ui.switch_mode(app, KeyMode::Insert),
+        (Normal::Top | Normal::Bottom, Region::Code) => {
+            return ended(app, ui, act == Normal::Bottom).into_iter().collect();
+        }
+        (Normal::HalfDown | Normal::HalfUp, Region::Code) => {
+            let half = super::panes::halved(page * 2.0, tokens.code_line);
+            let down = act == Normal::HalfDown;
+            return super::panes::paged(app, ui, down, half)
+                .into_iter()
+                .collect();
+        }
+        (Normal::HalfDown, _) => return scrolled(-page, region, ui, app, seen),
+        (Normal::HalfUp, _) => return scrolled(page, region, ui, app, seen),
+        (Normal::Down, Region::Reading | Region::Terminal) => {
+            return scrolled(-tokens.line, region, ui, app, seen);
+        }
+        (Normal::Up, Region::Reading | Region::Terminal) => {
+            return scrolled(tokens.line, region, ui, app, seen);
+        }
+        (Normal::Top, Region::Reading) => return scrolled(FAR, region, ui, app, seen),
+        (Normal::Bottom, Region::Reading) => return scrolled(-FAR, region, ui, app, seen),
+        _ => {}
+    }
+    Vec::new()
+}
+
+/// Farther than any column scrolls.
+const FAR: f32 = 1.0e9;
+
+/// The arrow or the end a move stands for, as the region's own handler reads it.
+fn arrowed(act: Normal) -> Option<Key> {
+    match act {
+        Normal::Down => Some(Key::Down),
+        Normal::Up => Some(Key::Up),
+        Normal::Left => Some(Key::Left),
+        Normal::Right => Some(Key::Right),
+        Normal::LineStart | Normal::Top => Some(Key::Home),
+        Normal::LineEnd | Normal::Bottom => Some(Key::End),
+        Normal::HalfDown => Some(Key::PageDown),
+        Normal::HalfUp => Some(Key::PageUp),
+        _ => None,
+    }
+}
+
+/// The caret on the buffer's first or last line.
+fn ended(app: &AppState, ui: &Ui, last: bool) -> Option<Command> {
+    let line = if last { usize::MAX } else { 0 };
+    let editing = Editing::keyed(app, ui)?;
+    Some(editing.edit(Edit::Move(Motion::To(Caret::new(line, 0)))))
+}
+
+/// The region turned as a wheel turns it, `down` pixels up the page.
+fn scrolled(
+    down: f32,
+    region: Region,
+    ui: &mut Ui,
+    app: &AppState,
+    (hits, metrics): (&Hits, Metrics),
+) -> Vec<Command> {
+    let rect = room(ui, app, region, (hits, metrics));
+    let point = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+    let delta = Delta::Pixels { across: 0.0, down };
+    super::super::scroll::scroll(point, delta, ui, app, hits, metrics)
+}
+
+/// Where the region stands: the half with the keys when the middle is split.
+fn room(ui: &Ui, app: &AppState, region: Region, (hits, metrics): (&Hits, Metrics)) -> Rect {
+    let layout = Layout::of(metrics, ui);
+    match region {
+        Region::Rail => layout.sessions,
+        Region::Sidebar => layout.sidebar,
+        Region::Terminal => shell(app)
+            .and_then(|one| hits.rect_of(&one))
+            .unwrap_or(layout.manual),
+        _ => hits
+            .rect_of(&Target::Half(ui.session.view))
+            .unwrap_or(layout.agent),
+    }
+}
+
+/// The grid of the terminal with the keys.
+fn shell(app: &AppState) -> Option<Target> {
+    let session = app.session.selected.as_ref()?;
+    Some(Target::Shell(app.shell.shells(session)?.focused()?))
+}

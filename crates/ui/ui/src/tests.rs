@@ -28,6 +28,7 @@ mod graphs;
 mod grounds;
 mod hover;
 mod keymap;
+mod keymode;
 mod manual;
 mod mapping;
 mod menu_rows;
@@ -253,7 +254,7 @@ fn hit(target: &crate::hit::Target, ui: &mut Ui, app: &AppState) -> Vec<Command>
 /// The middle's keyboard on the Files mode.
 fn on_file() -> Ui {
     let mut ui = Ui {
-        focus: crate::Focus::Workspace,
+        focus: crate::Focus::Middle,
         ..Ui::default()
     };
     ui.session.view = crate::views::session::View::Files;

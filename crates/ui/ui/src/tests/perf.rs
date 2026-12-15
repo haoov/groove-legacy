@@ -252,7 +252,7 @@ fn time_a_frame_over_several_files() {
             let mut ui = Ui::default();
             ui.session.view = View::Diff;
             ui.session.layout = kind;
-            ui.focus = crate::Focus::Workspace;
+            ui.focus = crate::Focus::Middle;
             let (frame, _) = view(&app, &ui, window(), renderer.fonts());
             renderer.render(&frame).expect("rendered");
             let runs = 20;
@@ -311,7 +311,7 @@ fn time_a_frame_with_many_files_open() {
         ] {
             let mut ui = Ui::default();
             crate::tests::set_face(&mut ui, face);
-            ui.focus = crate::Focus::Workspace;
+            ui.focus = crate::Focus::Middle;
             let _ = view(&app, &ui, window(), &mut fonts);
             let runs = 20;
             let started = Instant::now();

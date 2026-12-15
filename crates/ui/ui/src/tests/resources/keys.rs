@@ -12,7 +12,7 @@ fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {
 #[test]
 fn the_list_s_rows_walk_and_open_on_describe_yaml_or_logs() {
     let (app, mut ui) = listing();
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     let rows = crate::views::session::resources::row_uids(&app, &ui);
     key(Key::Down, Modifiers::default(), &mut ui, &app);
     key(Key::Down, Modifiers::default(), &mut ui, &app);
@@ -32,7 +32,7 @@ fn the_list_s_rows_walk_and_open_on_describe_yaml_or_logs() {
 #[test]
 fn enter_in_the_list_s_search_stands_on_its_first_row() {
     let (app, mut ui) = listing();
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     (ui.session.resources.finding, ui.session.resources.typing) = (true, true);
     crate::tests::typed("worker", &mut ui, &app);
     key(Key::Enter, Modifiers::default(), &mut ui, &app);
@@ -43,7 +43,7 @@ fn enter_in_the_list_s_search_stands_on_its_first_row() {
 #[test]
 fn ctrl_tab_walks_the_open_objects_and_ctrl_w_closes_one() {
     let (app, mut ui) = listing();
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     for _ in 0..2 {
         ui.session.resources.showing = None;
         key(Key::Down, Modifiers::default(), &mut ui, &app);

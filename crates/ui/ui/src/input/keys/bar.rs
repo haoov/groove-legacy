@@ -29,13 +29,13 @@ pub(super) fn finding(
         return None;
     }
     let view = ui.session.face();
-    if keymap.is(Action::Find, key, mods) && ui.focus == Focus::Workspace {
+    if keymap.is(Action::Find, key, mods) && ui.focus == Focus::Middle {
         let find = ui.session.find.get_or_insert_with(|| Finding::open(view));
         find.typing = true;
         return Some(Vec::new());
     }
     let find = ui.session.find.as_mut()?;
-    if ui.focus != Focus::Workspace && !find.typing {
+    if ui.focus != Focus::Middle && !find.typing {
         return None;
     }
     match key {

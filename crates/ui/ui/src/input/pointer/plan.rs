@@ -53,7 +53,7 @@ fn editing(ui: &mut Ui, app: &AppState, step: Option<u32>) -> Vec<Command> {
         planning.field.set(&words);
     }
     ui.session.planning = Some(planning);
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     Vec::new()
 }
 

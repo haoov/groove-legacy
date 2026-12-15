@@ -160,7 +160,7 @@ fn a_click_lands_on_the_character_it_points_at() {
 fn the_caret_shows_only_where_the_keyboard_is() {
     let app = opened();
     let mut ui = on_diff();
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let rules = |ui: &Ui| {
         let (frame, hits) = view_of(&app, ui);
@@ -173,7 +173,7 @@ fn the_caret_shows_only_where_the_keyboard_is() {
             .count()
     };
     assert_eq!(rules(&ui), 2, "a rule above the caret's row and one below");
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Rail;
     assert_eq!(rules(&ui), 0, "and none once the keyboard leaves");
 }
 
@@ -192,7 +192,8 @@ fn what_is_held_reads_apart_from_the_row_the_caret_is_on() {
     let rows = frame.layers()[0]
         .quads
         .iter()
-        .filter(|quad| quad.rect.h == tokens.code_line && quad.color == styles.here())
+        .filter(|quad| quad.rect.h == tokens.code_line && quad.rect.w > tokens.code_line)
+        .filter(|quad| quad.color == styles.here())
         .count();
     assert_eq!(rows, 0, "the caret's row carries no ground of its own");
 }

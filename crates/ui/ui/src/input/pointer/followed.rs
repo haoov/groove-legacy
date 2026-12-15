@@ -51,7 +51,7 @@ fn filed(ui: &mut Ui, app: &AppState, path: &str, line: Option<usize>) -> Vec<Co
         None => path.to_string(),
     };
     ui.session.bring(View::Files);
-    ui.focus = Focus::Workspace;
+    ui.focus = Focus::Middle;
     let at = line.map(|line| Selection::at(Caret::new(line.saturating_sub(1), 0)));
     let opened = workspace::Command::OpenFile { path: inside, at };
     out.push(Command::Workspace(opened));

@@ -32,7 +32,7 @@ fn the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else() {
     let cases: [(Focus, Around); 3] = [
         (Focus::Rail, |one| one.sessions),
         (Focus::Sidebar, |one| one.sidebar),
-        (Focus::Terminal, |one| one.manual),
+        (Focus::Drawer, |one| one.manual),
     ];
     for (keys, around) in cases {
         let mut ui = Ui {
@@ -56,10 +56,10 @@ fn the_open_prompt_stands_in_the_ring() {
     let mut app = crate::tests::agent::asking(Vec::new());
     crate::tests::agent::headless(&mut app);
     let mut ui = Ui {
-        focus: Focus::Agent,
+        focus: Focus::Drawer,
         ..Ui::default()
     };
-    ui.open_prompt();
+    ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let prompt = hits
         .rect_of(&crate::hit::Target::Prompt)

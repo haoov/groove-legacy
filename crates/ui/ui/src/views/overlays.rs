@@ -2,4 +2,5 @@
 
 pub mod actions;
 pub mod asking;
+pub mod keys;
 pub mod prompt;

@@ -27,8 +27,8 @@ pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
     let code = matches!(mode, View::Diff | View::Files);
     let resources = mode.kube();
     let side = !session.folded;
-    let naming = matches!(ui.focus, Focus::Workspace | Focus::Sidebar);
-    let noting = ui.focus == Focus::Workspace;
+    let naming = matches!(ui.focus, Focus::Middle | Focus::Sidebar);
+    let noting = ui.focus == Focus::Middle;
     match () {
         _ if naming && side && session.naming.is_some() && mode == View::Files => {
             Some(Typed::Naming)

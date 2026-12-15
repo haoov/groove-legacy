@@ -69,7 +69,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 60] = [
+pub const TABLE: [Spec; 61] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -136,7 +136,8 @@ pub const TABLE: [Spec; 60] = [
         &["alt+shift+l"],
     ),
     pane(A::FocusRail, ("pane.rail", "the rail"), &["alt+r"]),
-    pane(A::FocusAgent, ("pane.agent", "the agent"), &["alt+a"]),
+    pane(A::FocusAgent, ("pane.agent", "agent line"), &["alt+a"]),
+    pane(A::TerminalInput, ("pane.terminal", "terminal"), &["alt+t"]),
     pane(
         A::FocusWorkspace,
         ("pane.workspace", "the middle"),
@@ -215,7 +216,11 @@ pub const TABLE: [Spec; 60] = [
         ("session.select", "pick a session"),
         &["alt+s"],
     ),
-    pane(A::Terminals, ("terminals.toggle", "terminals"), &["alt+'"]),
+    pane(
+        A::Terminals,
+        ("terminals.toggle", "drawer or middle"),
+        &["alt+'"],
+    ),
     pane(
         A::NewTerminal,
         ("terminals.new", "new terminal"),

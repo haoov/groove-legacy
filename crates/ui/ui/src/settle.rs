@@ -25,10 +25,11 @@ impl Ui {
         self.offered(app);
         self.session.resources.pinned = self.session.pinned();
         if self.session.folded && self.focus == crate::Focus::Sidebar {
-            self.focus = crate::Focus::Workspace;
+            self.focus = crate::Focus::Middle;
         }
         self.unfound();
         self.refound(app);
+        self.kept_mode(app);
         crate::views::session::diff::blocks::follow(self, app);
     }
 
@@ -103,7 +104,12 @@ impl Ui {
             self.swap_resources(was.0.clone(), now.0.clone());
             self.swap_halves(was.0, now.0.clone());
         }
-        let ends = |one: &Overlay| matches!(one, Overlay::Asking(_) | Overlay::Menu(_));
+        let ends = |one: &Overlay| {
+            matches!(
+                one,
+                Overlay::Asking(_) | Overlay::Menu(_) | Overlay::Keys(_)
+            )
+        };
         if self.overlay.as_ref().is_some_and(ends) {
             self.overlay = None;
         }

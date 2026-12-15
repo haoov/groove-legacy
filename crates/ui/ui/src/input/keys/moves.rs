@@ -31,14 +31,14 @@ fn listing(ui: &Ui) -> bool {
     }
     match ui.focus {
         Focus::Rail | Focus::Sidebar => true,
-        Focus::Workspace => ui.session.view.kube() && ui.session.resources.tab().is_none(),
-        Focus::Agent | Focus::Terminal => false,
+        Focus::Middle => ui.session.view.kube() && ui.session.resources.tab().is_none(),
+        Focus::Drawer => false,
     }
 }
 
 /// The rows the band at the command line's foot lists, while it has the keys.
 fn banded(ui: &Ui, app: &AppState) -> bool {
-    if !ui.prompting() || ui.focus != Focus::Agent {
+    if !ui.on_line() {
         return false;
     }
     match ui.agent.band {

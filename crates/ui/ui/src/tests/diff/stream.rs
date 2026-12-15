@@ -54,7 +54,7 @@ fn a_keystroke_shows_in_the_stream_before_the_rows_are_aligned_again() {
 
     let mut app = opened();
     let mut ui = on_diff();
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let buffer = &mut app.workspace.active_mut().expect("the open file").new;
     buffer.edit(&Edit::Move(Motion::To(Caret::new(0, 0))));
     buffer.edit(&Edit::Insert("typed".into()));

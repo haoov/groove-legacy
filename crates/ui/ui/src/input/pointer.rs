@@ -147,6 +147,16 @@ fn click(
     if ui.asking().is_some() {
         return asking::clicked(target, ui);
     }
+    if matches!(ui.overlay, Some(crate::Overlay::Keys(_))) {
+        if target != Some(Target::Popup) {
+            ui.overlay = None;
+        }
+        return Vec::new();
+    }
+    if target == Some(Target::KeysPopup) {
+        ui.overlay = Some(crate::Overlay::Keys(String::new()));
+        return Vec::new();
+    }
     if ui.board.open && ui.overlay.is_none() && !ui.settings.open && !board::inside(&target) {
         ui.board.open = false;
         return Vec::new();

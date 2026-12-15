@@ -213,3 +213,16 @@ fn a_row_under_the_pointer_and_the_open_one_read_apart() {
         "nor does a button's ground"
     );
 }
+
+#[test]
+fn a_click_on_a_file_hands_the_middle_the_keys() {
+    let app = with_files(&["a.txt"]);
+    let mut ui = on_diff();
+    ui.focus = crate::Focus::Sidebar;
+    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
+    let row = hits
+        .rect_of(&Target::File("a.txt".into()))
+        .expect("the row");
+    click(row, &mut ui, &app, &hits);
+    assert_eq!(ui.focus, crate::Focus::Middle);
+}

@@ -78,14 +78,14 @@ fn alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     kinds.retain(|one| one.kind != "Pod" || !one.short_names.is_empty());
     kinds.push(kind("", "PodTemplate", "podtemplates", true));
     app.cluster.store.set_kinds("staging", kinds);
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Middle;
     let rows = picked(&app, &mut ui, "po");
     assert_eq!(
         rows.first().map(String::as_str),
         Some("Pod (po)"),
         "{rows:?}"
     );
-    ui.overlay = None;
+    ui.focus = crate::Focus::Middle;
     let rows = picked(&app, &mut ui, "networking");
     assert_eq!(
         rows.first().map(String::as_str),
@@ -102,7 +102,7 @@ fn alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     assert!(ui.overlay.is_none(), "the finder shuts");
     assert_eq!(
         (ui.session.view, ui.focus),
-        (View::KUBERNETES, crate::Focus::Workspace),
+        (View::KUBERNETES, crate::Focus::Middle),
         "the list takes the keys"
     );
 }

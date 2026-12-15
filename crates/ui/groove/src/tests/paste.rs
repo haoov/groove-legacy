@@ -12,7 +12,7 @@ fn a_paste_that_lands_after_the_keys_moved_is_dropped() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, _services) = working(home.path(), &spawner);
     let mut ui = Ui {
-        focus: groove_ui::Focus::Agent,
+        focus: groove_ui::Focus::Middle,
         ..Ui::default()
     };
     ui.settings.open = true;
@@ -41,7 +41,7 @@ fn a_paste_that_lands_after_another_session_is_selected_is_dropped() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, _services) = working(home.path(), &spawner);
     let ui = Ui {
-        focus: groove_ui::Focus::Agent,
+        focus: groove_ui::Focus::Middle,
         ..Ui::default()
     };
     let ctrl_v = Input::Key {

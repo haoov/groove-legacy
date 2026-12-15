@@ -21,15 +21,13 @@ pub struct Motion {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Over {
     Menu,
-    Prompt,
 }
 
 impl Over {
     fn of(overlay: &Overlay) -> Option<Self> {
         match overlay {
             Overlay::Menu(_) => Some(Over::Menu),
-            Overlay::Prompt => Some(Over::Prompt),
-            Overlay::Asking(_) => None,
+            Overlay::Asking(_) | Overlay::Keys(_) => None,
         }
     }
 }

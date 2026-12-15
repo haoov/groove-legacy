@@ -59,7 +59,7 @@ pub(super) fn ran(command: &str) -> Heard {
 
 pub(super) fn chat_ui() -> Ui {
     Ui {
-        focus: Focus::Agent,
+        focus: Focus::Middle,
         ..Ui::default()
     }
 }
@@ -67,7 +67,8 @@ pub(super) fn chat_ui() -> Ui {
 /// The same, the prompt open.
 pub(super) fn prompt_ui() -> Ui {
     let mut ui = chat_ui();
-    ui.open_prompt();
+    ui.focus = Focus::Drawer;
+    ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
     ui
 }
 

@@ -17,7 +17,7 @@ fn the_find_key_opens_the_bar_and_its_words_narrow_the_rows_by_name() {
         managed("Deployment", "billing-api", "OutOfSync", 0),
     ];
     let (app, mut ui) = opened_application(object);
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let ctrl = Modifiers {
         ctrl: true,
         ..Default::default()

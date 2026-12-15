@@ -13,7 +13,7 @@ const CTRL_ALT: Modifiers = Modifiers {
 };
 
 #[test]
-fn alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_closes_it() {
+fn alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_gives_the_middle_the_keys() {
     let app = full_app();
     let mut ui = Ui::default();
     let asked = press(Key::Char('f'), ALT, &mut ui, &app);
@@ -24,7 +24,7 @@ fn alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_closes_it() {
         "the `?` line on files"
     );
     press(Key::Char('f'), ALT, &mut ui, &app);
-    assert!(!ui.prompting(), "closed again");
+    assert_eq!(ui.focus, crate::Focus::Middle);
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way() {
         ui.split.sidebar > sidebar,
         "the sidebar's left edge goes left"
     );
-    ui.focus = Focus::Terminal;
+    ui.focus = Focus::Drawer;
     let manual = ui.split.manual;
     press(Key::Char('k'), CTRL_ALT, &mut ui, &app);
     assert!(ui.split.manual > manual, "the terminals rise");
@@ -103,7 +103,7 @@ fn in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one() {
     let (app, tabs) = two_tabs();
     let session = app.session.selected.clone().expect("a session");
     let mut ui = Ui {
-        focus: Focus::Terminal,
+        focus: Focus::Drawer,
         ..Ui::default()
     };
     let ctrl = Modifiers {

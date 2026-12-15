@@ -6,7 +6,7 @@ use crate::{Focus, Ui};
 /// The pane a click lands in, the search bars let go of the keys when it is none of theirs.
 pub(super) fn focused(target: &Option<Target>, ui: &mut Ui) {
     ui.focus = pane(target, ui.focus);
-    if matches!(ui.focus, Focus::Agent | Focus::Terminal | Focus::Rail) {
+    if matches!(ui.focus, Focus::Drawer | Focus::Rail) {
         if let Some(find) = ui.session.find.as_mut() {
             find.typing = false;
         }
@@ -26,9 +26,11 @@ fn listed(target: &Option<Target>) -> bool {
 fn pane(target: &Option<Target>, focus: Focus) -> Focus {
     match target {
         Some(Target::Session(_) | Target::FeedLine(..)) => Focus::Rail,
-        Some(Target::Agent | Target::Chat | Target::Prompt) => Focus::Agent,
-        Some(Target::Shell(_)) => Focus::Terminal,
-        Some(Target::Code) | Some(Target::Layout(_)) | Some(Target::Against(_)) => Focus::Workspace,
+        Some(Target::Agent | Target::Chat) => Focus::Middle,
+        Some(Target::Prompt) => Focus::Drawer,
+        Some(Target::File(_) | Target::Commit(_)) => Focus::Middle,
+        Some(Target::Shell(_)) => Focus::Drawer,
+        Some(Target::Code) | Some(Target::Layout(_)) | Some(Target::Against(_)) => Focus::Middle,
         Some(
             Target::Overview
             | Target::Resume(_)
@@ -61,9 +63,8 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::ResourcePin
             | Target::PinnedList(_)
             | Target::Unpin(_),
-        ) => Focus::Workspace,
+        ) => Focus::Middle,
         Some(target) if listed(&Some(target.clone())) => Focus::Sidebar,
-        Some(Target::File(_)) => Focus::Sidebar,
         _ => focus,
     }
 }

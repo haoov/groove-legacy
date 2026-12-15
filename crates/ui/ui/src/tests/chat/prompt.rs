@@ -1,49 +1,41 @@
-//! The prompt over everything: opened and closed on alt+a, closed by Escape with its draft kept,
-//! open while the keys go elsewhere.
+//! The agent's line in the drawer: alt+a gives it the keys, it stays while the keys go elsewhere.
 
 use groove_controllers::{Command, agent};
 use groove_gfx::Fonts;
 use groove_types::SessionId;
 
 use super::{chat_ui, talking};
+use crate::Focus;
 use crate::hit::Target;
 use crate::input::{Key, Modifiers};
 use crate::tests::{ALT, click, press, typed, window};
 
 #[test]
-fn alt_a_opens_the_prompt_and_alt_a_again_closes_it() {
+fn alt_a_gives_the_line_the_keys_and_alt_a_again_gives_them_back_to_the_middle() {
     let app = talking(Vec::new());
     let mut ui = chat_ui();
     press(Key::Char('a'), ALT, &mut ui, &app);
-    assert!(ui.prompting());
+    assert!(ui.on_line());
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    assert!(
-        hits.rect_of(&Target::Prompt).is_some(),
-        "drawn over everything"
-    );
+    assert!(hits.rect_of(&Target::Prompt).is_some(), "the line is drawn");
     press(Key::Char('a'), ALT, &mut ui, &app);
-    assert!(!ui.prompting());
-    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    assert!(
-        hits.rect_of(&Target::Prompt).is_none(),
-        "the pane rests without one"
-    );
+    assert_eq!(ui.focus, Focus::Middle);
+    assert!(ui.prompting(), "the drawer keeps its line");
 }
 
 #[test]
-fn escape_closes_the_prompt_and_keeps_its_draft() {
+fn escape_on_the_line_leaves_it_and_its_draft_as_they_are() {
     let app = talking(Vec::new());
     let mut ui = chat_ui();
     press(Key::Char('a'), ALT, &mut ui, &app);
     typed("half a thought", &mut ui, &app);
     assert!(press(Key::Escape, Modifiers::default(), &mut ui, &app).is_empty());
-    assert!(!ui.prompting(), "closed, nothing interrupted");
-    press(Key::Char('a'), ALT, &mut ui, &app);
+    assert!(ui.on_line(), "nothing interrupted, the line keeps the keys");
     assert_eq!(ui.agent.prompt.text(), "half a thought");
 }
 
 #[test]
-fn enter_sends_the_message_and_closes_the_prompt() {
+fn enter_sends_the_message_and_the_line_stays() {
     let app = talking(Vec::new());
     let mut ui = chat_ui();
     press(Key::Char('a'), ALT, &mut ui, &app);
@@ -54,7 +46,7 @@ fn enter_sends_the_message_and_closes_the_prompt() {
         text: "go on".into(),
     };
     assert_eq!(sent, [Command::Agent(say)]);
-    assert!(!ui.prompting());
+    assert!(ui.on_line());
     assert!(ui.agent.prompt.is_empty());
 }
 

@@ -90,7 +90,7 @@ fn the_popup_waits_for_the_rest_and_leaves_with_the_pointer() {
 fn ctrl_k_asks_at_the_caret() {
     let app = diagnosed(groove_types::Severity::Error);
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, Face::File);
@@ -120,7 +120,7 @@ fn a_popup_asked_at_the_caret_stands_while_the_caret_does() {
         .servers
         .answered(PATH, caret, Some("x: int".into()));
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, Face::File);

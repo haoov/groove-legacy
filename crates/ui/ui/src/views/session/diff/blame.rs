@@ -27,7 +27,7 @@ pub struct Said {
 
 /// The line the caret stands on, while the code surface holds the keyboard.
 pub(crate) fn spot(ui: &Ui, app: &AppState) -> Option<Spot> {
-    let here = ui.focus == Focus::Workspace && !ui.session.typing();
+    let here = ui.focus == Focus::Middle && !ui.session.typing();
     let code = matches!(ui.session.view, View::Diff | View::Files);
     if !here || !code || app.workspace.readonly() {
         return None;
