@@ -31,6 +31,7 @@ pub(super) fn acted(
     match target {
         Target::Agent => Some(Vec::new()),
         Target::ModeTab(mode) => Some(moded(ui, app, *mode)),
+        Target::DrawerInput(band) => Some(crate::input::keys::prompt::inputs(ui, app, *band)),
         Target::Chat => Some(reading(ui, hits, point)),
         Target::Prompt => Some(typing(ui, hits, point, metrics)),
         Target::Subagent(id) => Some(unfolded(ui, hits, id)),

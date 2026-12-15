@@ -67,7 +67,7 @@ impl Layout {
     fn folded(metrics: Metrics, ui: &Ui, folds: Folds) -> Self {
         let tokens = metrics.tokens();
         let held = Self::new(metrics.size, &tokens, ui.split);
-        held.rail_folds(&tokens, folds).moded(
+        held.rail_folds(folds).moded(
             (&tokens, (metrics.cell.height, metrics.cell.width)),
             ui,
             folds,
@@ -77,7 +77,7 @@ impl Layout {
     /// The command line's `count` grids side by side, left of the terminals' list while `listed`.
     pub fn shell_panes(&self, tokens: &Tokens, (count, listed): (usize, bool)) -> Vec<Rect> {
         let mut body = self.manual;
-        body.take_top(tokens.bar);
+        body.take_bottom(tokens.bar);
         if listed {
             body.take_right((SHELL_LIST * tokens.scale).floor().min(body.w));
         }

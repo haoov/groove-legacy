@@ -137,9 +137,16 @@ impl Ui {
         self.agent.lined
     }
 
+    /// Whether the line stands in sight: over the board or Settings, only the `:` line does.
+    pub fn line_shown(&self) -> bool {
+        let covered = self.board.open || self.settings.open;
+        let command = self.agent.band == views::session::agent_pane::Band::Command;
+        self.prompting() && (!covered || command)
+    }
+
     /// Whether a line of the command line has the keys.
     pub fn on_line(&self) -> bool {
-        self.focus == Focus::Drawer && self.prompting()
+        self.focus == Focus::Drawer && self.line_shown()
     }
 
     /// Whether the command line's terminal has the keys.

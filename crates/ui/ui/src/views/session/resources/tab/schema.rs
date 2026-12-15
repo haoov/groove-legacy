@@ -46,7 +46,7 @@ pub(super) fn draw(ctx: &mut Ctx, rest: Rect, app: &AppState, tab: &Opened) {
     let extent = scrolled(ctx, body, tab.scroll, &lines, tall, |ctx, rect, one| {
         drawn(ctx, rect, one, tab)
     });
-    let whole: f32 = lines.iter().map(tall).sum::<f32>() + ctx.app.cushion;
+    let whole: f32 = lines.iter().map(tall).sum::<f32>();
     ctx.app
         .hits
         .scrolls(Scroller::Resources, extent.max(whole - body.h));

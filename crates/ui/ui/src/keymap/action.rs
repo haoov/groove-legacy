@@ -19,6 +19,10 @@ pub enum Action {
     HalfDown,
     HalfUp,
     HalfRight,
+    SwapLeft,
+    SwapDown,
+    SwapUp,
+    SwapRight,
     FocusRail,
     FocusAgent,
     TerminalInput,
@@ -64,4 +68,17 @@ pub enum Action {
     FindPrevious,
     TerminalCopy,
     TerminalPaste,
+}
+
+impl Action {
+    /// The way a swap goes, `(beside, forward)`; none for any other action.
+    pub fn swap_way(self) -> Option<(bool, bool)> {
+        match self {
+            Action::SwapLeft => Some((true, false)),
+            Action::SwapRight => Some((true, true)),
+            Action::SwapUp => Some((false, false)),
+            Action::SwapDown => Some((false, true)),
+            _ => None,
+        }
+    }
 }

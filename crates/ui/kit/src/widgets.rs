@@ -23,12 +23,12 @@ mod plot;
 mod popup;
 mod scrolled;
 mod search;
+mod status;
 mod table;
 mod tabs;
 mod terminal;
 mod toggle;
 mod typed;
-mod underlined;
 
 pub use badge::Badge;
 pub use button::{Button, Text, picker, slot_at};
@@ -55,6 +55,7 @@ pub use plot::{Drawn, Plot, cursor_tip, moment, plot, short};
 pub use popup::{Piece, Said, highlighted, popup};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
 pub use search::Search;
+pub use status::{status_line, status_tabs};
 pub use table::{
     Act, Band, Cell, Column, Laid, Line, Rows, Shown, Slot, Sorted, Table, Width, ranked,
     sort_clicked,
@@ -64,4 +65,3 @@ pub use terminal::grid_of;
 pub use terminal::screen;
 pub use toggle::Toggle;
 pub use typed::{caret_bar, text_band, wavy};
-pub use underlined::underlined_tabs;

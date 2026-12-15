@@ -23,7 +23,6 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         let drawn = Drawn {
             layout: listed(Layout::of(metrics, ui), app, ui, metrics),
             hits: &mut hits,
-            cushion: 0.0,
             tip: None,
         };
         let theme = app.config.theme();
@@ -50,7 +49,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(ask) = ui.asking() {
             overlays::asking::draw(&mut ctx, app, ask);
         }
-        if ui.prompting() {
+        if ui.line_shown() {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
         if let Some(crate::Overlay::Keys(filter)) = &ui.overlay {

@@ -1,4 +1,4 @@
-//! The opaque panels: each headed by its band, ruled off under it; a folded one is its band alone.
+//! The regions, each ending on its status line, and the tabs and grounds they hold.
 
 use groove_gfx::{Color, Fonts, Frame, Rect};
 use groove_ui_kit::base::style::Styles;
@@ -21,30 +21,26 @@ fn quads(frame: &Frame, color: Color) -> Vec<(usize, usize, Rect)> {
 }
 
 #[test]
-fn every_open_panel_is_headed_by_its_band_ruled_off_under_it() {
+fn every_region_ends_on_its_status_line() {
     let app = full_app();
     let ui = Ui::default();
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
     let styles = Styles::new(app.config.theme(), Tokens::new(1.0));
-    let bands = quads(&frame, styles.panel_head());
-    let rules = quads(&frame, styles.line());
+    let lines = quads(&frame, styles.glass_card());
     let bar = Tokens::new(1.0).bar;
-    for (name, panel) in [("sessions", layout.sessions), ("drawer", layout.manual)] {
-        let top = |rect: &Rect| {
-            rect.y <= panel.y + 1.0
-                && rect.x <= panel.x + 1.0
-                && rect.right() >= panel.right() - 1.0
-        };
+    let regions = [
+        ("rail", layout.sessions),
+        ("middle", layout.agent),
+        ("sidebar", layout.sidebar),
+        ("drawer", layout.manual),
+    ];
+    for (name, region) in regions {
+        let inside = region.pad(groove_gfx::Edges::all(Tokens::new(1.0).hairline));
+        let foot = |rect: &Rect| *rect == Rect::new(inside.x, inside.bottom() - bar, inside.w, bar);
         assert!(
-            bands.iter().any(|(_, _, one)| top(one)),
-            "{name}: its band at its top"
-        );
-        let under =
-            |rect: &Rect| (rect.bottom() - (panel.y + bar)).abs() <= 1.0 && rect.w >= panel.w - 1.0;
-        assert!(
-            rules.iter().any(|(_, _, one)| under(one)),
-            "{name}: ruled off under its band"
+            lines.iter().any(|(_, _, one)| foot(one)),
+            "{name}: its line at its foot"
         );
     }
 }
@@ -62,14 +58,14 @@ fn a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box() {
         (overview.right() - agent.x).abs() < 0.5 && (agent.right() - change.x).abs() < 0.5,
         "no gap between them"
     );
-    let (diff, files) = (change, change);
+    let diff = change;
     let styles = Styles::new(app.config.theme(), Tokens::new(1.0));
     let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
     let boxed = quads.clone().any(|quad| {
         quad.shape.stroke > 0.0
             && quad.color == styles.line()
             && (quad.rect.x - overview.x).abs() < 0.5
-            && (quad.rect.right() - files.right()).abs() < 0.5
+            && quad.rect.right() >= change.right() - 0.5
     });
     assert!(boxed, "one box around the set");
     let held = quads

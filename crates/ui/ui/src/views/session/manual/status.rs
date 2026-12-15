@@ -1,4 +1,4 @@
-//! The status line: the key mode, the modes, what the agent does, `? keys`, `+` and `split`.
+//! The drawer's status line: the key mode, its input, what the agent does, `? keys`, `+`, `split`.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
@@ -8,66 +8,73 @@ use groove_types::chat::{Chat, Entry, Glance};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::{Label, lasted};
-use groove_ui_kit::widgets::{Button, Side, Tab, Text, cap, glass_hoverable, tab_group};
+use groove_ui_kit::widgets::{Button, Tab, cap, glass_hoverable, status_line, status_tabs};
 
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::session::{Mode, View};
-use crate::{KeyMode, Ui};
+use crate::views::session::View;
+use crate::views::session::agent_pane::Band;
+use crate::{Focus, Ui};
 
-pub(super) fn draw(ctx: &mut Ctx, line: Rect, (app, ui, open): (&AppState, &Ui, &Open)) {
+/// The line at the foot of `room`; `room` keeps what stands above.
+pub(super) fn draw(ctx: &mut Ctx, room: &mut Rect, (app, ui, open): (&AppState, &Ui, &Open)) {
+    let on = ui.focus == Focus::Drawer;
+    let line = status_line(ctx, room);
     let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
-    let mut room = line.pad(Edges::across(sm, sm));
-    actions(ctx, &mut room);
-    let (word, role) = match ui.key_mode(app) {
-        KeyMode::Normal => ("normal", Role::Muted),
-        KeyMode::Insert => ("insert", Role::Accent),
-    };
-    cap(ctx, &mut room, word, role);
-    tab_group(ctx, &mut room, modes(app, ui), (Side::Left, md));
-    let mut room = room.pad(Edges::across(md, md));
-    keys(ctx, &mut room);
+    let mut line = line.pad(Edges::across(sm, md));
+    if on {
+        crate::views::session::status::chip(ctx, &mut line, app, ui);
+    }
+    status_tabs(ctx, &mut line, inputs(ui), true);
+    actions(ctx, &mut line, terminals(app, open));
+    let mut line = line.pad(Edges::across(md, 0.0));
     match glance(app, open) {
-        Some(glance) => working(ctx, room, &glance),
+        Some(glance) => working(ctx, line, &glance),
         None => {
             let (word, role) = state(app, open);
             let wide = ctx.measure(&word.to_uppercase(), &ctx.styles.tag(role));
-            if wide <= room.w {
-                cap(ctx, &mut room, word, role);
+            if wide <= line.w {
+                cap(ctx, &mut line, word, role);
             }
         }
     }
 }
 
-/// A tab each mode the session brings, the one up held.
-fn modes(app: &AppState, ui: &Ui) -> Vec<Tab<'static, Target>> {
-    let offered = View::offered(app);
-    Mode::ALL
-        .into_iter()
-        .filter_map(|mode| {
-            ui.session.brought(mode, &offered)?;
-            let on = ui.session.shows_mode(mode);
-            Some(Tab::new(mode.label(), Target::ModeTab(mode), on).text(Text::Body))
-        })
+/// A tab each input the drawer takes: its terminal, the agent's line, `:` and `?`.
+fn inputs(ui: &Ui) -> Vec<Tab<'static, Target>> {
+    let shown = ui.input();
+    let each = [
+        ("terminal", None),
+        ("agent", Some(Band::Agent)),
+        (":", Some(Band::Command)),
+        ("?", Some(Band::Find)),
+    ];
+    each.into_iter()
+        .map(|(label, band)| Tab::new(label, Target::DrawerInput(band), band == shown))
         .collect()
 }
 
-/// What splits the selected tab and what opens a new one, at the right of `room`.
-fn actions(ctx: &mut Ctx, room: &mut Rect) {
-    let (ground, hover) = (ctx.styles.ground(), ctx.styles.glass_hover());
-    let splits = Button::new("split", Target::ShellSplit, Role::Muted, ground);
-    splits.flat().hover(hover).right(ctx, room, ctx.tokens.xs);
-    let new = Button::icon(Mark::Add, 0, Target::ShellNew, Role::Muted);
-    new.right(ctx, room, ctx.tokens.sm);
+/// How many terminals the session holds, past one.
+fn terminals(app: &AppState, open: &Open) -> Option<String> {
+    let shells = app.shell.shells(&open.session.id)?;
+    let count: usize = shells.tabs.iter().map(|tab| tab.panes.len()).sum();
+    (count > 1).then(|| format!("{count} terminals"))
 }
 
-/// `? keys` at the right of what the modes leave, while it fits whole.
-fn keys(ctx: &mut Ctx, room: &mut Rect) {
+/// `? keys`, `+`, `split` and the terminals' count at the right of `room`, each while it fits.
+fn actions(ctx: &mut Ctx, room: &mut Rect, count: Option<String>) {
     let (ground, hover) = (ctx.styles.ground(), ctx.styles.glass_hover());
     let keys = Button::new("? keys", Target::KeysPopup, Role::Faint, ground);
     let keys = keys.flat().hover(hover);
     if keys.width(ctx) <= room.w {
         keys.right(ctx, room, ctx.tokens.md);
+    }
+    let splits = Button::new("split", Target::ShellSplit, Role::Faint, ground);
+    splits.flat().hover(hover).right(ctx, room, ctx.tokens.xs);
+    let new = Button::icon(Mark::Add, 0, Target::ShellNew, Role::Faint);
+    new.right(ctx, room, ctx.tokens.sm);
+    if let Some(count) = count {
+        Label::new(&count, ctx.styles.log(Role::Faint)).right(ctx, room, ctx.tokens.md);
     }
 }
 

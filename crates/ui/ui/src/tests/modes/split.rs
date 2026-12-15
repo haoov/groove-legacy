@@ -103,6 +103,29 @@ fn alt_shift_hjkl_walks_the_keys_between_panes_and_ctrl_alt_moves_the_hairline()
 }
 
 #[test]
+fn ctrl_alt_shift_hjkl_swaps_the_pane_with_the_keys_and_the_keys_follow_it() {
+    let (app, mut ui) = on_overview();
+    press(Key::Char('|'), alt(false), &mut ui, &app);
+    assert_eq!(ui.session.shown(), [View::Overview, View::Agent]);
+    let all = Modifiers {
+        ctrl: true,
+        alt: true,
+        shift: true,
+    };
+    press(Key::Char('l'), all, &mut ui, &app);
+    assert_eq!(ui.session.shown(), [View::Agent, View::Overview], "swapped");
+    assert_eq!(ui.session.view, View::Overview, "the keys moved with it");
+    press(Key::Char('l'), all, &mut ui, &app);
+    assert_eq!(
+        ui.session.shown(),
+        [View::Agent, View::Overview],
+        "no pane further"
+    );
+    press(Key::Char('h'), all, &mut ui, &app);
+    assert_eq!(ui.session.shown(), [View::Overview, View::Agent], "back");
+}
+
+#[test]
 fn in_a_split_inside_a_split_the_keys_go_to_the_nearest_pane_that_way() {
     let (app, mut ui) = on_overview();
     press(Key::Char('|'), alt(false), &mut ui, &app);

@@ -97,6 +97,14 @@ impl SessionUi {
         toward(&laid.panes, self.view, (beside, forward)).is_some_and(|view| self.keys_to(view))
     }
 
+    /// `ctrl+alt+shift+hjkl`: the pane with the keys trades places with the nearest one that way.
+    pub fn swap(&mut self, beside: bool, forward: bool) {
+        let laid = laid(&self.panes, self.view, UNIT, 0.0);
+        if let Some(other) = toward(&laid.panes, self.view, (beside, forward)) {
+            self.panes.swap(&Pane::Keyed, &Pane::Shows(other));
+        }
+    }
+
     /// The keys from outside the middle to its pane on that edge.
     pub fn enter(&mut self, beside: bool, forward: bool) {
         let laid = laid(&self.panes, self.view, UNIT, 0.0);

@@ -32,12 +32,13 @@ its row.
   square, the one under the pointer lit; the others' labels are faint. A label is small and mono,
   a word in capitals — `DIFF`, `ALL` — and a name as it is given: a file, a terminal, an object,
   a container. Enforced by `a_set_of_tabs_stands_edge_to_edge_in_one_hairline_box`.
-- **Focus is a ring**: the region that has the keys — the sessions' window, the sidebar, the
-  terminals — stands in a thin ring in the accent, read as half its strength on either theme.
-  The middle has no edge to ring: the command line takes it while the agent's line is open, and the code its
-  caret. A terminal shows them by a solid cursor. Enforced by
-  `the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else`,
-  `the_open_prompt_stands_in_the_ring` and
+- **Focus is an edge in the accent.** The region that has the keys — the rail, the pane of the
+  middle, the sidebar or the drawer — has its edge in the accent; every other edge is neutral.
+  The status line of a pane or the drawer with the keys leads with the
+  [key mode](glossary.md#key-mode) on a badge, `NORMAL` in the accent and `INSERT` in green.
+  A terminal shows the keys by a solid cursor. Enforced by
+  `only_the_region_with_the_keys_has_its_edge_in_the_accent`,
+  `in_a_split_only_the_pane_with_the_keys_says_the_key_mode` and
   `a_selection_stays_neutral_in_the_region_that_has_the_keys`.
 - **A region is one chord away.** Four regions hold the keys: the rail, the middle, the
   drawer under it and the sidebar. `alt+r`, `alt+o` and `alt+e` hand the keys to the rail, the
@@ -109,7 +110,10 @@ its row.
 The board is a panel of glass over the session, centred on the window with a margin around it,
 the window dimmed under it. `alt+b` opens it and reads its lists again; a second press, a click outside
 it or Escape closes it. The session under it stays as it was. Enforced by
-`alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged`.
+`alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_unchanged`. Over
+the board only the `:` line stands; the agent's line and the `?` line wait under it, and their
+keys go to the board. Enforced by
+`the_agent_s_line_stays_under_the_board_and_leaves_it_the_keys`.
 
 **One list at a time.** Its head holds the two lists as tabs, each with its count:
 `UP NEXT 8`, `REVIEW 5`. Every session, open or closed, is reached through `? session`, not here. Nothing else stands on the head. `TAB` and `shift+TAB`
@@ -172,14 +176,14 @@ No timeline, no activity heatmap, no *blocked by*: the task tools draw those bet
 
 Nothing but the sessions and the feed stands in the rail; Settings opens from its chord and
 `: settings`. Enforced by `the_rail_holds_no_settings_row`.
-Its head holds two tabs, `SESSIONS · 4` and `FEED`, the one up underlined in the accent, then
+Its status line holds two tabs, `SESSIONS · 4` and `FEED`, the one up held, then
 how many rows ask and a `+` that opens a new explorer. Enforced by
 `the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_explorer` and
 `the_feed_tab_shows_the_feed_in_the_panel_and_the_sessions_tab_brings_them_back`.
-A click on the head, or on the tab that is up, folds the panel to its head; a second click
-opens it as it was. `alt+r` opens it and hands it the keys, on the tab it had; pressed while
+A click on the head, or on the tab that is up, folds the panel away: a folded panel is not
+drawn. `alt+r` opens it as it was and hands it the keys, on the tab it had; pressed while
 it has them, it folds it and hands them to the agent. Enforced by
-`a_click_on_the_rail_s_head_folds_the_panel_to_it_and_a_second_opens_it` and
+`a_click_on_the_rail_s_head_folds_the_panel_away_and_alt_r_opens_it` and
 `the_rail_s_chord_opens_the_rail_with_the_keys_then_folds_it_whatever_its_tab`.
 It holds only the sessions actually open, in two sections the user sorts by hand, each
 headed with its count: **active** and **paused**. A section with no session is not drawn,
@@ -276,36 +280,39 @@ window's top, the sidebar at the right and the command line at the middle's foot
 |---|---|
 | **Rail** | opened sessions, the feed |
 | **Middle** | the mode up: the agent's conversation, the overview, the diff, a file or the cluster |
-| **Sidebar** | the mode's own list, at the window's right edge; folds to its head |
-| **Command line** | a drawer at the middle's foot: the status line at its head, the grids as tall as their rows, the agent's line at its foot |
+| **Sidebar** | the mode's own list, at the window's right edge; folds away |
+| **Command line** | a drawer docked under the middle: the grids as tall as their rows, the agent's line, the status line at its foot |
 
-**The status line picks the mode.** The command line's head holds the tabs: `OVERVIEW`, `AGENT`, `CHANGE`,
+**A pane's status line picks the mode.** Each pane's line holds the tabs: `OVERVIEW`, `AGENT`, `CHANGE`,
 `KUBERNETES` while the session holds a cluster, and `GRAPHS` while it holds a chart or a
-cluster with a metrics service. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
-`FILES`, a strip at the top of its pane picking them; its tab brings back the view last shown.
+cluster with a metrics service, then where the caret stands. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
+`FILES`, which follow its tab; its tab brings back the view last shown. A pane
+names its own mode and view; the other modes and views show by their
+first letter.
 `alt+1` to `alt+5` pick the tabs and refuse one not offered; `alt+]` and `alt+[` step through
 the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
 `KUBERNETES`. The Overview's head holds the session's title, cut when long, and what opens its
-task's page. Change's strip holds the worktree every mode follows, `repo · branch`, which a
+task's page. Change's line holds the worktree every mode follows, `repo · branch`, which a
 click opens the worktree picker on, as `alt+w` does. Enforced by
 `change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown`,
-`the_agent_takes_the_middle_from_the_top_and_the_command_line_holds_the_tabs`,
+`the_agent_takes_the_middle_from_the_top_and_its_status_line_holds_the_tabs`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
-`change_s_strip_names_the_worktree_and_a_click_picks_another`,
+`change_s_status_line_names_the_worktree_and_a_click_picks_another`,
 `a_long_title_is_cut_at_the_overview_s_head`,
 `alt_brackets_step_through_the_views_of_the_tab_shown`,
 `alt_brackets_step_through_the_open_object_s_views`,
-`alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
+`alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_away_and_drags` and
 `alt_4_opens_the_kubernetes_tab_while_the_session_holds_a_cluster`.
 
 **The middle is a tree of [panes](glossary.md#pane).** A pane shows one view, and no view shows twice. `alt+-`
 cuts the pane with the keys under, `alt+|` beside; the new pane opens on the first view not
 shown, the Agent first, and a pane too small to cut stays whole. `alt+x` closes the pane with the
-keys, its room and the keys to the pane beside it. Each pane draws its view as it stands alone,
-a hairline in each cut that drags; a thin accent bar tops the pane with the keys.
+keys, its room and the keys to the pane beside it. Each pane draws its view as it stands alone
+in a thin frame, a gap between panes; the gap drags its cut, lit while held.
 `alt+shift+hjkl` gives the keys to the nearest pane that way, and past the middle's edge to the
 rail, the sidebar or the terminal under it; `ctrl+alt+hjkl` moves the nearest hairline that
-runs that way. A press in a pane gives it the keys, and the wheel scrolls the pane under the
+runs that way; `ctrl+alt+shift+hjkl` swaps the pane with the keys and the nearest pane that
+way, the keys moving with it. A press in a pane gives it the keys, and the wheel scrolls the pane under the
 pointer. A tab of a view another pane shows takes the keys there; any other tab replaces the
 view of the pane with the keys. Each code surface (the diff, a file, an object's YAML or logs, a
 job's log) keeps its own scroll and lays out apart, so the diff and its file can stand side by
@@ -313,6 +320,7 @@ side. A session keeps its panes until it is selected again. Enforced by
 `alt_dash_and_alt_bar_cut_the_pane_with_the_keys_and_alt_x_closes_it`,
 `alt_shift_hjkl_walks_the_keys_between_panes_and_ctrl_alt_moves_the_hairline`,
 `in_a_split_inside_a_split_the_keys_go_to_the_nearest_pane_that_way`,
+`ctrl_alt_shift_hjkl_swaps_the_pane_with_the_keys_and_the_keys_follow_it`,
 `a_tab_of_another_pane_takes_the_keys_and_any_other_replaces_the_pane_with_them`,
 `the_diff_and_its_file_draw_side_by_side_each_on_its_own_surface` and
 `a_press_in_a_pane_gives_it_the_keys_and_a_session_keeps_its_panes`.
@@ -385,39 +393,42 @@ as in a pod's log; its sections, GitLab's or GitHub's step groups, are tabs over
 `gitlab_s_sections_and_github_s_groups_split_the_log_one_shown_at_a_time`.
 
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
-to its head at the window's top, the middle then taking the width, and its left border drags as the
+away, the middle then taking the width, and its left border drags as the
 rail's right one does. Every mode's sidebar scrolls under one scrollbar whose thumb drags, and
 the arrows walk its rows as it draws them. `alt+o` hands the keys to the middle and `alt+e` to
 the sidebar, opening it when folded; a second `alt+e` folds it. With the rail folded the
-middle runs left across the rail's column, under its head, as the sidebar's does. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
+middle runs left across the rail's column; neither folded panel draws anything. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
 `every_tab_s_sidebar_scrolls_under_one_scrollbar`,
 `the_arrows_walk_the_sidebar_s_rows_as_it_draws_them`,
 `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it`,
 `with_the_rail_folded_the_middle_takes_the_rail_s_column`,
 `with_the_rail_folded_the_agent_takes_the_whole_width` and
-`the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does`.
+`a_folded_rail_or_sidebar_draws_nothing_and_the_middle_takes_its_room`.
 
-**The command line stands open at the middle's foot, as tall as its rows.** Its head is the
-status line: the [key mode](glossary.md#key-mode), the tabs, what the agent does, `? keys`, `+` and `split`. Under it stand the rows the shown
+**The command line stands open at the middle's foot, as tall as its rows.** Its foot is its
+status line: the [key mode](glossary.md#key-mode) while it has the keys, its inputs
+`TERMINAL`, `AGENT`, `:` and `?` with the one in use held, what the agent does, the terminals'
+count, `+`, `split` and `? keys`; a click on an input takes it. Over it stand the rows the shown
 terminals use, up to the height the user dragged; the terminals keep that height, so a row
 never wraps again. With more than one tab, a list at its right holds a row a tab under the head, and the command line grows to hold it. The agent's line runs left of the list, with no hint. With no
-terminal, it says so under its head. `alt+'` gives the terminal the keys, and a second press
+terminal, it says so. `alt+'` gives the terminal the keys, and a second press
 gives them back to the middle. A screen stands against its pane's foot: the rows in use end at
 the foot, and the pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
 the agent's line's own, a gap above it; while a command runs, no band. Groove sets bash's prompt
 to `$ ` and draws its own row over it in that band, as over the agent's line: the folder's last name, the
 branch, the cluster and the last command's exit and time. Its text takes the mono font's light face where the font has one, bold kept bold. A full-screen program or a scrolled screen fills the pane from
-its top. The transcript stops at the middle's top; at its foot it scrolls on under the
-command line's head; scrolled to either end, no row stands under them. Enforced by
+its top. The command line docks under the middle and pushes it up; no row of the middle
+stands under it. Enforced by
 `the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_middle`,
 `the_command_line_grows_to_hold_its_terminals_list`,
 `plus_opens_a_terminal_its_grid_holds_beside_the_terminals_list`,
+`the_drawer_s_line_picks_its_input`,
 `a_short_screen_fits_the_command_line_to_its_rows_and_the_pointer_finds_its_first_row`,
 `the_prompt_row_is_known_while_the_shell_waits_and_not_while_a_command_runs`,
 `a_line_after_two_chevrons_sends_its_output_once_and_a_plain_one_sends_nothing` and
-`the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one`.
+`the_transcript_stays_inside_the_middle_above_the_drawer`.
 
-**The status line says what the agent does.** While the agent works, `RUNNING` or `WORKING`
+**The drawer's status line says what the agent does.** While the agent works, `RUNNING` or `WORKING`
 stands in the accent, then the step it runs and how long it has run; a click brings `AGENT` up.
 At rest, one word says its state: `IDLE`, `ASKS`, `FAILED` or `EXITED`. It takes no room from a
 mode. Enforced by `while_the_agent_works_the_status_line_says_what_it_does_on_every_tab` and
@@ -576,7 +587,7 @@ place of the shell's prompt band, and opens a terminal when the session has none
 again gives the keys back to the middle, and `alt+t` to the shell. Escape and a send leave the
 line open. Over a running program the line stands under its grid. A click or a chord elsewhere
 leaves it open, the keys going there; `alt+a` or a click on it takes the keys back. It stands on the command line's
-ground under a hairline, the command line in the focus ring while it has the keys. Groove's own
+ground under a hairline, the command line's edge in the accent while it has the keys. Groove's own
 row tops it; under it, the commands `/` offers, the agent's then Groove's, each group under its
 head, rows of the band up to ten that grow it and push the output up; then what is typed,
 growing to the command line's height and then scrolling. Enter sends, shift+Enter
@@ -736,15 +747,16 @@ While the session's agent works, signals fire across the session's lattice: each
 anywhere on the ground, runs the hexes' edges down, fires the corner it reaches and branches on, the edges it
 crossed glowing behind it and fading. When the agent stops, so do they. Enforced by
 `signals_fire_across_the_lattice_only_while_the_session_s_agent_works`.
-Each panel is headed by its band — a step from its base toward the theme's first surface —
-ruled off under it by a hairline; a panel folded to its header is that band alone, laid before
-what stands on it. Enforced by `every_open_panel_is_headed_by_its_band_ruled_off_under_it`. A
+Each region ends on its status line, a bar across its foot: the rail, each pane of the middle,
+the sidebar and the drawer. A card is headed by its band — a step from its base toward the
+theme's first surface — ruled off under it by a hairline. Enforced by
+`every_region_ends_on_its_status_line`. A
 note floats over the rows it takes as one card in the forge's tint, its replies and its buttons
 ruled off on it; a reply being written stands in that card, its field a rounded field. Enforced
 by `a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint` and
 `a_reply_being_written_stands_in_its_thread_s_card_as_a_read_note_does`.
-The sidebar's rows are lit and held across it whole, and the ring goes around its window when
-it has the keys. The diff's map runs the column's whole height, square-cornered, its lens too,
+The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
+keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.
 
 **Every pane is glass.** One kit `Pane` draws every panel and card. Raised on the lattice, it

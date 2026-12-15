@@ -37,10 +37,10 @@ impl Line<'_> {
 }
 
 /// `FILES · groove`: the worktree's repo as its note.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
+pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
     let worktree = app.session.selected_worktree();
     let repo = worktree.map(|one| crate::views::name_of(one.repo.as_str()).to_string());
-    let heading = Heading::new("files").fold(shown);
+    let heading = Heading::new("files").fold(true);
     match &repo {
         Some(repo) => heading.note(repo).draw(ctx, row),
         None => heading.draw(ctx, row),

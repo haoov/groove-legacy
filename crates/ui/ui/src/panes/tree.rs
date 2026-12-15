@@ -69,6 +69,18 @@ impl Pane {
         }
     }
 
+    /// The leaves `a` and `b` trade places.
+    pub(super) fn swap(&mut self, a: &Pane, b: &Pane) {
+        if self == a || self == b {
+            *self = if self == a { b.clone() } else { a.clone() };
+            return;
+        }
+        if let Pane::Cut(cut) = self {
+            cut.first.swap(a, b);
+            cut.second.swap(a, b);
+        }
+    }
+
     /// The pane `leaf` taken out, the other pane of its cut standing in the cut's place.
     pub(super) fn remove(&mut self, leaf: &Pane) -> bool {
         let Pane::Cut(cut) = self else {

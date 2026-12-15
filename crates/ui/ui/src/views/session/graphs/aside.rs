@@ -18,10 +18,10 @@ use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::cards::heading;
 
-pub(crate) fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
+pub(crate) fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
     let held = app.session.selected().map_or(0, |one| one.charts.len());
     Heading::new(&format!("graphs · {held}"))
-        .fold(shown)
+        .fold(true)
         .draw(ctx, row);
 }
 

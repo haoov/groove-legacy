@@ -3,7 +3,6 @@
 use super::Layout;
 use crate::Ui;
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::Tokens;
 
 /// Every panel the user folds or opens, as the layout reads them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -44,10 +43,9 @@ impl Layout {
         Self::folded(metrics, ui, folds)
     }
 
-    /// The rail's panel folds to its head.
-    pub(super) fn rail_folds(mut self, tokens: &Tokens, folds: Folds) -> Self {
+    pub(super) fn rail_folds(mut self, folds: Folds) -> Self {
         if folds.sessions {
-            self.sessions.h = tokens.bar.min(self.sessions.h);
+            self.sessions.h = 0.0;
         }
         self
     }

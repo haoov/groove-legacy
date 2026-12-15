@@ -40,7 +40,9 @@ pub(super) fn anchored(
     ctx.app.hits.grid_at(id, origin, Some((from, gap)));
     let top = origin.1 + from as f32 * height - sm - height;
     let [above, band] = column_in(pane, [Spec::tall(top - pane.y), Spec::fill()]);
-    foot_band(ctx, band);
+    if above.h > 0.0 {
+        foot_band(ctx, band);
+    }
     let [row, _] = column_in(band.pad(Edges::all(sm)), [Spec::tall(height), Spec::fill()]);
     super::told::told_row(ctx, row, shell, app);
     let (output, line) = split(&shown, from);

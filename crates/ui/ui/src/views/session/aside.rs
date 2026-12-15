@@ -4,7 +4,7 @@
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_ui_kit::widgets::{Heading, Pane, flat_row, flowed, scrollbar};
+use groove_ui_kit::widgets::{Heading, Pane, flat_row, flowed, scrollbar, status_line};
 
 use super::mr::aside as mr;
 use super::{View, agent_pane, files, graphs, overview, resources};
@@ -12,32 +12,27 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
 
-/// The sidebar in `rect`, folded to its head unless `shown`.
-pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, (rect, shown): (Rect, bool)) {
-    let paned = Pane::new().headed(shown).draw(ctx, rect);
-    let (top, room) = (paned.head.unwrap_or_default(), paned.room);
-    let row = flat_row(ctx, top, Target::AsideFold, false);
-    head(ctx, (app, ui), open, (row, shown));
-    if !shown {
-        return;
-    }
+pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, rect: Rect) {
+    let focused = ui.focus == crate::Focus::Sidebar;
+    let mut room = Pane::new().edged(focused).draw(ctx, rect).room;
+    let foot = status_line(ctx, &mut room);
+    let row = flat_row(ctx, foot, Target::AsideFold, false);
+    head(ctx, (app, ui), open, row);
     body(ctx, (app, ui), open, room);
 }
 
 /// The head's words for the mode shown.
-fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, (row, shown): (Rect, bool)) {
+fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, row: Rect) {
     match ui.session.view {
-        View::Diff => files::moded::head(ctx, app, row, shown),
-        View::Kubernetes(_) if files::moded::drifting(app, ui) => {
-            files::moded::head(ctx, app, row, shown)
-        }
-        View::Files => files::moded::browsed::head(ctx, app, row, shown),
-        View::Kubernetes(_) => resources::moded::aside::head(ctx, app, row, shown),
-        View::Agent => Heading::new("agent").fold(shown).draw(ctx, row),
-        View::Forge | View::Job => Heading::new("mr").fold(shown).draw(ctx, row),
-        View::Graphs => graphs::aside::head(ctx, app, row, shown),
+        View::Diff => files::moded::head(ctx, app, row),
+        View::Kubernetes(_) if files::moded::drifting(app, ui) => files::moded::head(ctx, app, row),
+        View::Files => files::moded::browsed::head(ctx, app, row),
+        View::Kubernetes(_) => resources::moded::aside::head(ctx, app, row),
+        View::Agent => Heading::new("agent").fold(true).draw(ctx, row),
+        View::Forge | View::Job => Heading::new("mr").fold(true).draw(ctx, row),
+        View::Graphs => graphs::aside::head(ctx, app, row),
         _ => Heading::new(crate::about::about(app, open).name())
-            .fold(shown)
+            .fold(true)
             .draw(ctx, row),
     }
 }

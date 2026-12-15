@@ -133,7 +133,7 @@ fn a_job_and_an_error_are_said_in_the_feed_and_nowhere_else() {
     let ui = on_feed();
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let feed = crate::layout::Layout::of(window(), &ui).sessions;
-    let body = feed.y + crate::Tokens::new(1.0).bar;
+    let body = feed.bottom() - crate::Tokens::new(1.0).bar;
     for text in ["committing", "err", "no such branch"] {
         let drawn: Vec<&groove_gfx::TextRun> = frame.layers()[0]
             .texts
@@ -141,7 +141,7 @@ fn a_job_and_an_error_are_said_in_the_feed_and_nowhere_else() {
             .filter(|run| run.text == text)
             .collect();
         assert_eq!(drawn.len(), 1, "{text} is drawn once");
-        assert!(drawn[0].y >= body, "{text} stands in the feed's own body");
+        assert!(drawn[0].y < body, "{text} stands in the feed's own body");
     }
 }
 

@@ -108,7 +108,7 @@ fn words_in(app: &AppState, ui: &Ui, slots: &[Slot], inline: &Inline) -> Vec<Wor
 
 /// How far the surface is scrolled down, inside what its `total` rows allow.
 fn scroll_of(ctx: &mut Ctx, ui: &Ui, rect: Rect, total: usize) -> f32 {
-    let extent = (height(ctx, total) + ctx.app.cushion - rect.h).max(0.0);
+    let extent = (height(ctx, total) - rect.h).max(0.0);
     ctx.app
         .hits
         .scrolls(Scroller::Code(ui.session.surface()), extent);

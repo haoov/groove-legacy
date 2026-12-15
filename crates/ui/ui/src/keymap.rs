@@ -4,6 +4,7 @@ mod action;
 mod bare;
 mod listed;
 mod rebind;
+mod spec;
 mod table;
 
 use groove_types::{Chord, Config, Stroke};

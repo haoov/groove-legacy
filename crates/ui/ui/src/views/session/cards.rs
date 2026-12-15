@@ -20,7 +20,7 @@ pub(crate) fn column(
 ) {
     let column = room(ctx, area);
     let gap = ctx.tokens.lg;
-    let whole: f32 = tall.iter().map(|one| one + gap).sum::<f32>() + ctx.app.cushion;
+    let whole: f32 = tall.iter().map(|one| one + gap).sum::<f32>();
     ctx.hit(area, Target::Overview);
     let mut y = -ui.offset(scroller);
     ctx.clipped(area, |ctx| {

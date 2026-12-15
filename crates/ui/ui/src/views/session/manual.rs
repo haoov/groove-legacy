@@ -1,8 +1,8 @@
-//! The command line: the status line, the terminals' grids, the agent's line at its foot.
+//! The drawer: the terminals' grids, the agent's line, the status line at its foot.
 
 mod grid;
-mod head;
 mod list;
+mod status;
 mod told;
 
 pub(crate) use grid::{foot_band, rows_tall, rows_used};
@@ -37,12 +37,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     if rect.is_empty() {
         return;
     }
-    let paned = Pane::new()
-        .depth(Depth::Floating)
-        .headed(true)
-        .draw(ctx, rect);
-    let (line, body) = (paned.head.unwrap_or_default(), paned.room);
-    head::draw(ctx, line, (app, ui, open));
+    let focused = ui.focus == crate::Focus::Drawer;
+    let paned = Pane::new().depth(Depth::Floating).edged(focused);
+    let mut body = paned.draw(ctx, rect).room;
+    status::draw(ctx, &mut body, (app, ui, open));
     let shells = app.shell.shells(&open.session.id);
     let Some(shells) = shells.filter(|one| !one.tabs.is_empty()) else {
         if !ui.prompting() {

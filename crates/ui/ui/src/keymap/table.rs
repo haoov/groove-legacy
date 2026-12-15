@@ -4,72 +4,13 @@ use super::Ring;
 
 pub use super::action::Action;
 
-/// One action as the keymap knows it.
-pub struct Spec {
-    pub action: Action,
-    /// What the config file keys its chords by.
-    pub id: &'static str,
-    pub label: &'static str,
-    pub group: &'static str,
-    pub ring: Ring,
-    pub defaults: &'static [&'static str],
-}
-
-const fn spec(
-    action: Action,
-    (id, label, group): (&'static str, &'static str, &'static str),
-    ring: Ring,
-    defaults: &'static [&'static str],
-) -> Spec {
-    Spec {
-        action,
-        id,
-        label,
-        group,
-        ring,
-        defaults,
-    }
-}
-
-/// A region the keys go to, in the Panes group.
-/// An open file's or object's tab, while the middle has the keys.
-const fn opened(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Panes"), Ring::Code, chords)
-}
-
-/// An action on the focused pane's content, in the Code group.
-const fn code(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Code"), Ring::Code, chords)
-}
-
-const fn general(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "General"), Ring::App, chords)
-}
-
-const fn pane(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Panes"), Ring::App, chords)
-}
+pub use super::spec::Spec;
+use super::spec::{code, general, opened, pane, spec};
 
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 62] = [
+pub const TABLE: [Spec; 66] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -135,6 +76,22 @@ pub const TABLE: [Spec; 62] = [
         A::HalfRight,
         ("split.right", "half to the right"),
         &["alt+shift+l"],
+    ),
+    pane(
+        A::SwapLeft,
+        ("swap.left", "swap left"),
+        &["ctrl+alt+shift+h"],
+    ),
+    pane(
+        A::SwapDown,
+        ("swap.down", "swap down"),
+        &["ctrl+alt+shift+j"],
+    ),
+    pane(A::SwapUp, ("swap.up", "swap up"), &["ctrl+alt+shift+k"]),
+    pane(
+        A::SwapRight,
+        ("swap.right", "swap right"),
+        &["ctrl+alt+shift+l"],
     ),
     pane(A::FocusRail, ("pane.rail", "the rail"), &["alt+r"]),
     pane(A::FocusAgent, ("pane.agent", "agent line"), &["alt+a"]),

@@ -171,7 +171,6 @@ fn listed(
         offset: held.scroll,
         selected: at,
         sorted: Some(sorted.unwrap_or(Sorted::NONE)),
-        cushion: ctx.app.cushion,
     };
     let (_, names) = scope::search(held);
     let body = body.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));

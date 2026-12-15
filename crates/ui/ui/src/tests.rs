@@ -22,7 +22,7 @@ mod finder_sources;
 mod finding;
 mod first_run;
 mod focus;
-mod focus_ring;
+mod focus_line;
 mod frame;
 mod graphs;
 mod grounds;

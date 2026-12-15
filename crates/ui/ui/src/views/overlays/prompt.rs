@@ -60,10 +60,13 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     }
     let list = Spec::wide(ctx.app.layout.list);
     let [beside, _] = row_in(drawer, [Spec::fill(), list]);
-    let [_, rect] = column_in(beside, [Spec::fill(), Spec::tall(tall)]);
+    let foot = Spec::tall(ctx.tokens.bar);
+    let [over, rect, _] = column_in(beside, [Spec::fill(), Spec::tall(tall), foot]);
     let line = ctx.cell.height;
     ctx.layer();
-    crate::views::session::foot_band(ctx, rect);
+    if over.h > 0.0 {
+        crate::views::session::foot_band(ctx, rect);
+    }
     ctx.hit(rect, Target::Prompt);
     let focused = ui.on_line();
     let inside = above(ctx, app, ui, rect.pad(Edges::all(ctx.tokens.sm)));

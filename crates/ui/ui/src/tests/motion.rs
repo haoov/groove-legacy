@@ -27,11 +27,7 @@ fn a_fold_stands_at_once() {
     ui.session.folded = true;
     ui.animate(&app, 1000);
     assert!(!ui.motion.moving(1001), "no frames asked for");
-    assert_eq!(
-        Layout::of(at(1001), &ui).sidebar.h,
-        at(1001).tokens().bar,
-        "the sidebar stands folded to its head"
-    );
+    assert_eq!(Layout::of(at(1001), &ui).sidebar.h, 0.0, "folded away");
 }
 
 #[test]

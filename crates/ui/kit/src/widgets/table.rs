@@ -95,8 +95,6 @@ pub struct Table<'a, T> {
     pub selected: Option<usize>,
     /// The header row, which sorts; `None` draws the rows alone.
     pub sorted: Option<Sorted>,
-    /// Room past the last row, scrolled to as rows are.
-    pub cushion: f32,
 }
 
 impl<T: Clone + PartialEq> Table<'_, T> {
@@ -132,7 +130,7 @@ impl<T: Clone + PartialEq> Table<'_, T> {
             body.take_top(ctx.tokens.row);
         }
         let height = self.rows.first + self.rows.under;
-        let extent = (self.count as f32 * height + self.cushion - body.h).max(0.0);
+        let extent = (self.count as f32 * height - body.h).max(0.0);
         Laid {
             extent,
             spans,

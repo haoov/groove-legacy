@@ -253,7 +253,7 @@ fn ctrl_f_opens_the_search_in_a_row_over_the_file_s_band_as_wide_as_it() {
 }
 
 #[test]
-fn change_s_strip_names_the_worktree_and_a_click_picks_another() {
+fn change_s_status_line_names_the_worktree_and_a_click_picks_another() {
     let app = opened();
     let mut ui = filing(&app);
     let (said, hits) = texts(&app, &ui);

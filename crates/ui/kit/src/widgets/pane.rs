@@ -41,6 +41,8 @@ pub enum Depth {
     Sunk,
     /// Opaque and shaded, over the work.
     Solid,
+    /// No ground, only its edge.
+    Bare,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -49,6 +51,7 @@ pub struct Pane {
     depth: Depth,
     head: Option<bool>,
     tall: Option<f32>,
+    edged: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +82,12 @@ impl Pane {
         self
     }
 
+    /// The edge drawn whatever the depth, in the focus colour while `focused`.
+    pub fn edged(mut self, focused: bool) -> Self {
+        self.edged = Some(focused);
+        self
+    }
+
     pub fn is_solid(&self) -> bool {
         self.depth == Depth::Solid
     }
@@ -91,7 +100,17 @@ impl Pane {
 
     pub fn draw<A: App>(self, ctx: &mut Ctx<'_, A>, rect: Rect) -> Paned {
         ground(ctx, rect, self.origin, self.depth);
+        let ringed = self.depth != Depth::Floating || self.origin.role().is_some();
+        let color = match self.edged {
+            Some(true) => Some(ctx.styles.focus()),
+            Some(false) => Some(edge(ctx, self.origin)),
+            None => ringed.then(|| edge(ctx, self.origin)),
+        };
         let mut room = rect;
+        if let Some(color) = color {
+            ctx.ring(rect, color, ctx.tokens.glass_round, ctx.tokens.hairline);
+            room = rect.pad(groove_gfx::Edges::all(ctx.tokens.hairline));
+        }
         let head = self.head.map(|shown| {
             let top = from_top(&mut room, self.tall.unwrap_or(ctx.tokens.bar), 0.0);
             head(ctx, top, self.origin, shown);
@@ -112,7 +131,7 @@ fn ground<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, origin: Origin, depth: Depth
         }
         (Depth::Floating, _) => ctx.glass(rect, round, ctx.styles.glass()),
         (Depth::Sunk, None) => ctx.rounded(rect, ctx.styles.band(), round),
-        (Depth::Sunk, Some(_)) => {}
+        (Depth::Sunk, Some(_)) | (Depth::Bare, _) => {}
         (Depth::Solid, _) => {
             let shade = Rect::new(rect.x, rect.y + ctx.tokens.sm, rect.w, rect.h);
             ctx.shadow(shade, ctx.styles.shadow(), ctx.tokens.md);
@@ -123,10 +142,6 @@ fn ground<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, origin: Origin, depth: Depth
         (Depth::Floating, Some(role)) => ctx.rounded(rect, ctx.styles.band_tint(role), round),
         (Depth::Sunk, Some(role)) => ctx.rounded(rect, ctx.styles.row_tint(role), round),
         _ => {}
-    }
-    if depth != Depth::Floating || role.is_some() {
-        let edge = edge(ctx, origin);
-        ctx.ring(rect, edge, round, ctx.tokens.hairline);
     }
 }
 

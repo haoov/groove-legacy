@@ -28,7 +28,7 @@ pub(super) fn draw(
     (ends, wanted): (f32, &[&str]),
 ) {
     let pane = ctx.app.layout.agent;
-    let room = crate::views::session::moded::under_bars(ctx);
+    let room = pane;
     ctx.hit(pane, Target::Chat);
     let none: &[String] = &[];
     let (entries, queued) = chat.map_or((&[][..], none), |one| (one.entries(), one.queued()));

@@ -24,10 +24,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         Action::Settings => return ui.open_settings(),
         Action::Board => return crate::input::pointer::board_toggled(ui),
         Action::NewExplorer => return new_explorer(),
-        Action::CloseSession => {
-            let close = selected.map(|session| session::Command::Close { session });
-            return close.map(Command::Session).into_iter().collect();
-        }
+        Action::CloseSession => return close_session(selected),
         Action::NextSession => return in_rail(Key::Down, ui, app, 1),
         Action::PreviousSession => return in_rail(Key::Up, ui, app, 1),
         Action::FocusLeft | Action::FocusRight => {
@@ -40,6 +37,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::HalfUp
         | Action::HalfDown => halved(action, ui, app),
         Action::ClosePane => ui.session.close_pane(),
+        _ if action.swap_way().is_some() => swapped(action, ui),
         Action::FocusRail => rail(ui),
         Action::FocusAgent => return super::prompt::toggled(ui, app, Some(Band::Agent)),
         Action::TerminalInput => return super::prompt::toggled(ui, app, None),
@@ -59,6 +57,11 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         _ => {}
     }
     Vec::new()
+}
+
+fn close_session(selected: Option<groove_types::SessionId>) -> Vec<Command> {
+    let close = selected.map(|session| session::Command::Close { session });
+    close.map(Command::Session).into_iter().collect()
 }
 
 fn new_explorer() -> Vec<Command> {
@@ -156,6 +159,13 @@ pub(super) fn terminal_tab(app: &AppState, forward: bool) -> Vec<Command> {
         session,
         tab: tab.id,
     })]
+}
+
+/// The pane with the keys swapped with the pane that way, while the middle has the keys.
+fn swapped(action: Action, ui: &mut Ui) {
+    if let Some((beside, forward)) = action.swap_way().filter(|_| ui.focus.in_middle()) {
+        ui.session.swap(beside, forward);
+    }
 }
 
 /// The pane with the keys split, or the keys to the pane that way, past the middle's edge too.

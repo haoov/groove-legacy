@@ -95,6 +95,24 @@ fn alt_b_opens_the_board_over_the_session_and_escape_closes_it_with_the_session_
 }
 
 #[test]
+fn the_agent_s_line_stays_under_the_board_and_leaves_it_the_keys() {
+    let app = filled();
+    let mut ui = Ui::default();
+    press(Key::Char('a'), ALT, &mut ui, &app);
+    assert!(ui.on_line(), "the agent's line has the keys");
+    press(Key::Char('b'), ALT, &mut ui, &app);
+    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
+    assert!(
+        hits.rect_of(&Target::Prompt).is_none(),
+        "not over the board"
+    );
+    press(Key::Char('x'), Modifiers::default(), &mut ui, &app);
+    assert!(ui.agent.line().is_empty(), "the board took the key");
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert!(ui.on_line(), "back with the board closed");
+}
+
+#[test]
 fn tab_walks_the_lists_and_shift_tab_walks_back() {
     let app = filled();
     let mut ui = on(List::Next);

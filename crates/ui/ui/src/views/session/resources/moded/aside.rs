@@ -40,7 +40,7 @@ impl Line<'_> {
 }
 
 /// `KUBERNETES · 2 contexts`.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
+pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
     let count = app
         .session
         .selected()
@@ -51,7 +51,7 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
     };
     Heading::new("kubernetes")
         .note(&said)
-        .fold(shown)
+        .fold(true)
         .draw(ctx, row);
 }
 

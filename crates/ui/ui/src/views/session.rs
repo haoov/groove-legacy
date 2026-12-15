@@ -18,6 +18,7 @@ pub(crate) mod plan;
 pub mod resources;
 mod review;
 mod state;
+mod status;
 
 pub(crate) use manual::{foot_band, list_tall, rows_tall, rows_used, told_row};
 pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};
@@ -42,11 +43,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         groove_ui_kit::widgets::neurons(ctx, ctx.app.layout.stage);
     }
     let Some(open) = app.session.selected() else {
-        empty(ctx, app);
-        return crate::views::focus::draw(ctx, app, ui);
+        return empty(ctx, app);
     };
     moded::draw(ctx, app, ui, open);
-    crate::views::focus::draw(ctx, app, ui);
 }
 
 /// Nothing open: how to start.

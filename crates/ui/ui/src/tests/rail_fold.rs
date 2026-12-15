@@ -1,4 +1,4 @@
-//! The rail's panel: folded to its head by a click on it, its SESSIONS and FEED tabs, its chord.
+//! The rail's panel: folded away by a click on its head, its SESSIONS and FEED tabs, its chord.
 
 use groove_gfx::Fonts;
 
@@ -20,20 +20,20 @@ fn clicked(target: Target, ui: &mut Ui, app: &groove_controllers::AppState) {
 }
 
 #[test]
-fn a_click_on_the_rail_s_head_folds_the_panel_to_it_and_a_second_opens_it() {
+fn a_click_on_the_rail_s_head_folds_the_panel_away_and_alt_r_opens_it() {
     let app = full_app();
     let mut ui = Ui::default();
     let open = Layout::of(window(), &ui);
     clicked(Target::RailFold, &mut ui, &app);
     assert!(ui.rail.stowed);
     let folded = Layout::of(window(), &ui);
-    assert_eq!(folded.sessions.h, window().tokens().bar, "the head alone");
-    assert_eq!(folded.sessions.y, open.sessions.y, "where it stood");
+    assert_eq!(folded.sessions.h, 0.0, "not drawn");
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let row = Target::Session(groove_types::SessionId::new("a"));
     assert!(hits.rect_of(&row).is_none(), "no session row");
+    assert!(hits.rect_of(&Target::RailFold).is_none(), "no head");
 
-    clicked(Target::RailFold, &mut ui, &app);
+    press(Key::Char('r'), ALT, &mut ui, &app);
     assert!(!ui.rail.stowed);
     assert_eq!(Layout::of(window(), &ui), open, "opened as it was");
 }

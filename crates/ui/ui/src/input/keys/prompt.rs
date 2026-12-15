@@ -28,7 +28,7 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
 }
 
 /// The command line on `band`'s line or its terminal, with the keys; a terminal opens if none.
-fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
+pub(crate) fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };

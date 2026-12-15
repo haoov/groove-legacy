@@ -54,7 +54,7 @@ fn cards(ctx: &mut Ctx, app: &AppState, (open, ui): (&Open, &Ui), area: Rect) {
     let drag = ui.session.graphs.drag.as_ref();
     let laid = grid::laid(open, drag, stacked);
     let bottom = laid.iter().map(|(_, at)| at.bottom()).max().unwrap_or(0);
-    let tall = f32::from(bottom) * cells.row + ctx.app.cushion;
+    let tall = f32::from(bottom) * cells.row;
     ctx.app
         .hits
         .scrolls(Scroller::Graphs, (tall - area.h).max(0.0));

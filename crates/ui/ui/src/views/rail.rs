@@ -29,7 +29,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Pane, flat_row, ground_under, underlined_tabs};
+use groove_ui_kit::widgets::{Button, Pane, Tab, flat_row, ground_under, status_line, status_tabs};
 
 /// What the rail remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -38,7 +38,7 @@ pub struct RailUi {
     pub scroll: f32,
     /// How far the feed is scrolled, in pixels.
     pub feed: f32,
-    /// The panel is folded to its head.
+    /// The panel is folded away.
     pub stowed: bool,
     /// The FEED tab is up, not SESSIONS.
     pub feeding: bool,
@@ -70,28 +70,19 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     ground_under(ctx, layout.rail, Ground::Deep);
     groove_ui_kit::widgets::ground_lattice(ctx, layout.rail);
-    if !over(app, ui) {
+    if !ui.rail.stowed {
         windows(ctx, app, ui);
     }
-}
-
-/// The panel folded: the session's middle runs across the column, and its head stands over
-/// it, drawn after it as the sidebar's is.
-pub fn over(app: &AppState, ui: &Ui) -> bool {
-    app.session.selected().is_some() && ui.rail.stowed
 }
 
 /// The panel on the rail's ground: its head, then the tab that is up.
 pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
-    Pane::new()
-        .headed(!ui.rail.stowed)
-        .draw(ctx, layout.sessions);
-    let [head, rows] = parts_of(&ctx.tokens, layout.sessions);
+    let focused = ui.focus == crate::Focus::Rail;
+    let mut room = Pane::new().edged(focused).draw(ctx, layout.sessions).room;
+    let head = status_line(ctx, &mut room);
+    let [rows, _] = parts_of(&ctx.tokens, layout.sessions);
     header(ctx, app, ui, head);
-    if ui.rail.stowed {
-        return;
-    }
     if ui.rail.feeding {
         return feed::draw(ctx, rows, app, ui);
     }
@@ -100,9 +91,9 @@ pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     ctx.clipped(rows, |ctx| drag::draw(ctx, app, ui, rows));
 }
 
-/// The panel cut in its header and its list.
+/// The panel cut in its list and its status line.
 fn parts_of(tokens: &Tokens, sessions: Rect) -> [Rect; 2] {
-    column_in(sessions, [Spec::default().height(tokens.bar), Spec::fill()])
+    column_in(sessions, [Spec::fill(), Spec::default().height(tokens.bar)])
 }
 
 fn rows_in(tokens: &Tokens, rows: Rect) -> Rect {
@@ -111,7 +102,7 @@ fn rows_in(tokens: &Tokens, rows: Rect) -> Rect {
 
 /// The room the rail's list stands in, within the sessions' window.
 pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
-    let [_, rows] = parts_of(tokens, sessions);
+    let [rows, _] = parts_of(tokens, sessions);
     rows_in(tokens, rows)
 }
 
@@ -131,10 +122,10 @@ fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
     let sessions = format!("SESSIONS \u{b7} {}", app.session.open.len());
     let feeding = ui.rail.feeding;
     let tabs = vec![
-        (sessions, Target::RailTab(false), !feeding),
-        ("FEED".to_string(), Target::RailTab(true), feeding),
+        Tab::new(sessions.as_str(), Target::RailTab(false), !feeding),
+        Tab::new("feed", Target::RailTab(true), feeding),
     ];
-    underlined_tabs(ctx, &mut room, tabs);
+    status_tabs(ctx, &mut room, tabs, true);
 }
 
 /// How many of the rail's sessions ask the user.

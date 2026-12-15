@@ -160,8 +160,7 @@ fn the_band_names_the_focused_file_in_the_diff_and_the_active_one_in_files() {
     let row = Tokens::new(1.0).row;
     let band = |app: &AppState, ui: &Ui| {
         let (frame, _) = view_of(app, ui);
-        let strip = Tokens::new(1.0).row + Tokens::new(1.0).sm;
-        let top = middle.y + strip + Tokens::new(1.0).sm;
+        let top = middle.y + Tokens::new(1.0).sm;
         frame.layers()[0]
             .texts
             .iter()

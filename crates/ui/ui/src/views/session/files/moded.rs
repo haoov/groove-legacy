@@ -17,7 +17,7 @@ pub(crate) mod tree;
 use tree::{Kind, Line};
 
 /// The head's words: `DIFF · 3 files`, the change's counts at the right.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
+pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
     let files = super::changed(app);
     let added: u32 = files.iter().map(|one| one.added).sum();
     let deleted: u32 = files.iter().map(|one| one.deleted).sum();
@@ -31,7 +31,7 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect, shown: bool) {
     };
     Heading::new("diff")
         .note(&said)
-        .fold(shown)
+        .fold(true)
         .within(ctx, row, inner);
 }
 

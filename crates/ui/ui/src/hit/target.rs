@@ -122,6 +122,8 @@ pub enum Target {
     ShellNew,
     /// What opens one beside the terminals of the tab that is up.
     ShellSplit,
+    /// An input of the drawer: a line, or its terminal.
+    DrawerInput(Option<crate::views::session::agent_pane::Band>),
     /// `? keys` on the status line.
     KeysPopup,
     /// One tab, and the cross that ends every terminal in it.

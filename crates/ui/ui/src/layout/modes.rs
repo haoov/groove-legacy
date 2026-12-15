@@ -21,7 +21,7 @@ impl Layout {
         let place = Rect::new(window.right() - side, stage.y, side, stage.h);
         let column = place.pad(Edges::all(sm));
         let open = !ui.session.folded;
-        let high = if open { column.h } else { bar.min(column.h) };
+        let high = if open { column.h } else { 0.0 };
         self.sidebar = Rect::new(column.x, column.y, column.w, high);
         let left = match folds.sessions {
             true => self.sessions.x,

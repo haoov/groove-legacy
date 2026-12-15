@@ -17,7 +17,7 @@ mod offered;
 mod opened;
 mod panes;
 mod plan;
-mod prompt;
+pub(crate) mod prompt;
 mod resources;
 mod tabbed;
 mod worded;

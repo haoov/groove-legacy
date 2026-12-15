@@ -23,7 +23,7 @@ fn moded() -> crate::Ui {
 }
 
 #[test]
-fn the_agent_takes_the_middle_from_the_top_and_the_command_line_holds_the_tabs() {
+fn the_agent_takes_the_middle_from_the_top_and_its_status_line_holds_the_tabs() {
     let app = talking(vec![Heard::Said("on it".into())]);
     let ui = moded();
     let layout = Layout::of(window(), &ui);
@@ -38,12 +38,14 @@ fn the_agent_takes_the_middle_from_the_top_and_the_command_line_holds_the_tabs()
     );
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    for said in ["OVERVIEW", "AGENT", "CHANGE", "on it"] {
+    for said in ["AGENT", "on it"] {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
     }
+    let tab = hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Agent));
+    let tab = tab.expect("the agent's tab");
     assert!(
-        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Agent))
-            .is_some()
+        layout.agent.contains(tab.x, tab.y),
+        "on the pane's own line"
     );
 }
 
@@ -81,7 +83,7 @@ fn a_tab_switches_the_middle_and_no_tab_says_it_comes_next() {
 }
 
 #[test]
-fn alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags() {
+fn alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_away_and_drags() {
     use crate::input::Key;
     use crate::tests::{ALT, press};
     let app = talking(vec![Heard::Said("on it".into())]);
@@ -99,11 +101,7 @@ fn alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags() {
         .expect("the sidebar's head");
     click(head, &mut ui, &app, &hits);
     let folded = Layout::of(window(), &ui);
-    assert_eq!(
-        folded.sidebar.y, open.sidebar.y,
-        "its head stays in the bar's row"
-    );
-    assert!(folded.sidebar.h < open.sidebar.h);
+    assert_eq!(folded.sidebar.h, 0.0, "not drawn");
     assert!(folded.agent.w > open.agent.w, "the middle takes the width");
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(hits.rect_of(&edge).is_none(), "folded, nothing to drag");
@@ -236,7 +234,7 @@ fn an_empty_shell_at_its_prompt_stands_as_tall_as_the_agent_s_empty_line() {
 }
 
 #[test]
-fn the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one() {
+fn the_transcript_stays_inside_the_middle_above_the_drawer() {
     let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
     let app = talking(said.collect());
     let mut ui = moded();
@@ -252,27 +250,32 @@ fn the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one() {
         "none under the top bar"
     );
     assert!(
-        steps.iter().any(|run| run.clip.bottom() > pane.bottom()),
-        "rows run on below"
+        steps.iter().all(|run| run.clip.bottom() <= pane.bottom()),
+        "none under the drawer"
     );
 }
 
 #[test]
-fn the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does() {
-    let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
-    let app = talking(said.collect());
+fn a_folded_rail_or_sidebar_draws_nothing_and_the_middle_takes_its_room() {
+    let app = talking(vec![Heard::Said("on it".into())]);
     let mut ui = moded();
+    let open = Layout::of(window(), &ui);
     ui.rail.stowed = true;
-    ui.agent.scroll = window().tokens().row * 10.0;
+    ui.session.folded = true;
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    let layout = Layout::of(window(), &ui);
-    let head = layout.sessions;
-    let at = hits.at(head.x + 1.0, head.y + 1.0);
-    assert_eq!(
-        at,
-        Some(Target::RailFold),
-        "the head answers over the middle"
+    assert!(hits.rect_of(&Target::RailFold).is_none(), "no rail head");
+    assert!(
+        hits.rect_of(&Target::AsideFold).is_none(),
+        "no sidebar head"
     );
+    let folded = Layout::of(window(), &ui);
+    assert_eq!(folded.agent.x, open.sessions.x, "from the rail's column");
+    assert_eq!(
+        folded.agent.right(),
+        open.sidebar.right(),
+        "to the sidebar's edge"
+    );
+    assert_eq!(folded.agent.y, open.agent.y, "from the same top");
 }
 
 #[test]
@@ -413,13 +416,10 @@ fn change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown
         .expect("the Change tab");
     click(change, &mut ui, &app, &hits);
     assert_eq!(ui.session.view, View::Diff, "Change opens on the diff");
-    let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    let texts = all_texts(&frame);
-    for view in ["FORGE", "DIFF", "FILES"] {
-        assert!(
-            texts.iter().any(|one| one == view),
-            "{view} in the strip: {texts:?}"
-        );
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    for view in [View::Forge, View::Diff, View::Files] {
+        let tab = hits.rect_of(&Target::ViewTab(view));
+        assert!(tab.is_some(), "{view:?} on the pane's line");
     }
     let files = hits
         .rect_of(&Target::ViewTab(View::Files))

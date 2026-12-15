@@ -52,13 +52,14 @@ fn a_button_or_a_row_lights_a_ground_under_the_pointer() {
 fn a_tab_keeps_its_width_whether_open_or_not() {
     let app = full_app();
     let mut ui = Ui::default();
+    let agent = Some(crate::views::session::agent_pane::Band::Agent);
     let width = |ui: &Ui| {
         let (_, hits) = view(&app, ui, window(), &mut Fonts::embedded());
-        let tab = hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Change));
+        let tab = hits.rect_of(&Target::DrawerInput(agent));
         tab.expect("the tab").w
     };
     let closed = width(&ui);
-    ui.session.view = View::Diff;
+    ui.set_input(agent);
     assert_eq!(
         width(&ui),
         closed,
