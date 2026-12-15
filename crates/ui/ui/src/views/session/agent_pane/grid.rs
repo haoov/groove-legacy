@@ -8,15 +8,8 @@ use super::proposed::{Decided, Stands};
 use super::rows::{Row, blocks, written};
 use crate::Ui;
 
-mod counted;
-mod said;
-mod sight;
-pub(crate) use counted::Counted;
-pub(crate) use said::Said;
-pub(crate) use sight::Sight;
-
-/// A row held: its block, and its row in the block.
-pub type Held = (usize, usize);
+use crate::views::grid::{self as shared, Blocks};
+pub(crate) use crate::views::grid::{Held, Rows, Said, Sight};
 
 /// What one row of the grid shows.
 #[derive(Debug, Clone)]
@@ -35,7 +28,7 @@ pub(crate) enum Line<'a> {
     },
     Chip(Chip),
     /// The agent's words: their rows, and which of them.
-    Said(said::Rows, usize),
+    Said(Rows, usize),
     Steps(&'a Glance, bool),
     /// One row of a step: its kind's column as wide as `kinds`, then a piece of its target.
     Step {
@@ -67,117 +60,77 @@ pub(crate) enum Part {
     Acts,
 }
 
-/// The blocks, where each one's rows start, and what lays their rows out.
-pub(crate) struct Grid<'a> {
-    pub blocks: Vec<Row<'a>>,
-    /// The first row of each block, then the row past the last block's blank.
-    starts: counted::Starts,
+/// The conversation's blocks, and what lays their rows out.
+pub(crate) struct Talk<'a> {
+    pub shown: Vec<Row<'a>>,
     seen: Seen<'a>,
+}
+
+pub(crate) type Grid<'a> = shared::Grid<Talk<'a>>;
+
+/// The conversation's revision, the width, and what is open, typed and dropped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Key {
+    revision: u64,
+    cols: usize,
+    opened: Vec<String>,
+    typed: Vec<String>,
+    dropped: Vec<String>,
 }
 
 /// The cells the gutter's mark and its space take.
 pub(crate) const GUTTER: usize = 2;
 
-impl<'a> Grid<'a> {
-    /// The conversation at `cols` characters: its blocks, then the messages waiting.
-    pub(crate) fn of(chat: Option<&'a Chat>, ui: &'a Ui, cols: usize) -> Self {
-        let mut blocks = blocks(chat);
-        let waiting = chat.map_or(&[][..], Chat::queued).iter();
-        let waiting = waiting.chain(chat.map_or(&[][..], Chat::sent));
-        for (at, text) in waiting.enumerate() {
-            blocks.push(Row::Queued {
-                text,
-                head: at == 0,
-            });
-        }
-        let agent = &ui.agent;
-        let seen = Seen {
-            opened: &agent.opened,
-            decided: Decided {
-                typed: &agent.typed,
-                dropped: &agent.dropped,
-            },
-            said: &agent.said,
-            cols: cols.max(GUTTER + 1),
-        };
-        let asked = counted::Asked {
-            revision: chat.map_or(0, Chat::revision),
-            cols: seen.cols,
-            opened: &agent.opened,
+/// The conversation at `cols` characters: its blocks, then the messages waiting.
+pub(crate) fn of<'a>(chat: Option<&'a Chat>, ui: &'a Ui, cols: usize) -> Grid<'a> {
+    let mut shown = blocks(chat);
+    let waiting = chat.map_or(&[][..], Chat::queued).iter();
+    let waiting = waiting.chain(chat.map_or(&[][..], Chat::sent));
+    for (at, text) in waiting.enumerate() {
+        shown.push(Row::Queued {
+            text,
+            head: at == 0,
+        });
+    }
+    let agent = &ui.agent;
+    let seen = Seen {
+        opened: &agent.opened,
+        decided: Decided {
             typed: &agent.typed,
             dropped: &agent.dropped,
-        };
-        let starts = agent.counted.of(asked, || counted::count(&blocks, &seen));
-        Grid {
-            blocks,
-            starts,
-            seen,
-        }
+        },
+        said: &agent.said,
+        cols: cols.max(GUTTER + 1),
+    };
+    let key = Key {
+        revision: chat.map_or(0, Chat::revision),
+        cols: seen.cols,
+        opened: agent.opened.clone(),
+        typed: agent.typed.clone(),
+        dropped: agent.dropped.clone(),
+    };
+    let talk = Talk { shown, seen };
+    let starts = agent.counted.of(key, || shared::count(&talk));
+    shared::Grid::new(talk, starts)
+}
+
+impl<'a> Blocks for Talk<'a> {
+    type Line = Line<'a>;
+
+    fn count(&self) -> usize {
+        self.shown.len()
     }
 
-    pub(crate) fn len(&self) -> usize {
-        self.starts.last().map_or(0, |end| end.saturating_sub(1))
-    }
-
-    /// The row `held` names, kept inside its block.
-    pub(crate) fn row_of(&self, (block, row): Held) -> Option<usize> {
-        let start = *self
-            .starts
-            .get(block)
-            .filter(|_| block < self.blocks.len())?;
-        let end = self.starts[block + 1].min(self.len());
-        Some((start + row).min(end.saturating_sub(1)))
-    }
-
-    pub(crate) fn held(&self, row: usize) -> Option<Held> {
-        let block = self.block_of(row)?;
-        Some((block, row - self.starts[block]))
-    }
-
-    fn block_of(&self, row: usize) -> Option<usize> {
-        (row < self.len()).then(|| self.starts.partition_point(|one| *one <= row) - 1)
-    }
-
-    /// The rows that open a turn.
-    pub(crate) fn heads(&self) -> Vec<usize> {
-        let blocks = self.blocks.iter().zip(self.starts.iter());
-        blocks
-            .filter(|(one, _)| one.head())
-            .map(|(_, at)| *at)
-            .collect()
-    }
-
-    /// Block `at`'s rows, its blank last unless it is the last block.
-    fn rows_of(&self, at: usize) -> Vec<Line<'a>> {
-        let mut rows = lines(self.blocks[at], &self.seen);
-        if at + 1 < self.blocks.len() {
+    fn lines(&self, at: usize) -> Vec<Line<'a>> {
+        let mut rows = lines(self.shown[at], &self.seen);
+        if at + 1 < self.shown.len() {
             rows.push(Line::Blank);
         }
         rows
     }
 
-    /// Row `row`, and the block it stands in.
-    pub(crate) fn line(&self, row: usize) -> Option<(Line<'a>, usize)> {
-        let block = self.block_of(row)?;
-        let mut rows = self.rows_of(block);
-        let at = row - self.starts[block];
-        (at < rows.len()).then(|| (rows.swap_remove(at), block))
-    }
-
-    /// The rows in `range`, each beside its row, laid out one block at a time.
-    pub(crate) fn rows(&self, range: std::ops::Range<usize>) -> Vec<(usize, Line<'a>)> {
-        let mut out = Vec::new();
-        let Some(mut block) = self.block_of(range.start) else {
-            return out;
-        };
-        while block < self.blocks.len() && self.starts[block] < range.end {
-            let start = self.starts[block];
-            let rows = self.rows_of(block).into_iter().enumerate();
-            let shown = rows.map(|(at, one)| (start + at, one));
-            out.extend(shown.filter(|(at, _)| range.contains(at)));
-            block += 1;
-        }
-        out
+    fn heads(&self, at: usize) -> bool {
+        self.shown[at].head()
     }
 }
 

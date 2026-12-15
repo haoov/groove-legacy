@@ -26,7 +26,7 @@ pub struct AgentUi {
     /// The glances whose commands show whole, by their first command.
     pub opened: Vec<String>,
     pub said: super::grid::Said,
-    pub counted: super::grid::Counted,
+    pub counted: crate::views::grid::Counted<super::grid::Key>,
     /// The command `/` offers that Enter or Tab takes.
     pub offered: usize,
     /// Escape put the offers away until the prompt changes.

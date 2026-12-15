@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use groove_ui_kit::markdown::{Row as Prose, compact};
 
-use super::GUTTER;
+use crate::views::session::agent_pane::grid::GUTTER;
 
 pub(crate) type Rows = Rc<Vec<Prose>>;
 

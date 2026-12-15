@@ -2,33 +2,36 @@
 
 use groove_controllers::AppState;
 use groove_controllers::delivery_service::Snapshot;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::Worktree;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, stack};
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Side, Tab, cap, cap_right, tab_group};
+use groove_ui_kit::widgets::Button;
 
-use super::cards::{self, card, titled};
-use super::overview::task;
+use super::agent_pane::parts::cell;
+use super::cards;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
-use crate::views::session::Noting;
-use groove_ui_kit::widgets::Origin;
+use crate::views::grid::{Sight, column};
 
 mod act;
-mod activity;
+pub(crate) mod activity;
 pub mod aside;
-mod draft;
+pub(crate) mod drawn;
+pub(crate) mod grid;
 mod job;
 mod pipeline;
+mod state;
 
 pub use act::MrAct;
 pub use activity::Shown;
+pub use state::ForgeUi;
 
-const MR: &str = "mr";
-const ACTIVITY: &str = "activity";
+pub(crate) const MR: &str = "mr";
+pub(crate) const ACTIVITY: &str = "activity";
+pub(crate) const REVIEW: &str = "review";
 
 /// The selected worktree, while its MR is known.
 pub(crate) fn held(app: &AppState) -> Option<&Worktree> {
@@ -59,147 +62,45 @@ pub(crate) fn draft_of(app: &AppState) -> Option<&groove_types::ReviewDraft> {
     app.session.selected()?.drafts.get(&worktree.id)
 }
 
+/// Whether the review section stands: over someone else's MR, or wherever a draft is.
+fn stands(app: &AppState, read: &Snapshot) -> bool {
+    !read.details.mine || draft_of(app).is_some()
+}
+
 /// The selected worktree's MR as its forge last read it.
 pub(crate) fn read(app: &AppState) -> Option<&Snapshot> {
     app.delivery.held(&held(app)?.id)?.read.as_ref()
 }
 
+/// The MR's rows in sight at the scroll, from the top of the pane.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
-    let Some(read) = read(app) else {
+    if read(app).is_none() {
         return absent(ctx, app, area);
+    }
+    let body = cards::room(ctx, area);
+    let cols = (body.w / cell(ctx)).max(0.0) as usize;
+    let grid = grid::of(app, ui, cols);
+    {
+        let kept = ctx.app.hits.forge_mut();
+        (kept.room, kept.cols) = (body, cols);
+    }
+    let sight = Sight {
+        rows: grid.len(),
+        line: ctx.tokens.line,
+        room: body.h,
     };
-    let wide = cards::room(ctx, area).w;
-    let (card, listed) = (cards::shown(ui, MR), cards::shown(ui, ACTIVITY));
-    let body = task::body_height(ctx, &read.details.description, wide + ctx.tokens.md * 2.0);
-    let all = activity::items(read);
-    let waiting = all.iter().filter(|one| activity::open(one)).count();
-    let shown = ui.session.activity;
-    let items: Vec<_> = all
-        .into_iter()
-        .filter(|one| activity::kept(one, shown))
-        .collect();
-    let each = tall_items(ctx, ui, &items, wide - ctx.tokens.md * 2.0);
-    let drafted = draft_of(app);
-    let noting = ui.session.noting.as_ref();
-    let review = draft::stands(app, read).then(|| draft::height(ctx, drafted, noting, wide));
-    let [mr, activity] = heights(ctx, (card, body), (listed, &each));
-    let tall: Vec<f32> = [Some(mr), review, Some(activity)]
-        .into_iter()
-        .flatten()
-        .collect();
-    let reviewed = review.is_some();
-    cards::column(
-        ctx,
-        (ui, area, Scroller::Mr),
-        &tall,
-        |ctx, at, rect| match (at, reviewed) {
-            (0, _) => detailed(ctx, (area, rect), read, card),
-            (1, true) => draft::draw(ctx, (area, rect), (drafted, noting)),
-            _ => listed_in(
-                ctx,
-                (area, rect),
-                Listing {
-                    items: &items,
-                    each: &each,
-                    noting: ui.session.noting.as_ref(),
-                },
-                (listed, shown, waiting, read.details.mine),
-            ),
-        },
-    );
+    ctx.app.hits.scrolls(Scroller::Mr, sight.extent());
+    let scroll = ended(sight, ui.session.mr);
+    let held = ui.session.forge.held.and_then(|one| grid.row_of(one));
+    let rows = grid.rows(sight.seen(scroll));
+    ctx.clipped(area, |ctx| {
+        column(ctx, (body, sight, scroll), held, rows, drawn::draw);
+    });
 }
 
-/// How tall each activity item stands `inner` across.
-fn tall_items(ctx: &mut Ctx, ui: &Ui, items: &[activity::Item], inner: f32) -> Vec<f32> {
-    let noting = ui.session.noting.as_ref();
-    items
-        .iter()
-        .map(|one| activity::height(ctx, (one, noting), inner))
-        .collect()
-}
-
-/// The two cards' heights: the MR's with its body while open, the activity's with its items.
-fn heights(ctx: &Ctx, (card, body): (bool, f32), (listed, each): (bool, &[f32])) -> [f32; 2] {
-    let (bar, row, md) = (ctx.tokens.bar, ctx.tokens.row, ctx.tokens.md);
-    let listing = match (listed, each.is_empty()) {
-        (false, _) => 0.0,
-        (true, true) => row + md * 2.0,
-        (true, false) => each.iter().sum::<f32>() + md * 2.0,
-    };
-    let mr = match card {
-        true => bar + row * 2.0 + body + md * 2.0 + md,
-        false => bar + row + md * 2.0,
-    };
-    [mr, bar + listing]
-}
-
-/// The MR on its card: its state and title, then who opened it, its branches, its description.
-fn detailed(ctx: &mut Ctx, (area, rect): (Rect, Rect), read: &Snapshot, shown: bool) {
-    let details = &read.details;
-    let (mut top, mut room) = card(ctx, rect, Origin::Groove, (MR, shown));
-    cap_right(ctx, &mut top, details.state.as_str(), Role::Accent);
-    cap(ctx, &mut top, &format!("mr · {}", read.number), Role::Faint);
-    titled(ctx, &mut room, &details.title);
-    if !shown {
-        return;
-    }
-    let [by, room] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-    let by = by.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    let said = format!(
-        "by {} · {} into {}",
-        details.author, details.source_branch, details.target_branch
-    );
-    Label::new(&said, ctx.styles.small(Role::Faint)).draw(ctx, by);
-    task::body(ctx, area, room, &details.description);
-}
-
-/// What the activity card lists: its items kept, each one's height, the reply being typed.
-struct Listing<'a> {
-    items: &'a [activity::Item<'a>],
-    each: &'a [f32],
-    noting: Option<&'a Noting>,
-}
-
-/// The activity on its card: FIX on one's own MR while threads wait, its filter's chips, then
-/// each item kept, in time order.
-fn listed_in(
-    ctx: &mut Ctx,
-    (area, rect): (Rect, Rect),
-    listing: Listing,
-    (shown, filter, waiting, mine): (bool, Shown, usize, bool),
-) {
-    let (mut top, room) = card(ctx, rect, Origin::Forge, (ACTIVITY, shown));
-    if mine && waiting > 0 {
-        fix(ctx, &mut top, MrAct::FixNotes);
-    }
-    let threads = match waiting {
-        0 => "THREADS".to_string(),
-        count => format!("THREADS · {count}"),
-    };
-    let chips = [
-        ("ALL", Shown::All),
-        (threads.as_str(), Shown::Threads),
-        ("COMMITS", Shown::Commits),
-    ];
-    let tabs = chips
-        .into_iter()
-        .map(|(label, one)| Tab::new(label, Target::ActivityShown(one), one == filter))
-        .collect();
-    tab_group(ctx, &mut top, tabs, (Side::Right, ctx.tokens.sm));
-    cap(ctx, &mut top, "activity", Role::Faint);
-    if !shown {
-        return;
-    }
-    let room = room.pad(Edges::all(ctx.tokens.md));
-    if listing.items.is_empty() {
-        let [line, _] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-        Label::new("Nothing yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
-    }
-    let specs: Vec<Spec> = listing.each.iter().map(|tall| Spec::tall(*tall)).collect();
-    let (laid, _) = stack(room, &specs);
-    for (one, at) in listing.items.iter().zip(laid) {
-        activity::draw(ctx, (at, area), (one, listing.noting));
-    }
+/// The scroll from the column's end that stands `top` pixels down from its top.
+pub(crate) fn ended(sight: Sight, top: f32) -> f32 {
+    (sight.extent() - top).clamp(0.0, sight.extent())
 }
 
 /// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.

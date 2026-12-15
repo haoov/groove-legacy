@@ -7,7 +7,8 @@ use groove_ui_kit::base::ctx::Metrics;
 use crate::Ui;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::session::agent_pane::grid::{Grid, Line, Sight};
+use crate::views::grid::walked;
+use crate::views::session::agent_pane::grid::{self, Grid, Line, Sight};
 use crate::views::session::agent_pane::rows::Row;
 use crate::views::session::agent_pane::{edits, steps};
 
@@ -18,34 +19,15 @@ pub(super) fn acted(
     app: &AppState,
     (hits, metrics): (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
-    let grid = Grid::of(chat(app), ui, hits.chat().cols);
-    let last = grid.len().checked_sub(1)?;
+    let grid = grid::of(chat(app), ui, hits.chat().cols);
     let sight = sight(grid.len(), hits, metrics);
     let scroll = ui.agent.scroll.min(sight.extent());
     let now = ui.agent.held.and_then(|one| grid.row_of(one));
-    let (to, scroll) = match act {
-        Normal::Down | Normal::Up => {
-            let to = stepped(now, sight.seen(scroll), last, act == Normal::Down);
-            (to, sight.showing(to, scroll))
-        }
-        Normal::HalfDown | Normal::HalfUp => {
-            let from = now.unwrap_or_else(|| stepped(None, sight.seen(scroll), last, true));
-            halved(sight, (from, scroll), last, act == Normal::HalfDown)
-        }
-        Normal::Top => (0, sight.extent()),
-        Normal::Bottom => (last, 0.0),
-        Normal::TurnBack | Normal::TurnOn => {
-            let Some(to) = turned(&grid, now.unwrap_or(last), act == Normal::TurnOn) else {
-                return Some(Vec::new());
-            };
-            (to, sight.topped(to))
-        }
-        Normal::Fold | Normal::Open | Normal::Copy | Normal::Proposal(_) => {
-            let held = held(act, &grid, now?);
-            return Some(on_held(held, ui, app, (hits, metrics)));
-        }
-        _ => return None,
-    };
+    if let Normal::Fold | Normal::Open | Normal::Copy | Normal::Proposal(_) = act {
+        let held = held(act, &grid, now?);
+        return Some(on_held(held, ui, app, (hits, metrics)));
+    }
+    let (to, scroll) = walked(act, sight, || grid.heads(), (now, scroll))?;
     let held = grid.held(to);
     (ui.agent.held, ui.agent.scroll) = (held, scroll);
     Some(Vec::new())
@@ -63,34 +45,6 @@ fn sight(rows: usize, hits: &Hits, metrics: Metrics) -> Sight {
     }
 }
 
-/// The row under or over the one held; the last in sight when none is.
-fn stepped(now: Option<usize>, seen: std::ops::Range<usize>, last: usize, down: bool) -> usize {
-    match now {
-        None => seen.end.saturating_sub(1).min(last),
-        Some(at) if down => (at + 1).min(last),
-        Some(at) => at.saturating_sub(1),
-    }
-}
-
-/// Half the room on: the row held moves as far as the column, which keeps it in sight.
-fn halved(sight: Sight, (from, scroll): (usize, f32), last: usize, down: bool) -> (usize, f32) {
-    let half = ((sight.room / sight.line / 2.0).floor() as usize).max(1);
-    let (to, scroll) = match down {
-        true => ((from + half).min(last), scroll - half as f32 * sight.line),
-        false => (from.saturating_sub(half), scroll + half as f32 * sight.line),
-    };
-    (to, sight.showing(to, scroll.clamp(0.0, sight.extent())))
-}
-
-/// The rule of the turn after the row `now`, or of the turn it stands in or before.
-fn turned(grid: &Grid, now: usize, on: bool) -> Option<usize> {
-    let heads = grid.heads();
-    match on {
-        true => heads.into_iter().find(|at| *at > now),
-        false => Some(heads.into_iter().rev().find(|at| *at < now).unwrap_or(0)),
-    }
-}
-
 /// What space, enter, `y` or a proposal's key does to the row held.
 enum Held {
     Copy(String),
@@ -104,7 +58,7 @@ fn held(act: Normal, grid: &Grid, at: usize) -> Held {
     let Some((line, block)) = grid.line(at) else {
         return Held::Nothing;
     };
-    let folds = match grid.blocks[block] {
+    let folds = match grid.blocks.shown[block] {
         Row::Entry {
             entry: Entry::Glance(glance),
             ..
@@ -151,14 +105,14 @@ fn on_held(
 /// The block `id` opened or folded under its head, the rows over it kept where they stand.
 pub(crate) fn toggled(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), id: &str) {
     let cols = hits.chat().cols;
-    let before = Grid::of(chat(app), ui, cols).len();
+    let before = grid::of(chat(app), ui, cols).len();
     let scroll = ui.agent.scroll.min(sight(before, hits, metrics).extent());
     let opened = &mut ui.agent.opened;
     match opened.iter().position(|one| one == id) {
         Some(at) => _ = opened.remove(at),
         None => opened.push(id.to_string()),
     }
-    let after = Grid::of(chat(app), ui, cols).len();
+    let after = grid::of(chat(app), ui, cols).len();
     let grown = after as f32 - before as f32;
     let sight = sight(after, hits, metrics);
     ui.agent.scroll = (scroll + grown * sight.line).clamp(0.0, sight.extent());

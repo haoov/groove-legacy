@@ -6,18 +6,16 @@ use groove_ui_kit::base::style::Role;
 use super::Item;
 
 /// Its head: the mark's colour, who, what in plain words or in Markdown, on what, whether done.
-pub(super) struct Head {
+#[derive(Debug, Clone)]
+pub(crate) struct Head {
     pub role: Role,
     pub who: String,
     pub verb: String,
     pub target: Option<String>,
     pub dim: bool,
-    /// The thread and the note, where the user wrote the first one.
-    pub own: Option<(String, String)>,
-    pub thread: bool,
 }
 
-pub(super) fn head(item: &Item) -> Head {
+pub(crate) fn head(item: &Item) -> Head {
     let one = match item {
         Item::Thread(one) => return threaded(one),
         Item::Event(one) => one,
@@ -50,8 +48,6 @@ pub(super) fn head(item: &Item) -> Head {
         verb,
         target,
         dim: false,
-        own: None,
-        thread: false,
     }
 }
 
@@ -74,13 +70,9 @@ fn threaded(one: &MrThread) -> Head {
         verb: verb.to_string(),
         target,
         dim,
-        own: first
-            .filter(|note| note.mine)
-            .map(|note| (one.id.clone(), note.id.clone())),
-        thread: true,
     }
 }
 
-pub(super) fn resolved(thread: &MrThread) -> bool {
+pub(crate) fn resolved(thread: &MrThread) -> bool {
     thread.notes.first().is_some_and(|one| one.resolved)
 }

@@ -256,6 +256,7 @@ fn read() -> Snapshot {
             stages: Vec::new(),
         }),
         events: Vec::new(),
+        revision: groove_types::Revision::next(),
         threads: vec![MrThread {
             id: "THREAD_1".into(),
             notes: vec![MrNote {

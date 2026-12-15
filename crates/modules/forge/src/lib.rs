@@ -41,6 +41,7 @@ pub struct Snapshot {
     pub threads: Vec<MrThread>,
     /// Oldest first.
     pub events: Vec<groove_types::MrEvent>,
+    pub revision: groove_types::Revision,
 }
 
 /// What a new merge request says and where it goes.

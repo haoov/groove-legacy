@@ -1,4 +1,4 @@
-//! Where the conversation's grid stood in the last frame, for the keys to walk it.
+//! Where the conversation's and the MR's grids stood in the last frame, for the keys to walk them.
 
 use groove_gfx::Rect;
 
@@ -8,4 +8,22 @@ pub struct Laid {
     pub room: Rect,
     /// How many characters a row holds.
     pub cols: usize,
+}
+
+impl super::Hits {
+    pub fn chat_mut(&mut self) -> &mut Laid {
+        &mut self.chat
+    }
+
+    pub fn chat(&self) -> &Laid {
+        &self.chat
+    }
+
+    pub fn forge_mut(&mut self) -> &mut Laid {
+        &mut self.forge
+    }
+
+    pub fn forge(&self) -> &Laid {
+        &self.forge
+    }
 }

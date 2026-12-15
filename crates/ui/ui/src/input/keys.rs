@@ -7,6 +7,7 @@ mod board;
 pub(crate) mod chat;
 pub(crate) mod commanded;
 mod copy;
+mod forge;
 pub(crate) mod found;
 mod graphs;
 mod listed;

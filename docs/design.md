@@ -336,26 +336,31 @@ views, `LOGS` lit; a view picked there moves that pane only. Two panes never sho
 `a_changed_file_s_menu_opens_it_in_split_beside_the_diff` and
 `the_logs_view_s_menu_pins_a_second_pane_of_the_object_to_its_logs`.
 
-**`FORGE` follows the selected worktree.** It shows that worktree's MR, whoever opened it:
-a card with its state, title, author, branches and description, then its activity. Its sidebar
+**`FORGE` follows the selected worktree.** It shows that worktree's MR, whoever opened it, on
+the conversation's grid: the `▾ MR` section with its state at the rule's end, its title in bold,
+its author, branches and description, then its activity. A section's rule folds it. Its sidebar
 holds the MR's facts and its pipeline. Another worktree picked, the view follows it; one with
 no MR says so and offers a button that asks the agent to open it. Enforced by
 `forge_stands_in_change_and_with_no_mr_asks_the_agent_to_open_one` and
 `the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline`.
 
 **The activity draws every item one way.** Threads, pushes, rebases, reviews asked and given
-and state changes stand oldest first, each a mark on one line in its colour, then who did what
-on what and when, then its body, replies or commits; what people and forges write is Markdown.
+and state changes stand oldest first down a `│` gutter, each a `■` in its colour, then who did
+what on what and when, then its body, replies on `└` or commits; what people and forges write is
+Markdown.
 A resolved thread dims; a pushed commit opens its change on `DIFF`. The pipeline stays in the
 sidebar. `ALL`, `THREADS` with the open count,
 and `COMMITS` filter it. Enforced by `the_activity_runs_oldest_first_whatever_each_item_is` and
 `a_chip_keeps_the_threads_or_the_commits_and_all_brings_everything_back` and
 `a_pushed_commit_opens_its_change_on_diff`.
 
-**A thread acts from where it stands.** `SHOW` opens its line on `DIFF`; `REPLY` opens a box
-under it whose `enter` sends; `RESOLVE` or `REOPEN` asks the forge. The user's own note, first or
-reply, carries a pencil and a red cross right after its head's words; the pencil puts its words
-in that box in its place, the cross deletes it.
+**A thread acts from where it stands.** Its keys stand under it, each a click: `o show` opens its
+line on `DIFF`; `r reply` opens a box under it, a row a line on the sunk ground, whose `enter`
+sends; `x resolve` or `x reopen` asks the forge. The user's own note, first or reply, adds
+`e edit`, which puts its words in that box in its place, and `d delete`. In NORMAL, `j` `k` hold a
+row, `{` `}` the next item, `space` folds the section, `enter` opens the line or the commit, and
+the keys act on the thread, finding or draft the held row stands in. On a rule row, `h` `l` pick
+the tab beside the chosen one: the activity's filter, the review's verdict.
 `SHOW` sets the diff against the base, where a thread's line stands whether or not the work is
 local. On the user's own MR, `FIX` on the activity sends `fix-notes` aimed at this MR
 while a thread waits, and `FIX` on a failed pipeline sends `fix-ci` aimed at that pipeline;
@@ -366,14 +371,16 @@ someone else's MR offers no `FIX`. Enforced by
 `one_s_own_reply_is_written_again_in_its_place`,
 `resolve_and_delete_ask_the_forge`,
 `fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
-`someone_else_s_mr_offers_no_fix`.
+`someone_else_s_mr_offers_no_fix`, `forge_holds_a_row_and_its_thread_answers_its_keys` and
+`h_and_l_on_the_activity_rule_move_its_filter`.
 
-**Someone else's MR is reviewed from a draft.** Under its card the MR tab holds `YOUR REVIEW`:
-`REVIEW` asks the agent for a draft through the `co-review` skill, aimed at this MR, and
-`REVIEW AGAIN` asks for a new one. The draft holds a verdict the user picks, what the review
-says, and each finding on its line, its `Show` opening that line on `DIFF`, where it stands under
-its line in the accent, its field writing it again and its button dropping it; the pencil writes a
-part again in a box whose `enter` keeps it, the cross drops a finding. `POST THE REVIEW` sends
+**Someone else's MR is reviewed from a draft.** Under the MR section FORGE holds `YOUR REVIEW`:
+`a` asks the agent for a draft through the `co-review` skill, aimed at this MR, and again for a
+new one. The draft holds a verdict the user picks from the chips on its rule, what the review
+says, and each finding down the gutter on its line, its `o show` opening that line on `DIFF`,
+where it stands under its line in the accent, its field writing it again and its button dropping
+it; `e edit` writes a part again in a box whose `enter` keeps it, `d drop` drops a finding.
+`p post the review` sends
 the verdict, its words and the findings as one review, and the draft goes. Enforced by
 `someone_else_s_mr_asks_the_agent_for_a_review_until_one_is_drafted` and
 `the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post` and

@@ -3,12 +3,9 @@
 use groove_gfx::Rect;
 use groove_types::chat::Proposed;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::glass_hoverable;
 
 use super::grid::{GUTTER, Line, Part, Seen, wrap};
-use super::parts::{after, cell, cut, gutter, tinted};
+use super::parts::{after, cut, gutter, tinted};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 
@@ -94,18 +91,10 @@ fn acts(ctx: &mut Ctx, room: Rect, (id, stands): (&str, Stands)) {
         return cut(ctx, room, word, role);
     }
     let acts = [
-        ("r", "run", ProposedAct::Run),
-        ("e", "edit", ProposedAct::Edit),
-        ("d", "drop", ProposedAct::Drop),
-    ];
-    let wide = |key: &str, word: &str| (key.len() + 1 + word.len() + GUTTER) as f32;
-    let specs = acts.map(|(key, word, _)| Spec::wide(wide(key, word) * cell(ctx)));
-    let slots: [Rect; 3] = row_in(room, specs);
-    let gap = cell(ctx);
-    for ((key, word, act), slot) in acts.into_iter().zip(slots) {
-        glass_hoverable(ctx, slot, Target::Proposed(id.to_string(), act));
-        let mut at = slot;
-        Label::new(key, ctx.styles.label(Role::Accent)).left(ctx, &mut at, gap);
-        Label::new(word, ctx.styles.body(Role::Muted)).draw(ctx, at);
-    }
+        ('r', "run", ProposedAct::Run),
+        ('e', "edit", ProposedAct::Edit),
+        ('d', "drop", ProposedAct::Drop),
+    ]
+    .map(|(key, word, act)| (key, word, Target::Proposed(id.to_string(), act)));
+    super::parts::keys(ctx, room, &acts);
 }

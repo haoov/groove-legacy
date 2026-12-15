@@ -21,6 +21,7 @@ pub(super) fn snapshot(pr: &serde_json::Value, me: &str) -> Option<Snapshot> {
         ci: ci::status(pr),
         threads: threads::all(pr, me),
         events: events::all(pr),
+        revision: groove_types::Revision::next(),
     })
 }
 

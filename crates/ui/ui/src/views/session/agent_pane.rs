@@ -9,7 +9,7 @@ mod entry;
 pub(crate) mod grid;
 pub(crate) mod model;
 pub(crate) mod offered;
-mod parts;
+pub(crate) mod parts;
 pub(crate) mod proposed;
 pub(crate) mod rows;
 mod state;

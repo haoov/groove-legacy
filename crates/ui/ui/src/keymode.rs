@@ -24,6 +24,8 @@ pub enum Region {
     Table,
     /// The agent's conversation, one row held.
     Chat,
+    /// The MR on FORGE, one row held.
+    Forge,
     /// A middle that only scrolls: the Overview, the MR, the charts.
     Reading,
     Terminal,
@@ -62,6 +64,7 @@ impl Ui {
             Focus::Middle if Editing::keyed(app, self).is_some() => Region::Code,
             Focus::Middle if self.listing_resources() => Region::Table,
             Focus::Middle if self.session.view == crate::View::Agent => Region::Chat,
+            Focus::Middle if self.session.view == crate::View::Forge => Region::Forge,
             Focus::Middle => Region::Reading,
         }
     }

@@ -81,6 +81,7 @@ fn snapshot() -> groove_delivery_service::Snapshot {
         details: details(),
         ci: None,
         events: Vec::new(),
+        revision: groove_types::Revision::next(),
         threads: vec![MrThread {
             id: "t1".into(),
             notes: vec![MrNote {

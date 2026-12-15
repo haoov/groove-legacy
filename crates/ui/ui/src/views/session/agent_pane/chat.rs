@@ -6,16 +6,17 @@ use groove_types::chat::{Chat, Entry};
 use groove_ui_kit::base::ctx::Run;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::{Panel, band, ruled};
+use groove_ui_kit::shape::band;
 use groove_ui_kit::text::row;
 use groove_ui_kit::widgets::text_band;
 
-use super::grid::{Grid, Sight};
+use super::grid::{self, Grid, Sight};
 use super::rows::Row;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::read::{self, Line};
 use crate::hit::{Scroller, Target};
+use crate::views::grid::column;
 
 const EMPTY: &str = "The conversation shows here once the agent writes its transcript.";
 
@@ -32,7 +33,7 @@ pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui,
     );
     let body = body.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
     let cols = (body.w / super::parts::cell(ctx)).max(0.0) as usize;
-    let grid = Grid::of(chat, ui, cols);
+    let grid = grid::of(chat, ui, cols);
     {
         let kept = ctx.app.hits.chat_mut();
         (kept.room, kept.cols) = (body, cols);
@@ -51,32 +52,20 @@ pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui,
     sent(ctx, &grid, sight);
     let runs = ctx.read(|ctx| {
         ctx.clipped(pane, |ctx| {
-            held(ctx, ui, &grid, (body, sight, scroll));
-            for (at, shown) in grid.rows(sight.seen(scroll)) {
-                let line = band(body, sight.y(at, scroll), sight.line);
-                super::entry::draw(ctx, line, open, &shown);
-            }
+            let held = ui.agent.held.and_then(|one| grid.row_of(one));
+            let rows = grid.rows(sight.seen(scroll));
+            column(ctx, (body, sight, scroll), held, rows, |ctx, line, one| {
+                super::entry::draw(ctx, line, open, one);
+            });
         })
     });
     read_out(ctx, runs, pane);
     dragged(ctx, ui, pane);
 }
 
-/// The row the keys hold, on a raised ground across the column.
-fn held(ctx: &mut Ctx, ui: &Ui, grid: &Grid, (body, sight, scroll): (Rect, Sight, f32)) {
-    let Some(at) = ui.agent.held.and_then(|one| grid.row_of(one)) else {
-        return;
-    };
-    let line = band(body, sight.y(at, scroll), sight.line);
-    Panel::default()
-        .ground(ctx.styles.here_ground())
-        .draw(ctx, line);
-    ruled(ctx, line, ctx.styles.here());
-}
-
 /// Each sent agent kept with the scroll that stands its head at the column's top.
 fn sent(ctx: &mut Ctx, grid: &Grid, sight: Sight) {
-    for (block, one) in grid.blocks.iter().enumerate() {
+    for (block, one) in grid.blocks.shown.iter().enumerate() {
         if let Row::Entry {
             entry: Entry::Subagent(sub),
             ..

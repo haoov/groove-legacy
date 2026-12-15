@@ -18,6 +18,7 @@ pub(super) fn snapshot(mr: &serde_json::Value, me: &str, host: &str) -> Option<S
         ci: ci(mr, host),
         threads: threads(mr, me),
         events: super::events::all(mr),
+        revision: groove_types::Revision::next(),
     })
 }
 

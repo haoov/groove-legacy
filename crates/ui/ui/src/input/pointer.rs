@@ -165,6 +165,16 @@ fn click(
     acted(target, (x, y), ui, app, hits, metrics)
 }
 
+/// What `target` does when a key stands for its click.
+pub(crate) fn pressed(
+    target: Target,
+    ui: &mut Ui,
+    app: &AppState,
+    (hits, metrics): (&Hits, Metrics),
+) -> Vec<Command> {
+    acted(Some(target), (0.0, 0.0), ui, app, hits, metrics)
+}
+
 /// What one target does when it is clicked.
 fn acted(
     target: Option<Target>,

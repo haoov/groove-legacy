@@ -1,6 +1,7 @@
 //! The surfaces, one directory each: a view reads `AppState` and composes widgets.
 
 pub mod board;
+pub(crate) mod grid;
 pub mod overlays;
 pub mod rail;
 pub mod session;

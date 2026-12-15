@@ -82,7 +82,7 @@ fn the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post() {
         "issue (blocking)",
         "values.yaml:12",
         "keep 64.",
-        "POST THE REVIEW",
+        "post the review",
     ] {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
     }

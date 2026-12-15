@@ -1,7 +1,7 @@
 //! The bare keys of NORMAL, by the regions that hear them.
 
 use crate::input::Key;
-use crate::keymode::Region::{self, Chat, Code, Rail, Reading, Sidebar, Table, Terminal};
+use crate::keymode::Region::{self, Chat, Code, Forge, Rail, Reading, Sidebar, Table, Terminal};
 use crate::views::session::agent_pane::proposed::ProposedAct;
 
 /// What a NORMAL key does.
@@ -27,6 +27,8 @@ pub enum Normal {
     Open,
     Copy,
     Proposal(ProposedAct),
+    /// A key the row held on FORGE answers.
+    Act(char),
     /// The region's own handler takes the key as it is.
     Own,
     /// Listed in the keys popup, run elsewhere.
@@ -44,9 +46,10 @@ pub struct Bare {
     pub act: Normal,
 }
 
-const ALL: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Reading, Terminal];
+const ALL: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Reading, Terminal];
 const LISTS: &[Region] = &[Rail, Sidebar, Table];
-const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Reading];
+const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Reading];
+const ROWS: &[Region] = &[Chat, Forge];
 
 const fn bare(
     (key, ctrl, shown): (Key, bool, &'static str),
@@ -68,7 +71,7 @@ const fn bare(
 use Key::Char as C;
 use Normal as N;
 
-pub const BARE: [Bare; 32] = [
+pub const BARE: [Bare; 42] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -78,7 +81,7 @@ pub const BARE: [Bare; 32] = [
     bare(
         (C('i'), false, "i"),
         ("type to the agent", "Mode"),
-        &[Chat, Reading],
+        &[Chat, Forge, Reading],
         N::Insert,
     ),
     bare(
@@ -99,6 +102,18 @@ pub const BARE: [Bare; 32] = [
     bare((C('h'), false, "h"), ("left", "Move"), &[Code], N::Left),
     bare((C('l'), false, "l"), ("right", "Move"), &[Code], N::Right),
     bare((C('h'), false, "h"), ("fold", "Move"), &[Sidebar], N::Left),
+    bare(
+        (C('h'), false, "h"),
+        ("the rule's tab on the left", "Move"),
+        &[Forge],
+        N::Left,
+    ),
+    bare(
+        (C('l'), false, "l"),
+        ("the rule's tab on the right", "Move"),
+        &[Forge],
+        N::Right,
+    ),
     bare(
         (C('l'), false, "l"),
         ("unfold", "Move"),
@@ -171,19 +186,19 @@ pub const BARE: [Bare; 32] = [
     bare(
         (C('{'), false, "{"),
         ("the turn before", "Move"),
-        &[Chat],
+        ROWS,
         N::TurnBack,
     ),
     bare(
         (C('}'), false, "}"),
         ("the turn after", "Move"),
-        &[Chat],
+        ROWS,
         N::TurnOn,
     ),
     bare(
         (C(' '), false, "space"),
         ("fold or unfold", "Open"),
-        &[Chat],
+        ROWS,
         N::Fold,
     ),
     bare(
@@ -193,9 +208,15 @@ pub const BARE: [Bare; 32] = [
         N::Open,
     ),
     bare(
+        (Key::Enter, false, "enter"),
+        ("open: the line, the commit", "Open"),
+        &[Forge],
+        N::Open,
+    ),
+    bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        &[Chat],
+        ROWS,
         N::Copy,
     ),
     bare(
@@ -216,7 +237,23 @@ pub const BARE: [Bare; 32] = [
         &[Chat],
         N::Proposal(ProposedAct::Drop),
     ),
+    act(('r', "r"), "reply to the thread"),
+    act(('x', "x"), "resolve or reopen the thread"),
+    act(('o', "o"), "show its line on DIFF"),
+    act(('e', "e"), "edit your note or the draft"),
+    act(('d', "d"), "delete your note, drop a finding"),
+    act(('p', "p"), "post the review"),
+    act(('a', "a"), "ask the agent to review"),
 ];
+
+const fn act((key, shown): (char, &'static str), label: &'static str) -> Bare {
+    bare(
+        (C(key), false, shown),
+        (label, "Act"),
+        &[Forge],
+        N::Act(key),
+    )
+}
 
 /// What the key does in NORMAL in `region`, if it is one of its keys.
 pub fn normal(region: Region, key: Key, ctrl: bool) -> Option<Normal> {
