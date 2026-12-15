@@ -299,3 +299,32 @@ fn a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop() {
     );
     assert_eq!(draft.buffer.text(), "issue (blocking): this leaks");
 }
+
+#[test]
+fn j_holds_a_thread_s_rows_where_r_replies_and_then_steps_to_the_next_line() {
+    let mut app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
+    let open = app.workspace.active_mut().expect("the open file");
+    open.new
+        .edit(&groove_types::Edit::Move(groove_types::Motion::To(
+            groove_types::Caret::new(1, 0),
+        )));
+    let mut ui = on_diff();
+    (ui.session.view, ui.focus) = (crate::views::session::View::Files, crate::Focus::Middle);
+    let key = |c, ui: &mut Ui| {
+        crate::tests::press(crate::input::Key::Char(c), Default::default(), ui, &app)
+    };
+    assert_eq!(key('j', &mut ui), Vec::new(), "the thread's head held");
+    assert!(crate::views::session::diff::held(&app, &ui).is_some());
+    key('r', &mut ui);
+    let noting = ui.session.noting.as_ref().expect("a reply opened");
+    assert_eq!(noting.thread, "t1");
+    ui.session.noting = None;
+    let moved = (0..4)
+        .map(|_| key('j', &mut ui))
+        .find(|one| !one.is_empty());
+    let to = groove_types::Edit::Move(groove_types::Motion::To(groove_types::Caret::new(2, 0)));
+    let to = vec![groove_controllers::Command::Workspace(
+        groove_controllers::workspace::Command::Edit(to),
+    )];
+    assert_eq!(moved, Some(to), "past the thread, the next line");
+}

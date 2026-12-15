@@ -786,6 +786,13 @@ the lines it is about, its words down a `│`, replies on `└`, then `r reply  
 being written stands in its place on the sunk ground. Enforced by
 `a_thread_s_mark_stands_on_the_code_s_column_and_its_words_and_keys_two_cells_in` and
 `a_thread_takes_a_header_and_a_row_for_every_comment_of_it`.
+In NORMAL, `j` `k` walk the rows as drawn: a line takes the caret, and a row no line stands on, a
+thread's, a gap's or a deleted line's, is held on its band. Through a shorter line the caret comes back to the
+column it left. On a thread's row `r` and `i` reply
+and `x` resolves; `space` folds the scope, opens the gap or the resolved thread. Enforced by
+`j_holds_a_thread_s_rows_where_r_replies_and_then_steps_to_the_next_line` and
+`j_stops_on_a_gap_then_steps_onto_the_line_under_it` and
+`j_through_a_short_line_comes_back_to_the_column_it_left`.
 The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
 keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.

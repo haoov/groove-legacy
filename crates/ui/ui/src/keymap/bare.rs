@@ -55,27 +55,13 @@ const LISTS: &[Region] = &[Rail, Sidebar, Table];
 const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading];
 const ROWS: &[Region] = &[Chat, Forge, Overview];
 
-const fn bare(
-    (key, ctrl, shown): (Key, bool, &'static str),
-    (label, group): (&'static str, &'static str),
-    regions: &'static [Region],
-    act: Normal,
-) -> Bare {
-    Bare {
-        key,
-        ctrl,
-        shown,
-        label,
-        group,
-        regions,
-        act,
-    }
-}
+mod made;
 
 use Key::Char as C;
 use Normal as N;
+use made::{act, bare, planned};
 
-pub const BARE: [Bare; 49] = [
+pub const BARE: [Bare; 52] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -249,6 +235,27 @@ pub const BARE: [Bare; 49] = [
     act(('p', "p"), "post the review"),
     act(('a', "a"), "ask the agent to review"),
     bare(
+        (C(' '), false, "space"),
+        (
+            "fold the scope, open the gap or the resolved thread",
+            "Open",
+        ),
+        &[Code],
+        N::Fold,
+    ),
+    bare(
+        (C('r'), false, "r"),
+        ("reply to the thread held", "Act"),
+        &[Code],
+        N::Act('r'),
+    ),
+    bare(
+        (C('x'), false, "x"),
+        ("resolve or reopen the thread held", "Act"),
+        &[Code],
+        N::Act('x'),
+    ),
+    bare(
         (Key::Enter, false, "enter"),
         (
             "open: the page, the step, the worktree on FORGE or DIFF",
@@ -264,24 +271,6 @@ pub const BARE: [Bare; 49] = [
     planned(('K', "K"), "move the step up"),
     planned(('a', "a"), "add a step"),
 ];
-
-const fn act((key, shown): (char, &'static str), label: &'static str) -> Bare {
-    bare(
-        (C(key), false, shown),
-        (label, "Act"),
-        &[Forge],
-        N::Act(key),
-    )
-}
-
-const fn planned((key, shown): (char, &'static str), label: &'static str) -> Bare {
-    bare(
-        (C(key), false, shown),
-        (label, "Act"),
-        &[Overview],
-        N::Act(key),
-    )
-}
 
 /// What the key does in NORMAL in `region`, if it is one of its keys.
 pub fn normal(region: Region, key: Key, ctrl: bool) -> Option<Normal> {

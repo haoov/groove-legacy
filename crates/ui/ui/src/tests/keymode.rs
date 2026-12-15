@@ -53,8 +53,14 @@ fn the_code_opens_in_normal_and_types_from_i_until_esc() {
 fn normal_keys_move_the_caret_and_g_takes_it_to_an_end() {
     let app = opened();
     let mut ui = on_code();
-    let down = press(Key::Char('j'), PLAIN, &mut ui, &app);
-    assert_eq!(edited(&down), Some(&Edit::Move(Motion::Down)));
+    let down = (0..5)
+        .map(|_| press(Key::Char('j'), PLAIN, &mut ui, &app))
+        .find(|one| !one.is_empty())
+        .expect("j reaches a line");
+    let Some(Edit::Move(Motion::To(to))) = edited(&down) else {
+        panic!("{down:?}");
+    };
+    assert!(to.line > 0, "a line further down");
     let end = press(Key::Char('$'), PLAIN, &mut ui, &app);
     assert_eq!(edited(&end), Some(&Edit::Move(Motion::LineEnd)));
     let top = press(Key::Char('g'), PLAIN, &mut ui, &app);
@@ -265,4 +271,31 @@ fn the_diff_with_the_keys_opens_the_file_it_shows_at_its_first_change() {
     ui.focus = Focus::Sidebar;
     let asked = crate::frame_commands(&app, &ui, crate::tests::window());
     assert!(!asked.iter().any(|one| one.id() == "workspace.open_file"));
+}
+
+#[test]
+fn j_through_a_short_line_comes_back_to_the_column_it_left() {
+    let mut app = opened();
+    let open = app.workspace.active_mut().expect("the open file");
+    open.new.edit(&Edit::Move(Motion::To(Caret::new(0, 0))));
+    open.new
+        .edit(&Edit::Insert("one two three\n\nfour five six\n".into()));
+    open.new.edit(&Edit::Move(Motion::To(Caret::new(0, 9))));
+    let mut ui = on_code();
+    ui.session.view = View::Files;
+    let moved = |app: &mut groove_controllers::AppState, ui: &mut Ui| {
+        let sent = press(Key::Char('j'), PLAIN, ui, app);
+        let Some(Edit::Move(Motion::To(to))) = edited(&sent).cloned() else {
+            panic!("{sent:?}");
+        };
+        let open = app.workspace.active_mut().expect("the open file");
+        open.new.edit(&Edit::Move(Motion::To(to)));
+        to
+    };
+    assert_eq!(moved(&mut app, &mut ui), Caret::new(1, 0), "the empty line");
+    assert_eq!(
+        moved(&mut app, &mut ui),
+        Caret::new(2, 9),
+        "the column it left"
+    );
 }

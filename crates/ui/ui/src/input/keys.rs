@@ -5,6 +5,7 @@ pub(crate) mod app;
 mod bar;
 mod board;
 pub(crate) mod chat;
+mod code;
 pub(crate) mod commanded;
 mod copy;
 mod forge;

@@ -78,6 +78,7 @@ fn surface(
         let at = (code_rows.clone(), numbers, (scroll, across));
         asks(ctx, (ui.session.surface(), rect), at);
     }
+    super::held::banded(ctx, (app, ui), rect, (window.clone(), scroll, clickable));
     let laid = Rows {
         lines: &lines,
         first: window.start,

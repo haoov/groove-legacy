@@ -6,6 +6,7 @@ pub(crate) mod completion;
 pub(crate) mod faults;
 pub(crate) mod finder;
 mod header;
+mod held;
 mod map;
 pub(crate) mod moded;
 mod notes;
@@ -32,9 +33,11 @@ use groove_ui_kit::text::Label;
 
 pub use blame::Spot;
 pub(crate) use blame::{rested, spot};
+pub(crate) use held::held;
 pub(crate) use map::total as rows_of;
-pub(crate) use notes::{Inline, noting_drawn};
+pub(crate) use notes::{Inline, Slot, noting_drawn};
 pub use popup::Pointed;
+pub(crate) use row::gap_at;
 pub(crate) use row::{edited, is_read, line_at, text_at};
 pub(crate) use scroll::scrolled;
 

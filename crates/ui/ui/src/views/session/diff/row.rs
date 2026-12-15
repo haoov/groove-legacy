@@ -189,6 +189,19 @@ pub(crate) fn line_at(
     }
 }
 
+/// Whether row `at` of the diff's view is a gap of hidden lines.
+pub(crate) fn gap_at(app: &AppState, ui: &Ui, at: usize) -> bool {
+    if ui.session.face() == Face::File {
+        return false;
+    }
+    let row = app
+        .workspace
+        .changes
+        .at(at)
+        .and_then(|(file, at)| file.row(at));
+    row.is_some_and(|one| matches!(one.kind, groove_types::RowKind::Gap(_)))
+}
+
 /// A line of any changed file, and how wide a tab reads in it.
 pub(crate) fn text_at(
     (app, ui): (&AppState, &Ui),

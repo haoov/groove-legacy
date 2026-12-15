@@ -31,6 +31,11 @@ pub(super) fn keyed(
     let Some(act) = act else {
         return (!mods.ctrl && region.holds_back(key)).then(Vec::new);
     };
+    if region == Region::Code
+        && let Some(done) = super::code::acted(act, ui, app, seen)
+    {
+        return Some(done);
+    }
     if let Some(key) = arrowed(act).filter(|_| moves_by_keys(act, region)) {
         return Some(super::in_pane(
             (key, Modifiers::default()),

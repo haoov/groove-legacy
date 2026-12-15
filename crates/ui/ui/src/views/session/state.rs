@@ -120,6 +120,10 @@ pub struct SessionUi {
     pub noting: Option<Noting>,
     /// The resolved threads opened out of their fold.
     pub unfolded: Vec<String>,
+    /// The row NORMAL holds where no line stands, and the caret it was held at.
+    pub held_row: Option<(Surface, usize, groove_types::Caret)>,
+    /// The display column `j` `k` keep, and the caret they left, until it moves another way.
+    pub wanted: Option<(Surface, usize, groove_types::Caret)>,
     pub resources: crate::views::session::resources::ResourcesUi,
     /// The Graphs mode's cursor and form.
     pub graphs: crate::views::session::graphs::GraphsUi,

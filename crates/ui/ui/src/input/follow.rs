@@ -82,6 +82,15 @@ pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Opti
     Some(Inline::of(app, ui, face, hits.wrap(ui.session.surface())).shifted(code?) as f32)
 }
 
+/// Scrolls the surface so its row `row` stands in sight.
+pub(super) fn shown_row(ui: &mut Ui, (hits, metrics): (&Hits, Metrics), row: usize) {
+    let Some(rect) = hits.code_rect(ui.session.surface()) else {
+        return;
+    };
+    let line = metrics.tokens().line;
+    *ui.session.scroll_mut() = into_view(ui.session.scroll(), row as f32 * line, line, rect.h);
+}
+
 /// The sideways offset that keeps `caret` in sight; none while lines wrap.
 fn sideways(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), caret: Caret) {
     let wrapped = crate::views::session::diff::wrapping::wrap_of(app, ui);

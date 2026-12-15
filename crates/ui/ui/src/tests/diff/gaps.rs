@@ -94,7 +94,7 @@ fn the_arrows_stand_where_the_numbers_would() {
 }
 
 #[test]
-fn j_steps_over_a_gap_s_lines_and_stops_on_the_last_shown_one() {
+fn j_stops_on_a_gap_then_steps_onto_the_line_under_it() {
     use groove_types::{Caret, Edit, Motion};
     let before: String = (0..60).map(|at| format!("line {at}\n")).collect();
     let after = before
@@ -113,14 +113,12 @@ fn j_steps_over_a_gap_s_lines_and_stops_on_the_last_shown_one() {
         file.row(at)
             .is_some_and(|one| !matches!(one.kind, groove_types::RowKind::Gap(_)))
     };
-    let mut shown = (0..app.workspace.changes.rows()).filter(gapless);
-    let last = new_at(shown.next_back().expect("a shown row"));
-    assert!(last < 59, "lines stay hidden under the last change");
+    assert!(gapless(&(gap - 1)) && !gapless(&gap));
     let mut ui = on_diff();
     ui.focus = crate::Focus::Middle;
-    let moved = |app: &mut AppState, ui: &mut Ui, from: usize| {
-        let open = app.workspace.active_mut().expect("the open file");
-        open.new.edit(&Edit::Move(Motion::To(Caret::new(from, 0))));
+    let open = app.workspace.active_mut().expect("the open file");
+    open.new.edit(&Edit::Move(Motion::To(Caret::new(above, 0))));
+    let j = |ui: &mut Ui, app: &AppState| {
         let plain = crate::input::Modifiers::default();
         crate::tests::press(crate::input::Key::Char('j'), plain, ui, app)
     };
@@ -128,6 +126,7 @@ fn j_steps_over_a_gap_s_lines_and_stops_on_the_last_shown_one() {
         let edit = Edit::Move(Motion::To(Caret::new(line, 0)));
         vec![Command::Workspace(Workspace::Edit(edit))]
     };
-    assert_eq!(moved(&mut app, &mut ui, above), to(below), "over the gap");
-    assert_eq!(moved(&mut app, &mut ui, last), to(last), "kept on the last");
+    assert_eq!(j(&mut ui, &app), Vec::new(), "the gap held, the caret kept");
+    assert_eq!(crate::views::session::diff::held(&app, &ui), Some(gap));
+    assert_eq!(j(&mut ui, &app), to(below), "then the line under it");
 }
