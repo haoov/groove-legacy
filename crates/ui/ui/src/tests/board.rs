@@ -286,7 +286,11 @@ fn the_panel_holds_no_icon_but_the_sort_caret_and_no_attention_text() {
         let ui = on(list);
         let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
         let panel = hits.rect_of(&Target::BoardPanel).expect("the panel");
-        let icons = frame.layers().iter().flat_map(|layer| layer.icons.iter());
+        let over = frame
+            .layers()
+            .iter()
+            .skip_while(|layer| !layer.quads.iter().any(|one| one.rect == panel));
+        let icons = over.flat_map(|layer| layer.icons.iter());
         let inside = icons.filter(|one| panel.contains(one.rect.x + 1.0, one.rect.y + 1.0));
         let marks: Vec<_> = inside.map(|one| one.icon).collect();
         let sorting = [groove_gfx::Icon::CaretDown];

@@ -1,4 +1,4 @@
-//! The strip's header and its info line: the title, the tabs, the worktree, the task's own actions.
+//! The session's title at the Overview's head, and the task's own actions.
 
 use groove_types::SessionId;
 
@@ -7,25 +7,22 @@ use crate::tests::{full_app, metrics};
 use crate::view;
 
 #[test]
-fn a_long_title_is_cut_so_the_worktree_stays_inside_the_header() {
+fn a_long_title_is_cut_at_the_overview_s_head() {
     let mut app = full_app();
     app.session
         .get_mut(&SessionId::new("a"))
         .expect("the fixture's session")
         .session
-        .title = "Harden Groove: CI gates, security fixes, defect fixes, typed errors".into();
+        .title = "Harden Groove: CI gates, security fixes, defect fixes, typed errors".repeat(3);
     let window = metrics(1280, 800, 1.0);
     let ui = super::overviewed();
     let (frame, _) = view(&app, &ui, window, &mut groove_gfx::Fonts::embedded());
-    let header = crate::layout::Layout::of(window, &ui).top;
-    let run = info_run(&frame, header, "kiwi");
-    assert!(run.x < header.right(), "past {header:?}");
-    let cut = frame
-        .layers()
-        .iter()
-        .flat_map(|layer| layer.texts.iter())
-        .any(|t| t.text.starts_with("Harden Groove") && t.text.ends_with('\u{2026}'));
-    assert!(cut, "the title carries the ellipsis");
+    let middle = crate::layout::Layout::of(window, &ui).agent;
+    let title = info_run(&frame, middle, "Harden Groove");
+    assert!(
+        title.text.ends_with('\u{2026}'),
+        "the title carries the ellipsis"
+    );
 }
 
 /// The text run starting with `label` inside `info`.

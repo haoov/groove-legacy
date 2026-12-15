@@ -40,7 +40,6 @@ fn the_ring_stands_around_the_region_that_has_the_keys_and_nowhere_else() {
             ..Ui::default()
         };
         ui.session.view = View::Diff;
-        ui.session.manual = true;
         let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
         let expected = around(&Layout::of(window(), &ui));
         assert!(!expected.is_empty(), "{keys:?} stands open");

@@ -77,6 +77,8 @@ pub const NOTCH: f32 = 3.0;
 /// The manual section open, as tall as it starts and no shorter, and the code it leaves above.
 pub const MANUAL_TALL: f32 = 220.0;
 pub const MANUAL_MIN: f32 = 140.0;
+/// How wide the terminals' list stands at the command line's right.
+pub const SHELL_LIST: f32 = 200.0;
 pub const CODE_MIN: f32 = 160.0;
 pub const MIDDLE_MIN: f32 = 280.0;
 pub const SIDEBAR_MIN: f32 = 180.0;

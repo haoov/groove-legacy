@@ -9,7 +9,7 @@ use groove_ui_kit::shape::{Panel, band, top_rule};
 use groove_ui_kit::text::{Label, lasted, row, wrapped};
 use groove_ui_kit::widgets::{Origin, Pane, fold, glass_hoverable};
 
-use super::parts::{tally, tinted};
+use super::parts::tally;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use groove_ui_kit::widgets::cap;
@@ -137,21 +137,6 @@ fn sunk_box(ctx: &mut Ctx, rect: Rect, text: &str, failed: bool) {
             row(ctx, band(inside, n as f32 * line, line), 0.0, &one, style);
         }
     });
-}
-
-/// `RUNNING` in the accent, what the agent does now, and how long it has run.
-pub(crate) fn running(ctx: &mut Ctx, line: Rect, glance: &Glance) {
-    tinted(ctx, line, Role::Accent);
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    let since = glance.steps.last().and_then(|one| one.at).or(glance.since);
-    if let Some(since) = since {
-        let took = lasted(since.age_at(ctx.now));
-        Label::new(&took, ctx.styles.log(Role::Accent)).right(ctx, &mut room, 0.0);
-    }
-    let word = if glance.running { "running" } else { "working" };
-    cap(ctx, &mut room, word, Role::Accent);
-    let doing = glance.doing.as_deref().unwrap_or_default();
-    Label::new(doing, ctx.styles.code(Role::Muted)).draw(ctx, room);
 }
 
 /// How long the block took, to the record after its last step.

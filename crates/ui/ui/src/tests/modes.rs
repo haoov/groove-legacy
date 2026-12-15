@@ -23,14 +23,11 @@ fn moded() -> crate::Ui {
 }
 
 #[test]
-fn the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle() {
+fn the_agent_takes_the_middle_from_the_top_and_the_command_line_holds_the_tabs() {
     let app = talking(vec![Heard::Said("on it".into())]);
     let ui = moded();
     let layout = Layout::of(window(), &ui);
-    assert!(
-        layout.top.bottom() <= layout.agent.y,
-        "the bar over the middle"
-    );
+    assert_eq!(layout.agent.y, layout.sidebar.y, "no bar over the middle");
     assert!(
         layout.agent.right() <= layout.sidebar.x,
         "the sidebar at the right"
@@ -180,13 +177,17 @@ fn the_sidebar_holds_the_model_and_the_usage_and_the_foot_stays_bare() {
 }
 
 #[test]
-fn the_terminals_bar_shows_only_with_a_terminal_and_then_runs_the_middle_s_width() {
+fn the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_middle() {
     let mut ui = moded();
     let none = Layout::of(window(), &ui);
-    assert!(none.manual.is_empty(), "no terminal, no bar");
-    ui.session.terminals = true;
+    assert!(!none.manual.is_empty(), "its head with no terminal");
+    ui.session.tabs = 1;
+    ui.session.used = Some(vec![crate::layout::Used {
+        output: 5,
+        prompt: Some(1),
+    }]);
     let held = Layout::of(window(), &ui);
-    assert!(!held.manual.is_empty());
+    assert!(held.manual.h > none.manual.h, "taller by its rows");
     assert_eq!((held.manual.x, held.manual.w), (held.agent.x, held.agent.w));
     assert!(
         held.agent.bottom() < none.agent.bottom(),
@@ -195,11 +196,50 @@ fn the_terminals_bar_shows_only_with_a_terminal_and_then_runs_the_middle_s_width
 }
 
 #[test]
+fn the_command_line_grows_to_hold_its_terminals_list() {
+    let mut ui = moded();
+    ui.session.used = Some(vec![crate::layout::Used {
+        output: 0,
+        prompt: Some(1),
+    }]);
+    ui.session.tabs = 1;
+    let one = Layout::of(window(), &ui);
+    ui.session.tabs = 6;
+    let six = Layout::of(window(), &ui);
+    let tokens = window().tokens();
+    let room = six.manual.h - tokens.bar;
+    assert!(six.manual.h > one.manual.h, "taller for the list");
+    assert!(room >= 6.0 * tokens.row, "every tab's row: {room}");
+    assert!(
+        six.list > 0.0 && one.list == 0.0,
+        "a list with more than one tab"
+    );
+}
+
+#[test]
+fn an_empty_shell_at_its_prompt_stands_as_tall_as_the_agent_s_empty_line() {
+    let mut ui = moded();
+    ui.open_prompt();
+    let agent = Layout::of(window(), &ui).manual;
+    ui.overlay = None;
+    ui.session.tabs = 1;
+    ui.session.used = Some(vec![crate::layout::Used {
+        output: 0,
+        prompt: Some(1),
+    }]);
+    assert_eq!(
+        Layout::of(window(), &ui).manual,
+        agent,
+        "no gap over the prompt"
+    );
+}
+
+#[test]
 fn the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one() {
     let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
     let app = talking(said.collect());
     let mut ui = moded();
-    ui.session.terminals = true;
+    ui.session.tabs = 1;
     ui.agent.scroll = window().tokens().row * 10.0;
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
@@ -311,32 +351,26 @@ fn every_tab_s_sidebar_scrolls_under_one_scrollbar() {
 }
 
 #[test]
-fn while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every_tab() {
+fn while_the_agent_works_the_status_line_says_what_it_does_on_every_tab() {
     let mut app = talking(vec![Heard::Look("src/dock.rs".into())]);
     app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Working;
     let mut ui = moded();
     let shown = |app: &groove_controllers::AppState, ui: &crate::Ui| {
         let (frame, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
-        let middle = Layout::of(window(), ui).agent;
-        let foot = (
-            middle.x + middle.w / 2.0,
-            middle.bottom() - window().tokens().bar / 2.0 - window().tokens().sm,
-        );
+        let head = Layout::of(window(), ui).manual;
         let said = all_texts(&frame)
             .iter()
             .any(|one| one == "read src/dock.rs");
-        (
-            said && hits.at(foot.0, foot.1) == Some(Target::ViewTab(View::Agent)),
-            hits,
-            foot,
-        )
+        let spot = hits
+            .rect_of(&Target::ViewTab(View::Agent))
+            .filter(|one| head.contains(one.x, one.y));
+        (said && spot.is_some(), hits, spot)
     };
     assert!(shown(&app, &ui).0, "on AGENT too");
     ui.session.view = View::Overview;
-    let (bar, hits, foot) = shown(&app, &ui);
-    assert!(bar, "a bar over the middle's foot");
-    let spot = groove_gfx::Rect::new(foot.0, foot.1, 1.0, 1.0);
-    click(spot, &mut ui, &app, &hits);
+    let (bar, hits, spot) = shown(&app, &ui);
+    assert!(bar, "in the command line's head");
+    click(spot.expect("its row"), &mut ui, &app, &hits);
     assert_eq!(
         ui.session.view,
         View::Agent,
@@ -344,11 +378,11 @@ fn while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every
     );
     app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Idle;
     ui.session.view = View::Overview;
-    assert!(!shown(&app, &ui).0, "no bar once it rests");
+    assert!(!shown(&app, &ui).0, "nothing once it rests");
 }
 
 #[test]
-fn every_mode_scrolls_its_last_rows_above_the_agent_s_bar() {
+fn a_working_agent_takes_no_room_from_the_mode_s_end() {
     let mut app = talking(vec![Heard::Look("src/dock.rs".into())]);
     let mut ui = moded();
     ui.session.view = View::Overview;
@@ -360,8 +394,7 @@ fn every_mode_scrolls_its_last_rows_above_the_agent_s_bar() {
     let idle = far(&app);
     assert!(idle > 0.0, "the cards overflow the short window");
     app.agent.agents[0].1.activity.status = groove_types::AgentStatus::Working;
-    let tall = short.tokens().row + short.tokens().sm * 2.0;
-    assert_eq!(far(&app), idle + tall, "the bar's room past the end");
+    assert_eq!(far(&app), idle, "no bar over the end");
 }
 
 #[test]

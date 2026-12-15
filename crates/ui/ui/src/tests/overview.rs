@@ -163,10 +163,7 @@ fn a_session_without_a_worktree_says_so() {
     app.session.selected = Some(SessionId::new("a"));
     let metrics = metrics(1280, 800, 1.0);
     let (texts, _) = render(&app, &overviewed(), metrics);
-    assert!(
-        texts.iter().any(|t| t == "no repo · no worktree"),
-        "{texts:?}"
-    );
+    assert!(texts.iter().any(|t| t == "REPOS · 0"), "{texts:?}");
 }
 
 #[test]

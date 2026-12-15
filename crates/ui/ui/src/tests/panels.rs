@@ -23,8 +23,7 @@ fn quads(frame: &Frame, color: Color) -> Vec<(usize, usize, Rect)> {
 #[test]
 fn every_open_panel_is_headed_by_its_band_ruled_off_under_it() {
     let app = full_app();
-    let mut ui = Ui::default();
-    ui.session.manual = true;
+    let ui = Ui::default();
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
     let styles = Styles::new(app.config.theme(), Tokens::new(1.0));

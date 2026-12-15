@@ -61,7 +61,6 @@ fn ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way() {
         "the sidebar's left edge goes left"
     );
     ui.focus = Focus::Terminal;
-    ui.session.manual = true;
     let manual = ui.split.manual;
     press(Key::Char('k'), CTRL_ALT, &mut ui, &app);
     assert!(ui.split.manual > manual, "the terminals rise");

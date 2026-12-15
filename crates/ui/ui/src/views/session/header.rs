@@ -1,4 +1,4 @@
-//! The session's title and the worktree it follows, on its bar.
+//! The session's title at the Overview's head, and the worktree Change follows.
 
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
@@ -12,7 +12,7 @@ use groove_ui_kit::text::{elide, row};
 use groove_ui_kit::widgets::{Button, lead};
 
 /// The session's kind and its title, then what opens its page; returns the room left after it.
-pub(super) fn titled_rest(
+pub(crate) fn titled_rest(
     ctx: &mut Ctx,
     line: Rect,
     (open, mark): (&Open, Mark),

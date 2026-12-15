@@ -105,7 +105,6 @@ fn a_pod_s_shell_opens_the_drawer_with_the_keys_going_to_it() {
     };
     assert_eq!(pod.label(), "staging · shop/pods/api-0");
     assert!(container.is_none(), "kubectl picks the container");
-    assert!(ui.session.manual, "the drawer is open");
     assert_eq!(ui.focus, crate::Focus::Terminal);
 }
 

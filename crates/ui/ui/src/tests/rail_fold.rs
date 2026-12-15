@@ -77,10 +77,11 @@ fn with_the_rail_folded_the_agent_takes_the_whole_width() {
         open.agent.right(),
         "to where it ended"
     );
-    assert_eq!(folded.agent.y, open.agent.y);
-    assert!(
-        folded.sessions.bottom() <= folded.agent.y,
-        "the head over it"
+    assert_eq!(folded.agent.y, open.agent.y, "its head stands over it");
+    assert_eq!(
+        (folded.manual.x, folded.manual.w),
+        (folded.agent.x, folded.agent.w),
+        "the command line takes the width too"
     );
 
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());

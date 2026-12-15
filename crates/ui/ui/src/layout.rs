@@ -1,17 +1,17 @@
-//! The window: the rail's two windows, the session's bar, its middle, its terminals and its sidebar.
+//! The window: the rail's two windows, the session's middle, its terminals and its sidebar.
 
 use groove_gfx::{CellSize, Edges, Rect, Size};
 
 use crate::Ui;
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::Tokens;
+use groove_ui_kit::base::tokens::{SHELL_LIST, Tokens};
 use groove_ui_kit::layout::{Boxes, Node, Spec};
 
 mod folds;
 mod modes;
 mod split;
 
-pub use folds::Folds;
+pub use folds::{Folds, Used};
 pub use split::{Edge, Split};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,19 +21,20 @@ pub struct Layout {
     pub rail: Rect,
     /// The rail's panel: the sessions or the feed, a tab each.
     pub sessions: Rect,
-    /// The session's middle, under its bar: the mode shown, across the rail's column too while
-    /// both its windows are folded.
+    /// The session's middle: the mode shown, across the rail's column while it is folded.
     pub agent: Rect,
     /// The session's sidebar at the window's right edge: its head alone while folded.
     pub sidebar: Rect,
-    /// The command line at the middle's foot: its bar alone while folded.
+    /// The command line at the middle's foot, as tall as its rows.
     pub manual: Rect,
+    /// How tall the command line stands at most: its terminals' height.
+    pub reach: f32,
+    /// How wide the terminals' list stands at the command line's right; nothing with one tab.
+    pub list: f32,
     /// The agent's line at the command line's foot, while it stands open.
     pub band: f32,
     /// The window but the rail: the session's ground.
     pub stage: Rect,
-    /// The session's bar: its title and its tabs.
-    pub top: Rect,
 }
 
 impl Layout {
@@ -56,8 +57,9 @@ impl Layout {
             sidebar: none,
             stage,
             manual: none,
+            reach: 0.0,
+            list: 0.0,
             band: 0.0,
-            top: none,
         }
     }
 
@@ -72,11 +74,13 @@ impl Layout {
         )
     }
 
-    /// The command line's grids under its bar, over the agent's line: `count` side by side, a
-    /// hairline between.
-    pub fn shell_panes(&self, tokens: &Tokens, count: usize) -> Vec<Rect> {
+    /// The command line's `count` grids side by side, left of the terminals' list while `listed`.
+    pub fn shell_panes(&self, tokens: &Tokens, (count, listed): (usize, bool)) -> Vec<Rect> {
         let mut body = self.manual;
         body.take_top(tokens.bar);
+        if listed {
+            body.take_right((SHELL_LIST * tokens.scale).floor().min(body.w));
+        }
         body.take_bottom(self.band.min(body.h));
         let count = count.max(1);
         let rules = tokens.hairline * (count - 1) as f32;

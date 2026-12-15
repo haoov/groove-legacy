@@ -120,10 +120,9 @@ impl Ui {
         matches!(self.held, Some(Held::Edge(_)))
     }
 
-    /// The agent's line open at the command line's foot, the command line opened for it.
+    /// The agent's line open at the command line's foot.
     pub fn open_prompt(&mut self) {
         self.overlay = Some(Overlay::Prompt);
-        self.session.manual = true;
     }
 
     /// Whether the agent's prompt stands open.

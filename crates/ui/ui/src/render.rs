@@ -207,15 +207,15 @@ fn walks(app: &AppState, ui: &Ui) -> Vec<Command> {
 
 /// The open section's terminals, each to the grid its pane now holds.
 fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone().filter(|_| ui.session.manual) else {
+    let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
     let Some(shells) = app.shell.shells(&session) else {
         return Vec::new();
     };
-    let (tokens, layout) = (metrics.tokens(), Layout::of(metrics, ui));
+    let (tokens, layout) = (metrics.tokens(), Layout::full(metrics, ui));
     let shown = shells.shown();
-    let panes = layout.shell_panes(&tokens, shown.len());
+    let panes = layout.shell_panes(&tokens, (shown.len(), shells.tabs.len() > 1));
     shown
         .iter()
         .zip(panes)

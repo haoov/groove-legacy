@@ -27,7 +27,7 @@ fn the_app_ring_is_heard_from_the_agent_pane_too() {
     assert!(press(Key::Char('3'), ALT, &mut ui, &app).is_empty());
     assert_eq!(ui.session.view, View::Diff);
     press(Key::Char('\''), ALT, &mut ui, &app);
-    assert!(ui.session.manual && ui.focus == crate::Focus::Terminal);
+    assert_eq!(ui.focus, crate::Focus::Terminal);
 }
 
 #[test]

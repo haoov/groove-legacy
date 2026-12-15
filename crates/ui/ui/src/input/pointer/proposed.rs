@@ -30,9 +30,13 @@ pub(super) fn acted(
     };
     ui.agent.typed.push(id.clone());
     if *act == ProposedAct::Edit {
-        (ui.session.manual, ui.focus) = (true, Focus::Terminal);
+        ui.focus = Focus::Terminal;
     }
-    let (cols, rows) = super::shell::sized(ui, metrics, 1);
+    let listed = app
+        .shell
+        .shells(&session)
+        .is_some_and(|one| one.tabs.len() > 1);
+    let (cols, rows) = super::shell::sized(ui, metrics, (1, listed));
     let typed = shell::Command::Type {
         session,
         text,

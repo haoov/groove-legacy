@@ -45,10 +45,10 @@ pub struct SessionUi {
     pub kept: Kept,
     /// The user folded the sidebar away.
     pub folded: bool,
-    /// The terminals' drawer stands open.
-    pub manual: bool,
-    /// The selected session has a terminal open.
-    pub terminals: bool,
+    /// The rows the shown terminals use, the drawer fitted to them; `None` while one is not.
+    pub used: Option<Vec<crate::layout::Used>>,
+    /// The selected session's terminal tabs.
+    pub tabs: usize,
     pub grids: super::manual::GridsUi,
     /// A commit is shown in place of the working tree.
     pub reading: bool,

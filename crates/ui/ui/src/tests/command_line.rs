@@ -17,7 +17,7 @@ fn alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none() {
     let app = full_app();
     let mut ui = Ui::default();
     let asked = press(Key::Char('a'), ALT, &mut ui, &app);
-    assert!(ui.session.manual && ui.prompting(), "the line stands open");
+    assert!(ui.prompting(), "the line stands open");
     assert_eq!(ui.focus, Focus::Agent);
     let open = shell::Command::Open {
         session: session(&app),
@@ -39,20 +39,21 @@ fn alt_a_over_a_terminal_opens_none_and_escape_gives_the_keys_back() {
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert!(!ui.prompting(), "the line closes");
     assert_eq!(ui.focus, Focus::Terminal);
-    assert!(ui.session.manual, "the command line stays open");
 }
 
 #[test]
-fn a_short_screen_stands_at_the_foot_and_the_pointer_finds_its_first_row() {
+fn a_short_screen_fits_the_command_line_to_its_rows_and_the_pointer_finds_its_first_row() {
     let mut app = full_app();
     let id = app.shell.reserve(&session(&app), false);
     app.shell.started(&session(&app), id, Ok(printed()));
     let mut ui = Ui::default();
-    ui.session.manual = true;
+    ui.settle(&app);
     let hits = drawn_hits(&app, &ui);
     let pane = hits.rect_of(&Target::Shell(id)).expect("its pane");
+    let tokens = window().tokens();
+    let whole = crate::layout::Layout::full(window(), &ui).shell_panes(&tokens, (1, false))[0];
+    assert!(pane.h < whole.h, "{pane:?} shorter than {whole:?}");
     let ((x, y), _) = hits.grid(id).expect("its grid's origin");
-    assert!(y > pane.y + pane.h / 2.0, "lifted toward the foot");
     let asked = pressed(x + 1.0, y + 1.0, &mut ui, &app, &hits);
     let rows: Vec<usize> = asked
         .iter()

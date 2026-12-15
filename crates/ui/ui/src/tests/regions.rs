@@ -8,13 +8,12 @@ fn no_region_takes_a_negative_size_in_a_window_shorter_than_its_bands() {
     for (w, h) in [(0, 0), (120, 40), (900, 60), (1280, 130)] {
         for folded in [false, true] {
             let mut ui = Ui::default();
-            (ui.session.folded, ui.session.manual) = (folded, !folded);
+            ui.session.folded = folded;
             let held = Layout::of(crate::tests::metrics(w, h, 1.0), &ui);
-            let regions: [(&str, Rect); 7] = [
+            let regions: [(&str, Rect); 6] = [
                 ("rail", held.rail),
                 ("sessions", held.sessions),
                 ("agent", held.agent),
-                ("top", held.top),
                 ("sidebar", held.sidebar),
                 ("manual", held.manual),
                 ("stage", held.stage),

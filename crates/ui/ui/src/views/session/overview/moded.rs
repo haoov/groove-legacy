@@ -1,4 +1,4 @@
-//! The Overview mode: the task on a card, the session's plan, then each repo apart with its
+//! The Overview mode: the session's title and its task's page, the task on a card, the session's plan, then each repo apart with its
 //! worktrees in rows, each card folding on its head, scrolled on the ground.
 
 use groove_controllers::AppState;
@@ -22,6 +22,8 @@ mod repo;
 
 /// One block of the Overview, top to bottom; a card's last field says it stands open.
 enum Block<'a> {
+    /// The session's title, and what opens its task's page.
+    Head(Option<&'a str>),
     /// The task, its body as tall as it lays out.
     Task(&'a Task, Option<&'a str>, f32, bool),
     /// A maintenance task's alerts, as tall as they lay out.
@@ -65,8 +67,9 @@ fn blocks<'a>(
     wide: f32,
 ) -> Vec<Block<'a>> {
     let shown = |key: &str| cards::shown(ui, key);
-    let mut out = Vec::new();
-    if let Some(one) = app.task.worked(&open.session) {
+    let worked = app.task.worked(&open.session);
+    let mut out = vec![Block::Head(worked.and_then(|one| one.url.as_deref()))];
+    if let Some(one) = worked {
         let body = app
             .task
             .body(&one.short_id)
@@ -110,6 +113,7 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
         Block::Task(_, Some(_), body, true) => bar + row + body + md * 2.0 + md,
         Block::Plan(tall, ..) | Block::Alerts(tall, ..) => *tall,
         Block::Repos(_) => row,
+        Block::Head(_) => bar,
         Block::Repo(.., false) => bar,
         Block::Repo(_, held, true) => bar + held.len().max(1) as f32 * row,
     }
@@ -117,6 +121,10 @@ fn height(ctx: &Ctx, one: &Block) -> f32 {
 
 fn drawn(ctx: &mut Ctx, app: &AppState, open: &Open, (area, rect): (Rect, Rect), one: &Block) {
     match one {
+        Block::Head(page) => {
+            let mark = crate::about::about(app, open).mark();
+            crate::views::session::header::titled_rest(ctx, rect, (open, mark), *page);
+        }
         Block::Task(task, body, _, shown) => {
             tasked(ctx, (area, rect), task, body.filter(|_| *shown), *shown)
         }

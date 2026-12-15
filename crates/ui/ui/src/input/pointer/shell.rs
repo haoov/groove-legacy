@@ -17,13 +17,9 @@ pub(super) fn acted(
 ) -> Option<Vec<Command>> {
     let session = app.session.selected.clone()?;
     let command = match target {
-        Target::ShellFold => {
-            ui.session.manual = !ui.session.manual;
-            return Some(Vec::new());
-        }
         Target::ShellNew => {
-            ui.session.manual = true;
-            let (cols, rows) = sized(ui, metrics, 1);
+            let tabs = app.shell.shells(&session).map_or(0, |one| one.tabs.len());
+            let (cols, rows) = sized(ui, metrics, (1, tabs + 1 > 1));
             shell::Command::Open {
                 session,
                 cols,
@@ -31,12 +27,10 @@ pub(super) fn acted(
             }
         }
         Target::ShellSplit => {
-            ui.session.manual = true;
-            let up = app
-                .shell
-                .shells(&session)
-                .map_or(0, |one| one.shown().len());
-            let (cols, rows) = sized(ui, metrics, up + 1);
+            let held = app.shell.shells(&session);
+            let up = held.map_or(0, |one| one.shown().len());
+            let listed = held.is_some_and(|one| one.tabs.len() > 1);
+            let (cols, rows) = sized(ui, metrics, (up + 1, listed));
             shell::Command::Split {
                 session,
                 cols,
@@ -71,9 +65,9 @@ fn pressed(
     out
 }
 
-/// The grid each of `panes` terminals side by side holds in the open section.
-pub(super) fn sized(ui: &Ui, metrics: Metrics, panes: usize) -> (u16, u16) {
-    let (layout, tokens) = (Layout::of(metrics, ui), metrics.tokens());
+/// The grid each of `panes` terminals side by side holds in the command line.
+pub(super) fn sized(ui: &Ui, metrics: Metrics, panes: (usize, bool)) -> (u16, u16) {
+    let (layout, tokens) = (Layout::full(metrics, ui), metrics.tokens());
     let first = layout.shell_panes(&tokens, panes)[0];
     grid_in(first, &tokens, metrics.cell)
 }

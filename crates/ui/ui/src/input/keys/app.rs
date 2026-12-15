@@ -116,11 +116,9 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
     }
 }
 
-/// The terminals up and given the keys, or folded away when they have them.
+/// The keys to the terminals, or back to the middle when they have them.
 fn terminals(ui: &mut Ui) {
-    let held = ui.session.manual && ui.focus == Focus::Terminal;
-    ui.session.manual = !held;
-    ui.focus = match held {
+    ui.focus = match ui.focus == Focus::Terminal {
         true => middle(ui),
         false => Focus::Terminal,
     };
@@ -130,7 +128,6 @@ fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<C
     let Some(session) = selected else {
         return Vec::new();
     };
-    ui.session.manual = true;
     ui.focus = Focus::Terminal;
     let (cols, rows) = groove_controllers::session::FIRST_SIZE;
     vec![Command::Shell(shell::Command::Open {

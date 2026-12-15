@@ -67,7 +67,7 @@ pub(in crate::input) fn nudged(ui: &mut Ui, (across, onward): (bool, bool), metr
         (true, Focus::Rail) => Edge::Rail,
         (true, Focus::Sidebar) => Edge::Aside,
         (false, Focus::Terminal) => Edge::Manual,
-        (false, Focus::Workspace) if ui.session.manual => Edge::Manual,
+        (false, Focus::Workspace) => Edge::Manual,
         _ => return,
     };
     let step = groove_ui_kit::base::tokens::Tokens::default().row;

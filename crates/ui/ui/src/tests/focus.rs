@@ -195,8 +195,10 @@ fn alt_brackets_step_through_the_terminal_tabs() {
         .map(|tab| tab.id)
         .collect();
     assert_eq!(tabs.len(), 2, "{first} and {second} each in a tab");
-    let mut ui = Ui::default();
-    (ui.focus, ui.session.manual) = (Focus::Terminal, true);
+    let mut ui = Ui {
+        focus: Focus::Terminal,
+        ..Ui::default()
+    };
     let selected = app.shell.shells(&session).and_then(|one| one.selected);
     let next = press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
     let other = tabs

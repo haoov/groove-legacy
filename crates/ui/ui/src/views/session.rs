@@ -19,9 +19,8 @@ pub(crate) mod plan;
 pub mod resources;
 mod review;
 mod state;
-pub(crate) mod working;
 
-pub(crate) use manual::{foot_band, told_row};
+pub(crate) use manual::{foot_band, list_tall, rows_tall, rows_used, told_row};
 pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};
 
 use groove_controllers::AppState;

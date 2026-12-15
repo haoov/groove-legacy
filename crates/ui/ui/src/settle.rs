@@ -14,7 +14,9 @@ impl Ui {
             .selected
             .as_ref()
             .and_then(|one| app.shell.shells(one));
-        self.session.terminals = shells.is_some_and(|one| !one.tabs.is_empty());
+        self.session.tabs = shells.map_or(0, |one| one.tabs.len());
+        let agent = self.prompting();
+        self.session.used = shells.and_then(|one| crate::views::session::rows_used(one, agent));
         self.session.reading = app.workspace.commit.is_some();
         self.review(app);
         self.kept_resources(app);

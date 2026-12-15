@@ -263,31 +263,30 @@ Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 
 ## Session — small scope
 
-The rail at the left, then the session: a bar of its title and its tabs, the
-[mode](glossary.md#mode) up in the middle under it, the sidebar at the right and the command line at the middle's foot.
+The rail at the left, then the session: the [mode](glossary.md#mode) up in the middle from the
+window's top, the sidebar at the right and the command line at the middle's foot.
 
 | Part | Holds |
 |---|---|
 | **Rail** | opened sessions, the feed |
-| **Bar** | the session's title, the worktree it follows, the tabs |
 | **Middle** | the mode up: the agent's conversation, the overview, the diff, a file or the cluster |
 | **Sidebar** | the mode's own list, at the window's right edge; folds to its head |
-| **Command line** | a drawer at the middle's foot: its bar alone while folded, the grids open, the agent's line at its foot |
+| **Command line** | a drawer at the middle's foot: the status line at its head, the grids as tall as their rows, the agent's line at its foot |
 
-**The bar picks the mode.** Its title stands at the left, then the worktree every mode
-follows, `repo · branch`, which a click opens the worktree picker on, as `alt+w` does; a long
-title is cut before the worktree is. Its tabs stand at the right: `OVERVIEW`, `AGENT`, `CHANGE`,
+**The status line picks the mode.** The command line's head holds the tabs: `OVERVIEW`, `AGENT`, `CHANGE`,
 `KUBERNETES` while the session holds a cluster, and `GRAPHS` while it holds a chart or a
 cluster with a metrics service. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
 `FILES`, a strip at the top of its pane picking them; its tab brings back the view last shown.
 `alt+1` to `alt+5` pick the tabs and refuse one not offered; `alt+]` and `alt+[` step through
 the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
-`KUBERNETES`. The bar stands on nothing of its own. Enforced by
+`KUBERNETES`. The Overview's head holds the session's title, cut when long, and what opens its
+task's page. Change's strip holds the worktree every mode follows, `repo · branch`, which a
+click opens the worktree picker on, as `alt+w` does. Enforced by
 `change_holds_forge_diff_and_files_and_its_tab_brings_back_the_view_last_shown`,
-`the_bar_holds_the_title_and_the_tabs_and_the_agent_takes_the_middle`,
+`the_agent_takes_the_middle_from_the_top_and_the_command_line_holds_the_tabs`,
 `a_tab_switches_the_middle_and_no_tab_says_it_comes_next`,
-`the_bar_names_the_worktree_after_the_title_and_a_click_picks_another`,
-`a_long_title_is_cut_so_the_worktree_stays_inside_the_header`,
+`change_s_strip_names_the_worktree_and_a_click_picks_another`,
+`a_long_title_is_cut_at_the_overview_s_head`,
 `alt_brackets_step_through_the_views_of_the_tab_shown`,
 `alt_brackets_step_through_the_open_object_s_views`,
 `alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
@@ -297,7 +296,7 @@ the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open ob
 beside it; the same chord joins them, the other turns the split. A new half opens on the
 Agent, or the Overview when the Agent stands. Each half draws its view as it stands alone,
 a hairline between them that drags; a thin accent bar tops the half with the keys, and the
-bar lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, and `ctrl+alt+hjkl`
+status line lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, and `ctrl+alt+hjkl`
 moves the hairline. A press in a half gives it the keys, and the wheel scrolls the half under
 the pointer. A tab of the other half takes the keys there; any other tab replaces the half
 with the keys. Any two views share the middle, never one twice: each code surface (the diff,
@@ -376,11 +375,11 @@ as in a pod's log; its sections, GitLab's or GitHub's step groups, are tabs over
 `gitlab_s_sections_and_github_s_groups_split_the_log_one_shown_at_a_time`.
 
 **The sidebar mirrors the rail.** Its window stands a gap inside the window's right edge, folds
-to its head in the bar's row, the middle then taking the width, and its left border drags as the
+to its head at the window's top, the middle then taking the width, and its left border drags as the
 rail's right one does. Every mode's sidebar scrolls under one scrollbar whose thumb drags, and
 the arrows walk its rows as it draws them. `alt+o` hands the keys to the middle and `alt+e` to
 the sidebar, opening it when folded; a second `alt+e` folds it. With the rail folded the
-middle runs left across the rail's column, its head standing over it as the sidebar's does. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
+middle runs left across the rail's column, under its head, as the sidebar's does. Enforced by `the_sidebar_s_edge_drags_as_the_rail_s_does`,
 `every_tab_s_sidebar_scrolls_under_one_scrollbar`,
 `the_arrows_walk_the_sidebar_s_rows_as_it_draws_them`,
 `alt_o_gives_the_keys_to_the_middle_and_alt_e_to_the_sidebar_then_folds_it`,
@@ -388,30 +387,31 @@ middle runs left across the rail's column, its head standing over it as the side
 `with_the_rail_folded_the_agent_takes_the_whole_width` and
 `the_rail_s_folded_head_stands_over_the_middle_as_the_sidebar_s_does`.
 
-**The command line rises from the middle's foot.** It is nothing while the session has no
-terminal; folded, it is its head across the middle's width as a rail window's is: `COMMAND LINE`
-and its count, the fold, the tabs and the actions. Each tab reads its name. Open, it rises to the height the user
-dragged. A screen stands against its pane's foot: the rows in use end at the foot, and the
-pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
+**The command line stands open at the middle's foot, as tall as its rows.** Its head is the
+status line: the tabs, what the agent does, `+` and `split`. Under it stand the rows the shown
+terminals use, up to the height the user dragged; the terminals keep that height, so a row
+never wraps again. With more than one tab, a list at its right holds a row a tab under the head, and the command line grows to hold it. The agent's line runs left of the list, with no hint. With no
+terminal, it says so under its head. `alt+'` gives the terminal the keys, and a second press
+gives them back to the middle. A screen stands against its pane's foot: the rows in use end at
+the foot, and the pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
 the agent's line's own, a gap above it; while a command runs, no band. Groove sets bash's prompt
 to `$ ` and draws its own row over it in that band, as over the agent's line: the folder's last name, the
 branch, the cluster and the last command's exit and time. Its text takes the mono font's light face where the font has one, bold kept bold. A full-screen program or a scrolled screen fills the pane from
 its top. The transcript stops at the middle's top; at its foot it scrolls on under the
 command line's head; scrolled to either end, no row stands under them. Enforced by
-`the_terminals_bar_shows_only_with_a_terminal_and_then_runs_the_middle_s_width`,
-`plus_opens_the_section_with_a_terminal_its_grid_holds`,
-`a_short_screen_stands_at_the_foot_and_the_pointer_finds_its_first_row`,
+`the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_middle`,
+`the_command_line_grows_to_hold_its_terminals_list`,
+`plus_opens_a_terminal_its_grid_holds_beside_the_terminals_list`,
+`a_short_screen_fits_the_command_line_to_its_rows_and_the_pointer_finds_its_first_row`,
 `the_prompt_row_is_known_while_the_shell_waits_and_not_while_a_command_runs`,
 `a_line_after_two_chevrons_sends_its_output_once_and_a_plain_one_sends_nothing` and
 `the_transcript_scrolls_on_under_the_bottom_bar_and_stops_at_the_top_one`.
 
-**The agent at work shows on every mode.** While the agent works, one bar stands at the middle's
-foot on every mode, `AGENT` included: the running row the conversation drew, `RUNNING` or
-`WORKING` in the accent, the step it runs and how long it has run. Every mode's middle runs
-under it and scrolls its bar's height past its end, so its last rows rise above it, as the
-transcript does. A click on it brings `AGENT` up. Enforced by
-`while_the_agent_works_one_bar_at_the_middle_s_foot_says_what_it_does_on_every_tab` and
-`every_mode_scrolls_its_last_rows_above_the_agent_s_bar`.
+**The status line says what the agent does.** While the agent works, `RUNNING` or `WORKING`
+stands in the accent, then the step it runs and how long it has run; a click brings `AGENT` up.
+At rest, one word says its state: `IDLE`, `ASKS`, `FAILED` or `EXITED`. It takes no room from a
+mode. Enforced by `while_the_agent_works_the_status_line_says_what_it_does_on_every_tab` and
+`a_working_agent_takes_no_room_from_the_mode_s_end`.
 
 **`AGENT` shows the conversation** with no line at its foot. Its sidebar holds the model, a
 click on it opening the models alone, the usage gauges, and the agents it sent, each a click

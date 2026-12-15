@@ -43,7 +43,7 @@ A feature of a capability the user can name, such as Diff or Graphs. Never a sur
 A region the user sees: the board, the rail, the session, settings.
 
 ### Mode
-What a session's middle shows, picked from its bar's tabs: Overview, Agent, Change, Kubernetes or Graphs.
+What a session's middle shows, picked from the status line's tabs: Overview, Agent, Change, Kubernetes or Graphs.
 
 ### Ask
 A cluster write from the agent that waits for the user to review, then approve or refuse it.

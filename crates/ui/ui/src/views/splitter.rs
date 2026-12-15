@@ -32,7 +32,7 @@ fn band(ctx: &Ctx, edge: Edge) -> Option<Rect> {
         Edge::Aside => (aside.h > ctx.tokens.bar).then(|| upright(aside.x)),
         Edge::Manual => {
             let manual = ctx.app.layout.manual;
-            let open = manual.h > ctx.tokens.bar;
+            let open = manual.h >= ctx.app.layout.reach;
             open.then(|| groove_ui_kit::shape::band(manual, -grab / 2.0, grab))
         }
     }

@@ -18,29 +18,20 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::shape::band;
-use groove_ui_kit::text::{Label, row};
+use groove_ui_kit::text::row;
 use groove_ui_kit::widgets::{Offer, typed_line};
 
 use self::commands::Listed;
 
-/// The mark, the placeholder and the hint at the right of each line.
-const AGENT: (&str, &str, &str) = (
-    "›",
-    "Reply to the agent, or / for commands",
-    "esc · the shell",
-);
-const GROOVE: (&str, &str, &str) = (
-    ":",
-    "A Groove command: noun, verb, arguments",
-    "tab completes · esc · the shell",
-);
-const FIND: (&str, &str, &str) = (
+/// The mark and the placeholder of each line.
+const AGENT: (&str, &str) = ("›", "Reply to the agent, or / for commands");
+const GROOVE: (&str, &str) = (":", "A Groove command: noun, verb, arguments");
+const FIND: (&str, &str) = (
     "?",
     "A source: file, grep, commit, session, worktree, ns, kind",
-    "tab completes · esc · the shell",
 );
 
-fn marks(ui: &Ui) -> (&'static str, &'static str, &'static str) {
+fn marks(ui: &Ui) -> (&'static str, &'static str) {
     match ui.agent.band {
         Band::Agent => AGENT,
         Band::Command => GROOVE,
@@ -50,15 +41,14 @@ fn marks(ui: &Ui) -> (&'static str, &'static str, &'static str) {
 
 /// How tall the band's line stands in a drawer `wide`: a `cell` row per wrapped row.
 pub fn tall(tokens: &Tokens, (cell, advance, wide): (f32, f32, f32), ui: &Ui) -> f32 {
-    let cols = columns(tokens, advance, (wide, marks(ui).2));
+    let cols = columns(tokens, advance, wide);
     let rows = pieces(&ui.agent.line().text(), cols).len();
     (rows.max(1) + 1) as f32 * cell + tokens.sm * 2.0
 }
 
-/// The columns the typed text wraps at in a drawer `wide`, the `hint` kept at its right.
-fn columns(tokens: &Tokens, advance: f32, (wide, hint): (f32, &str)) -> usize {
-    let hint = hint.chars().count();
-    let room = wide - tokens.sm * 2.0 - advance * (2 + hint) as f32 - tokens.md;
+/// The columns the typed text wraps at in a drawer `wide`, after its mark.
+fn columns(tokens: &Tokens, advance: f32, wide: f32) -> usize {
+    let room = wide - tokens.sm * 2.0 - advance * 2.0;
     (room / advance).floor().max(1.0) as usize
 }
 
@@ -68,24 +58,22 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     if tall <= 0.0 || drawer.is_empty() {
         return;
     }
-    let [_, rect] = column_in(drawer, [Spec::fill(), Spec::tall(tall)]);
-    let (line, md) = (ctx.cell.height, ctx.tokens.md);
+    let list = Spec::wide(ctx.app.layout.list);
+    let [beside, _] = row_in(drawer, [Spec::fill(), list]);
+    let [_, rect] = column_in(beside, [Spec::fill(), Spec::tall(tall)]);
+    let line = ctx.cell.height;
     ctx.layer();
     crate::views::session::foot_band(ctx, rect);
     ctx.hit(rect, Target::Prompt);
     let focused = ui.focus == crate::Focus::Agent;
     let inside = above(ctx, app, ui, rect.pad(Edges::all(ctx.tokens.sm)));
-    let (sign, empty, hint) = marks(ui);
+    let (sign, empty) = marks(ui);
     let mark = Spec::wide(ctx.cell.width * 2.0);
     let [glyph, room] = row_in(inside, [mark, Spec::fill()]);
     let accent = ctx.styles.shell(Role::Accent, ctx.terminal);
     row(ctx, band(glyph, 0.0, line), 0.0, sign, accent);
-    let back = Spec::wide(ctx.cell.width * hint.chars().count() as f32);
-    let [room, _, right] = row_in(room, [Spec::fill(), Spec::wide(md), back]);
-    let back = Label::new(hint, ctx.styles.shell(Role::Ghost, ctx.terminal));
-    back.draw(ctx, band(right, 0.0, line));
     let prompt = ui.agent.line();
-    let cols = columns(&ctx.tokens, ctx.cell.width, (rect.w, hint));
+    let cols = columns(&ctx.tokens, ctx.cell.width, rect.w);
     let rows = pieces(&prompt.text(), cols);
     let shown = ((room.h / line).floor() as usize).max(1);
     if prompt.is_empty() {

@@ -1,5 +1,5 @@
-//! The session: the bar of its title and tabs, the mode in the
-//! middle, its sidebar at the right, and the terminals' drawer at the middle's foot.
+//! The session: the mode in the middle, its sidebar at the right, and the command line at the
+//! middle's foot.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
@@ -17,17 +17,14 @@ use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let middle = under_bars(ctx);
-    let works = super::working::works(app, open);
     match ui.session.order() {
-        None => one(ctx, (app, ui), (ui.session.view, middle), works),
-        Some(order) => halved(ctx, (app, ui), order, (middle, works)),
+        None => one(ctx, (app, ui, open), (ui.session.view, middle)),
+        Some(order) => halved(ctx, (app, ui, open), order, middle),
     }
-    super::working::draw(ctx, app, open);
     ctx.layer();
-    bar(ctx, app, ui, open);
     let (aside, shown) = (ctx.app.layout.sidebar, !ui.session.folded);
     super::aside::draw(ctx, app, ui, open, (aside, shown));
-    manual::draw(ctx, app, ui, &open.session.id);
+    manual::draw(ctx, app, ui, open);
     if crate::views::rail::over(app, ui) {
         ctx.layer();
         crate::views::rail::windows(ctx, app, ui);
@@ -38,9 +35,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
 /// the half with the keys.
 fn halved(
     ctx: &mut Ctx,
-    (app, ui): (&AppState, &Ui),
+    (app, ui, open): (&AppState, &Ui, &Open),
     (first, second): (View, View),
-    (middle, works): (Rect, bool),
+    middle: Rect,
 ) {
     let Some(split) = ui.session.halves else {
         return;
@@ -48,8 +45,7 @@ fn halved(
     let (top, rule, bottom) = cut(middle, &split, ctx.tokens.sm);
     for (mode, rect) in [(first, top), (second, bottom)] {
         ctx.hit(rect, Target::Half(mode));
-        let footed = works && rect.bottom() >= middle.bottom();
-        ctx.clipped(rect, |ctx| one(ctx, (app, ui), (mode, rect), footed));
+        ctx.clipped(rect, |ctx| one(ctx, (app, ui, open), (mode, rect)));
         if mode == ui.session.view {
             let edged = [Spec::tall(ctx.tokens.hairline * 2.0), Spec::fill()];
             let [edge, _] = column_in(rect, edged);
@@ -66,7 +62,7 @@ fn halved(
 }
 
 /// One mode in `area`: the agent's own pane stands in it as it stands in the whole middle.
-fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (view, middle): (View, Rect), works: bool) {
+fn one(ctx: &mut Ctx, (app, ui, open): (&AppState, &Ui, &Open), (view, middle): (View, Rect)) {
     let kept = ctx.app.layout.agent;
     let below = (middle.bottom() - kept.bottom()).max(0.0);
     ctx.app.layout.agent = middle.pad(Edges {
@@ -74,12 +70,9 @@ fn one(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (view, middle): (View, Rect),
         ..Edges::all(0.0)
     });
     ctx.app.cushion = below;
-    if works {
-        ctx.app.cushion += super::working::tall(ctx);
-    }
     ui.session.drawn.set(Some(view));
     let middle = match view.mode() {
-        Mode::Change => strip(ctx, app, (view, middle)),
+        Mode::Change => strip(ctx, (app, open), (view, middle)),
         _ => middle,
     };
     match view {
@@ -112,40 +105,9 @@ pub(crate) fn under_bars(ctx: &Ctx) -> Rect {
     })
 }
 
-/// The session's title at the left, its tabs at the right, the mode up held.
-fn bar(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
-    let line = ctx.app.layout.top;
-    let mut room = line;
-    let offered = View::offered(app);
-    let tabs: Vec<Tab<'static, Target>> = Mode::ALL
-        .into_iter()
-        .filter_map(|mode| {
-            ui.session.brought(mode, &offered)?;
-            let on = ui.session.shows_mode(mode);
-            let tab = Tab::new(mode.label(), Target::ModeTab(mode), on);
-            Some(tab.text(groove_ui_kit::widgets::Text::Body))
-        })
-        .collect();
-    tab_group(ctx, &mut room, tabs, (Side::Right, ctx.tokens.md));
-    let page = app
-        .task
-        .worked(&open.session)
-        .and_then(|one| one.url.as_deref());
-    let kept = header::worktree_wide(ctx, open).min(room.w / 2.0);
-    let fixed = |width: f32| Spec::default().width(width);
-    let [title, _] = row_in(room, [Spec::fill(), fixed(kept)]);
-    let rest = header::titled_rest(
-        ctx,
-        title,
-        (open, crate::about::about(app, open).mark()),
-        page,
-    );
-    let [_, tail] = row_in(room, [fixed(rest.x - room.x), Spec::fill()]);
-    header::worktree_of(ctx, tail, open);
-}
-
-/// Change's views at the top of a pane, its mode lit; returns the room under them.
-fn strip(ctx: &mut Ctx, app: &AppState, (view, middle): (View, Rect)) -> Rect {
+/// Change's views at the top of a pane, its mode lit, the worktree they follow at the right;
+/// returns the room under them.
+fn strip(ctx: &mut Ctx, (app, open): (&AppState, &Open), (view, middle): (View, Rect)) -> Rect {
     let tall = ctx.tokens.row + ctx.tokens.sm;
     let [line, rest] = column_in(middle, [Spec::tall(tall), Spec::fill()]);
     let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
@@ -157,5 +119,10 @@ fn strip(ctx: &mut Ctx, app: &AppState, (view, middle): (View, Rect)) -> Rect {
         .map(|one| Tab::new(one.label(), Target::ViewTab(*one), *one == view))
         .collect();
     tab_group(ctx, &mut room, views, (Side::Left, ctx.tokens.sm));
+    let wide = header::worktree_wide(ctx, open);
+    if wide <= room.w {
+        let [_, chip] = row_in(room, [Spec::fill(), Spec::wide(wide)]);
+        header::worktree_of(ctx, chip, open);
+    }
     rest
 }

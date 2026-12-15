@@ -1,4 +1,4 @@
-//! The manual section: folded to its bar, opened by `+`, and holding the keyboard once clicked.
+//! The command line: `+` opens a terminal, a click gives it the keyboard.
 
 use groove_controllers::{AppState, Command, shell};
 
@@ -12,7 +12,7 @@ fn session(app: &AppState) -> groove_types::SessionId {
 }
 
 #[test]
-fn plus_opens_the_section_with_a_terminal_its_grid_holds() {
+fn plus_opens_a_terminal_its_grid_holds_beside_the_terminals_list() {
     let mut app = full_app();
     app.shell.reserve(&session(&app), false);
     let mut ui = Ui::default();
@@ -20,9 +20,8 @@ fn plus_opens_the_section_with_a_terminal_its_grid_holds() {
     let hits = drawn_hits(&app, &ui);
     let plus = hits.rect_of(&Target::ShellNew).expect("the button");
     let asked = click(plus, &mut ui, &app, &hits);
-    assert!(ui.session.manual, "the section opens");
     let tokens = window().tokens();
-    let pane = Layout::of(window(), &ui).shell_panes(&tokens, 1)[0];
+    let pane = Layout::full(window(), &ui).shell_panes(&tokens, (1, true))[0];
     let (cols, rows) = grid_in(pane, &tokens, window().cell);
     let open = shell::Command::Open {
         session: session(&app),
@@ -37,7 +36,6 @@ fn a_clicked_terminal_takes_the_keys_and_the_paste() {
     let mut app = full_app();
     let id = app.shell.reserve(&session(&app), false);
     let mut ui = Ui::default();
-    ui.session.manual = true;
     let hits = drawn_hits(&app, &ui);
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     click(grid, &mut ui, &app, &hits);
@@ -64,7 +62,6 @@ fn a_split_tab_stands_its_panes_side_by_side_and_a_click_asks_for_that_one() {
     let left = app.shell.reserve(&session(&app), false);
     let right = app.shell.reserve(&session(&app), true);
     let mut ui = Ui::default();
-    ui.session.manual = true;
     let hits = drawn_hits(&app, &ui);
     let (one, two) = (
         hits.rect_of(&Target::Shell(left)).expect("the left pane"),
@@ -91,7 +88,6 @@ fn a_press_on_a_terminal_selects_and_letting_go_copies() {
     let mut app = full_app();
     let id = app.shell.reserve(&session(&app), false);
     let mut ui = Ui::default();
-    ui.session.manual = true;
     let hits = drawn_hits(&app, &ui);
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     let asked = click(grid, &mut ui, &app, &hits);
@@ -141,7 +137,6 @@ fn a_program_that_reads_the_mouse_hears_it_and_shift_selects_instead() {
     let reader = mouse_reader();
     app.shell.started(&session(&app), id, Ok(reader));
     let mut ui = Ui::default();
-    ui.session.manual = true;
     let hits = drawn_hits(&app, &ui);
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     let (x, y) = (grid.x + grid.w / 2.0, grid.y + grid.h / 2.0);
