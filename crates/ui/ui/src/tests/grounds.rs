@@ -85,37 +85,11 @@ fn a_file_s_band_reads_from_the_left_its_counts_right_after_its_path() {
         .expect("the path");
     let count = texts
         .iter()
-        .find(|run| run.text.starts_with('+') && (run.y - path.y).abs() < 1.0)
+        .find(|run| run.text.trim_start().starts_with('+') && (run.y - path.y).abs() < 1.0)
         .expect("its counts on its line");
     assert!(count.x > path.x, "after the path");
     assert!(
         count.x < middle.x + middle.w / 2.0,
         "not pushed to the right"
     );
-}
-
-#[test]
-fn a_reply_being_written_stands_in_its_thread_s_card_as_a_read_note_does() {
-    let mut app = crate::tests::diff::opened();
-    let mut ui = Ui::default();
-    ui.session.view = View::Files;
-    let anchor = groove_types::Anchor::line("src/lib.rs", 0);
-    app.delivery.shown = vec![crate::tests::diff::thread_on(&anchor)];
-    ui.session.noting = Some(crate::views::session::Noting::reply(anchor, "t1".into()));
-    let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let code = hits.rect_of(&Target::Code).expect("the rows");
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), window().tokens());
-    let tint = styles.row_tint(groove_ui_kit::base::style::Role::Attention);
-    let cards = frame.layers()[1..]
-        .iter()
-        .flat_map(|layer| layer.quads.iter())
-        .filter(|one| one.color == tint && code.contains(one.rect.x, one.rect.y))
-        .count();
-    assert_eq!(cards, 1, "the reply floats in its thread's card, one card");
-    let sliced = frame.layers()[0].quads.iter().any(|quad| {
-        code.contains(quad.rect.x, quad.rect.y)
-            && quad.shape.radius > 0.0
-            && quad.rect.w > code.w / 2.0
-    });
-    assert!(!sliced, "no card cut row by row among the code");
 }

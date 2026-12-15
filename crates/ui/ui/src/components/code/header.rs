@@ -1,29 +1,19 @@
-//! What frames a note's words: the header a comment opens on, the room around the card.
+//! What frames a note's words: the header a comment opens on, the field a reply is typed in.
 
 use groove_types::Note;
 use groove_ui_kit::base::style::Role;
 
 #[derive(Debug, Clone, Default)]
 pub struct Header {
-    pub initials: String,
     pub author: String,
     /// Its Conventional Comments label, and the decorations after it.
     pub label: Option<(String, Vec<String>)>,
     /// The lines the note is about, on its opening comment.
     pub lines: String,
     pub at: groove_types::Timestamp,
-    /// A reply's header, ruled off from what stands above it.
     pub reply: bool,
-}
-
-/// A row of room inside a note's card: plain, or ruled across it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Room {
-    Between,
-    /// A row half above a card, half inside it before its header.
-    Over,
-    /// A row half inside a card under its buttons, half under it.
-    Under,
+    /// A draft of the agent's review, not posted.
+    pub draft: bool,
 }
 
 /// A row of the field the words are typed in: whether it opens it, closes it, and has the keyboard.
@@ -34,12 +24,9 @@ pub struct Field {
     pub lit: bool,
 }
 
-/// What a note row carries: who said it, whether it opens the note, and its state.
+/// What a note row carries: whether it opens the note, its words and its state.
 #[derive(Debug, Clone, Copy)]
 pub struct Noted<'a> {
-    pub author: &'a str,
-    /// The lines the note is about, on the row that opens it.
-    pub lines: &'a str,
     pub resolved: bool,
     /// The words as Markdown; the plain text is drawn when there is none.
     pub prose: Option<&'a groove_ui_kit::markdown::Row>,
@@ -59,31 +46,14 @@ impl Header {
             (one.label.to_string(), decorations.collect())
         });
         Self {
-            initials: initials(&said.author),
             author: said.author.clone(),
             label,
             lines,
             at: said.at,
             reply: at > 0,
+            draft: note.drafted().is_some(),
         }
     }
-}
-
-/// Two capitals for a name: its first two words' first letters, or a lone word's first two.
-fn initials(name: &str) -> String {
-    let words: Vec<&str> = name
-        .split(|one: char| !one.is_alphanumeric())
-        .filter(|one| !one.is_empty())
-        .collect();
-    let letters: String = match words.as_slice() {
-        [one] => one.chars().take(2).collect(),
-        many => many
-            .iter()
-            .take(2)
-            .filter_map(|word| word.chars().next())
-            .collect(),
-    };
-    letters.to_uppercase()
 }
 
 /// The colour a Conventional Comments label reads in.

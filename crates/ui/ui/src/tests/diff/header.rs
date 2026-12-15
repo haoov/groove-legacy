@@ -69,10 +69,10 @@ fn the_header_says_when_the_file_owes_the_disk() {
     let marks = |app: &AppState| {
         let (frame, _) = view_of(app, &ui);
         frame.layers()[0]
-            .icons
+            .texts
             .iter()
-            .filter(|icon| icon.color == styles.color(groove_ui_kit::base::style::Role::Warn))
-            .filter(|icon| icon.rect.y < band.y + Tokens::new(1.0).row * 4.0)
+            .filter(|run| run.style.color == styles.color(groove_ui_kit::base::style::Role::Warn))
+            .filter(|run| run.text.trim() == "●" && run.y < band.y + Tokens::new(1.0).row * 4.0)
             .count()
     };
     assert_eq!(marks(&app), 0, "nothing is owed yet");

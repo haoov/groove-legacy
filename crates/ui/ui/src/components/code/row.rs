@@ -4,8 +4,7 @@ mod composer;
 mod note;
 
 use self::composer::composer;
-pub(crate) use self::note::card_across;
-use self::note::{acts, note, padded};
+use self::note::{acts, note};
 
 use groove_gfx::Rect;
 use groove_ui_kit::widgets::code::{self, Block, Code, Outline};
@@ -18,8 +17,8 @@ pub(super) fn draw(ctx: &mut Ctx, line: Rect, code: &Line<'_>, gutter: Block, ac
     if code.footer {
         return composer(ctx, line, gutter);
     }
-    if let Some(room) = code.pad {
-        return padded(ctx, line, room, gutter);
+    if code.pad {
+        return;
     }
     if let Some(said) = code.said {
         return note(ctx, line, code, said, gutter);

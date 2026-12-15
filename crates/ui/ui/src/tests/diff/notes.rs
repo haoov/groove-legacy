@@ -52,63 +52,16 @@ fn a_note_draws_under_the_line_it_was_left_on() {
 }
 
 #[test]
-fn a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint() {
-    let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
-    let mut ui = on_diff();
-    ui.session.view = crate::views::session::View::Files;
-    let (frame, hits) = view_of(&app, &ui);
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let tokens = Tokens::new(1.0);
-    let (line, thin) = (tokens.line, tokens.hairline);
-    let code = hits.rect_of(&crate::hit::Target::Code).expect("the rows");
-    let layers = frame.layers();
-    let (under, over) = layers.split_at(1);
-    let tint = styles.row_tint(groove_ui_kit::base::style::Role::Attention);
-    let cards: Vec<groove_gfx::Rect> = over
-        .iter()
-        .flat_map(|layer| layer.quads.iter())
-        .filter(|one| one.color == tint && code.contains(one.rect.x, one.rect.y))
-        .map(|one| one.rect)
-        .collect();
-    assert_eq!(cards.len(), 1, "one card for the note, over the rows");
-    let card = cards[0];
-    let half = line / 2.0;
-    assert_eq!(
-        card.h,
-        line * 5.0,
-        "half a row, header, words, rule, buttons, half a row"
-    );
-    assert!(
-        card.y - code.y >= half,
-        "room between the code and the card"
-    );
-    let rule = over
-        .iter()
-        .flat_map(|layer| layer.quads.iter())
-        .any(|quad| {
-            quad.color == styles.line()
-                && quad.rect.h == thin
-                && quad.rect.y == card.y + half + line * 2.5
-        });
-    assert!(rule, "the buttons ruled off from what the note says");
-    let banded = under[0].quads.iter().any(|quad| {
-        (quad.color == styles.deep() || quad.color == styles.glass_card())
-            && code.contains(quad.rect.x, quad.rect.y)
-    });
-    assert!(!banded, "nothing drawn for it among the rows");
-}
-
-#[test]
 fn each_comment_opens_on_a_header_that_names_who_and_its_label() {
     let mut one = note(1, "Marie Dupont", "issue (blocking): this leaks");
     one.said.push(said("haoov", "fixed"));
     let drawn = in_editor(&noted(vec![one]));
     let at = |text: &str| drawn.iter().position(|one| one == text);
-    let header = ["MD", "Marie Dupont", "issue", "blocking"].map(&at);
+    let header = ["■", "Marie Dupont", "issue", "(blocking)"].map(&at);
     assert!(header.iter().all(Option::is_some), "{drawn:?}");
     let words = at("this leaks").expect("the words, their label off");
     assert!(header.iter().all(|one| one.is_some_and(|one| one < words)));
-    let reply = at("HA").expect("the reply's own header");
+    let reply = at("└").expect("the reply's own header");
     assert!(at("haoov").is_some_and(|one| one > reply) && at("fixed") > Some(reply));
     assert!(
         !drawn.iter().any(|one| one.contains("issue (blocking)")),
@@ -124,8 +77,8 @@ fn a_note_takes_a_row_of_the_surface() {
     ui.session.view = crate::views::session::View::Files;
     assert_eq!(
         crate::views::session::diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
-        crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 6,
-        "room over it, its header, its words, a rule, the row of buttons, room under them"
+        crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 4,
+        "its head, its words, its keys, a blank under them"
     );
 }
 
@@ -139,8 +92,8 @@ fn a_thread_takes_a_header_and_a_row_for_every_comment_of_it() {
     ui.session.view = crate::views::session::View::Files;
     assert_eq!(
         crate::views::session::diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
-        crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 8,
-        "room over it, a header and a row for each comment, a rule, the buttons, room under"
+        crate::views::session::diff::rows_of(&bare, &ui, drawn_cols(&bare, &ui)) + 6,
+        "a head and a row for each comment, the keys, a blank under them"
     );
     let drawn = in_editor(&app);
     assert!(drawn.iter().any(|one| one == "fixed"), "{drawn:?}");
@@ -202,61 +155,46 @@ fn a_click_on_a_note_moves_no_caret() {
             row,
         )
     };
-    for row in 1..=6 {
+    for row in 1..=4 {
         assert_eq!(line_at(row), None, "row {row} is the note left on row 0");
     }
     assert_eq!(
-        line_at(7),
+        line_at(5),
         Some(("src/lib.rs".to_string(), 1, 0)),
         "the line after it is the file's second"
     );
 }
 
 #[test]
-fn a_note_s_header_starts_where_the_code_does_and_its_words_a_step_in() {
+fn a_thread_s_mark_stands_on_the_code_s_column_and_its_words_and_keys_two_cells_in() {
     let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
     let ui = on_diff();
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows");
-    let words = frame
-        .layers()
-        .iter()
-        .flat_map(|layer| layer.texts.iter())
-        .find(|run| run.text == "this leaks" && code.contains(run.x, run.y))
-        .map(|run| run.x)
-        .expect("the words");
-    let initials = frame
-        .layers()
-        .iter()
-        .flat_map(|layer| layer.texts.iter())
-        .find(|run| run.text == "RE" && code.contains(run.x, run.y))
-        .map(|run| run.x)
-        .expect("the initials");
-    assert_eq!(
-        initials,
-        hits.chars(hits.laid()).left,
-        "the header on the code's own column"
+    let x_of = |text: &str| {
+        frame
+            .layers()
+            .iter()
+            .flat_map(|layer| layer.texts.iter())
+            .find(|run| run.text == text && code.contains(run.x, run.y))
+            .map(|run| run.x)
+            .unwrap_or_else(|| panic!("{text} is drawn"))
+    };
+    let chars = hits.chars(hits.laid());
+    assert_eq!(x_of("■"), chars.left, "the mark on the code's own column");
+    let words = chars.left + 2.0 * chars.advance;
+    assert!(
+        (x_of("this leaks") - words).abs() < 0.5,
+        "the words two cells in"
     );
-    assert_eq!(
-        words,
-        hits.chars(hits.laid()).left + Tokens::new(1.0).xl,
-        "the words a step in, under the author"
-    );
-}
-
-#[test]
-fn the_buttons_start_where_the_words_do() {
-    let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
-    let ui = on_diff();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let first = hits
+    let reply = hits
         .rect_of(&Target::Note("t1".into(), crate::hit::NoteButton::Reply))
-        .expect("the reply field");
-    assert_eq!(
-        first.x,
-        hits.chars(hits.laid()).left,
-        "under the words themselves"
-    );
+        .expect("the reply key");
+    let resolve = hits
+        .rect_of(&Target::Note("t1".into(), crate::hit::NoteButton::Resolve))
+        .expect("the resolve key");
+    assert!((reply.x - words).abs() < 0.5, "the keys under the words");
+    assert!(resolve.x > reply.right(), "resolve after reply");
 }
 
 #[test]
@@ -278,28 +216,6 @@ fn a_line_carrying_a_note_takes_its_own_ground() {
         1,
         "the line it is on"
     );
-}
-
-#[test]
-fn a_thread_offers_what_the_forge_answers_for_it() {
-    let app = noted(vec![note(1, "reviewer", "issue: this leaks")]);
-    let ui = on_diff();
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let origin = String::from("t1");
-    let field = hits
-        .rect_of(&Target::Note(origin.clone(), crate::hit::NoteButton::Reply))
-        .expect("a thread takes a reply");
-    let resolve = hits
-        .rect_of(&Target::Note(
-            origin.clone(),
-            crate::hit::NoteButton::Resolve,
-        ))
-        .expect("and is resolved");
-    assert!(
-        field.w > resolve.w * 4.0,
-        "the reply is a field across the row"
-    );
-    assert!(resolve.x > field.right(), "resolve stands at its end");
 }
 
 #[test]
@@ -358,16 +274,10 @@ fn a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop() {
     let mut ui = on_diff();
     ui.session.view = crate::views::session::View::Files;
     let (frame, hits) = view_of(&app, &ui);
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let tint = styles.row_tint(groove_ui_kit::base::style::Role::Accent);
-    let over = frame
-        .layers()
-        .iter()
-        .skip(1)
-        .flat_map(|layer| layer.quads.iter());
+    let said = frame.layers().iter().flat_map(|layer| layer.texts.iter());
     assert!(
-        over.clone().any(|one| one.color == tint),
-        "its card in the accent"
+        said.clone().any(|one| one.text == "drafted · not posted"),
+        "it says it is not posted"
     );
     let button = |which| crate::hit::Target::Note("draft:0".into(), which);
     let drop = hits

@@ -1,4 +1,4 @@
-//! What a note row says: the words, who said them, and the lines they are about.
+//! What a note row says: its head, or its words.
 
 use groove_controllers::AppState;
 
@@ -10,8 +10,6 @@ use crate::views::session::Noting;
 
 #[derive(Default)]
 pub(super) struct Words {
-    pub(super) author: String,
-    pub(super) lines: String,
     pub(super) body: String,
     pub(super) prose: Option<groove_ui_kit::markdown::Row>,
     pub(super) head: Option<Header>,
@@ -39,7 +37,7 @@ pub(super) fn words_of(app: &AppState, ui: &Ui, slot: Slot, inline: &Inline) -> 
             Some(noting) => typed(noting, (row, inline), ui.focus == crate::Focus::Middle),
             None => Words::default(),
         },
-        Slot::Footer | Slot::Acts { .. } | Slot::Pad { .. } | Slot::Code(_) => Words::default(),
+        Slot::Footer | Slot::Acts { .. } | Slot::Pad | Slot::Code(_) => Words::default(),
     }
 }
 

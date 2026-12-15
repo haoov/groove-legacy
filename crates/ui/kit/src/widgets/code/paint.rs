@@ -90,7 +90,7 @@ fn blamed<A: App>(
     let mut style = ctx.styles.source(Role::Text);
     let end = ctx.measure(text, &style);
     style.color = ctx.styles.syntax(groove_types::Capture::Comment);
-    let x = rect.x + end + ctx.tokens.lg;
+    let x = rect.x + end + ctx.measure("   ", &style);
     let width = ctx.measure(said, &style);
     let at = Rect::new(x, rect.y, width, rect.h);
     row(ctx, at, 0.0, said, style);

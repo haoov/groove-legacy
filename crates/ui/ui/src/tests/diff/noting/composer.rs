@@ -1,8 +1,7 @@
-//! The composer around a reply being typed: its buttons, its lit edge.
+//! The composer around a reply being typed: its buttons.
 
 use super::*;
 use crate::hit::Composing;
-use groove_ui_kit::base::style::{Role, Styles};
 
 /// A window wide enough for the composer's buttons.
 fn wide() -> crate::Metrics {
@@ -36,23 +35,4 @@ fn send_sends_the_reply_and_cancel_drops_it() {
         ui.session.noting.is_none(),
         "cancel drops it and asks nothing"
     );
-}
-
-#[test]
-fn the_field_s_edge_lights_while_it_has_the_keyboard() {
-    let (app, mut ui) = replying("this leaks");
-    let styles = Styles::new(app.config.theme(), Tokens::new(1.0));
-    let lit = |ui: &Ui| {
-        let (frame, hits) = view(&app, ui, window(), &mut Fonts::embedded());
-        let code = hits.rect_of(&Target::Code).expect("the rows");
-        frame
-            .layers()
-            .iter()
-            .flat_map(|layer| layer.quads.iter())
-            .filter(|quad| code.contains(quad.rect.x, quad.rect.y))
-            .any(|quad| quad.color == styles.color(Role::Accent))
-    };
-    assert!(lit(&ui), "lit with the keyboard");
-    ui.focus = crate::Focus::Rail;
-    assert!(!lit(&ui), "quiet without it");
 }

@@ -101,11 +101,6 @@ fn the_row_draws_the_caret_and_what_is_held_the_way_the_commit_box_does() {
             .count()
     };
     assert_eq!(count(&ui, styles.caret()), 1, "the note holds the caret");
-    assert!(
-        !row_texts(&app, &ui)
-            .iter()
-            .any(|one| one.contains('\u{2502}'))
-    );
     let held = count(&ui, styles.held());
     chord(Key::Home, shift(), &mut ui, &app);
     assert_eq!(

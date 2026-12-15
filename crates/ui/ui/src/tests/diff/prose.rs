@@ -44,7 +44,7 @@ fn a_note_draws_its_emphasis_code_and_links_without_their_marks() {
             })
     };
     run("issue");
-    run("blocking");
+    run("(blocking)");
     assert_eq!(run("always").style.weight, Weight::Bold);
     assert_eq!(run("drop").style.font, Font::Mono);
     run("then this");

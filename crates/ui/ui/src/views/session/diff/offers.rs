@@ -13,9 +13,9 @@ use crate::components::Gutters;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::Face;
-use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::Button;
+use groove_ui_kit::text::row as row_text;
+use groove_ui_kit::widgets::glass_hoverable;
 
 /// What a head row offers (fold, mark read) and what a gap offers (its lines, from either end).
 pub(super) fn marks(
@@ -60,13 +60,15 @@ fn marked(
 fn gap_marks(ctx: &mut Ctx, line: Rect, row: usize, gutters: Gutters, view: Face, side: Side) {
     ctx.hit(line, Target::Gap { row, way: Way::All });
     for (at, way) in ways(ctx, line, gutters, view, side) {
-        let turn = match way {
-            Way::Up => Mark::UPWARDS,
-            _ => 0,
+        let arrow = match way {
+            Way::Up => "↑",
+            _ => "↓",
         };
-        let arrow = Button::icon(Mark::Down, turn, Target::Gap { row, way }, Role::Ghost);
-        let slot = at.align((arrow.width(ctx), at.h), Align::Center, Align::Start);
-        arrow.at(ctx, at, slot.x);
+        let style = ctx.styles.body(Role::Ghost);
+        let wide = ctx.measure(arrow, &style);
+        let slot = at.align((wide, at.h), Align::Center, Align::Start);
+        glass_hoverable(ctx, slot, Target::Gap { row, way });
+        row_text(ctx, slot, 0.0, arrow, style);
     }
 }
 

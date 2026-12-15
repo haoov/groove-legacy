@@ -3,8 +3,7 @@
 use groove_controllers::AppState;
 use groove_types::Note;
 
-use super::{BETWEEN, Block, OVER, Slot, UNDER, anchored, starts};
-use crate::components::Room;
+use super::{Block, Slot, UNDER, anchored, starts};
 use crate::views::session::Face;
 use crate::views::session::diff::wrap::{Compacted, wrapped};
 
@@ -24,7 +23,7 @@ pub(super) fn block(
     };
     let rows = match hidden {
         true => 0,
-        false => OVER + said.len().max(1) + BETWEEN + 1 + UNDER,
+        false => said.len().max(1) + 1 + UNDER,
     };
     Some(Block {
         after,
@@ -53,33 +52,15 @@ impl Block {
     /// What one row of the block holds, counted from its first.
     pub(super) fn slot(&self, row: usize) -> Slot {
         if row + UNDER >= self.rows {
-            return Slot::Pad { room: Room::Under };
+            return Slot::Pad;
         }
         let at = self.at;
-        let Some(row) = row.checked_sub(OVER) else {
-            return Slot::Pad { room: Room::Over };
-        };
         let said = self.said.len().max(1);
-        match row.checked_sub(said + BETWEEN) {
-            None if row < said => Slot::Note { at, row },
-            None => Slot::Pad {
-                room: Room::Between,
-            },
+        match row.checked_sub(said) {
+            None => Slot::Note { at, row },
             Some(row) if row < self.typing => Slot::Typed { row },
             Some(_) if self.typing > 0 => Slot::Footer,
             Some(_) => Slot::Acts { at },
         }
     }
-}
-
-/// Each row of a note told it floats over the rows, on its card's glass.
-pub(crate) fn floated(lines: &mut [crate::components::Line<'_>], slots: &[Slot]) {
-    for (line, slot) in lines.iter_mut().zip(slots) {
-        line.float = floats(slot);
-    }
-}
-
-/// Whether a row belongs to a note, whose card floats over the rows on glass.
-pub(crate) fn floats(slot: &Slot) -> bool {
-    !matches!(slot, Slot::Code(_))
 }

@@ -11,10 +11,8 @@ mod tiles;
 
 use self::answer::answering;
 use self::block::block;
-pub(crate) use self::block::{floated, floats};
 use super::wrap::{Worded, cols_of};
 use crate::Ui;
-use crate::components::Room;
 
 pub(crate) use self::tiles::Tiled;
 use crate::views::session::Face;
@@ -52,17 +50,12 @@ pub(crate) enum Slot {
     },
     /// What the reply being typed offers: send and cancel.
     Footer,
-    /// A half row of room around a note's card, or across it.
-    Pad {
-        room: Room,
-    },
+    /// The blank row under a thread.
+    Pad,
 }
 
-/// The row that rules off what a note says from what it offers, and the room under its buttons.
-const BETWEEN: usize = 1;
+/// The blank row under a thread.
 const UNDER: usize = 1;
-/// The half row of room above a card, and the half row inside it before its header.
-const OVER: usize = 1;
 
 /// Where the notes stand among the rows of one view.
 #[derive(Default)]

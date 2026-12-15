@@ -9,9 +9,8 @@ mod rows;
 use groove_gfx::Color;
 use groove_types::{Highlight, Severity};
 
-pub use self::header::{Field, Header, Noted, Room, label_role};
+pub use self::header::{Field, Header, Noted, label_role};
 pub use self::place::{across_extent, chars_of, code_at, height, visible};
-pub(crate) use self::row::card_across;
 pub use self::rows::{Rows, code};
 pub use groove_ui_kit::widgets::code::{Block, Gutters, Outline, Tile};
 
@@ -36,7 +35,8 @@ pub struct Line<'a> {
     pub banner: bool,
     /// A side of a split row with no line on it.
     pub empty: bool,
-    pub pad: Option<Room>,
+    /// A blank row under a thread.
+    pub pad: bool,
     /// The send and cancel row under a reply being typed.
     pub footer: bool,
     /// The threads this line carries, and the resolved one a click on them opens.
@@ -64,8 +64,6 @@ pub struct Line<'a> {
     pub blame: Option<(&'a str, Option<&'a str>)>,
     /// Its fold names the line it opens.
     pub outline: Outline<'a, usize>,
-    /// A row of a read note's card, drawn over the rows on glass, not among them.
-    pub float: bool,
 }
 
 impl<'a> Line<'a> {
@@ -76,9 +74,9 @@ impl<'a> Line<'a> {
         }
     }
 
-    pub fn pad(room: Room) -> Self {
+    pub fn pad() -> Self {
         Self {
-            pad: Some(room),
+            pad: true,
             ..Self::new("")
         }
     }
@@ -98,7 +96,7 @@ impl<'a> Line<'a> {
             mark: None,
             banner: false,
             empty: false,
-            pad: None,
+            pad: false,
             footer: false,
             tile: None,
             caret: None,
@@ -113,7 +111,6 @@ impl<'a> Line<'a> {
             noted: false,
             blame: None,
             outline: Outline::default(),
-            float: false,
         }
     }
 

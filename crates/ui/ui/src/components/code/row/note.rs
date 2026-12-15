@@ -1,147 +1,107 @@
-//! A note's own rows: what it says, and what it offers.
+//! A thread's own rows under its line, as FORGE draws them: its mark, its words, its keys.
 
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
+use groove_ui_kit::base::style::Role;
+use groove_ui_kit::shape::{Panel, span};
+use groove_ui_kit::text::{Label, ago, elide};
+use groove_ui_kit::widgets::code::Block;
+use groove_ui_kit::widgets::typed_line;
 
-use super::super::{Acting, Header, Line, Noted, Room, label_role};
+use super::super::{Acting, Header, Line, Noted, label_role};
+use crate::components::cells::{after, cell, keys};
 use crate::ctx::Ctx;
 use crate::hit::{NoteButton, Target};
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::shape::{band, span, top_rule};
-use groove_ui_kit::text::{Label, ago, elide, row};
-use groove_ui_kit::widgets::code::Block;
-use groove_ui_kit::widgets::{Badge, Button, rounded_slice, typed_line};
 
-/// One row of a note: its part of the card, its mark, its author, its words.
+/// Where a thread's words start: past its mark and a blank.
+const WORDS: usize = 2;
+
+/// One row of a note: its head, or a line of its words.
 pub(super) fn note(ctx: &mut Ctx, line: Rect, code: &Line<'_>, said: Noted<'_>, gutter: Block) {
-    let card = card(ctx, line, gutter);
+    let row = room(ctx, line, gutter);
+    if let Some(head) = said.head {
+        return header(ctx, row, head, said.resolved);
+    }
+    let words = bar(ctx, row);
     let role = match said.resolved {
-        true => Role::Faint,
+        true => Role::Ghost,
         false => Role::Text,
     };
-    if let Some(head) = said.head {
-        return header(ctx, (line, card), gutter, head, role);
-    }
-    let by = by(ctx, card, said);
-    let at = gutter.content(ctx, line);
-    let words = ctx.styles.body(role);
     if let Some(prose) = said.prose {
-        let at = at + ctx.tokens.xl;
-        let rect = span(line, at, by - at - ctx.tokens.sm);
         let link = |url: &str| Target::Link(url.to_string());
-        return groove_ui_kit::markdown::row(ctx, rect, prose, role, &link);
+        return groove_ui_kit::markdown::thin_row(ctx, words, prose, role, &link);
     }
-    let rect = span(line, at, by - at - ctx.tokens.sm);
-    let field = span(line, at - ctx.tokens.xs, card.right() - ctx.tokens.sm - at);
-    if let Some(edge) = said.field {
-        let ring = edge.lit.then(|| ctx.styles.color(Role::Accent));
-        let ground = (ctx.styles.glass_hover(), ring);
-        rounded_slice(ctx, field, (edge.first, edge.last), ground);
+    if said.field.is_some() {
+        Panel::default().ground(ctx.styles.well()).draw(ctx, words);
     }
-    let text = elide(ctx, code.text, &words, rect.w);
-    typed_line(ctx, rect, (&text, words), (code.caret, code.held));
+    let style = ctx.styles.body(role);
+    let text = elide(ctx, code.text, &style, words.w);
+    typed_line(ctx, words, (&text, style), (code.caret, code.held));
 }
 
-/// A comment's header from the left: initials, author, label, source, lines, age.
-fn header(ctx: &mut Ctx, (line, card): (Rect, Rect), gutter: Block, head: &Header, role: Role) {
+/// `■ who  issue (blocking)  L12-14`, when at the right; a reply's `└ who replied · when`.
+fn header(ctx: &mut Ctx, row: Rect, head: &Header, resolved: bool) {
+    let fade = |role| if resolved { Role::Ghost } else { role };
+    let gap = cell(ctx);
+    let when = ago(head.at.age_at(ctx.now));
     if head.reply {
-        let rule = ctx.styles.line();
-        top_rule(
-            ctx,
-            card.pad(Edges::across(ctx.tokens.md, ctx.tokens.md)),
-            rule,
-        );
-    }
-    let at = gutter.content(ctx, line);
-    let mut room = span(line, at, card.right() - ctx.tokens.sm - at);
-    let (sm, faint) = (ctx.tokens.sm, ctx.styles.small(Role::Faint));
-    let [initials, rest] = row_in(room, [Spec::wide(ctx.tokens.xl), Spec::fill()]);
-    room = rest;
-    Label::new(&head.initials, ctx.styles.initials(Role::Muted)).draw(ctx, initials);
-    Label::new(&head.author, ctx.styles.label(role)).left(ctx, &mut room, sm);
-    if let Some((label, decorations)) = head.label.as_ref() {
-        Badge::new(label, label_role(label)).left(ctx, &mut room, ctx.tokens.xs);
-        for decoration in decorations {
-            Badge::new(decoration, Role::Faint).left(ctx, &mut room, ctx.tokens.xs);
-        }
-        room = row_in(room, [Spec::wide(ctx.tokens.xs), Spec::fill()])[1];
-    }
-    let age = ago(head.at.age_at(ctx.now));
-    for said in [head.lines.as_str(), age.as_str()] {
-        Label::new(said, faint).left(ctx, &mut room, sm);
-    }
-}
-
-/// A row of room inside the card, a rule across it half way down when it parts two blocks.
-pub(super) fn padded(ctx: &mut Ctx, line: Rect, room: Room, gutter: Block) {
-    if room != Room::Between {
+        let mut room = bar(ctx, row);
+        Label::new("└", ctx.styles.body(Role::Ghost)).left(ctx, &mut room, gap);
+        Label::new(&head.author, ctx.styles.label(fade(Role::Text))).left(ctx, &mut room, gap);
+        let said = format!("replied · {when}");
+        Label::new(&said, ctx.styles.body(Role::Ghost)).draw(ctx, room);
         return;
     }
-    let card = card(ctx, line, gutter);
-    let half = card.h / 2.0;
-    let lower = band(card, half, half).pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    top_rule(ctx, lower, ctx.styles.line());
-}
-
-/// Where a note's card stands across `line`.
-pub(crate) fn card_across(ctx: &mut Ctx, line: Rect, gutter: Block) -> Rect {
-    card(ctx, line, gutter)
-}
-
-/// Where a note's card stands on one of its rows: from just before the code to short of the end.
-fn card(ctx: &mut Ctx, line: Rect, gutter: Block) -> Rect {
-    let left = gutter.content(ctx, line) - ctx.tokens.sm;
-    let right = line.right() - ctx.tokens.md;
-    span(line, left, right - left)
-}
-
-/// Who said it and which lines, at the card's end; returns where they start.
-fn by(ctx: &mut Ctx, card: Rect, said: Noted<'_>) -> f32 {
-    let style = ctx.styles.small(Role::Faint);
-    let mut at = card.right() - ctx.tokens.sm;
-    for text in [said.author, said.lines] {
-        if text.is_empty() {
-            continue;
+    let labelled = head.label.as_ref().map(|(label, _)| label_role(label));
+    let mark = if head.draft {
+        Role::Accent
+    } else {
+        labelled.unwrap_or(Role::Faint)
+    };
+    Label::new("■", ctx.styles.body(fade(mark))).draw(ctx, row);
+    let mut room = after(ctx, row, WORDS);
+    Label::new(&when, ctx.styles.body(Role::Ghost)).right(ctx, &mut room, 0.0);
+    Label::new(&head.author, ctx.styles.label(fade(Role::Text))).left(ctx, &mut room, gap);
+    if let Some((label, decorations)) = head.label.as_ref() {
+        let role = fade(label_role(label));
+        Label::new(label, ctx.styles.label(role)).left(ctx, &mut room, gap);
+        if !decorations.is_empty() {
+            let said = format!("({})", decorations.join(", "));
+            Label::new(&said, ctx.styles.body(Role::Faint)).left(ctx, &mut room, gap);
         }
-        let width = ctx.measure(text, &style);
-        at -= width;
-        row(ctx, span(card, at, width), 0.0, text, style);
-        at -= ctx.tokens.sm;
     }
-    at
+    if head.draft {
+        let said = "drafted · not posted";
+        Label::new(said, ctx.styles.body(Role::Accent)).left(ctx, &mut room, gap);
+    }
+    Label::new(&head.lines, ctx.styles.body(fade(Role::Accent))).draw(ctx, room);
 }
 
-/// What a note offers, as buttons from the column its words start on.
+/// `r reply  x resolve` under what a thread says; a draft's `r edit  x drop`.
 pub(super) fn acts(ctx: &mut Ctx, line: Rect, acting: &Acting, gutter: Block) {
-    let card = card(ctx, line, gutter);
-    let at = gutter.content(ctx, line);
-    let mut room = span(line, at, card.right() - ctx.tokens.sm - at);
-    acted(ctx, acting, NoteButton::Resolve).right(ctx, &mut room, ctx.tokens.sm);
-    reply_field(ctx, room, acting);
+    let row = room(ctx, line, gutter);
+    let words = bar(ctx, row);
+    let draft = groove_types::drafted(&acting.thread).is_some();
+    let (reply, resolve) = match draft {
+        true => ("edit", "drop"),
+        false => ("reply", NoteButton::Resolve.label(acting.resolved)),
+    };
+    let target = |button| Target::Note(acting.thread.clone(), button);
+    let shown = [
+        ('r', reply, target(NoteButton::Reply)),
+        ('x', resolve, target(NoteButton::Resolve)),
+    ];
+    keys(ctx, words, &shown);
 }
 
-/// Where a thread is answered: a field that starts the reply on a click.
-fn reply_field(ctx: &mut Ctx, room: Rect, acting: &Acting) {
-    rounded_slice(ctx, room, (true, true), (ctx.styles.glass_hover(), None));
-    let pad = ctx.tokens.sm;
-    let words = room.pad(Edges::across(pad, 0.0));
-    let said = match groove_types::drafted(&acting.thread) {
-        Some(_) => "Edit…",
-        None => "Reply…",
-    };
-    Label::new(said, ctx.styles.body(Role::Faint)).draw(ctx, words);
-    ctx.hit(room, Target::Note(acting.thread.clone(), NoteButton::Reply));
+/// The row from the column the code starts on to short of the end.
+pub(super) fn room(ctx: &mut Ctx, line: Rect, gutter: Block) -> Rect {
+    let left = gutter.content(ctx, line);
+    let right = line.right() - ctx.tokens.md;
+    span(line, left, (right - left).max(0.0))
 }
 
-/// One button of a thread's row.
-fn acted(ctx: &Ctx, acting: &Acting, button: NoteButton) -> Button<'static, Target> {
-    let label = match groove_types::drafted(&acting.thread) {
-        Some(_) => "drop",
-        None => button.label(acting.resolved),
-    };
-    let target = Target::Note(acting.thread.clone(), button);
-    let hover = ctx.styles.glass_hover();
-    Button::new(label, target, Role::Muted, hover)
-        .flat()
-        .hover(hover)
+/// The thread's `│` in its mark's column; returns where its words stand.
+pub(super) fn bar(ctx: &mut Ctx, row: Rect) -> Rect {
+    Label::new("│", ctx.styles.body(Role::Ghost)).draw(ctx, row);
+    after(ctx, row, WORDS)
 }

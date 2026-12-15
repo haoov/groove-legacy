@@ -81,7 +81,7 @@ its row.
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
   by row, a click lands along the line, its number stands on its first row only, and nothing
   scrolls sideways. In split, a row takes the rows of its longer side. A cluster write under
-  review always wraps. A note wraps in its card, and a reply while it is typed. Without wrap,
+  review always wraps. A thread wraps to the width, and a reply while it is typed. Without wrap,
   the diff and the editor scroll sideways to keep the caret in view.
   Enforced by `down_steps_along_a_wrapped_line_before_the_next_one`,
   `a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it` and
@@ -379,8 +379,8 @@ someone else's MR offers no `FIX`. Enforced by
 `a` asks the agent for a draft through the `co-review` skill, aimed at this MR, and again for a
 new one. The draft holds a verdict the user picks from the chips on its rule, what the review
 says, and each finding down the gutter on its line, its `o show` opening that line on `DIFF`,
-where it stands under its line in the accent, its field writing it again and its button dropping
-it; `e edit` writes a part again in a box whose `enter` keeps it, `d drop` drops a finding.
+where it stands under its line, its `■` in the accent and `drafted · not posted`, its `r edit`
+writing it again and its `x drop` dropping it; `e edit` writes a part again in a box whose `enter` keeps it, `d drop` drops a finding.
 `p post the review` sends
 the verdict, its words and the findings as one review, and the draft goes. Enforced by
 `someone_else_s_mr_asks_the_agent_for_a_review_until_one_is_drafted` and
@@ -491,9 +491,10 @@ Enforced by
 `resume_s_change_says_what_it_did_and_undo_asks_it_back`.
 
 **`DIFF` shows one changed file at a time**, the first in the sidebar's order until a click
-picks another. One band over its rows holds the file's name, folder and counts, then the views,
-the modes and its read box. A thin map of that file stands beside the rows, all on the ground. A
-commit shown says so in a band over the file, with what puts the working tree back. Its sidebar
+picks another. One row of words over its rows holds the file's name, folder and counts, then
+`[INLINE] SPLIT`, `[LOCAL] BASE` and its read box `[x]`. A thin map of that file stands beside the
+rows, all on the ground. A commit shown says so in a row over the file, `commit 3f2a91c …`, with
+`← working tree` putting it back. A gap's `↓` `↑` open its hidden lines. Its sidebar
 heads on the whole change, its files and what it added and removed, then the changed files;
 the MR's threads live on `FORGE`. The files stand as a tree whose directories fold, or as a list,
 a right click switching the two. An edit's link in the conversation opens `DIFF` on that file
@@ -780,10 +781,11 @@ Each region ends on its status line, a bar across its foot: the rail, each pane 
 the sidebar and the drawer. A card is headed by its band — a step from its base toward the
 theme's first surface — ruled off under it by a hairline. Enforced by
 `every_region_ends_on_its_status_line`. A
-note floats over the rows it takes as one card in the forge's tint, its replies and its buttons
-ruled off on it; a reply being written stands in that card, its field a rounded field. Enforced
-by `a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint` and
-`a_reply_being_written_stands_in_its_thread_s_card_as_a_read_note_does`.
+thread under its line in `DIFF` and `FILES` reads as on `FORGE`, with no card: `■ who label` and
+the lines it is about, its words down a `│`, replies on `└`, then `r reply  x resolve`; a reply
+being written stands in its place on the sunk ground. Enforced by
+`a_thread_s_mark_stands_on_the_code_s_column_and_its_words_and_keys_two_cells_in` and
+`a_thread_takes_a_header_and_a_row_for_every_comment_of_it`.
 The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
 keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.

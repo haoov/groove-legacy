@@ -59,7 +59,6 @@ pub(super) fn draw(
             first: 0,
             gutters,
             across: ui.session.across(),
-            floating: false,
         };
         code(ctx, band, rows, 0.0);
         ctx.hit(band, Target::Pinned);

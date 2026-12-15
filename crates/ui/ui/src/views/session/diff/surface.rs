@@ -14,7 +14,7 @@ use super::row::{Drawn, Side, count, drawn};
 use super::words::{Words, words_of};
 use crate::Ui;
 use crate::components::{
-    Acting, Gutters, Line, Noted, Outline, across_extent, chars_of, height, visible,
+    Acting, Gutters, Line, Noted, Outline, Rows, across_extent, chars_of, code, height, visible,
 };
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
@@ -60,12 +60,13 @@ fn surface(
     let gutters = gutters_of(&rows);
     let words = words_in(app, ui, &slots, inline);
     let said = super::blame::shown(ctx, app, ui, side != Side::Old);
+    let marks = inline.marks(app, &slots);
     let held = Held {
         slots: &slots,
         rows: &rows,
         gutters: &gutters,
         words: &words,
-        marks: &inline.marks(app, &slots),
+        marks: &marks,
         first: code_rows.start,
         notes: side != Side::Old,
         said: said.as_ref(),
@@ -74,28 +75,20 @@ fn surface(
     let numbers = numbers(app, ui, view);
     let across = across_of(ctx, (app, ui), numbers, rect, &rows);
     if clickable {
-        let surface = ui.session.surface();
-        asks(
-            ctx,
-            (surface, rect),
-            code_rows.clone(),
-            numbers,
-            (scroll, across),
-        );
+        let at = (code_rows.clone(), numbers, (scroll, across));
+        asks(ctx, (ui.session.surface(), rect), at);
     }
-    let laid = (&lines[..], window.start, numbers, across);
-    let drafted = drafted(app);
-    let drawn = super::cards::painted(ctx, rect, laid, (side, &slots, &drafted), scroll);
+    let laid = Rows {
+        lines: &lines,
+        first: window.start,
+        gutters: numbers,
+        across,
+    };
+    let drawn = code(ctx, rect, laid, scroll);
     if clickable {
         let at = (numbers, view, side, rect);
         super::offers::marks(ctx, &drawn, &slots, &rows, code_rows.start, at);
     }
-}
-
-/// Whether each of the MR's notes is a draft of the review.
-fn drafted(app: &AppState) -> Vec<bool> {
-    let notes = app.delivery.shown.iter();
-    notes.map(|one| one.drafted().is_some()).collect()
 }
 
 /// The words each slot of the window draws.
@@ -146,9 +139,7 @@ fn gutters_of(rows: &[Drawn]) -> Vec<Vec<&str>> {
 fn asks(
     ctx: &mut Ctx,
     (surface, rect): (crate::views::session::Surface, Rect),
-    rows: std::ops::Range<usize>,
-    numbers: Gutters,
-    (scroll, across): (f32, f32),
+    (rows, numbers, (scroll, across)): (std::ops::Range<usize>, Gutters, (f32, f32)),
 ) {
     ctx.app.hits.showing(surface, rows);
     ctx.hit(rect, Target::Code);
@@ -175,12 +166,12 @@ struct Held<'a> {
 
 /// Every row of the window as the code widget takes it.
 fn lines_of<'a>(ctx: &mut Ctx, app: &AppState, held: Held<'a>) -> Vec<Line<'a>> {
-    let mut lines: Vec<Line<'a>> = held
+    let lines: Vec<Line<'a>> = held
         .slots
         .iter()
         .enumerate()
         .map(|(on, slot)| match slot {
-            Slot::Note { .. } | Slot::Acts { .. } | Slot::Typed { .. } | Slot::Pad { .. }
+            Slot::Note { .. } | Slot::Acts { .. } | Slot::Typed { .. } | Slot::Pad
                 if !held.notes =>
             {
                 Line::new("")
@@ -196,7 +187,7 @@ fn lines_of<'a>(ctx: &mut Ctx, app: &AppState, held: Held<'a>) -> Vec<Line<'a>> 
                 let resolved = app.delivery.shown.get(*at).is_some_and(|one| one.resolved);
                 said(&held.words[on], resolved)
             }
-            Slot::Pad { room } => Line::pad(*room),
+            Slot::Pad => Line::pad(),
             Slot::Footer => Line::footer(),
             Slot::Acts { at } => match app.delivery.shown.get(*at) {
                 Some(note) => Line::acting(Acting {
@@ -210,15 +201,12 @@ fn lines_of<'a>(ctx: &mut Ctx, app: &AppState, held: Held<'a>) -> Vec<Line<'a>> 
                 .held(held.words[on].held),
         })
         .collect();
-    super::notes::floated(&mut lines, held.slots);
     lines
 }
 
 /// A row of a note, from what it says.
 fn said(words: &Words, resolved: bool) -> Line<'_> {
     let noted = Noted {
-        author: &words.author,
-        lines: &words.lines,
         resolved,
         prose: words.prose.as_ref(),
         head: words.head.as_ref(),

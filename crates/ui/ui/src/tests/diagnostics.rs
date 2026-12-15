@@ -162,14 +162,9 @@ fn the_file_s_band_counts_its_errors_and_names_its_server() {
         text: String::new(),
     };
     app.workspace.servers.tell(&key, opened);
-    let (icons, texts) = in_role(&app, Face::File, Role::Bad);
-    assert!(icons.contains(&groove_gfx::Icon::Cross), "{icons:?}");
-    assert!(
-        texts.iter().any(|one| one == "1"),
-        "the band over the file: {texts:?}"
-    );
-    let (icons, _) = in_role(&app, Face::File, Role::Working);
-    assert!(icons.contains(&groove_gfx::Icon::Dot), "ty is starting");
-    let (_, texts) = in_role(&app, Face::File, Role::Faint);
-    assert!(texts.iter().any(|one| one == "ty"), "{texts:?}");
+    let said = |role| in_role(&app, Face::File, role).1;
+    let has = |texts: Vec<String>, text: &str| texts.iter().any(|one| one.trim() == text);
+    assert!(has(said(Role::Bad), "✗1"), "the band over the file");
+    assert!(has(said(Role::Working), "●"), "ty is starting");
+    assert!(has(said(Role::Faint), "ty"), "{:?}", said(Role::Faint));
 }
