@@ -34,7 +34,7 @@ fn a_click_on_the_steps_opens_each_step_with_what_it_printed() {
     assert!(click(rect, &mut ui, &app, &hits).is_empty());
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    for said in ["RAN", "cargo test", "test result: ok"] {
+    for said in ["ran", "cargo test", "test result: ok"] {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
     }
 }
@@ -126,9 +126,7 @@ fn an_interrupt_is_a_rule_across_the_column_and_nothing_runs_after_it() {
     app.agent.agents[0].1.activity.status = AgentStatus::Working;
     let (frame, _) = crate::view(&app, &chat_ui(), window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    let rule = texts
-        .iter()
-        .any(|one| one.starts_with("Interrupted by you"));
+    let rule = texts.iter().any(|one| one.contains("Interrupted by you"));
     assert!(rule, "{texts:?}");
     let live = ["RUNNING", "WORKING"]
         .iter()

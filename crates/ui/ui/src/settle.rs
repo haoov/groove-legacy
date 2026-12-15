@@ -96,6 +96,7 @@ impl Ui {
         (self.session.naming, self.session.noting) = (None, None);
         let session_left = was.0 != now.0;
         if session_left {
+            self.session.owed_shell = now.0.clone();
             (self.session.going, self.session.revealing) = (None, None);
             (self.agent.reading, self.agent.scroll) = (None, 0.0);
             self.session.graphs = Default::default();

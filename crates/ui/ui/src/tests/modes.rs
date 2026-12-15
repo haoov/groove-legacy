@@ -83,15 +83,17 @@ fn a_tab_switches_the_middle_and_no_tab_says_it_comes_next() {
 }
 
 #[test]
-fn alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_away_and_drags() {
+fn alt_one_to_five_pick_the_tabs_give_them_the_keys_and_the_sidebar_folds_away() {
     use crate::input::Key;
     use crate::tests::{ALT, press};
     let app = talking(vec![Heard::Said("on it".into())]);
     let mut ui = moded();
     press(Key::Char('3'), ALT, &mut ui, &app);
     assert_eq!(ui.session.view, View::Diff);
+    ui.focus = crate::Focus::Sidebar;
     press(Key::Char('2'), ALT, &mut ui, &app);
     assert_eq!(ui.session.view, View::Agent);
+    assert_eq!(ui.focus, crate::Focus::Middle, "the view takes the keys");
     let open = Layout::of(window(), &ui);
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let edge = Target::Split(crate::layout::Edge::Aside);

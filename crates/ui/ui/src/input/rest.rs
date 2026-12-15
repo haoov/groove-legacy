@@ -24,6 +24,22 @@ pub fn rest(ui: &mut Ui, app: &AppState, tick: u64) -> Option<Command> {
     }))
 }
 
+/// A terminal for the session just entered, when it holds none.
+pub fn shelled(ui: &mut Ui, app: &AppState) -> Option<Command> {
+    let session = ui.session.owed_shell.take()?;
+    let held = app
+        .shell
+        .shells(&session)
+        .is_some_and(|one| !one.tabs.is_empty());
+    let (cols, rows) = groove_controllers::session::FIRST_SIZE;
+    let open = groove_controllers::shell::Command::Open {
+        session,
+        cols,
+        rows,
+    };
+    (!held).then_some(Command::Shell(open))
+}
+
 /// How many milliseconds the caret or the pointer has yet to rest, the soonest of them.
 pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
     let caret = ui.session.rest.as_ref().map(|(_, since)| since + REST_MS);

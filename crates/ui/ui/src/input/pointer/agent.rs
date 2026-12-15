@@ -63,6 +63,10 @@ pub(super) fn acted(
         Target::Edited { path, line } => Some(crate::input::reveal::opened(ui, app, path, *line)),
         Target::Investigate(key) => Some(investigated(app, key)),
         Target::Picker(_) => Some(found::opened(ui, app, crate::finder::Source::Worktrees)),
+        Target::Commands(id) => {
+            crate::input::keys::chat::toggled(ui, app, (hits, metrics), id);
+            Some(Vec::new())
+        }
         _ => toggled(target, ui).then(Vec::new),
     }
 }

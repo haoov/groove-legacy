@@ -1,73 +1,62 @@
 //! The files the agent wrote back to back, as one block: each a link to its hunk in the diff.
 
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::chat::{Edit, Entry};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{changes, glass_hoverable};
 
-use super::parts::headed;
+use super::grid::GUTTER;
+use super::parts::{after, gutter};
+use super::rows::written;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use groove_ui_kit::widgets::{cap, cap_right};
 
-fn written(edits: &[Entry]) -> impl Iterator<Item = &Edit> {
-    edits.iter().filter_map(|one| match one {
-        Entry::Edit(edit) => Some(edit),
-        _ => None,
-    })
-}
-
-pub(super) fn height(ctx: &Ctx, edits: &[Entry]) -> f32 {
-    (written(edits).count() + 1) as f32 * ctx.tokens.row
-}
-
-/// `EDITED · 3 FILES` and what they gained and lost, then a row for each file.
-pub(super) fn draw(ctx: &mut Ctx, open: &Open, whole: Rect, edits: &[Entry]) {
-    let (mut top, mut room) = headed(ctx, whole);
-    let count = written(edits).count();
-    let title = match count {
-        1 => "edited · 1 file".to_string(),
-        many => format!("edited · {many} files"),
+/// `✎ edited 3 files` and what they gained and lost.
+pub(super) fn head(ctx: &mut Ctx, line: Rect, edits: &[Entry]) {
+    let mut top = gutter(ctx, line, "✎", Role::Accent);
+    let title = match written(edits).count() {
+        1 => "edited 1 file".to_string(),
+        many => format!("edited {many} files"),
     };
     let sum = |(a, r): (u32, u32), one: &Edit| {
         let (plus, minus) = one.patch.map_or((0, 0), |p| (p.added, p.removed));
         (a + plus, r + minus)
     };
     let total = written(edits).fold((0, 0), sum);
-    changes(ctx, &mut top, total, |ctx, role| ctx.styles.log(role));
-    cap(ctx, &mut top, &title, Role::Faint);
-    for edit in written(edits) {
-        let [line, rest] = column_in(room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-        room = rest;
-        file(ctx, open, line, edit);
-    }
+    changes(ctx, &mut top, total, |ctx, role| ctx.styles.body(role));
+    Label::new(&title, ctx.styles.body(Role::Muted)).draw(ctx, top);
 }
 
 /// One file: its path in the accent, a link to its first hunk, and its `+/−`.
-fn file(ctx: &mut Ctx, open: &Open, line: Rect, edit: &Edit) {
-    let at = edit.patch.map_or(1, |one| one.line);
-    let target = Target::Edited {
-        path: edit.path.clone(),
-        line: at,
-    };
-    glass_hoverable(ctx, line, target);
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
+pub(super) fn file(ctx: &mut Ctx, open: &Open, line: Rect, edit: &Edit) {
+    glass_hoverable(ctx, line, target(edit));
+    let mut room = after(ctx, line, GUTTER);
     if let Some(patch) = edit.patch {
         let counts = (patch.added, patch.removed);
-        changes(ctx, &mut room, counts, |ctx, role| ctx.styles.log(role));
+        changes(ctx, &mut room, counts, |ctx, role| ctx.styles.body(role));
     }
-    if edit.failed {
-        cap_right(ctx, &mut room, "failed", Role::Bad);
-    } else if edit.created {
-        cap_right(ctx, &mut room, "new", Role::Ok);
+    let state = match (edit.failed, edit.created) {
+        (true, _) => Some(("failed", Role::Bad)),
+        (_, true) => Some(("new", Role::Ok)),
+        _ => None,
+    };
+    if let Some((word, role)) = state {
+        Label::new(word, ctx.styles.body(role)).right(ctx, &mut room, ctx.tokens.sm);
     }
     let shown = super::within(open, &edit.path).map_or_else(|| tail(&edit.path), |(_, rel)| rel);
-    Label::new(&shown, ctx.styles.code(Role::Accent))
+    Label::new(&shown, ctx.styles.body(Role::Accent))
         .cut_start()
         .draw(ctx, room);
+}
+
+/// What a click or enter on the file opens: its first hunk.
+pub(crate) fn target(edit: &Edit) -> Target {
+    Target::Edited {
+        path: edit.path.clone(),
+        line: edit.patch.map_or(1, |one| one.line),
+    }
 }
 
 /// A path outside the session's worktrees, by its last two parts.

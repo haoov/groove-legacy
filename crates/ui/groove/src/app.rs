@@ -116,6 +116,7 @@ impl App {
         let rested = [
             groove_ui::input::rest(&mut self.ui, &self.state, metrics.tick),
             groove_ui::input::hovering(&mut self.ui, &self.state, metrics.tick),
+            groove_ui::input::shelled(&mut self.ui, &self.state),
         ];
         for asked in rested.into_iter().flatten() {
             dispatch(asked, &mut self.state, &self.services, &self.spawner);

@@ -31,6 +31,10 @@ pub(super) fn in_list(
                 Vec::new()
             }
         },
+        Key::Char(' ') => match at {
+            Some(at) => shown(rows[at].target.clone(), ui, app, seen),
+            None => Vec::new(),
+        },
         Key::Left | Key::Right => {
             if let Some(at) = at {
                 folded(&rows[at].target, ui, key == Key::Right);
@@ -103,6 +107,14 @@ fn entered(target: Target, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) 
     if file {
         ui.focus = Focus::Middle;
     }
+    commands
+}
+
+/// Space: what a click on the row does, the keys kept in the sidebar.
+fn shown(target: Target, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Vec<Command> {
+    let focus = ui.focus;
+    let commands = crate::input::pointer::act_on(target, ui, app, seen);
+    ui.focus = focus;
     commands
 }
 

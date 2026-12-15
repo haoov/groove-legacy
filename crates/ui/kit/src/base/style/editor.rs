@@ -12,6 +12,18 @@ impl Styles {
             .mix(self.palette.surface1, crate::base::tokens::HELD)
     }
 
+    /// The rules above and below the caret's row, in the text's own colour.
+    pub fn here(&self) -> Color {
+        self.palette.text
+    }
+
+    /// Under the row the keys hold, between the caret's rules.
+    pub fn here_ground(&self) -> Color {
+        self.palette
+            .base
+            .mix(self.palette.surface0, crate::base::tokens::HERE)
+    }
+
     /// A scope's guide down the indent: the comment colour, part way into the ground.
     pub fn guide(&self) -> Color {
         let comment = self.syntax(groove_types::Capture::Comment);

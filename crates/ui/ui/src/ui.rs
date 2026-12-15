@@ -124,17 +124,17 @@ impl Ui {
 
     /// The command line's input: the line of `band`, or its terminal.
     pub fn set_input(&mut self, band: Option<views::session::agent_pane::Band>) {
-        self.agent.lined = band.is_some();
+        self.agent.shell = band.is_none();
         self.agent.band = band.unwrap_or_default();
     }
 
     /// The line the command line shows, if not its terminal.
     pub fn input(&self) -> Option<views::session::agent_pane::Band> {
-        self.agent.lined.then_some(self.agent.band)
+        (!self.agent.shell).then_some(self.agent.band)
     }
 
     pub fn prompting(&self) -> bool {
-        self.agent.lined
+        !self.agent.shell
     }
 
     /// Whether the line stands in sight: over the board or Settings, only the `:` line does.

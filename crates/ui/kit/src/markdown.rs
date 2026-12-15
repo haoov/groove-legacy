@@ -10,7 +10,7 @@ mod tests;
 
 use groove_gfx::Rect;
 
-pub use compact::{Row, compact, row};
+pub use compact::{Row, compact, row, thin_row};
 pub use draw::draw;
 pub use layout::{Laid, laid};
 pub use parse::blocks;

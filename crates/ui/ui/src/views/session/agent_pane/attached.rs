@@ -51,16 +51,11 @@ fn attribute<'a>(head: &'a str, name: &str) -> Option<&'a str> {
         .find_map(|one| one.strip_prefix(wanted.as_str()))
 }
 
-/// One chip's height, its gap under it included.
-pub(crate) fn height(ctx: &Ctx) -> f32 {
-    ctx.tokens.row + ctx.tokens.xs
-}
-
 /// `$ cargo test  exit 101  40 lines` on the terminal's ground, as wide as it reads.
 pub(crate) fn draw(ctx: &mut Ctx, line: Rect, chip: &Chip) -> Rect {
     let (sm, gap) = (ctx.tokens.sm, ctx.tokens.sm);
     let said = format!("$ {}", chip.line);
-    let (code, log) = (ctx.styles.code(Role::Text), ctx.styles.log(Role::Ghost));
+    let (code, log) = (ctx.styles.body(Role::Text), ctx.styles.body(Role::Ghost));
     let exit = chip.exit.map(|one| format!("exit {one}"));
     let lines = format!("{} lines", chip.lines);
     let mut wide = ctx.measure(&said, &code) + ctx.measure(&lines, &log) + gap + sm * 2.0;
@@ -68,7 +63,7 @@ pub(crate) fn draw(ctx: &mut Ctx, line: Rect, chip: &Chip) -> Rect {
         wide += ctx.measure(exit, &log) + gap;
     }
     let [rect, _] = row_in(line, [Spec::wide(wide.min(line.w)), Spec::fill()]);
-    let [rect, _] = column_in(rect, [Spec::tall(ctx.tokens.row), Spec::fill()]);
+    let [rect, _] = column_in(rect, [Spec::tall(ctx.tokens.line), Spec::fill()]);
     let ground = Panel::default().ground(ctx.styles.deep());
     ground.border(ctx.styles.panel_edge()).draw(ctx, rect);
     let mut room = rect.pad(Edges::across(sm, sm));
@@ -79,7 +74,7 @@ pub(crate) fn draw(ctx: &mut Ctx, line: Rect, chip: &Chip) -> Rect {
         } else {
             Role::Bad
         };
-        Label::new(exit, ctx.styles.log(role)).left(ctx, &mut room, gap);
+        Label::new(exit, ctx.styles.body(role)).left(ctx, &mut room, gap);
     }
     Label::new(&lines, log).draw(ctx, room);
     rect

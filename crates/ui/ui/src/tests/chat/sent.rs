@@ -54,7 +54,8 @@ fn a_working_agent_keeps_a_row_in_the_sidebar_that_opens_its_card_far_up_the_con
 #[test]
 fn a_finished_agent_leaves_the_sidebar_once_the_user_speaks_again() {
     let ended = talking(vec![sent("metrics"), answered("metrics")]);
-    let ui = chat_ui();
+    let mut ui = chat_ui();
+    ui.agent.opened.push("metrics".into());
     let (frame, hits) = crate::view(&ended, &ui, window(), &mut Fonts::embedded());
     assert!(
         hits.rect_of(&Target::Subagent("metrics".into())).is_some(),

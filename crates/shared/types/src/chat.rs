@@ -15,6 +15,8 @@ pub use rows::{
     Tool, Window,
 };
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::Timestamp;
 
 /// The prefix an MCP tool's name carries; its calls fold into a glance.
@@ -39,7 +41,22 @@ pub struct Chat {
     thought: Option<Timestamp>,
     model: Option<String>,
     context: Option<u64>,
+    revision: Revision,
 }
+
+static REVISED: AtomicU64 = AtomicU64::new(0);
+
+/// Which state of a conversation this is, unique in the process.
+#[derive(Debug, Default, Clone, Copy)]
+struct Revision(u64);
+
+impl PartialEq for Revision {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Revision {}
 
 impl Chat {
     pub fn entries(&self) -> &[Entry] {
@@ -64,6 +81,11 @@ impl Chat {
         self.now
     }
 
+    /// Changes with every record heard, and differs from any other conversation's.
+    pub fn revision(&self) -> u64 {
+        self.revision.0
+    }
+
     /// Each run of the user's rows, and of the agent's, is one turn.
     pub fn turns(&self) -> usize {
         let yours = self.entries.iter().map(|one| matches!(one, Entry::You(_)));
@@ -73,6 +95,7 @@ impl Chat {
 
     /// One record's say: a new row, a step folded into the glance before it, or a result on its call.
     pub fn hear(&mut self, heard: Heard) {
+        self.revision = Revision(REVISED.fetch_add(1, Ordering::Relaxed) + 1);
         let entry = match heard {
             Heard::Clock(at) => return self.clocked(at),
             Heard::You(text) => {

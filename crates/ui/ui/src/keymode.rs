@@ -22,7 +22,9 @@ pub enum Region {
     Code,
     /// The Kubernetes list.
     Table,
-    /// A middle that only scrolls: the conversation, the Overview, the MR, the charts.
+    /// The agent's conversation, one row held.
+    Chat,
+    /// A middle that only scrolls: the Overview, the MR, the charts.
     Reading,
     Terminal,
 }
@@ -59,6 +61,7 @@ impl Ui {
             Focus::Drawer => Region::Terminal,
             Focus::Middle if Editing::keyed(app, self).is_some() => Region::Code,
             Focus::Middle if self.listing_resources() => Region::Table,
+            Focus::Middle if self.session.view == crate::View::Agent => Region::Chat,
             Focus::Middle => Region::Reading,
         }
     }

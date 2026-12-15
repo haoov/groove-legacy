@@ -45,7 +45,7 @@ pub struct Compacted {
 }
 
 impl Compacted {
-    fn of(&self, body: &str, cols: usize) -> Laid {
+    pub(crate) fn of(&self, body: &str, cols: usize) -> Laid {
         let mut kept = self.kept.borrow_mut();
         if let Some(rows) = kept.get(&(body.to_string(), cols)) {
             return rows.clone();

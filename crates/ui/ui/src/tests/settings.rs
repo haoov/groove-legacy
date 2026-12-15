@@ -264,7 +264,7 @@ fn the_colon_line_opens_settings_too() {
     typed("settings", &mut ui, &app);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert!(ui.settings.open);
-    assert!(!ui.prompting());
+    assert!(!ui.line_shown(), "the agent's line stays under Settings");
 }
 
 #[test]

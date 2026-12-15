@@ -74,7 +74,7 @@ fn columns<A: App>(
 }
 
 /// Widths that fit `room`: a column under its fair share keeps its own, the wide ones split the rest.
-pub(super) fn shared(widest: &[f32], room: f32) -> Vec<f32> {
+pub(crate) fn shared(widest: &[f32], room: f32) -> Vec<f32> {
     if widest.iter().sum::<f32>() <= room {
         return widest.to_vec();
     }

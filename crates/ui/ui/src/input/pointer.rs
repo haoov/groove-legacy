@@ -13,7 +13,7 @@ mod lifted;
 mod menu;
 mod mr;
 mod plan;
-mod proposed;
+pub(super) mod proposed;
 mod rail;
 mod resources;
 mod settings;

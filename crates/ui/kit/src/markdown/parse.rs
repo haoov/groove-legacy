@@ -11,6 +11,8 @@ pub struct Span {
     pub link: Option<String>,
     /// The table cell it stands in, counted from the row's start.
     pub cell: usize,
+    /// A table's bar or rule, drawn faint.
+    pub rule: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,6 +167,7 @@ impl Reader {
             code,
             link: self.link.clone(),
             cell: self.cell,
+            rule: false,
         };
         if let Some(block) = self.open.as_mut() {
             block.spans.push(span);
@@ -221,6 +224,7 @@ impl Block {
                     code: false,
                     link: None,
                     cell: span.cell,
+                    rule: false,
                 });
             }
             spans.push(span);

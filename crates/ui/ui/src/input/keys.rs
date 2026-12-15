@@ -4,6 +4,7 @@ mod agent;
 pub(crate) mod app;
 mod bar;
 mod board;
+pub(crate) mod chat;
 pub(crate) mod commanded;
 mod copy;
 pub(crate) mod found;

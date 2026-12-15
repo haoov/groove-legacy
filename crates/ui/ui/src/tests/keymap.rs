@@ -39,7 +39,7 @@ fn a_chord_the_config_binds_replaces_the_default() {
     app.config.config = Some(config);
     let mut ui = Ui::default();
     press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert!(!ui.prompting(), "the default gave way");
+    assert_ne!(ui.agent.band, Band::Command, "the default gave way");
     press(Key::Char('j'), ALT, &mut ui, &app);
     assert!(ui.prompting() && ui.agent.band == Band::Command);
 }

@@ -26,4 +26,5 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
     }
     ui.session.pick(view);
     ui.session.aside = 0.0;
+    ui.focus = crate::Focus::Middle;
 }

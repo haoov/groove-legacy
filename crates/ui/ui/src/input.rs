@@ -23,7 +23,7 @@ use groove_ui_kit::base::ctx::Metrics;
 pub use follow::{follow, land};
 pub use keys::encode;
 pub use paste::{Aim, aim};
-pub use rest::{hovering, pointed, rest, resting, word};
+pub use rest::{hovering, pointed, rest, resting, shelled, word};
 pub use reveal::reveal;
 
 /// Whether a session field holds the keys and types.

@@ -37,6 +37,8 @@ pub struct SessionUi {
         Option<groove_types::SessionId>,
         Option<groove_types::WorktreeId>,
     ),
+    /// The session just entered, which opens a terminal if it holds none.
+    pub owed_shell: Option<groove_types::SessionId>,
     /// How far the sidebar's list is scrolled, in pixels.
     pub files: f32,
     /// How far the sidebar itself is scrolled, in pixels.

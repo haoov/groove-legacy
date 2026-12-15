@@ -41,10 +41,7 @@ fn edits_back_to_back_stand_in_one_block_each_file_a_link() {
     let app = talking(heard);
     let (frame, hits) = crate::view(&app, &chat_ui(), window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    assert!(
-        texts.iter().any(|one| one == "EDITED · 2 FILES"),
-        "{texts:?}"
-    );
+    assert!(texts.iter().any(|one| one == "edited 2 files"), "{texts:?}");
     assert!(
         texts.iter().any(|one| one == "+6"),
         "the block's sum: {texts:?}"
@@ -73,10 +70,10 @@ fn the_agent_speaks_under_its_name_once_a_turn() {
         .expect("the conversation");
     let runs = frame.layers().iter().flat_map(|one| one.texts.iter());
     let named = runs
-        .filter(|run| run.text == "AGENT" && chat.contains(run.x, run.y))
+        .filter(|run| run.text.starts_with("── agent") && chat.contains(run.x, run.y))
         .count();
     assert_eq!(named, 1, "{texts:?}");
-    assert!(texts.iter().any(|one| one == "YOU"));
+    assert!(texts.iter().any(|one| one.starts_with("── you")));
 }
 
 #[test]

@@ -94,6 +94,8 @@ pub const HEX: f32 = 18.0;
 pub const LATTICE_ALPHA: (u8, u8) = (1, 30);
 pub const NEURON: (f32, f32) = (3.0, 12.0);
 pub const OCCURS: f32 = 0.4;
+/// The current row's ground, barely off the work's.
+pub const HERE: f32 = 0.5;
 /// How much of the comment colour a scope's guide takes, and of the accent under a search match.
 pub const GUIDE: f32 = 0.55;
 pub const FOUND: f32 = 0.25;

@@ -51,9 +51,9 @@ pub(crate) fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Com
     }
 }
 
-/// A line done with: the command line back on its terminal, the draft kept.
+/// A line done with: the command line back on the agent's line, the draft kept.
 pub(super) fn closed(ui: &mut Ui) {
-    ui.set_input(None);
+    ui.set_input(Some(Band::Agent));
 }
 
 /// A key while the pane has the keys and the prompt is shut.

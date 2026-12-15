@@ -94,3 +94,25 @@ fn printed() -> Terminal {
     assert_eq!(terminal.screen().line(0), "hello");
     terminal
 }
+
+#[test]
+fn entering_a_session_opens_a_terminal_once_when_it_holds_none() {
+    let mut app = full_app();
+    let mut ui = Ui::default();
+    ui.settle(&app);
+    let (cols, rows) = groove_controllers::session::FIRST_SIZE;
+    let open = shell::Command::Open {
+        session: session(&app),
+        cols,
+        rows,
+    };
+    assert_eq!(
+        crate::input::shelled(&mut ui, &app),
+        Some(Command::Shell(open))
+    );
+    assert_eq!(crate::input::shelled(&mut ui, &app), None, "once a visit");
+    app.shell.reserve(&session(&app), false);
+    let mut ui = Ui::default();
+    ui.settle(&app);
+    assert_eq!(crate::input::shelled(&mut ui, &app), None, "one is there");
+}

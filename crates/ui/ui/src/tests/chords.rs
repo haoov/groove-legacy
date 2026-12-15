@@ -106,6 +106,7 @@ fn in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one() {
         focus: Focus::Drawer,
         ..Ui::default()
     };
+    ui.set_input(None);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()

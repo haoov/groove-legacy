@@ -65,8 +65,9 @@ its row.
   the rows of the band at the command line's foot included, as the arrows do. Enforced by
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
   `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. In the sidebar the arrows step through the rows, Enter
-  does what a click does, Left and Right fold a folder, and `[` and `]` change the list.
-  Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`.
+  does what a click does, space does it too and keeps the keys in the sidebar, Left and Right fold a folder, and `[` and `]` change the list.
+  Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys` and
+  `space_opens_the_file_and_the_sidebar_keeps_the_keys`.
 - **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
   `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
   they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
@@ -289,7 +290,7 @@ cluster with a metrics service, then where the caret stands. `CHANGE` holds thre
 `FILES`, which follow its tab; its tab brings back the view last shown. A pane
 names its own mode and view; the other modes and views show by their
 first letter.
-`alt+1` to `alt+5` pick the tabs and refuse one not offered; `alt+]` and `alt+[` step through
+`alt+1` to `alt+5` pick the tabs, give the middle the keys and refuse a tab not offered; `alt+]` and `alt+[` step through
 the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
 `KUBERNETES`. The Overview's head holds the session's title, cut when long, and what opens its
 task's page. Change's line holds the worktree every mode follows, `repo · branch`, which a
@@ -301,7 +302,7 @@ click opens the worktree picker on, as `alt+w` does. Enforced by
 `a_long_title_is_cut_at_the_overview_s_head`,
 `alt_brackets_step_through_the_views_of_the_tab_shown`,
 `alt_brackets_step_through_the_open_object_s_views`,
-`alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_away_and_drags` and
+`alt_one_to_five_pick_the_tabs_give_them_the_keys_and_the_sidebar_folds_away` and
 `alt_4_opens_the_kubernetes_tab_while_the_session_holds_a_cluster`.
 
 **The middle is a tree of [panes](glossary.md#pane).** A pane shows one view, and no view shows twice. `alt+-`
@@ -538,20 +539,37 @@ over it, as wide as it; on `KUBERNETES` it opens the list's find row there. Enfo
 **The agent pane draws the conversation.** Every agent runs headless: Claude Code's
 stream-json on its pipes, no pty. A message, a skill, an interrupt and a model switch go over
 that stream, and the transcript draws the blocks. It is a transcript, not a chat: no bubbles,
-no avatars. The user's turn is a block across the column on a Groove pane under `YOU` and how
-long ago; the agent's words are plain text, under `AGENT` once a turn. Its steps, edits and
-subagents stand on agent panes. A kind is a word in
-small capitals; the only marks are the fold chevron. Enforced by
-`the_conversation_shows_in_the_agent_pane` and `the_agent_speaks_under_its_name_once_a_turn`.
+no avatars, no panes. A turn opens on a rule, `── you · 14m ──` quiet or `── agent · now ──` in
+the accent. The user's words are `›` lines; the agent's words are plain text. Steps, edits and
+sent agents are rows with a mark in the gutter: `▸` or `▾`, `✎` and `◆`. The conversation is a
+grid: every row is one line high, every character one cell wide, and a blank row parts two
+blocks. Headings and code take the body's size and differ by colour only; the words to read, the
+agent's and the user's, take the light face. A table keeps its columns on the grid: its head
+bold over a `─┼─` rule, a faint `│` between columns, each cell wrapped inside its column. Enforced
+by `the_conversation_shows_in_the_agent_pane`, `the_agent_speaks_under_its_name_once_a_turn` and
+`a_compact_table_lines_its_columns_up_under_a_ruled_head`.
+
+**The conversation has its own keys.** In NORMAL, `j` and `k` hold the next row of the grid,
+and the column scrolls to show it; `ctrl+d` and `ctrl+u` move the row held and the column half a
+pane. The row held stands between two rules on a faint ground, as the caret's row does in the
+code. `g` and `G` hold the first and the last row. `{` and `}` hold
+the rule of a turn and stand it at the column's top, or as high as the end lets it. On the row
+held, space folds steps or an agent's answer, enter opens them or an edit's hunk, `y` copies the
+row, and `r`, `e` and `d` act on a proposed command. A block opens under its head, and the rows
+over it stay where they stand. An ask keeps enter, escape and its digits.
+Enforced by `the_conversation_has_its_own_keys`,
+`j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one`, `braces_jump_to_where_a_turn_starts`,
+`space_opens_the_steps_held_and_enter_opens_an_edit_s_hunk`,
+`j_and_k_walk_through_an_entry_taller_than_the_pane` and `r_runs_the_proposed_command_held`.
 
 **Steps fold into one block.** Reads, searches, commands and MCP calls back to back are
-counted in words, `Read 3 · Searched 2 · Ran 1`, with the time they took and the last step
-under. A thought says nothing and shows nothing. A click opens a row for each: its kind, its
-target and its time, a command's last lines in a sunk box under it. While the agent works, a
+counted in words, `read 3 · searched 2 · ran 1`, with the time they took, on one line.
+A thought says nothing and shows nothing. A click opens a row for each: its kind, its
+target wrapped and its time, a command's last lines set in on a sunk ground under it. While the agent works, a
 line tinted in the accent stands over the block and says what runs and for how long. Enforced by `a_click_on_the_steps_opens_each_step_with_what_it_printed` and
 `while_the_agent_works_past_its_last_record_a_working_line_says_so`.
 
-**Edits are one block.** Files written back to back stand under `EDITED · N FILES` and their
+**Edits are one block.** Files written back to back stand under `✎ edited N files` and their
 sum; each file is a link to its hunk in the Diff with its `+N -N`. Enforced by
 `edits_back_to_back_stand_in_one_block_each_file_a_link`,
 `a_click_on_an_edit_s_file_opens_its_hunk_in_the_diff` and
@@ -569,22 +587,25 @@ allows, Escape refuses and a digit picks. With nothing asked, Escape interrupts 
 `escape_on_an_empty_prompt_interrupts_the_agent_when_nothing_is_asked`.
 
 **What goes wrong is red.** An API error, a reached limit or the agent ending by itself is a
-red-tinted block: its title in small capitals, then what it printed. An interrupt is a rule
+red-tinted block: `✕` and its title, then what it printed. An interrupt is a rule
 across the column, and nothing runs after it. A message typed while the agent works waits faint
-and says so. Enforced by `what_went_wrong_shows_in_the_conversation` and
+under `── you · waits`. Enforced by `what_went_wrong_shows_in_the_conversation` and
 `an_interrupt_is_a_rule_across_the_column_and_nothing_runs_after_it`.
 
-**An agent the agent sends is a block**: its type, its task, its state and its time, its steps
-counted, its answer cut to two lines until a click. The sidebar holds one row for each agent
+**An agent the agent sends is a block**: its type, its task, its state and its time, on one line;
+a click opens its steps counted and its whole answer. The sidebar holds one row for each agent
 still working, and for each one done since the user last spoke; a click opens its block and
 scrolls to it. Enforced by
 `a_working_agent_keeps_a_row_in_the_sidebar_that_opens_its_card_far_up_the_conversation` and
 `a_finished_agent_leaves_the_sidebar_once_the_user_speaks_again`.
 
 **The agent's line stands at the command line's foot.** There is no other prompt: the
-transcript runs to the middle's foot. `alt+a` gives the drawer the keys with the agent's line in
+transcript runs to the middle's foot. It is the command line's first input: escape on the `:` or
+`?` line, a command run or a pick made, and escape in a terminal's NORMAL come back to it. `alt+a` gives the drawer the keys with the agent's line in
 place of the shell's prompt band, and opens a terminal when the session has none; `alt+a`
-again gives the keys back to the middle, and `alt+t` to the shell. Escape and a send leave the
+again gives the keys back to the middle, and `alt+t` to the shell. Entering a session that holds
+no terminal opens one, once a visit: closing the last one leaves none. Enforced by
+`entering_a_session_opens_a_terminal_once_when_it_holds_none`. Escape and a send leave the
 line open. Over a running program the line stands under its grid. A click or a chord elsewhere
 leaves it open, the keys going there; `alt+a` or a click on it takes the keys back. It stands on the command line's
 ground under a hairline, the command line's edge in the accent while it has the keys. Groove's own
@@ -600,16 +621,16 @@ transcript selects text and copies it.
 its arguments, and a flag such as `--force`. A noun that is a view opens it. The list shows the
 commands the words begin, or the options of the argument they reached, else every command the
 text finds. Tab takes the next word of the chosen row. Enter runs a whole line and gives the keys
-back to the shell; on a line that misses a word it takes the chosen row and runs nothing.
+back to the agent's line; on a line that misses a word it takes the chosen row and runs nothing.
 Enforced by `the_line_offers_the_commands_its_words_begin_and_tab_takes_the_next_word`,
-`enter_runs_a_whole_line_and_gives_the_keys_back_to_the_shell`,
+`enter_runs_a_whole_line_and_gives_the_keys_back_to_the_agent_s_line`,
 `enter_on_an_unfinished_line_takes_the_chosen_row_and_runs_nothing` and
 `an_argument_and_a_flag_make_the_flow_s_command`.
 
 **A line typed after `>>` goes to the agent.** Groove's bash strips the `>>` and runs the line;
 once it ends, its line, exit code and last 2000 lines go to the agent once, as the user's
 message, shown as a chip. A line typed without it stays the user's. A command the agent
-proposes stands as a card: *Run* types `>>`, the line and Enter into the last terminal at its
+proposes stands as tinted rows: its line, its reason, then `r run  e edit  d drop`. *Run* types `>>`, the line and Enter into the last terminal at its
 next prompt, *Edit* types them without Enter and gives that terminal the keys, *Drop* does
 nothing. Enforced by
 `groove_s_bash_sends_a_line_typed_after_two_chevrons_and_runs_it_without_them`,
@@ -625,6 +646,7 @@ Enforced by `alt_a_gives_the_line_the_keys_and_alt_a_again_gives_them_back_to_th
 `alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none`,
 `alt_a_over_a_terminal_opens_none_and_alt_t_gives_the_terminal_the_keys`,
 `escape_on_the_line_leaves_it_and_its_draft_as_they_are`,
+`the_agent_s_line_is_the_drawer_s_first_input_and_esc_comes_back_to_it`,
 `enter_sends_the_message_and_the_line_stays`,
 `the_prompt_stays_open_while_the_keys_go_elsewhere_and_alt_a_takes_them_back`,
 `with_the_prompt_open_the_wheel_still_scrolls_the_transcript`,

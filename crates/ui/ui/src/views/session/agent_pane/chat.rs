@@ -1,148 +1,101 @@
-//! The transcript's column, laid from its end up: what shows at the scroll, and how far it scrolls.
+//! The transcript's column: its grid's rows in sight at the scroll, resting on the column's foot.
 
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
-use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry};
 use groove_ui_kit::base::ctx::Run;
+use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::shape::{Panel, band, ruled};
+use groove_ui_kit::text::row;
 use groove_ui_kit::widgets::text_band;
 
-use super::entry::{self, Row};
-use super::proposed::Decided;
+use super::grid::{Grid, Sight};
+use super::rows::Row;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::read::{self, Line};
 use crate::hit::{Scroller, Target};
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::band;
-use groove_ui_kit::text::row;
 
 const EMPTY: &str = "The conversation shows here once the agent writes its transcript.";
 
-/// The rows that show, resting above `ends` and going on under the glass there, clipped to the pane.
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    (open, chat, working): (&Open, Option<&Chat>, bool),
-    (ui, decided): (&Ui, Decided),
-    (ends, wanted): (f32, &[&str]),
-) {
+/// The rows in sight, resting above `ends`, clipped to the pane.
+pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui, ends: f32) {
     let pane = ctx.app.layout.agent;
-    let room = pane;
     ctx.hit(pane, Target::Chat);
-    let none: &[String] = &[];
-    let (entries, queued) = chat.map_or((&[][..], none), |one| (one.entries(), one.queued()));
-    let sent = chat.map_or(none, Chat::sent);
-    let mut body = pane;
-    body = column_in(
-        body,
+    let [body, _] = column_in(
+        pane,
         [
             Spec::fill(),
             Spec::tall(pane.bottom() - ends + ctx.tokens.md),
         ],
-    )[0];
+    );
     let body = body.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
-    if entries.is_empty() && queued.is_empty() && sent.is_empty() && !working {
-        let style = ctx.styles.body(Role::Faint);
-        return row(ctx, band(body, 0.0, ctx.tokens.row), 0.0, EMPTY, style);
+    let cols = (body.w / super::parts::cell(ctx)).max(0.0) as usize;
+    let grid = Grid::of(chat, ui, cols);
+    {
+        let kept = ctx.app.hits.chat_mut();
+        (kept.room, kept.cols) = (body, cols);
     }
-    let mut extent = 0.0;
+    if grid.len() == 0 {
+        let style = ctx.styles.body(Role::Faint);
+        return row(ctx, band(body, 0.0, ctx.tokens.line), 0.0, EMPTY, style);
+    }
+    let sight = Sight {
+        rows: grid.len(),
+        line: ctx.tokens.line,
+        room: body.h,
+    };
+    let scroll = ui.agent.scroll.min(sight.extent());
+    ctx.app.hits.scrolls(Scroller::Chat, sight.extent());
+    sent(ctx, &grid, sight);
     let runs = ctx.read(|ctx| {
-        ctx.clipped(room, |ctx| {
-            let waiting = queued.iter().chain(sent).rev();
-            let shown = waiting.map(|one| Row::Queued(one));
-            let laid = blocks(chat);
-            let shown = shown.chain(laid.into_iter().rev());
-            let live = working.then_some(queued.len() + sent.len());
-            let seen = (open, live, &ui.agent.opened[..], decided);
-            extent = rows(ctx, (seen, shown, wanted), ui.agent.scroll, (body, room))
+        ctx.clipped(pane, |ctx| {
+            held(ctx, ui, &grid, (body, sight, scroll));
+            for (at, shown) in grid.rows(sight.seen(scroll)) {
+                let line = band(body, sight.y(at, scroll), sight.line);
+                super::entry::draw(ctx, line, open, &shown);
+            }
         })
     });
-    ctx.app.hits.scrolls(Scroller::Chat, extent);
+    read_out(ctx, runs, pane);
+    dragged(ctx, ui, pane);
+}
+
+/// The row the keys hold, on a raised ground across the column.
+fn held(ctx: &mut Ctx, ui: &Ui, grid: &Grid, (body, sight, scroll): (Rect, Sight, f32)) {
+    let Some(at) = ui.agent.held.and_then(|one| grid.row_of(one)) else {
+        return;
+    };
+    let line = band(body, sight.y(at, scroll), sight.line);
+    Panel::default()
+        .ground(ctx.styles.here_ground())
+        .draw(ctx, line);
+    ruled(ctx, line, ctx.styles.here());
+}
+
+/// Each sent agent kept with the scroll that stands its head at the column's top.
+fn sent(ctx: &mut Ctx, grid: &Grid, sight: Sight) {
+    for (block, one) in grid.blocks.iter().enumerate() {
+        if let Row::Entry {
+            entry: Entry::Subagent(sub),
+            ..
+        } = one
+            && let Some(at) = grid.row_of((block, usize::from(one.head())))
+        {
+            ctx.app.hits.sent_at(&sub.id, sight.topped(at));
+        }
+    }
+}
+
+/// The text drawn in sight, kept for a drag to read.
+fn read_out(ctx: &mut Ctx, runs: Vec<Run>, room: Rect) {
     let lines = runs
         .into_iter()
         .filter(|one| one.rect.y < room.bottom() && one.rect.bottom() > room.y)
         .map(|one| line(ctx, one))
         .collect();
     ctx.app.hits.reading(lines);
-    held(ctx, ui, room);
-}
-
-/// The rows from the end up, as far as the room reaches; returns how far they scroll.
-fn rows<'a>(
-    ctx: &mut Ctx,
-    ((open, live, opened, decided), shown, wanted): (Seen, impl Iterator<Item = Row<'a>>, &[&str]),
-    offset: f32,
-    (body, room): (Rect, Rect),
-) -> f32 {
-    let gap = ctx.tokens.lg;
-    let (mut foot, mut content, mut found) = (body.h + offset, 0.0, 0);
-    for (at, one) in shown.enumerate() {
-        let lit = live == Some(at);
-        let tall = entry::height(ctx, one, (body.w, lit, opened));
-        let top = foot - tall;
-        if top < room.bottom() - body.y && foot > room.y - body.y {
-            let seen = (open, lit, opened, decided);
-            entry::draw(ctx, seen, one, (band(body, top, tall), room));
-        }
-        if let Row::Entry {
-            entry: Entry::Subagent(sub),
-            ..
-        } = one
-        {
-            let scroll = content + (tall - body.h).max(0.0);
-            ctx.app.hits.sent_at(&sub.id, scroll);
-            found += usize::from(wanted.contains(&sub.id.as_str()));
-        }
-        content += tall + gap;
-        foot = top - gap;
-        if foot < room.y - body.y && found >= wanted.len() {
-            return offset + body.h;
-        }
-    }
-    (content - gap - body.h).max(0.0)
-}
-
-/// The session, the row that is live, by its place from the end, and the glances opened.
-type Seen<'a> = (&'a Open, Option<usize>, &'a [String], Decided<'a>);
-
-/// The transcript as blocks, oldest first: edits back to back as one, the agent's words marked
-/// where they open its turn.
-fn blocks(chat: Option<&Chat>) -> Vec<Row<'_>> {
-    let Some(chat) = chat else {
-        return Vec::new();
-    };
-    let entries = chat.entries();
-    let mut out = Vec::with_capacity(entries.len());
-    let mut at = 0;
-    while at < entries.len() {
-        let edits = entries[at..]
-            .iter()
-            .take_while(|one| matches!(one, Entry::Edit(_)));
-        let count = edits.count();
-        if count > 0 {
-            out.push(Row::Edits(&entries[at..at + count]));
-            at += count;
-            continue;
-        }
-        let head = at == 0 || opens(&entries[at - 1]);
-        let stamp: Option<Timestamp> = chat.stamp(at);
-        out.push(Row::Entry {
-            entry: &entries[at],
-            at: stamp,
-            head,
-        });
-        at += 1;
-    }
-    out
-}
-
-/// Whether the agent's words after `before` open its turn.
-fn opens(before: &Entry) -> bool {
-    matches!(
-        before,
-        Entry::You(_) | Entry::Interrupted | Entry::Failed(_)
-    )
 }
 
 /// A run drawn, with where each of its characters starts.
@@ -161,7 +114,7 @@ fn line(ctx: &mut Ctx, run: Run) -> Line {
 }
 
 /// What a drag holds of the conversation, banded under its text.
-fn held(ctx: &mut Ctx, ui: &Ui, room: Rect) {
+fn dragged(ctx: &mut Ctx, ui: &Ui, room: Rect) {
     let Some(points) = ui.agent.held() else {
         return;
     };

@@ -51,6 +51,19 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
 }
 
 #[test]
+fn space_opens_the_file_and_the_sidebar_keeps_the_keys() {
+    let app = with_files(&["a.rs", "b.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Down, &mut ui, &app);
+    let entered = key(Key::Enter, &mut ui.clone(), &app);
+    let opened = key(Key::Char(' '), &mut ui, &app);
+    assert!(!opened.is_empty() && opened == entered, "{opened:?}");
+    assert_eq!(ui.focus, Focus::Sidebar);
+    key(Key::Down, &mut ui, &app);
+    assert_eq!(ui.hover, Some(Target::File("b.rs".into())));
+}
+
+#[test]
 fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
     let mut app = crate::tests::app();
     crate::tests::shows(&mut app, "a.rs", "a\n", "a\nb\n");

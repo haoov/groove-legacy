@@ -19,6 +19,7 @@ use crate::{Focus, Ui};
 
 mod asked;
 mod blocks;
+mod held;
 mod prompt;
 mod proposed;
 mod reading;
@@ -108,18 +109,15 @@ fn the_conversation_shows_in_the_agent_pane() {
     let ui = chat_ui();
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
-    let shown = [
-        "YOU",
-        "cache the quotes",
-        "Ran",
-        "2",
-        "cargo test",
-        "26s",
-        "waits for the agent",
-        "then commit",
-    ];
+    let shown = ["cache the quotes", "ran", "2", "26s", "then commit"];
     for said in shown {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
+    }
+    for rule in ["── you ", "── you · waits "] {
+        assert!(
+            texts.iter().any(|one| one.starts_with(rule)),
+            "{rule}: {texts:?}"
+        );
     }
 }
 

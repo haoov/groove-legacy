@@ -36,7 +36,7 @@ pub(super) fn typed(
             }
         }
         Key::Enter => return taken(ui, app, rows.into_iter().nth(chosen)),
-        Key::Escape => {}
+        Key::Escape => super::prompt::closed(ui),
         key => {
             let asked = asked_of_note(&ui.agent.find.buffer, keymap, key, mods);
             if let Some(edit) = asked.edit.filter(|one| *one != Edit::Newline) {

@@ -96,3 +96,22 @@ fn a_long_cell_wraps_inside_its_column_and_nothing_is_cut() {
         .collect();
     assert!(words.contains("credentials"), "{words}");
 }
+
+#[test]
+fn a_compact_table_lines_its_columns_up_under_a_ruled_head() {
+    let text = "| name | what |\n|---|---|\n| a | short |\n| longer | wraps into two rows |\n";
+    let rows: Vec<String> = super::compact(text, 20)
+        .iter()
+        .map(|row| row.spans.iter().map(|one| one.text.as_str()).collect())
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "name   │ what",
+            "───────┼────────────",
+            "a      │ short",
+            "longer │ wraps into",
+            "       │ two rows",
+        ]
+    );
+}

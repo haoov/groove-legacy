@@ -32,6 +32,9 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         } else {
             rail::draw(&mut ctx, app, ui);
             session::draw(&mut ctx, app, ui);
+            if ui.line_shown() && !ui.board.open {
+                overlays::prompt::draw(&mut ctx, app, ui, 1.0);
+            }
             splitter::draw(&mut ctx, ui.rail.stowed);
             session::diff::popup::draw(&mut ctx, app, ui);
             session::diff::completion::draw(&mut ctx, app, ui);
@@ -49,7 +52,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if let Some(ask) = ui.asking() {
             overlays::asking::draw(&mut ctx, app, ask);
         }
-        if ui.line_shown() {
+        if ui.line_shown() && (ui.board.open || ui.settings.open) {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
         if let Some(crate::Overlay::Keys(filter)) = &ui.overlay {

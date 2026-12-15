@@ -4,12 +4,14 @@ pub(crate) mod aside;
 mod asked;
 pub(crate) mod attached;
 mod chat;
-mod edits;
+pub(crate) mod edits;
 mod entry;
+pub(crate) mod grid;
 pub(crate) mod model;
 pub(crate) mod offered;
 mod parts;
 pub(crate) mod proposed;
+pub(crate) mod rows;
 mod state;
 pub(crate) mod steps;
 mod subagent;
@@ -53,19 +55,12 @@ fn conversation(
     (open, agent): (&Open, Option<&Agent>),
 ) {
     let chat = app.agent.chat(&open.session.id);
-    let working = agent.is_some_and(|one| one.activity.status == AgentStatus::Working);
     let foot = foot(ctx);
     let first = agent.and_then(|one| one.permissions.first());
     let asked = first.map(|one| (one, ui.agent.picked(&one.id).len()));
     let place = placed(open);
     let ends = asked::ends(ctx, asked, foot);
-    let sent = subagent::docked(chat);
-    let wanted: Vec<&str> = sent.iter().map(|one| one.id.as_str()).collect();
-    let decided = proposed::Decided {
-        typed: &ui.agent.typed,
-        dropped: &ui.agent.dropped,
-    };
-    chat::draw(ctx, (open, chat, working), (ui, decided), (ends, &wanted));
+    chat::draw(ctx, (open, chat), ui, ends);
     ctx.layer();
     if let Some((one, picked)) = asked {
         let scrolled = ui.agent.asked_scroll(&one.id);

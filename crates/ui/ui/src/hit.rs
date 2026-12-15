@@ -1,5 +1,6 @@
 //! What the pointer can reach: the last rect registered over a point wins.
 
+pub mod chat;
 mod note;
 mod pointing;
 pub mod read;
@@ -143,6 +144,7 @@ pub struct Hits {
     typed: read::Typed,
     /// Each subagent's card, by the conversation's scroll that shows it whole.
     sent: Vec<(String, f32)>,
+    chat: chat::Laid,
     /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
     grids: Vec<(u64, (f32, f32), Lifted)>,
 }
@@ -248,6 +250,14 @@ impl Hits {
             .iter()
             .find(|(one, _)| one == id)
             .map(|(_, at)| *at)
+    }
+
+    pub fn chat_mut(&mut self) -> &mut chat::Laid {
+        &mut self.chat
+    }
+
+    pub fn chat(&self) -> &chat::Laid {
+        &self.chat
     }
 
     pub fn typing(&mut self, typed: read::Typed) {

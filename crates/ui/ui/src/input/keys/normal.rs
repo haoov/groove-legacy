@@ -24,6 +24,9 @@ pub(super) fn keyed(
         return None;
     }
     let region = ui.region(app);
+    if region == Region::Chat && crate::input::answer::keyed(app, ui, key).is_some() {
+        return None;
+    }
     let act = normal(region, key, mods.ctrl).filter(|one| *one != Normal::Own);
     let Some(act) = act else {
         return (!mods.ctrl && region.holds_back(key)).then(Vec::new);
@@ -43,7 +46,7 @@ pub(super) fn keyed(
 /// Whether the region's own handler takes the move as an arrow.
 fn moves_by_keys(act: Normal, region: Region) -> bool {
     match region {
-        Region::Reading | Region::Terminal => false,
+        Region::Chat | Region::Reading | Region::Terminal => false,
         Region::Code => !matches!(
             act,
             Normal::Top | Normal::Bottom | Normal::HalfDown | Normal::HalfUp
@@ -61,12 +64,19 @@ fn acted(
 ) -> Vec<Command> {
     let tokens = seen.1.tokens();
     let page = room(ui, app, region, seen).h / 2.0;
+    if region == Region::Chat {
+        let own = super::chat::acted(act, ui, app, seen);
+        if let Some(commands) = own {
+            return commands;
+        }
+    }
     match (act, region) {
         (Normal::Keys, _) => ui.overlay = Some(Overlay::Keys(String::new())),
-        (Normal::Insert, Region::Reading) => {
+        (Normal::Insert, Region::Chat | Region::Reading) => {
             return super::prompt::opened(ui, app, Band::Agent);
         }
         (Normal::Insert, _) => ui.switch_mode(app, KeyMode::Insert),
+        (Normal::Line, _) => return super::prompt::opened(ui, app, Band::Agent),
         (Normal::Top | Normal::Bottom, Region::Code) => {
             return ended(app, ui, act == Normal::Bottom).into_iter().collect();
         }

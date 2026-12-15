@@ -1,7 +1,8 @@
 //! The bare keys of NORMAL, by the regions that hear them.
 
 use crate::input::Key;
-use crate::keymode::Region::{self, Code, Rail, Reading, Sidebar, Table, Terminal};
+use crate::keymode::Region::{self, Chat, Code, Rail, Reading, Sidebar, Table, Terminal};
+use crate::views::session::agent_pane::proposed::ProposedAct;
 
 /// What a NORMAL key does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +19,14 @@ pub enum Normal {
     HalfUp,
     Insert,
     Keys,
+    /// The command line on the agent's line.
+    Line,
+    TurnBack,
+    TurnOn,
+    Fold,
+    Open,
+    Copy,
+    Proposal(ProposedAct),
     /// The region's own handler takes the key as it is.
     Own,
     /// Listed in the keys popup, run elsewhere.
@@ -35,9 +44,9 @@ pub struct Bare {
     pub act: Normal,
 }
 
-const ALL: &[Region] = &[Rail, Sidebar, Code, Table, Reading, Terminal];
+const ALL: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Reading, Terminal];
 const LISTS: &[Region] = &[Rail, Sidebar, Table];
-const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Reading];
+const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Reading];
 
 const fn bare(
     (key, ctrl, shown): (Key, bool, &'static str),
@@ -59,7 +68,7 @@ const fn bare(
 use Key::Char as C;
 use Normal as N;
 
-pub const BARE: [Bare; 22] = [
+pub const BARE: [Bare; 32] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -69,7 +78,7 @@ pub const BARE: [Bare; 22] = [
     bare(
         (C('i'), false, "i"),
         ("type to the agent", "Mode"),
-        &[Reading],
+        &[Chat, Reading],
         N::Insert,
     ),
     bare(
@@ -128,6 +137,18 @@ pub const BARE: [Bare; 22] = [
         LISTS,
         N::Own,
     ),
+    bare(
+        (C(' '), false, "space"),
+        ("open, the keys kept here", "Open"),
+        &[Sidebar],
+        N::Own,
+    ),
+    bare(
+        (Key::Escape, false, "esc"),
+        ("the agent's line", "Mode"),
+        &[Terminal],
+        N::Line,
+    ),
     bare((C('y'), false, "y"), ("its YAML", "Open"), &[Table], N::Own),
     bare(
         (C('l'), false, "l"),
@@ -144,8 +165,56 @@ pub const BARE: [Bare; 22] = [
     bare(
         (Key::Enter, false, "enter · esc"),
         ("allow or refuse the ask", "Open"),
-        &[Reading],
+        &[Chat],
         N::Listed,
+    ),
+    bare(
+        (C('{'), false, "{"),
+        ("the turn before", "Move"),
+        &[Chat],
+        N::TurnBack,
+    ),
+    bare(
+        (C('}'), false, "}"),
+        ("the turn after", "Move"),
+        &[Chat],
+        N::TurnOn,
+    ),
+    bare(
+        (C(' '), false, "space"),
+        ("fold or unfold", "Open"),
+        &[Chat],
+        N::Fold,
+    ),
+    bare(
+        (Key::Enter, false, "enter"),
+        ("open: the hunk, the steps, the answer", "Open"),
+        &[Chat],
+        N::Open,
+    ),
+    bare(
+        (C('y'), false, "y"),
+        ("copy the row", "Open"),
+        &[Chat],
+        N::Copy,
+    ),
+    bare(
+        (C('r'), false, "r"),
+        ("run the proposed command", "Open"),
+        &[Chat],
+        N::Proposal(ProposedAct::Run),
+    ),
+    bare(
+        (C('e'), false, "e"),
+        ("edit the proposed command", "Open"),
+        &[Chat],
+        N::Proposal(ProposedAct::Edit),
+    ),
+    bare(
+        (C('d'), false, "d"),
+        ("drop the proposed command", "Open"),
+        &[Chat],
+        N::Proposal(ProposedAct::Drop),
     ),
 ];
 

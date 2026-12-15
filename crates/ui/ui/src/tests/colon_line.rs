@@ -46,7 +46,7 @@ fn the_line_offers_the_commands_its_words_begin_and_tab_takes_the_next_word() {
 }
 
 #[test]
-fn enter_runs_a_whole_line_and_gives_the_keys_back_to_the_shell() {
+fn enter_runs_a_whole_line_and_gives_the_keys_back_to_the_agent_s_line() {
     let app = full_app();
     let mut ui = opened(&app);
     typed("session pause", &mut ui, &app);
@@ -58,7 +58,11 @@ fn enter_runs_a_whole_line_and_gives_the_keys_back_to_the_shell() {
         ),
         "{ran:?}"
     );
-    assert!(!ui.prompting(), "the band closes once it ran");
+    assert_eq!(
+        ui.input(),
+        Some(Band::Agent),
+        "the band goes back to the agent's line"
+    );
     assert_eq!(ui.focus, crate::Focus::Drawer);
 }
 
@@ -151,4 +155,24 @@ fn the_colon_line_reads_the_diff_against_the_base_or_the_local_changes() {
     let set = groove_controllers::workspace::Command::SetMode { mode };
     assert_eq!(asked, [Command::Workspace(set)]);
     assert_eq!(ui.session.view, crate::views::session::View::Diff);
+}
+
+#[test]
+fn the_agent_s_line_is_the_drawer_s_first_input_and_esc_comes_back_to_it() {
+    let app = full_app();
+    let ui = Ui::default();
+    assert_eq!(ui.input(), Some(Band::Agent));
+    let mut ui = opened(&app);
+    typed("sess", &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.input(), Some(Band::Agent), "esc leaves the : line");
+    assert_eq!(ui.agent.command.text(), "sess", "its draft kept");
+    let mut app = app;
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session, false);
+    ui.set_input(None);
+    press(Key::Escape, super::ALT, &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.input(), Some(Band::Agent), "esc in a terminal's NORMAL");
+    assert_eq!(ui.focus, crate::Focus::Drawer);
 }

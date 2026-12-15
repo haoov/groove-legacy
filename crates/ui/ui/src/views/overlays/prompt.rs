@@ -55,7 +55,7 @@ fn columns(tokens: &Tokens, advance: f32, wide: f32) -> usize {
 /// The agent's line across the command line's foot, while it stands open.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     let (drawer, tall) = (ctx.app.layout.manual, ctx.app.layout.band);
-    if tall <= 0.0 || drawer.is_empty() {
+    if tall <= 0.0 || drawer.is_empty() || app.session.selected.is_none() {
         return;
     }
     let list = Spec::wide(ctx.app.layout.list);

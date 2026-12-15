@@ -83,6 +83,7 @@ fn a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back() {
         focus: Focus::Drawer,
         ..Ui::default()
     };
+    ui.set_input(None);
     assert_eq!(ui.key_mode(&app), KeyMode::Insert);
     press(Key::Escape, ALT, &mut ui, &app);
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);

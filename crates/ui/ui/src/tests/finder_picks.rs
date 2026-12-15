@@ -26,7 +26,11 @@ fn alt_s_finds_a_session_by_its_title_and_selects_it() {
         session: groove_types::SessionId::new("gh-o-r-7"),
     };
     assert_eq!(picked, [groove_controllers::Command::Session(select)]);
-    assert!(!ui.prompting(), "the band shuts");
+    assert_eq!(
+        ui.input(),
+        Some(Band::Agent),
+        "the band goes back to the agent's line"
+    );
     assert_eq!(ui.agent.band, Band::Agent);
 }
 
@@ -60,5 +64,5 @@ fn the_find_line_ranks_the_worktree_files_and_opens_the_one_chosen() {
         .collect();
     assert_eq!(opened.len(), 1, "the chosen file alone: {commands:?}");
     assert_eq!(ui.session.view, crate::views::session::View::Files);
-    assert!(!ui.prompting());
+    assert_eq!(ui.input(), Some(Band::Agent));
 }

@@ -72,7 +72,8 @@ fn a_query_finds_a_namespace_across_its_context_and_its_name_and_shows_it_alone(
     typed("stag/np", &mut ui, &app);
     assert_eq!(labels(&app, &ui), ["staging/cnpg"]);
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    assert!(!ui.prompting(), "a pick shuts the band");
+    let agent = Some(crate::views::session::agent_pane::Band::Agent);
+    assert_eq!(ui.input(), agent, "a pick turns the band back");
     assert_eq!(ui.session.view, crate::views::session::View::KUBERNETES);
     assert_eq!(held(&app, &ui), ["staging/cnpg"]);
 }

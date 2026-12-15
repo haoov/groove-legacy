@@ -9,7 +9,7 @@ use crate::hit::Target;
 use crate::views::session::agent_pane::proposed::ProposedAct;
 use crate::{Focus, Ui};
 
-pub(super) fn acted(
+pub(in crate::input) fn acted(
     target: &Target,
     ui: &mut Ui,
     app: &AppState,
@@ -31,6 +31,7 @@ pub(super) fn acted(
     ui.agent.typed.push(id.clone());
     if *act == ProposedAct::Edit {
         ui.focus = Focus::Drawer;
+        ui.set_input(None);
     }
     let listed = app
         .shell

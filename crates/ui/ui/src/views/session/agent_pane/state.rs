@@ -21,8 +21,12 @@ pub struct AgentUi {
     pub scroll: f32,
     /// What a drag holds of the conversation: where it started and where it is, the scroll taken out.
     pub reading: Option<((f32, f32), (f32, f32))>,
+    /// The row the keys hold: a block, and on a run of edits one of its files.
+    pub held: Option<super::grid::Held>,
     /// The glances whose commands show whole, by their first command.
     pub opened: Vec<String>,
+    pub said: super::grid::Said,
+    pub counted: super::grid::Counted,
     /// The command `/` offers that Enter or Tab takes.
     pub offered: usize,
     /// Escape put the offers away until the prompt changes.
@@ -36,7 +40,8 @@ pub struct AgentUi {
     /// The proposed commands the user dropped, by their tool call.
     pub dropped: Vec<String>,
     pub band: Band,
-    pub lined: bool,
+    /// The command line shows its terminal, not a line.
+    pub shell: bool,
     pub command: views::session::Prompt,
     pub find: views::session::Prompt,
     /// The source and search the `?` line last asked to be read.

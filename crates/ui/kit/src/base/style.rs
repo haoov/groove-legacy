@@ -97,6 +97,11 @@ impl Styles {
         self.mono(self.tokens.text, Weight::Regular, role)
     }
 
+    /// Words to read, as the conversation's: the body's size in the light face.
+    pub fn thin(&self, role: Role) -> TextStyle {
+        self.mono(self.tokens.text, Weight::Light, role)
+    }
+
     /// Prose that names something: a tab, a row, a button.
     pub fn label(&self, role: Role) -> TextStyle {
         self.mono(self.tokens.text, Weight::Medium, role)
@@ -247,11 +252,6 @@ impl Styles {
     /// The rules above and below a list's selected row.
     pub fn chosen(&self) -> Color {
         self.palette.rosewater
-    }
-
-    /// The rules above and below the caret's row, in the text's own colour.
-    pub fn here(&self) -> Color {
-        self.palette.text
     }
 
     /// The bar where the caret sits.

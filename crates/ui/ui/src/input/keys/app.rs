@@ -126,6 +126,7 @@ fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<C
         return Vec::new();
     };
     ui.focus = Focus::Drawer;
+    ui.set_input(None);
     let (cols, rows) = groove_controllers::session::FIRST_SIZE;
     vec![Command::Shell(shell::Command::Open {
         session,
