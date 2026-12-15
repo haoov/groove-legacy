@@ -46,7 +46,9 @@ pub(super) fn keyed(
 /// Whether the region's own handler takes the move as an arrow.
 fn moves_by_keys(act: Normal, region: Region) -> bool {
     match region {
-        Region::Chat | Region::Forge | Region::Reading | Region::Terminal => false,
+        Region::Chat | Region::Forge | Region::Overview | Region::Reading | Region::Terminal => {
+            false
+        }
         Region::Code => !matches!(
             act,
             Normal::Top | Normal::Bottom | Normal::HalfDown | Normal::HalfUp
@@ -67,6 +69,7 @@ fn acted(
     let own = match region {
         Region::Chat => super::chat::acted(act, ui, app, seen),
         Region::Forge => super::forge::acted(act, ui, app, seen),
+        Region::Overview => super::overview::acted(act, ui, app, seen),
         _ => None,
     };
     if let Some(commands) = own {
@@ -74,7 +77,7 @@ fn acted(
     }
     match (act, region) {
         (Normal::Keys, _) => ui.overlay = Some(Overlay::Keys(String::new())),
-        (Normal::Insert, Region::Chat | Region::Forge | Region::Reading) => {
+        (Normal::Insert, Region::Chat | Region::Forge | Region::Overview | Region::Reading) => {
             return super::prompt::opened(ui, app, Band::Agent);
         }
         (Normal::Insert, _) => ui.switch_mode(app, KeyMode::Insert),

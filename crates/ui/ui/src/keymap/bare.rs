@@ -1,7 +1,9 @@
 //! The bare keys of NORMAL, by the regions that hear them.
 
 use crate::input::Key;
-use crate::keymode::Region::{self, Chat, Code, Forge, Rail, Reading, Sidebar, Table, Terminal};
+use crate::keymode::Region::{
+    self, Chat, Code, Forge, Overview, Rail, Reading, Sidebar, Table, Terminal,
+};
 use crate::views::session::agent_pane::proposed::ProposedAct;
 
 /// What a NORMAL key does.
@@ -27,7 +29,7 @@ pub enum Normal {
     Open,
     Copy,
     Proposal(ProposedAct),
-    /// A key the row held on FORGE answers.
+    /// A key the row held on FORGE or the Overview answers.
     Act(char),
     /// The region's own handler takes the key as it is.
     Own,
@@ -46,10 +48,12 @@ pub struct Bare {
     pub act: Normal,
 }
 
-const ALL: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Reading, Terminal];
+const ALL: &[Region] = &[
+    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading, Terminal,
+];
 const LISTS: &[Region] = &[Rail, Sidebar, Table];
-const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Reading];
-const ROWS: &[Region] = &[Chat, Forge];
+const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading];
+const ROWS: &[Region] = &[Chat, Forge, Overview];
 
 const fn bare(
     (key, ctrl, shown): (Key, bool, &'static str),
@@ -71,7 +75,7 @@ const fn bare(
 use Key::Char as C;
 use Normal as N;
 
-pub const BARE: [Bare; 42] = [
+pub const BARE: [Bare; 49] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -244,6 +248,21 @@ pub const BARE: [Bare; 42] = [
     act(('d', "d"), "delete your note, drop a finding"),
     act(('p', "p"), "post the review"),
     act(('a', "a"), "ask the agent to review"),
+    bare(
+        (Key::Enter, false, "enter"),
+        (
+            "open: the page, the step, the worktree on FORGE or DIFF",
+            "Open",
+        ),
+        &[Overview],
+        N::Open,
+    ),
+    planned(('x', "x"), "tick the step or open it again"),
+    planned(('e', "e"), "edit the step"),
+    planned(('d', "d"), "remove the step"),
+    planned(('J', "J"), "move the step down"),
+    planned(('K', "K"), "move the step up"),
+    planned(('a', "a"), "add a step"),
 ];
 
 const fn act((key, shown): (char, &'static str), label: &'static str) -> Bare {
@@ -251,6 +270,15 @@ const fn act((key, shown): (char, &'static str), label: &'static str) -> Bare {
         (C(key), false, shown),
         (label, "Act"),
         &[Forge],
+        N::Act(key),
+    )
+}
+
+const fn planned((key, shown): (char, &'static str), label: &'static str) -> Bare {
+    bare(
+        (C(key), false, shown),
+        (label, "Act"),
+        &[Overview],
         N::Act(key),
     )
 }

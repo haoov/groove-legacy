@@ -1,4 +1,4 @@
-//! Where the conversation's and the MR's grids stood in the last frame, for the keys to walk them.
+//! Where the conversation's, the MR's and the Overview's grids stood in the last frame, for the keys to walk them.
 
 use groove_gfx::Rect;
 
@@ -25,5 +25,13 @@ impl super::Hits {
 
     pub fn forge(&self) -> &Laid {
         &self.forge
+    }
+
+    pub fn overview_mut(&mut self) -> &mut Laid {
+        &mut self.overview
+    }
+
+    pub fn overview(&self) -> &Laid {
+        &self.overview
     }
 }

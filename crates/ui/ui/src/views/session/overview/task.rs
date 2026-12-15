@@ -1,12 +1,8 @@
 //! What the overview shows of the task a session works: its properties in columns, its body.
 
-use groove_gfx::{Edges, Rect};
 use groove_types::{StatusIntent, Task};
 
-use crate::ctx::Ctx;
-use crate::hit::Target;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::markdown::{blocks, laid, prose};
 
 /// Each property the task has a value for: its name, its value, the role it reads in.
 pub(super) fn said(task: &Task) -> Vec<(&'static str, String, Role)> {
@@ -37,19 +33,6 @@ fn intended(intent: Option<StatusIntent>) -> Role {
         Some(StatusIntent::Ready) => Role::Muted,
         None => Role::Text,
     }
-}
-
-/// How tall the body stands as Markdown `wide` across.
-pub(crate) fn body_height(ctx: &mut Ctx, text: &str, wide: f32) -> f32 {
-    let inner = wide - ctx.tokens.xl * 2.0;
-    laid(ctx, &blocks(text), inner, Role::Muted).height
-}
-
-/// The body as Markdown, a padding all around.
-pub(crate) fn body(ctx: &mut Ctx, area: Rect, card: Rect, text: &str) {
-    let at = card.pad(Edges::all(ctx.tokens.md));
-    let link = |url: &str| Target::Link(url.to_string());
-    prose(ctx, (at, area), text, Role::Muted, link);
 }
 
 fn hours(value: f32) -> String {

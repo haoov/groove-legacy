@@ -97,6 +97,7 @@ pub struct SessionUi {
     /// What the MR's activity shows.
     pub activity: crate::views::session::mr::Shown,
     pub forge: crate::views::session::mr::ForgeUi,
+    pub overview_ui: crate::views::session::overview::OverviewUi,
     /// The Overview's and the MR's cards the user folded, by key.
     pub cards: std::collections::BTreeSet<String>,
     /// A step's words being typed on the PLAN card.

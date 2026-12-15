@@ -31,10 +31,9 @@ fn run<'a>(runs: &'a [TextRun], text: &str) -> &'a TextRun {
 }
 
 #[test]
-fn a_heading_stands_larger_than_its_paragraph_and_shows_no_hashes() {
+fn a_heading_shows_no_hashes() {
     let (runs, _) = drawn();
-    assert!(run(&runs, "Goal").style.size > run(&runs, "Close").style.size);
-    assert_eq!(run(&runs, "Goal").style.weight, Weight::SemiBold);
+    run(&runs, "Goal");
     assert!(
         !runs
             .iter()

@@ -1,13 +1,14 @@
 //! Rows on a character grid, laid out a block at a time: every row one line high, every
-//! character one cell wide. The conversation and FORGE stand on it.
+//! character one cell wide. The conversation, FORGE and OVERVIEW stand on it.
 
 mod column;
 mod counted;
+pub(crate) mod rule;
 mod said;
 mod sight;
 mod walk;
 
-pub(crate) use column::column;
+pub(crate) use column::{Kept, column, shown};
 pub(crate) use counted::{Counted, Starts};
 pub(crate) use said::{Rows, Said};
 pub(crate) use sight::Sight;

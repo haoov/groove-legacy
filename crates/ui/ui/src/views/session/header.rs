@@ -1,46 +1,13 @@
 //! The session's title at the Overview's head, and the worktree Change follows.
 
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 
 use crate::ctx::Ctx;
 use crate::hit::{Picks, Target};
-use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, row_in};
 use groove_ui_kit::text::{elide, row};
-use groove_ui_kit::widgets::{Button, lead};
-
-/// The session's kind and its title, then what opens its page; returns the room left after it.
-pub(crate) fn titled_rest(
-    ctx: &mut Ctx,
-    line: Rect,
-    (open, mark): (&Open, Mark),
-    page: Option<&str>,
-) -> Rect {
-    let (md, size) = (ctx.tokens.md, ctx.tokens.icon);
-    let mut room = line.pad(Edges::across(md, md));
-    lead(ctx, &mut room, mark, Role::Faint);
-    let style = ctx.styles.session_title(Role::Text);
-    let wide = match page {
-        Some(_) => size + ctx.tokens.sm * 2.0 + ctx.tokens.sm,
-        None => 0.0,
-    };
-    let title = elide(ctx, &open.session.title, &style, (room.w - wide).max(0.0));
-    let fixed = |width: f32| Spec::default().width(width);
-    let drawn = fixed(ctx.measure(&title, &style));
-    let [_, _, after] = row_in(room, [drawn, fixed(ctx.tokens.sm), Spec::fill()]);
-    row(ctx, room, 0.0, &title, style);
-    let Some(url) = page else {
-        return after;
-    };
-    let target = Target::TaskPage(url.to_string());
-    let outward =
-        Button::icon(Mark::Outward, 0, target, Role::Faint).hover(ctx.styles.glass_hover());
-    let drawn = outward.at(ctx, line, after.x);
-    let [_, rest] = row_in(after, [fixed(drawn.w + ctx.tokens.sm), Spec::fill()]);
-    rest
-}
 
 /// How wide `groove · feat/x` stands whole, its padding counted.
 pub(super) fn worktree_wide(ctx: &mut Ctx, open: &Open) -> f32 {

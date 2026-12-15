@@ -199,3 +199,36 @@ fn a_step_carried_above_another_moves_before_it_and_one_let_go_in_place_stays() 
     crate::tests::drag_at(x, last.y + last.h - 1.0, &mut ui, &app, &hits);
     assert!(crate::tests::release(&mut ui, &app, &hits).is_empty());
 }
+
+fn key(c: char, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
+    let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
+    let key = crate::input::Input::Key {
+        key: Key::Char(c),
+        mods: Default::default(),
+    };
+    crate::input::handle(key, ui, app, &hits, window())
+}
+
+#[test]
+fn a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    ui.focus = crate::Focus::Middle;
+    key('g', &mut ui, &app);
+    let mut ticked = Vec::new();
+    for _ in 0..40 {
+        key('j', &mut ui, &app);
+        ticked = key('x', &mut ui, &app);
+        if !ticked.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(ticked, changed(&app, vec![Op::Untick(1)]), "the first step");
+    assert_eq!(key('K', &mut ui, &app), Vec::new(), "the first stays first");
+    let down = Op::Move {
+        id: 1,
+        before: None,
+    };
+    assert_eq!(key('J', &mut ui, &app), changed(&app, vec![down]));
+}

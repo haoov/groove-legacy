@@ -452,28 +452,37 @@ work and the open ones, whose box ticks them, and how many are done. Enforced by
 `the_sidebar_holds_three_gauges_and_its_model_row_opens_the_models` and
 `the_agents_sent_stand_in_the_sidebar_and_no_dock_over_the_foot`.
 
-**`OVERVIEW` shows the session's task, or the MR under review, on a card**, then each repo apart
-on a card of its own: its name and remote, then a row for each worktree with its changes, MR and
-pipeline; a click on a card's head folds it, and the column keeps the conversation's gutter. Its
+**`OVERVIEW` shows the session's task, or the MR under review, on the conversation's grid**:
+the head, the `▾ TASK` section, the `▾ PLAN` section, then `▾ REPOS` with each repo apart and a
+row for each worktree. A worktree's row holds its branch, its counts as marks, `↑2 •3`, then its
+MR's number, its review and its run as coloured words, `● approved ● ci`, and its open notes. In
+NORMAL, `enter` on it selects the worktree and opens `FORGE` when it has an MR, else `DIFF`. A
+section's rule folds it. Its
 sidebar holds the task's fields, the status in its colour, a missing one left out, or the
 review's MR threads and pipeline, then the clusters, each context in its hue with its
 namespaces. Enforced by
 `the_overview_shows_each_repo_apart_with_its_worktree_in_a_row`,
 `a_card_s_head_folds_the_card_on_the_overview`,
+`a_worktrees_counts_show_as_marks_and_zeros_do_not`,
+`enter_on_a_worktree_opens_forge_with_an_mr_and_diff_without`,
 `the_overview_s_sidebar_heads_on_the_session_s_kind_and_folds`,
 `a_property_the_task_lacks_is_left_out` and
 `the_overview_names_each_context_once_with_its_namespaces_under_it`.
 
-**The PLAN card stands under the task or the MR card.** Its head holds `PLAN`, how many steps
-are done of all and who changed them last, then `+ ADD` and `UPDATE`, which asks the agent for
+**The PLAN section stands under the task or the MR.** Its rule holds `PLAN`, then `+ add` and
+`update`, how many steps are done of all and who changed them last; `update` asks the agent for
 the summary and to bring the steps up to date. Its body holds RESUME's summary, when it was
 written, then a meter and the steps. A step's box ticks it or opens it again; the step at work
 stands in the working colour. Under the pointer a step shows its edit and remove buttons, else
 who changed it last; the buttons stand right after its words. A double click edits its words, and a drag carries it before another, a
-rule showing where it lands. `+ ADD` opens a field under the steps;
+rule showing where it lands. `+ add` opens a field under the steps;
 Enter adds the step and keeps the field open for the next, Esc closes it. After RESUME changed
-the steps, the summary's line says how many it ticked and added, with `UNDO`. With no summary
-yet, one faint line says what UPDATE does. Enforced by
+the steps, the summary's line says how many it ticked and added, with `undo`. With no summary
+yet, one faint line says what `update` does. In NORMAL, `j` `k` hold a row, `space` folds the
+section and `enter` opens the task's page or the step; on a step `x` ticks it, `e` edits it, `d`
+removes it, `J` `K` move it down or up; `a` adds one.
+Enforced by
+`a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k`,
 `the_plan_card_asks_for_a_resume_before_one_and_its_button_asks_the_agent`,
 `the_plan_card_shows_the_summary_over_the_steps_and_a_box_ticks_or_opens_a_step`,
 `add_opens_a_field_whose_enter_adds_the_step_and_stays_open_for_the_next`,

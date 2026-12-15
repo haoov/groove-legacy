@@ -11,7 +11,7 @@ use crate::views::grid::{Held, Sight, walked};
 use crate::views::session::mr::activity::SHOWN;
 use crate::views::session::mr::drawn::section::VERDICTS;
 use crate::views::session::mr::grid::{self, Block, Grid, Line, Owner, Section, acts};
-use crate::views::session::mr::{ACTIVITY, MR, MrAct, REVIEW, ended};
+use crate::views::session::mr::{ACTIVITY, MR, MrAct, REVIEW};
 
 /// What a NORMAL key does on FORGE; `None` when it is not one of its own.
 pub(super) fn acted(
@@ -26,7 +26,7 @@ pub(super) fn acted(
         line: seen.1.tokens().line,
         room: seen.0.forge().room.h,
     };
-    let scroll = ended(sight, ui.session.mr);
+    let scroll = sight.ended(ui.session.mr);
     let now = ui.session.forge.held.and_then(|one| grid.row_of(one));
     match act {
         Normal::Copy => {

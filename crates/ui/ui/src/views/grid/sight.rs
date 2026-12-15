@@ -17,6 +17,11 @@ impl Sight {
         (self.total() - self.room).max(0.0)
     }
 
+    /// The scroll from the column's foot that stands `top` pixels down from its top.
+    pub(crate) fn ended(self, top: f32) -> f32 {
+        (self.extent() - top).clamp(0.0, self.extent())
+    }
+
     /// Where `row`'s top stands under the room's top at `scroll`; the column rests on its foot.
     pub(crate) fn y(self, row: usize, scroll: f32) -> f32 {
         self.room + scroll - self.total() + row as f32 * self.line

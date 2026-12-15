@@ -9,12 +9,11 @@ use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::Button;
 
-use super::agent_pane::parts::cell;
 use super::cards;
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
-use crate::views::grid::{Sight, column};
+use crate::hit::{Hits, Scroller, Target};
+use crate::views::grid::{Kept, shown};
 
 mod act;
 pub(crate) mod activity;
@@ -77,30 +76,14 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     if read(app).is_none() {
         return absent(ctx, app, area);
     }
-    let body = cards::room(ctx, area);
-    let cols = (body.w / cell(ctx)).max(0.0) as usize;
-    let grid = grid::of(app, ui, cols);
-    {
-        let kept = ctx.app.hits.forge_mut();
-        (kept.room, kept.cols) = (body, cols);
-    }
-    let sight = Sight {
-        rows: grid.len(),
-        line: ctx.tokens.line,
-        room: body.h,
+    let kept = Kept {
+        laid: Hits::forge_mut,
+        scroller: Scroller::Mr,
+        top: ui.session.mr,
+        held: ui.session.forge.held,
     };
-    ctx.app.hits.scrolls(Scroller::Mr, sight.extent());
-    let scroll = ended(sight, ui.session.mr);
-    let held = ui.session.forge.held.and_then(|one| grid.row_of(one));
-    let rows = grid.rows(sight.seen(scroll));
-    ctx.clipped(area, |ctx| {
-        column(ctx, (body, sight, scroll), held, rows, drawn::draw);
-    });
-}
-
-/// The scroll from the column's end that stands `top` pixels down from its top.
-pub(crate) fn ended(sight: Sight, top: f32) -> f32 {
-    (sight.extent() - top).clamp(0.0, sight.extent())
+    let grid = |cols| grid::of(app, ui, cols);
+    shown(ctx, area, (grid, kept), drawn::draw);
 }
 
 /// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.

@@ -2,7 +2,6 @@
 
 use groove_controllers::AppState;
 use groove_controllers::delivery_service::{Delivered, Snapshot};
-use groove_gfx::Icon;
 use groove_types::{
     CiState, CiStatus, Forge, Mr, MrApproval, MrDetails, MrId, MrNote, MrState, MrThread,
     ReviewState, Reviewer, SessionId, Timestamp, WorktreeId,
@@ -85,7 +84,7 @@ fn open_with(ci: Option<CiState>) -> AppState {
     showing(MrState::Open, snapshot(MrState::Open, ci))
 }
 
-fn drawn(app: &AppState) -> (Vec<String>, Vec<Icon>) {
+fn drawn(app: &AppState) -> Vec<String> {
     let (frame, _) = view(
         app,
         &super::overviewed(),
@@ -93,23 +92,17 @@ fn drawn(app: &AppState) -> (Vec<String>, Vec<Icon>) {
         &mut groove_gfx::Fonts::embedded(),
     );
     let layers = frame.layers().iter();
-    (
-        layers
-            .clone()
-            .flat_map(|layer| layer.texts.iter().map(|t| t.text.clone()))
-            .collect(),
-        layers
-            .flat_map(|layer| layer.icons.iter().map(|i| i.icon))
-            .collect(),
-    )
+    layers
+        .flat_map(|layer| layer.texts.iter().map(|t| t.text.clone()))
+        .collect()
 }
 
 #[test]
 fn an_open_mr_shows_its_number_and_its_notes() {
     let app = open_with(None);
-    let (texts, icons) = drawn(&app);
+    let texts = drawn(&app);
     assert!(texts.iter().any(|t| t == "#7"), "{texts:?}");
-    assert!(icons.contains(&Icon::Chat), "the notes mark");
+    assert!(texts.iter().any(|t| t.contains('✎')), "the notes mark");
     assert!(texts.iter().any(|t| t == "2"), "two notes: {texts:?}");
 }
 
@@ -139,34 +132,8 @@ fn ci_is_a_word_in_the_colour_of_its_run() {
         (CiState::Canceled, Role::Ghost),
     ] {
         let app = open_with(Some(ci));
-        assert_eq!(colour_of(&app, "CI"), role(&app, wanted), "{ci:?}");
+        assert_eq!(colour_of(&app, "ci"), role(&app, wanted), "{ci:?}");
     }
-}
-
-#[test]
-fn ci_stands_on_a_rounded_ground_and_edge_of_its_colour() {
-    use groove_ui_kit::base::tokens::{BADGE_EDGE, BADGE_GROUND};
-    let app = open_with(Some(CiState::Failed));
-    let bad = role(&app, Role::Bad).expect("a colour");
-    let (frame, _) = view(
-        &app,
-        &super::overviewed(),
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let layer = &frame.layers()[0];
-    let word = layer.texts.iter().find(|t| t.text == "CI").expect("CI");
-    let under = |alpha: u8, stroked: bool| {
-        layer.quads.iter().any(|q| {
-            q.color == bad.with_alpha(alpha)
-                && q.shape.radius > 0.0
-                && (q.shape.stroke > 0.0) == stroked
-                && q.rect.x <= word.x
-                && word.x <= q.rect.right()
-        })
-    };
-    assert!(under(BADGE_GROUND, false), "the ground");
-    assert!(under(BADGE_EDGE, true), "the edge");
 }
 
 #[test]
@@ -176,14 +143,14 @@ fn a_merged_mr_says_merged_in_purple_in_place_of_its_review_and_its_run() {
         snapshot(MrState::Merged, Some(CiState::Success)),
     );
     assert_eq!(colour_of(&app, "merged"), role(&app, Role::Merged));
-    assert!(colour_of(&app, "CI").is_none());
+    assert!(colour_of(&app, "ci").is_none());
 }
 
 #[test]
 fn a_worktree_with_no_mr_draws_nothing_of_one() {
-    let (texts, icons) = drawn(&full_app());
+    let texts = drawn(&full_app());
     assert!(!texts.iter().any(|t| t.starts_with('#')), "{texts:?}");
-    assert!(!icons.contains(&Icon::Chat));
+    assert!(!texts.iter().any(|t| t.contains('✎')));
 }
 
 /// The fixture's MR with one reviewer standing at `state`, approved when it says so.
@@ -277,7 +244,7 @@ fn read() -> Snapshot {
 fn a_comment_nobody_can_resolve_is_not_an_open_note() {
     let mut read = snapshot(MrState::Open, None);
     read.threads[1].notes[0].resolvable = false;
-    let (texts, _) = drawn(&showing(MrState::Open, read));
+    let texts = drawn(&showing(MrState::Open, read));
     assert!(texts.iter().any(|t| t == "1"), "one open note: {texts:?}");
     assert!(!texts.iter().any(|t| t == "2"), "{texts:?}");
 }
@@ -347,4 +314,51 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
         .filter(|i| i.rect.right() > workspace.right())
         .count();
     assert_eq!(icons, 0, "so does every mark");
+}
+
+/// The view `enter` opens on the last worktree row, walked up from the foot.
+fn entered(
+    app: &AppState,
+) -> (
+    crate::views::session::View,
+    Vec<groove_controllers::Command>,
+) {
+    let mut ui = super::overviewed();
+    ui.focus = crate::Focus::Middle;
+    let window = metrics(1280, 800, 1.0);
+    let press = |key, ui: &mut crate::Ui| {
+        let (_, hits) = view(app, ui, window, &mut groove_gfx::Fonts::embedded());
+        let input = crate::input::Input::Key {
+            key,
+            mods: Default::default(),
+        };
+        crate::input::handle(input, ui, app, &hits, window)
+    };
+    press(crate::input::Key::Char('G'), &mut ui);
+    for _ in 0..3 {
+        let sent = press(crate::input::Key::Enter, &mut ui);
+        if ui.session.view != crate::views::session::View::Overview {
+            return (ui.session.view, sent);
+        }
+        press(crate::input::Key::Char('k'), &mut ui);
+    }
+    (ui.session.view, Vec::new())
+}
+
+#[test]
+fn enter_on_a_worktree_opens_forge_with_an_mr_and_diff_without() {
+    use crate::views::session::View;
+    let app = open_with(None);
+    let (view, sent) = entered(&app);
+    assert_eq!(view, View::Forge);
+    let picked = |one: &groove_controllers::Command| {
+        matches!(
+            one,
+            groove_controllers::Command::Session(
+                groove_controllers::session::Command::SelectWorktree { .. }
+            )
+        )
+    };
+    assert!(sent.iter().any(picked), "{sent:?}");
+    assert_eq!(entered(&full_app()).0, View::Diff);
 }

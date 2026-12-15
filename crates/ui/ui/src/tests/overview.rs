@@ -7,7 +7,7 @@ mod markdown;
 use groove_types::{Day, ExternalId, SessionId};
 
 use crate::input::{Delta, Input, handle};
-use crate::tests::{app, full_app, metrics, render, task, texts_of};
+use crate::tests::{app, full_app, metrics, render, task};
 use crate::{Ui, view};
 
 /// The ui on the Overview mode.
@@ -40,7 +40,8 @@ fn working_a_task() -> groove_controllers::AppState {
 #[test]
 fn a_body_too_tall_for_the_tab_scrolls_and_never_reaches_past_its_width() {
     let mut app = working_a_task();
-    let long = "Close the gates and every one of the paths behind them. ".repeat(80);
+    let long = "Open the release. ".to_string()
+        + &"Close the gates and every one of the paths behind them. ".repeat(80);
     app.task.bodies.insert("gh-haoov-groove-50".into(), long);
     let window = metrics(1280, 800, 1.0);
     let mut ui = overviewed();
@@ -60,7 +61,7 @@ fn a_body_too_tall_for_the_tab_scrolls_and_never_reaches_past_its_width() {
     let first = frame.layers()[0]
         .texts
         .iter()
-        .find(|t| t.text.starts_with("Close the gates"))
+        .find(|t| t.text.starts_with("Open the release"))
         .map(|t| t.y)
         .expect("the body's first line");
     handle(
@@ -82,7 +83,7 @@ fn a_body_too_tall_for_the_tab_scrolls_and_never_reaches_past_its_width() {
     let now = scrolled.layers()[0]
         .texts
         .iter()
-        .find(|t| t.text.starts_with("Close the gates"))
+        .find(|t| t.text.starts_with("Open the release"))
         .map(|t| t.y);
     assert!(
         now.is_none_or(|y| y < first),
@@ -114,7 +115,7 @@ fn a_property_the_task_lacks_is_left_out() {
 }
 
 #[test]
-fn a_worktrees_counts_show_as_icons_and_zeros_do_not() {
+fn a_worktrees_counts_show_as_marks_and_zeros_do_not() {
     let mut app = full_app();
     let open = app.session.get_mut(&SessionId::new("a")).unwrap();
     let worktree = open.worktrees[0].id.clone();
@@ -127,33 +128,19 @@ fn a_worktrees_counts_show_as_icons_and_zeros_do_not() {
             behind: 0,
         },
     );
-    let metrics = metrics(1280, 800, 1.0);
-    let (frame, _) = view(
-        &app,
-        &overviewed(),
-        metrics,
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let workspace = crate::layout::Layout::of(metrics, &overviewed()).agent;
-    let icons: Vec<groove_gfx::Icon> = frame.layers()[0]
-        .icons
-        .iter()
-        .filter(|i| workspace.contains(i.rect.x, i.rect.y))
-        .map(|i| i.icon)
-        .collect();
-    assert!(icons.contains(&groove_gfx::Icon::ArrowUp), "ahead 1");
-    assert!(icons.contains(&groove_gfx::Icon::Dot), "modified 3");
-    assert!(
-        !icons.contains(&groove_gfx::Icon::Plus),
-        "staged 0 is not drawn"
-    );
-    assert!(
-        !icons.contains(&groove_gfx::Icon::ArrowDown),
-        "behind 0 is not drawn"
-    );
-    let texts: Vec<String> = texts_of(&frame);
-    assert!(texts.iter().any(|t| t == "3"));
-    assert!(texts.iter().any(|t| t == "1"));
+    let (texts, _) = render(&app, &overviewed(), metrics(1280, 800, 1.0));
+    let counted = |mark: char| {
+        let count = |t: &&String| {
+            t.trim()
+                .strip_prefix(mark)
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        };
+        texts.iter().find(count)
+    };
+    assert_eq!(counted('↑').map(|t| t.trim()), Some("↑1"), "{texts:?}");
+    assert_eq!(counted('•').map(|t| t.trim()), Some("•3"), "{texts:?}");
+    assert!(counted('+').is_none(), "staged 0 is not drawn");
+    assert!(counted('↓').is_none(), "behind 0 is not drawn");
 }
 
 #[test]
