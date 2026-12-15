@@ -24,8 +24,7 @@ fn with_ctx<R>(draw: impl FnOnce(&mut Ctx<'_, Nothing>) -> R) -> R {
         size: Size::new(1280, 800),
         scale: 1.0,
         text: design.text,
-        code: design.code,
-        terminal: design.code,
+        terminal: design.text,
         cell: CellSize {
             width: 8.0,
             height: 16.0,

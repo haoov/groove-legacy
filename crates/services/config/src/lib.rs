@@ -47,7 +47,6 @@ impl Eq for Preference {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Font {
     Interface,
-    Editor,
     Terminal,
 }
 
@@ -139,7 +138,6 @@ impl State {
                 let size = size.clamp(MIN_FONT, MAX_FONT);
                 match font {
                     Font::Interface => ui.font_size = size,
-                    Font::Editor => ui.code_font_size = size,
                     Font::Terminal => ui.terminal_font_size = Some(size),
                 }
             }
@@ -172,23 +170,18 @@ impl State {
         self.config.as_ref().map(|c| c.ui.theme).unwrap_or_default()
     }
 
-    /// The interface's type size, code's and the terminals', each inside what a font can read as.
+    /// The interface's type size and the terminals', each inside what a font can read as.
     pub fn text_size(&self) -> f32 {
         self.sized(|ui| ui.font_size)
     }
 
-    pub fn code_size(&self) -> f32 {
-        self.sized(|ui| ui.code_font_size)
-    }
-
     pub fn terminal_size(&self) -> f32 {
-        self.sized(|ui| ui.terminal_font_size.unwrap_or(ui.code_font_size))
+        self.sized(|ui| ui.terminal_font_size.unwrap_or(ui.font_size))
     }
 
     pub fn size(&self, font: Font) -> f32 {
         match font {
             Font::Interface => self.text_size(),
-            Font::Editor => self.code_size(),
             Font::Terminal => self.terminal_size(),
         }
     }

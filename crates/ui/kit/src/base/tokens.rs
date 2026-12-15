@@ -117,8 +117,6 @@ pub struct Tokens {
     pub sidebar: f32,
     /// One line of text, with its leading.
     pub line: f32,
-    /// One row of the code surface.
-    pub code_line: f32,
     /// One line of the feed, which holds two texts, and its own age column.
     pub feed_row: f32,
     /// The agent's own row, under its screen.
@@ -148,7 +146,6 @@ pub struct Tokens {
     pub h1: f32,
     pub h2: f32,
     pub h3: f32,
-    pub code: f32,
     /// One icon's box.
     pub icon: f32,
     /// Where a row's second text sits, from the row's left edge.
@@ -179,7 +176,6 @@ const ROW: f32 = LOGICAL.row / LOGICAL.text;
 const GLASS_ROW: f32 = LOGICAL.glass_row / LOGICAL.text;
 const HEADER: f32 = LOGICAL.header / LOGICAL.text;
 const LINE: f32 = LOGICAL.line / LOGICAL.text;
-const CODE_LINE: f32 = LOGICAL.code_line / LOGICAL.code;
 const FEED_ROW: f32 = LOGICAL.feed_row / LOGICAL.text;
 const BAR: f32 = LOGICAL.bar / LOGICAL.text;
 
@@ -196,7 +192,6 @@ const LOGICAL: Tokens = Tokens {
     rail: 248.0,
     sidebar: 260.0,
     line: 18.0,
-    code_line: 21.0,
     feed_row: 20.0,
     bar: 36.0,
     hairline: 1.0,
@@ -216,7 +211,6 @@ const LOGICAL: Tokens = Tokens {
     h1: 20.0,
     h2: 17.0,
     h3: 14.0,
-    code: 12.0,
     icon: 16.0,
     aside_near: 90.0,
     aside_mid: 160.0,
@@ -232,11 +226,11 @@ const LOGICAL: Tokens = Tokens {
 impl Tokens {
     /// The design's own sizes, scaled to the window.
     pub fn new(scale: f32) -> Self {
-        Self::sized(scale, LOGICAL.text, LOGICAL.code)
+        Self::sized(scale, LOGICAL.text)
     }
 
-    /// The same, with the interface's type at `text` and code's at `code`.
-    pub fn sized(scale: f32, text: f32, code: f32) -> Self {
+    /// The same, with the type at `text`.
+    pub fn sized(scale: f32, text: f32) -> Self {
         let s = |value: f32| value * scale;
         let of_text = |ratio: f32| s(text * ratio);
         let row = |ratio: f32, size: f32| s((size * ratio).round());
@@ -252,7 +246,6 @@ impl Tokens {
             rail: s(LOGICAL.rail),
             sidebar: s(LOGICAL.sidebar),
             line: row(LINE, text),
-            code_line: row(CODE_LINE, code),
             feed_row: row(FEED_ROW, text),
             bar: row(BAR, text),
             hairline: s(LOGICAL.hairline),
@@ -272,7 +265,6 @@ impl Tokens {
             h1: of_text(H1),
             h2: of_text(H2),
             h3: of_text(H3),
-            code: s(code),
             icon: of_text(ICON),
             aside_near: s(LOGICAL.aside_near),
             aside_mid: s(LOGICAL.aside_mid),

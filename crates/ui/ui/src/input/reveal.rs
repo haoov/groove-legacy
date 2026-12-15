@@ -48,6 +48,6 @@ pub fn reveal(ui: &mut Ui, app: &AppState, metrics: Metrics) {
         return;
     };
     let row = crate::views::session::diff::wrapping::first_row(app, ui, row);
-    ui.session.diff = row.saturating_sub(ABOVE) as f32 * metrics.tokens().code_line;
+    ui.session.diff = row.saturating_sub(ABOVE) as f32 * metrics.tokens().line;
     ui.session.revealing = None;
 }

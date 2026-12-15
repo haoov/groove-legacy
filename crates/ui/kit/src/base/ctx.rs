@@ -14,7 +14,6 @@ pub struct Metrics {
     pub scale: f32,
     /// What the config says to draw the interface and code with, in points.
     pub text: f32,
-    pub code: f32,
     pub terminal: f32,
     /// One cell of the terminal font.
     pub cell: CellSize,
@@ -29,7 +28,7 @@ pub struct Metrics {
 impl Metrics {
     /// Every number a frame draws with, at this window's scale and sizes.
     pub fn tokens(&self) -> Tokens {
-        Tokens::sized(self.scale, self.text, self.code)
+        Tokens::sized(self.scale, self.text)
     }
 }
 

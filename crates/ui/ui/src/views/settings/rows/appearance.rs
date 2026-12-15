@@ -63,8 +63,7 @@ fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
 
 fn sizes(app: &AppState) -> Vec<Row> {
     let fonts = [
-        (Font::Interface, "ui size", "font text points"),
-        (Font::Editor, "editor size", "font code diff points"),
+        (Font::Interface, "ui size", "font text code diff points"),
         (Font::Terminal, "terminal size", "font agent shell points"),
     ];
     let row = |(font, label, words)| {

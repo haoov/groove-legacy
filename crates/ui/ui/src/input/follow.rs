@@ -21,7 +21,7 @@ pub fn follow(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     let Some(rect) = hits.code_rect(ui.session.surface()) else {
         return;
     };
-    let line = metrics.tokens().code_line;
+    let line = metrics.tokens().line;
     let Some(row) = row_of(ui, app, hits, caret) else {
         return;
     };
@@ -56,7 +56,7 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     ) else {
         return;
     };
-    let line = metrics.tokens().code_line;
+    let line = metrics.tokens().line;
     *ui.session.scroll_mut() = (row * line - (rect.h - line) / 2.0).max(0.0);
     sideways(ui, app, (hits, metrics), *at);
     (ui.session.centred, ui.session.followed) = (servers.landings, Some(*at));

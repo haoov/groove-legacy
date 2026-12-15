@@ -139,7 +139,7 @@ fn a_drag_over_the_file_holds_more_of_it() {
     let mut ui = editing();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
-    let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).code_line;
+    let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).line;
     let point = (hits.chars(hits.laid()).left + 1.0, code.y + 1.0);
     let pressed = handle(
         Input::Press {
@@ -227,7 +227,7 @@ fn clicks(times: usize, apart: u64) -> Vec<Command> {
     let mut ui = editing();
     let (_, hits) = crate::view(&app, &ui, crate::tests::window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
-    let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).code_line;
+    let _line = groove_ui_kit::base::tokens::Tokens::new(1.0).line;
     let point = (hits.chars(hits.laid()).left + 1.0, code.y + 1.0);
     let mut commands = Vec::new();
     for at in 0..times {

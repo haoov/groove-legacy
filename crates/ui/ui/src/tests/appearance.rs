@@ -42,11 +42,11 @@ fn appearance_offers_every_mono_family_and_a_click_picks_one() {
 }
 
 #[test]
-fn each_font_has_its_own_size_and_a_step_up_asks_for_one_point_more() {
+fn the_interface_and_the_terminal_have_their_own_size_and_a_step_up_asks_for_one_point_more() {
     let (app, mut ui) = opened();
     ui.settings.section = crate::views::settings::Section::Appearance;
     let (texts, hits) = drawn(&app, &ui);
-    for row in ["ui size", "editor size", "terminal size"] {
+    for row in ["ui size", "terminal size"] {
         assert!(texts.iter().any(|t| t == row), "{row}: {texts:?}");
     }
     let at = app.config.terminal_size();

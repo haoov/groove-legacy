@@ -86,7 +86,7 @@ fn acted(
             return ended(app, ui, act == Normal::Bottom).into_iter().collect();
         }
         (Normal::HalfDown | Normal::HalfUp, Region::Code) => {
-            let half = super::panes::halved(page * 2.0, tokens.code_line);
+            let half = super::panes::halved(page * 2.0, tokens.line);
             let down = act == Normal::HalfDown;
             return super::panes::paged(app, ui, down, half)
                 .into_iter()

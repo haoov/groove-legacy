@@ -195,7 +195,7 @@ fn a_click_on_an_edit_s_file_opens_its_hunk_in_the_diff() {
         .changes
         .row_of("src/lib.rs", 30)
         .expect("the hunk's row");
-    let line = window().tokens().code_line;
+    let line = window().tokens().line;
     assert!(ui.session.diff > 0.0 && ui.session.diff <= row as f32 * line);
     assert!(ui.session.revealing.is_none(), "it scrolls once");
 }

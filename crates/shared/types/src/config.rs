@@ -141,12 +141,10 @@ impl FontFamily {
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiConfig {
-    /// The interface's type size; code has its own.
+    /// The type size of the interface and of code.
     #[serde(default = "default_font_size")]
     pub font_size: f32,
-    #[serde(default = "default_code_font_size")]
-    pub code_font_size: f32,
-    /// Unset means the code size.
+    /// Unset means the interface size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terminal_font_size: Option<f32>,
     #[serde(default)]
@@ -169,7 +167,6 @@ impl Default for UiConfig {
     fn default() -> Self {
         Self {
             font_size: default_font_size(),
-            code_font_size: default_code_font_size(),
             terminal_font_size: None,
             theme: ThemeName::default(),
             font_family: String::new(),
@@ -227,10 +224,6 @@ impl From<Config> for ConfigView {
 
 fn default_font_size() -> f32 {
     13.0
-}
-
-fn default_code_font_size() -> f32 {
-    12.0
 }
 
 fn default_poll_interval() -> u64 {

@@ -2,7 +2,7 @@ use groove_types::{ClusterChange, Config, GitConfig, Hue, UiConfig};
 
 use crate::{Font, Preference, Source, State};
 
-fn with(font_size: f32, code_font_size: f32) -> State {
+fn with(font_size: f32) -> State {
     let config = Config {
         notion: None,
         github: None,
@@ -11,7 +11,6 @@ fn with(font_size: f32, code_font_size: f32) -> State {
         },
         ui: UiConfig {
             font_size,
-            code_font_size,
             ..UiConfig::default()
         },
         preferences: groove_types::Preferences::default(),
@@ -30,37 +29,24 @@ fn with(font_size: f32, code_font_size: f32) -> State {
 }
 
 #[test]
-fn the_sizes_are_the_design_s_own_before_the_file_says_otherwise() {
-    let state = State::default();
-    assert_eq!(state.text_size(), 13.0);
-    assert_eq!(state.code_size(), 12.0);
-}
-
-#[test]
-fn the_file_sets_each_size_on_its_own() {
-    let state = with(16.0, 14.0);
-    assert_eq!(state.text_size(), 16.0);
-    assert_eq!(state.code_size(), 14.0);
+fn the_size_is_the_design_s_own_before_the_file_says_otherwise() {
+    assert_eq!(State::default().text_size(), 13.0);
+    assert_eq!(with(16.0).text_size(), 16.0);
 }
 
 #[test]
 fn a_size_no_font_can_read_as_is_refused() {
-    for (text, code) in [(0.0, 0.0), (400.0, 400.0), (-12.0, 7.0)] {
-        let state = with(text, code);
-        assert_eq!(state.text_size(), 13.0, "{text} is not a size");
-        assert_eq!(state.code_size(), 12.0, "{code} is not a size");
+    for text in [0.0, 400.0, -12.0] {
+        assert_eq!(with(text).text_size(), 13.0, "{text} is not a size");
     }
 }
 
 #[test]
-fn the_terminal_takes_the_code_size_until_it_has_its_own() {
-    let mut state = with(13.0, 17.0);
+fn the_terminal_takes_the_interface_size_until_it_has_its_own() {
+    let mut state = with(17.0);
     assert_eq!(state.terminal_size(), 17.0);
     state.set(Preference::FontSize(Font::Terminal, 11.0));
-    assert_eq!(
-        (state.text_size(), state.code_size(), state.terminal_size()),
-        (13.0, 17.0, 11.0)
-    );
+    assert_eq!((state.text_size(), state.terminal_size()), (17.0, 11.0));
     state.set(Preference::FontSize(Font::Interface, 90.0));
     assert_eq!(
         state.text_size(),
@@ -71,14 +57,14 @@ fn the_terminal_takes_the_code_size_until_it_has_its_own() {
 
 #[test]
 fn a_preference_changed_is_what_its_readers_answer_after() {
-    let mut state = with(13.0, 12.0);
+    let mut state = with(13.0);
     assert!(state.set(Preference::PollIntervalSecs(120)).is_some());
     assert_eq!(state.poll_interval(), 120);
 }
 
 #[test]
 fn a_source_turns_on_and_off_but_the_last_one_stays() {
-    let mut state = with(13.0, 12.0);
+    let mut state = with(13.0);
     let github = groove_types::GithubConfig::bare("github.com");
     assert!(state.set_source(Source::Github(Some(github))).is_ok());
     let refused = state.set_source(Source::Github(None));
@@ -111,7 +97,7 @@ fn a_refused_change_before_the_first_run_starts_nothing() {
 
 #[test]
 fn the_poll_never_runs_faster_than_its_floor() {
-    let mut state = with(13.0, 12.0);
+    let mut state = with(13.0);
     state.set(Preference::PollIntervalSecs(1));
     assert_eq!(state.poll_interval(), 10);
 }
@@ -124,7 +110,7 @@ fn nothing_is_set_before_the_first_run_wrote_a_config() {
 
 #[test]
 fn a_context_is_added_once_changed_on_its_own_and_removed() {
-    let mut state = with(13.0, 12.0);
+    let mut state = with(13.0);
     state.add_cluster("hub");
     state.add_cluster("staging");
     state.add_cluster("hub");
@@ -163,8 +149,8 @@ fn a_context_is_added_once_changed_on_its_own_and_removed() {
 async fn an_older_config_held_after_a_newer_one_never_replaces_it() {
     let dir = tempfile::tempdir().unwrap();
     let keeper = crate::Keeper::default();
-    keeper.hold(dir.path(), with(14.0, 13.0).config.unwrap(), 2);
-    keeper.hold(dir.path(), with(12.0, 13.0).config.unwrap(), 1);
+    keeper.hold(dir.path(), with(14.0).config.unwrap(), 2);
+    keeper.hold(dir.path(), with(12.0).config.unwrap(), 1);
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
         .await
@@ -182,7 +168,7 @@ async fn what_is_held_reaches_the_disk_on_a_flush_with_no_job_left() {
         sidebar: 380.0,
         manual: 220.0,
     };
-    keeper.hold(dir.path(), with(15.0, 13.0).config.unwrap(), 1);
+    keeper.hold(dir.path(), with(15.0).config.unwrap(), 1);
     keeper.hold_panes(dir.path(), panes);
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
@@ -203,10 +189,10 @@ async fn after_a_failed_write_an_older_config_is_never_written() {
     let keeper = crate::Keeper::default();
     let blocker = dir.path().join("config.json.tmp");
     std::fs::create_dir(&blocker).unwrap();
-    keeper.hold(dir.path(), with(14.0, 13.0).config.unwrap(), 2);
+    keeper.hold(dir.path(), with(14.0).config.unwrap(), 2);
     assert!(keeper.flush().await.is_err(), "the failure is said");
     std::fs::remove_dir(&blocker).unwrap();
-    keeper.hold(dir.path(), with(12.0, 13.0).config.unwrap(), 1);
+    keeper.hold(dir.path(), with(12.0).config.unwrap(), 1);
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
         .await
@@ -221,7 +207,7 @@ async fn a_failed_write_is_tried_again_unless_a_newer_one_is_held() {
     let keeper = crate::Keeper::default();
     let blocker = dir.path().join("config.json.tmp");
     std::fs::create_dir(&blocker).unwrap();
-    keeper.hold(dir.path(), with(14.0, 13.0).config.unwrap(), 2);
+    keeper.hold(dir.path(), with(14.0).config.unwrap(), 2);
     assert!(keeper.flush().await.is_err());
     std::fs::remove_dir(&blocker).unwrap();
     keeper.flush().await.unwrap();
@@ -230,9 +216,9 @@ async fn a_failed_write_is_tried_again_unless_a_newer_one_is_held() {
     assert!(keeper.quit().await.is_ok(), "nothing is lost");
 
     std::fs::create_dir(&blocker).unwrap();
-    keeper.hold(dir.path(), with(15.0, 13.0).config.unwrap(), 3);
+    keeper.hold(dir.path(), with(15.0).config.unwrap(), 3);
     assert!(keeper.flush().await.is_err());
-    keeper.hold(dir.path(), with(16.0, 13.0).config.unwrap(), 4);
+    keeper.hold(dir.path(), with(16.0).config.unwrap(), 4);
     std::fs::remove_dir(&blocker).unwrap();
     keeper.flush().await.unwrap();
     let kept = crate::load(dir.path())
@@ -247,7 +233,7 @@ async fn a_write_that_failed_out_of_sight_fails_the_quit() {
     let dir = tempfile::tempdir().unwrap();
     let keeper = crate::Keeper::default();
     std::fs::create_dir(dir.path().join("config.json.tmp")).unwrap();
-    keeper.hold(dir.path(), with(14.0, 13.0).config.unwrap(), 2);
+    keeper.hold(dir.path(), with(14.0).config.unwrap(), 2);
     let _lost = keeper.flush().await;
     assert!(keeper.quit().await.is_err(), "the quit says it");
 }

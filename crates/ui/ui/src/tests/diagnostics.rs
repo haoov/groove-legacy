@@ -77,7 +77,7 @@ fn an_error_runs_a_wavy_line_under_the_characters_it_covers() {
         "a wave is many small steps: {}",
         quads.len()
     );
-    let advance = Fonts::embedded().advance(Tokens::new(1.0).code);
+    let advance = Fonts::embedded().advance(Tokens::new(1.0).text);
     let wide = span(&quads);
     assert!(
         (wide - 4.0 * advance).abs() <= 1.0,

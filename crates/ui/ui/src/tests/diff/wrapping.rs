@@ -12,7 +12,7 @@ fn wrapping() -> (AppState, Ui) {
     app.config.config = Some(serde_json::from_str(config).expect("a config"));
     let mut ui = on_diff();
     (ui.session.view, ui.focus) = (View::Files, crate::Focus::Middle);
-    ui.split.sidebar = 700.0;
+    ui.split.sidebar = 600.0;
     (app, ui)
 }
 

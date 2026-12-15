@@ -271,13 +271,12 @@ pub(crate) fn metrics(w: u32, h: u32, scale: f32) -> Metrics {
         size: Size::new(w, h),
         scale,
         text: design.text,
-        code: design.code,
-        terminal: design.code,
+        terminal: design.text,
         cell: CellSize {
             width: 8.0 * scale,
             height: 17.0 * scale,
         },
-        advance: groove_gfx::Fonts::embedded().advance(design.code * scale),
+        advance: groove_gfx::Fonts::embedded().advance(design.text * scale),
         tick: 0,
         now: Timestamp::new(0),
     }

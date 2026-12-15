@@ -59,7 +59,7 @@ fn a_read_note_floats_over_its_rows_as_one_card_in_the_forge_s_tint() {
     let (frame, hits) = view_of(&app, &ui);
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
     let tokens = Tokens::new(1.0);
-    let (line, thin) = (tokens.code_line, tokens.hairline);
+    let (line, thin) = (tokens.line, tokens.hairline);
     let code = hits.rect_of(&crate::hit::Target::Code).expect("the rows");
     let layers = frame.layers();
     let (under, over) = layers.split_at(1);

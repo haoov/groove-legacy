@@ -888,7 +888,7 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   grid. Enforced by
   `a_section_stands_on_a_sunk_card_headed_by_its_band_and_its_conditions_a_line_each`. A copy under the pointer lights on a square glass
   ground, and a usage's tip floats on glass.
-- **Logs.** Its logs are the file editor's view too, read-only, at the code size, with a
+- **Logs.** Its logs are the file editor's view too, read-only, on the grid, with a
   scrollbar whose thumb drags: a
   tab per container and one for all of them, the current run or the previous one, the last
   5 minutes to 24 hours or from the start, each line after its clock; a line naming an

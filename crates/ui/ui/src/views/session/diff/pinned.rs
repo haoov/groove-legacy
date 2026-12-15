@@ -38,7 +38,7 @@ pub(super) fn draw(
         return;
     }
     let numbers: Vec<Vec<&str>> = pins.iter().map(|pin| vec![pin.number.as_str()]).collect();
-    let height = ctx.tokens.code_line * pins.len() as f32;
+    let height = ctx.tokens.line * pins.len() as f32;
     let band = groove_ui_kit::shape::band(body, 0.0, height);
     let ground = ctx.styles.glass_card();
     let lines: Vec<Line<'_>> = pins
@@ -77,7 +77,7 @@ fn scoped(ctx: &Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) -> Ve
     let Some(doc) = super::row::edited(app, ui).map(|one| one.buffer.document()) else {
         return Vec::new();
     };
-    let (line, scroll) = (ctx.tokens.code_line, ui.session.scroll());
+    let (line, scroll) = (ctx.tokens.line, ui.session.scroll());
     let last = inline.total(doc.lines().max(1)).saturating_sub(1);
     let mut held: Vec<usize> = Vec::new();
     for _ in 0..=PINNED_DEEP {
@@ -105,7 +105,7 @@ fn scoped(ctx: &Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) -> Ve
 
 /// How many lines the surface will give up to what stands above it.
 fn room(ctx: &Ctx, body: Rect) -> usize {
-    ((body.h / PINNED_SHARE / ctx.tokens.code_line) as usize).max(1)
+    ((body.h / PINNED_SHARE / ctx.tokens.line) as usize).max(1)
 }
 
 fn pin(doc: &Document, at: usize) -> Option<Pin> {

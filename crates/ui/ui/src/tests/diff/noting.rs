@@ -18,7 +18,7 @@ use crate::views::session::Noting;
 fn asked(app: &AppState, ui: &mut Ui, line: usize) {
     let (_, hits) = view(app, ui, window(), &mut Fonts::embedded());
     let rect = hits.rect_of(&Target::Code).expect("the rows");
-    let y = rect.y + Tokens::new(1.0).code_line * line as f32 + 1.0;
+    let y = rect.y + Tokens::new(1.0).line * line as f32 + 1.0;
     handle(
         Input::Menu {
             x: rect.x + 200.0,

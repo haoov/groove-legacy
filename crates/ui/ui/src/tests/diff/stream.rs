@@ -25,7 +25,7 @@ fn a_click_in_a_file_that_is_not_open_opens_it_where_it_was_clicked() {
     let tokens = Tokens::new(1.0);
     let point = (
         hits.chars(hits.laid()).left + 1.0,
-        code.y + tokens.code_line + 1.0,
+        code.y + tokens.line + 1.0,
     );
     let commands = handle(
         Input::Press {
@@ -199,7 +199,7 @@ fn no_rule_stands_between_the_gutters_and_the_code() {
         .quads
         .iter()
         .filter(|quad| quad.color == styles.line() && quad.rect.w == tokens.hairline)
-        .any(|quad| gutters.contains(&quad.rect.x) && quad.rect.h >= tokens.code_line);
+        .any(|quad| gutters.contains(&quad.rect.x) && quad.rect.h >= tokens.line);
     assert!(
         !upright,
         "the numbers and the text stand apart by space alone"

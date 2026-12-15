@@ -152,7 +152,7 @@ fn a_click_past_a_tab_lands_on_the_character_it_points_at() {
     let tokens = Tokens::new(1.0);
     let point = (
         chars.left + chars.advance * 4.0 + 1.0,
-        code.y + tokens.code_line + 1.0,
+        code.y + tokens.line + 1.0,
     );
     let commands = handle(
         Input::Press {

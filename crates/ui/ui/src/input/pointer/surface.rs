@@ -27,7 +27,7 @@ pub(super) fn switch(
     view: DiffView,
     (hits, metrics): (&Hits, Metrics),
 ) {
-    let line = metrics.tokens().code_line;
+    let line = metrics.tokens().line;
     let faces = (Face::Stream(ui.session.layout), Face::Stream(view));
     ui.session.diff = diff::scrolled(
         app,
@@ -84,7 +84,7 @@ pub(super) fn lensed(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: 
     if total == 0 {
         return;
     }
-    let line = metrics.tokens().code_line;
+    let line = metrics.tokens().line;
     let at = ((y - rect.y) / rect.h).clamp(0.0, 1.0) * total as f32 * line;
     let far = hits.extent(Scroller::Code(ui.session.surface()));
     *ui.session.scroll_mut() = (at - rect.h / 2.0).clamp(0.0, far);

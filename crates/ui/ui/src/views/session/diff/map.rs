@@ -179,7 +179,7 @@ fn joined(runs: &mut Vec<(usize, usize, LineMark)>, (at, len, mark): (usize, usi
 
 /// What the surface shows, outlined over the column.
 fn lens(ctx: &mut Ctx, rect: Rect, per: f32, body: Rect, ui: &Ui) {
-    let line = ctx.tokens.code_line;
+    let line = ctx.tokens.line;
     let high = (body.h / line * per).min(rect.h).max(ctx.tokens.xs);
     let top = ui.session.scroll() / line * per;
     let held = groove_ui_kit::shape::band(rect, top.min(rect.h - high), high);

@@ -113,11 +113,7 @@ fn in_tab(ui: &mut Ui, hits: &Hits, delta: Delta, tokens: &Tokens) {
     let listed = ui.session.face() != crate::views::session::Face::File;
     match ui.session.view {
         View::Kubernetes(_) if listed => ui.wheeled(Scroller::Resources, pixels(tokens.row), hits),
-        _ => coded(
-            ui,
-            hits,
-            (pixels(tokens.code_line), delta.across(tokens.code_line)),
-        ),
+        _ => coded(ui, hits, (pixels(tokens.line), delta.across(tokens.line))),
     }
 }
 
@@ -174,7 +170,7 @@ fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, 
     match hits.at(point.0, point.1) {
         Some(Target::Prompt) => {
             ui.agent.line_mut().scroll = hits.typed().scroll;
-            return ui.wheeled(Scroller::Prompt, delta.down(tokens.code_line), hits);
+            return ui.wheeled(Scroller::Prompt, delta.down(tokens.line), hits);
         }
         Some(Target::AskedCommand(id)) => {
             ui.agent.asked = (id.clone(), ui.agent.asked_scroll(&id));

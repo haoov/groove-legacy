@@ -186,17 +186,15 @@ impl App {
         let scale = window.scale_factor() as f32;
         let config = &self.state.config;
         let (text, terminal) = (config.text_size(), config.terminal_size());
-        let code = config.code_size();
         renderer.set_mono(family(config.mono_family()));
         let fonts = renderer.fonts();
         Some(Metrics {
             size: size_of(window),
             scale,
             text,
-            code,
             terminal,
             cell: fonts.cell_size(terminal * scale),
-            advance: fonts.advance(code * scale),
+            advance: fonts.advance(text * scale),
             tick: self.started.elapsed().as_millis() as u64,
             now: Timestamp::now(),
         })

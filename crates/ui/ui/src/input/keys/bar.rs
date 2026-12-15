@@ -121,7 +121,7 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
     };
     let same = holds || find.view != Face::File;
     let surface = ui.session.surface();
-    *ui.session.scroll_mut() = centred(row, metrics.tokens().code_line, (hits, surface), same);
+    *ui.session.scroll_mut() = centred(row, metrics.tokens().line, (hits, surface), same);
     let Some(at) = hit.line.map(|line| Caret::new(line, hit.range.start)) else {
         return Vec::new();
     };

@@ -185,7 +185,7 @@ impl Styles {
         TextStyle {
             font: Font::Mono,
             weight: Weight::Regular,
-            size: self.tokens.code,
+            size: self.tokens.text,
             color: self.color(role),
         }
     }

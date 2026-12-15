@@ -69,7 +69,7 @@ fn pane(
     (block, draft): (Block, bool),
 ) {
     let across = card_across(ctx, first, block);
-    let line = ctx.tokens.code_line;
+    let line = ctx.tokens.line;
     let top = match opens {
         Slot::Pad {
             room: Room::Over, ..
