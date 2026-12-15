@@ -105,8 +105,7 @@ impl SessionUi {
 
     /// The object view a Kubernetes pane is pinned to, if one is.
     pub fn pinned(&self) -> Option<ObjectView> {
-        let views = [Some(self.view), self.halves.map(|one| one.other)];
-        views.into_iter().flatten().find_map(|one| match one {
+        self.shown().into_iter().find_map(|one| match one {
             View::Kubernetes(pinned) => pinned,
             _ => None,
         })
@@ -114,8 +113,7 @@ impl SessionUi {
 
     /// Whether a pane pinned to the open pod's logs follows their end.
     fn pinned_follows(&self) -> bool {
-        let pinned = [Some(self.view), self.halves.map(|one| one.other)];
-        let logs = pinned.contains(&Some(View::Kubernetes(Some(ObjectView::Logs))));
+        let logs = self.shows(View::Kubernetes(Some(ObjectView::Logs)));
         logs && self.resources.tab().is_some_and(|one| one.logs.following)
     }
 

@@ -327,8 +327,8 @@ fn a_changed_file_s_menu_opens_it_in_split_beside_the_diff() {
     };
     assert_eq!(sent, [Command::Workspace(open)]);
     assert_eq!(
-        ui.session.order(),
-        Some((View::Diff, View::Files)),
+        ui.session.shown(),
+        [View::Diff, View::Files],
         "the diff, then its file"
     );
 }

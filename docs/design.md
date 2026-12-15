@@ -298,20 +298,24 @@ click opens the worktree picker on, as `alt+w` does. Enforced by
 `alt_one_to_five_pick_the_tabs_and_the_sidebar_folds_to_its_head_and_drags` and
 `alt_4_opens_the_kubernetes_tab_while_the_session_holds_a_cluster`.
 
-**The middle splits in two.** `alt+-` puts a second view under the one standing, `alt+|`
-beside it; the same chord joins them, the other turns the split. A new half opens on the
-Agent, or the Overview when the Agent stands. Each half draws its view as it stands alone,
-a hairline between them that drags; a thin accent bar tops the half with the keys, and the
-status line lights both tabs. `alt+shift+hjkl` gives the keys to the half that way, `alt+shift+j` under the middle to the terminal and `alt+shift+k` back; `ctrl+alt+hjkl`
-moves the hairline. A press in a half gives it the keys, and the wheel scrolls the half under
-the pointer. A tab of the other half takes the keys there; any other tab replaces the half
-with the keys. Any two views share the middle, never one twice: each code surface (the diff,
-a file, an object's YAML or logs, a job's log) keeps its own scroll and lays out apart, so the
-diff and its file can stand side by side. A session keeps its split until it is selected again. Enforced by `alt_dash_splits_under_alt_bar_beside_and_the_same_chord_joins`,
-`alt_shift_hjkl_walks_the_keys_between_halves_and_ctrl_alt_moves_the_hairline`,
-`a_tab_of_the_other_half_takes_the_keys_and_any_other_replaces_the_half_with_them`,
+**The middle is a tree of [panes](glossary.md#pane).** A pane shows one view, and no view shows twice. `alt+-`
+cuts the pane with the keys under, `alt+|` beside; the new pane opens on the first view not
+shown, the Agent first, and a pane too small to cut stays whole. `alt+x` closes the pane with the
+keys, its room and the keys to the pane beside it. Each pane draws its view as it stands alone,
+a hairline in each cut that drags; a thin accent bar tops the pane with the keys.
+`alt+shift+hjkl` gives the keys to the nearest pane that way, and past the middle's edge to the
+rail, the sidebar or the terminal under it; `ctrl+alt+hjkl` moves the nearest hairline that
+runs that way. A press in a pane gives it the keys, and the wheel scrolls the pane under the
+pointer. A tab of a view another pane shows takes the keys there; any other tab replaces the
+view of the pane with the keys. Each code surface (the diff, a file, an object's YAML or logs, a
+job's log) keeps its own scroll and lays out apart, so the diff and its file can stand side by
+side. A session keeps its panes until it is selected again. Enforced by
+`alt_dash_and_alt_bar_cut_the_pane_with_the_keys_and_alt_x_closes_it`,
+`alt_shift_hjkl_walks_the_keys_between_panes_and_ctrl_alt_moves_the_hairline`,
+`in_a_split_inside_a_split_the_keys_go_to_the_nearest_pane_that_way`,
+`a_tab_of_another_pane_takes_the_keys_and_any_other_replaces_the_pane_with_them`,
 `the_diff_and_its_file_draw_side_by_side_each_on_its_own_surface` and
-`a_press_in_a_half_gives_it_the_keys_and_a_session_keeps_its_split`.
+`a_press_in_a_pane_gives_it_the_keys_and_a_session_keeps_its_panes`.
 
 **A pane shows one view of one mode, and a view opens in the other pane.** Change's views are
 `FORGE`, `DIFF`, `FILES` and, while a job is open, `JOB LOG`; Kubernetes shows its list or the

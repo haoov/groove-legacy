@@ -204,10 +204,10 @@ pub enum Target {
     ViewTab(crate::views::session::View),
     /// One tab of the session's bar, which brings up its mode or Change's view last shown.
     ModeTab(crate::views::session::Mode),
-    /// A half of the split middle, under whatever it draws.
+    /// A pane of the split middle, under whatever it draws.
     Half(crate::views::session::View),
-    /// The hairline between the halves; true while they stand beside.
-    HalfRule(bool),
+    /// A cut's hairline, by its number first to last; true while its panes stand beside.
+    PaneRule(usize, bool),
     /// The head of the session's sidebar, which folds it.
     AsideFold,
     /// A list's scrollbar, its thumb dragged along it.

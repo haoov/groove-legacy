@@ -69,7 +69,7 @@ pub(super) fn key_input(
     if let Some(action) = keymap.app(key, mods).filter(reached) {
         if let Some(nudge) = moves::nudge(action) {
             let inside = ui.focus.in_middle();
-            if inside && ui.session.nudge_half(nudge) {
+            if inside && ui.session.nudge(nudge) {
                 return Vec::new();
             }
             super::pointer::nudged(ui, nudge, seen.1);

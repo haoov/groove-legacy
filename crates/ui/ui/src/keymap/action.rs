@@ -14,6 +14,7 @@ pub enum Action {
     FocusRight,
     SplitUnder,
     SplitBeside,
+    ClosePane,
     HalfLeft,
     HalfDown,
     HalfUp,

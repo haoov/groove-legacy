@@ -8,7 +8,6 @@ mod face;
 pub(crate) mod files;
 pub mod find;
 pub mod graphs;
-pub(crate) mod halves;
 pub mod header;
 mod manual;
 mod mode;

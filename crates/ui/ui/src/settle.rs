@@ -102,7 +102,7 @@ impl Ui {
         }
         if session_left {
             self.swap_resources(was.0.clone(), now.0.clone());
-            self.swap_halves(was.0, now.0.clone());
+            self.swap_panes(was.0, now.0.clone());
         }
         let ends = |one: &Overlay| {
             matches!(
@@ -119,8 +119,8 @@ impl Ui {
     fn kept_resources(&mut self, app: &AppState) {
         let resources_of = &mut self.session.resources_of;
         resources_of.retain(|id, _| app.session.get(id).is_some());
-        let halves_of = &mut self.session.halves_of;
-        halves_of.retain(|id, _| app.session.get(id).is_some());
+        let panes_of = &mut self.session.panes_of;
+        panes_of.retain(|id, _| app.session.get(id).is_some());
     }
 
     fn swap_resources(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
@@ -135,34 +135,26 @@ impl Ui {
         session.resources = back.unwrap_or_default();
     }
 
-    /// A mode no longer offered leaves the middle: the other half takes it whole, else the Agent.
+    /// A view no longer offered leaves the middle.
     fn offered(&mut self, app: &AppState) {
         if app.session.selected().is_none() {
             return;
         }
         let offered = View::offered(app);
-        let session = &mut self.session;
-        if session
-            .halves
-            .is_some_and(|one| !one.other.stands(&offered))
-        {
-            session.halves = None;
-        }
-        if !session.view.stands(&offered) {
-            session.view = session.halves.take().map_or(View::Agent, |one| one.other);
-        }
+        self.session.kept_panes(&offered);
     }
 
-    /// A split session keeps its split and its mode with the keys until it is selected again.
-    fn swap_halves(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
+    /// A split session keeps its panes and the view with the keys until it is selected again.
+    fn swap_panes(&mut self, was: Option<SessionId>, now: Option<SessionId>) {
         let session = &mut self.session;
         if let Some(was) = was
-            && let Some(halves) = session.halves.take()
+            && session.is_split()
         {
-            session.halves_of.insert(was, (session.view, halves));
+            let panes = std::mem::take(&mut session.panes);
+            session.panes_of.insert(was, (session.view, panes));
         }
-        if let Some((mode, halves)) = now.and_then(|id| session.halves_of.remove(&id)) {
-            (session.view, session.halves) = (mode, Some(halves));
+        if let Some((view, panes)) = now.and_then(|id| session.panes_of.remove(&id)) {
+            (session.view, session.panes) = (view, panes);
         }
     }
 }

@@ -45,6 +45,9 @@ A region the user sees: the board, the rail, the session, settings.
 ### Mode
 What a session's middle shows, picked from the status line's tabs: Overview, Agent, Change, Kubernetes or Graphs.
 
+### Pane
+One view in the middle; the middle is a tree of panes, each cut beside or under, no view shown twice.
+
 ### Key mode
 NORMAL, where a bare key commands, or INSERT, where it types; the region with the keys holds one.
 

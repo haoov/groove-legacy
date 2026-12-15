@@ -5,11 +5,11 @@ use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 
-use super::halves::cut;
 use super::{Mode, View, agent_pane, header, manual};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::panes::laid;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::shape::{Panel, split_rule};
@@ -17,9 +17,9 @@ use groove_ui_kit::widgets::{Side, Tab, tab_group};
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let middle = under_bars(ctx);
-    match ui.session.order() {
-        None => one(ctx, (app, ui, open), (ui.session.view, middle)),
-        Some(order) => halved(ctx, (app, ui, open), order, middle),
+    match ui.session.is_split() {
+        false => one(ctx, (app, ui, open), (ui.session.view, middle)),
+        true => split(ctx, (app, ui, open), middle),
     }
     ctx.layer();
     let (aside, shown) = (ctx.app.layout.sidebar, !ui.session.folded);
@@ -31,19 +31,10 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     }
 }
 
-/// The two halves, each drawn as its mode alone, the hairline between them, and a bar over
-/// the half with the keys.
-fn halved(
-    ctx: &mut Ctx,
-    (app, ui, open): (&AppState, &Ui, &Open),
-    (first, second): (View, View),
-    middle: Rect,
-) {
-    let Some(split) = ui.session.halves else {
-        return;
-    };
-    let (top, rule, bottom) = cut(middle, &split, ctx.tokens.sm);
-    for (mode, rect) in [(first, top), (second, bottom)] {
+/// Each pane drawn as its view alone, a hairline in each cut, a bar over the pane with the keys.
+fn split(ctx: &mut Ctx, (app, ui, open): (&AppState, &Ui, &Open), middle: Rect) {
+    let laid = laid(&ui.session.panes, ui.session.view, middle, ctx.tokens.sm);
+    for (mode, rect) in laid.panes {
         ctx.hit(rect, Target::Half(mode));
         ctx.clipped(rect, |ctx| one(ctx, (app, ui, open), (mode, rect)));
         if mode == ui.session.view {
@@ -55,10 +46,12 @@ fn halved(
                 .draw(ctx, edge);
         }
     }
-    let held = matches!(ui.held, Some(crate::Held::HalfRule));
-    let lit = held || matches!(ui.hover, Some(Target::HalfRule(_)));
-    split_rule(ctx, rule, split.beside, lit);
-    ctx.hit(rule, Target::HalfRule(split.beside));
+    for (at, beside, rule, _) in laid.rules {
+        let held = matches!(ui.held, Some(crate::Held::PaneRule(one, _)) if one == at);
+        let lit = held || ui.hover == Some(Target::PaneRule(at, beside));
+        split_rule(ctx, rule, beside, lit);
+        ctx.hit(rule, Target::PaneRule(at, beside));
+    }
 }
 
 /// One mode in `area`: the agent's own pane stands in it as it stands in the whole middle.

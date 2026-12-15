@@ -258,8 +258,8 @@ fn a_job_s_menu_opens_its_log_in_split_beside_the_forge() {
         "{sent:?}"
     );
     assert_eq!(
-        ui.session.order(),
-        Some((View::Forge, View::Job)),
+        ui.session.shown(),
+        [View::Forge, View::Job],
         "the forge, then its log"
     );
     assert_eq!(ui.session.view, View::Job, "the log has the keys");
@@ -280,5 +280,5 @@ fn a_job_s_menu_opens_its_log_in_split_beside_the_forge() {
     let back = Target::MrAct(MrAct::CloseJob);
     click(hits.rect_of(&back).expect("← MR"), &mut ui, &app, &hits);
     assert_eq!(ui.session.view, View::Forge);
-    assert_eq!(ui.session.halves, None, "the log's half closes");
+    assert!(!ui.session.is_split(), "the log's pane closes");
 }

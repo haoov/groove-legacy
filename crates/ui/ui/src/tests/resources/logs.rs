@@ -140,7 +140,7 @@ fn the_logs_view_s_menu_pins_a_second_pane_of_the_object_to_its_logs() {
     hit(&app, &mut ui, Target::MenuRow(0));
     ui.settle(&app);
     let pinned = View::Kubernetes(Some(ObjectView::Logs));
-    assert_eq!(ui.session.order(), Some((View::KUBERNETES, pinned)));
+    assert_eq!(ui.session.shown(), [View::KUBERNETES, pinned]);
     assert!(
         asks(&app, &ui, worker(false, LogRange::Since(900))),
         "the stream read while the pinned pane shows, the object on describe"

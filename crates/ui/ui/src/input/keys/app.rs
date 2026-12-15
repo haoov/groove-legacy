@@ -39,6 +39,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::HalfRight
         | Action::HalfUp
         | Action::HalfDown => halved(action, ui, app),
+        Action::ClosePane => ui.session.close_pane(),
         Action::FocusRail => rail(ui),
         Action::FocusAgent => return super::prompt::toggled(ui, app, Some(Band::Agent)),
         Action::TerminalInput => return super::prompt::toggled(ui, app, None),
@@ -75,10 +76,10 @@ fn aside(ui: &mut Ui) {
     };
 }
 
-/// The pane beside the one with the keys: the rail, each half of the middle, the sidebar.
+/// The pane beside the one with the keys: the rail, each pane of the middle, the sidebar.
 fn beside(ui: &mut Ui, right: bool) -> Focus {
     let inside = ui.focus.in_middle();
-    if inside && ui.session.step_half(true, right) {
+    if inside && ui.session.step(true, right) {
         return Focus::Middle;
     }
     let shown = |one: &Focus| match one {
@@ -101,7 +102,7 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
     };
     match panes.get(next).copied() {
         Some(Focus::Middle) if !inside => {
-            ui.session.step_half(true, !right);
+            ui.session.enter(true, right);
             Focus::Middle
         }
         Some(one) if one != from => one,
@@ -157,8 +158,7 @@ pub(super) fn terminal_tab(app: &AppState, forward: bool) -> Vec<Command> {
     })]
 }
 
-/// The middle split or joined; or the keys to the half that way, and past the split's edge
-/// across, to the pane that way.
+/// The pane with the keys split, or the keys to the pane that way, past the middle's edge too.
 fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     if matches!(action, Action::SplitUnder | Action::SplitBeside) {
         let offered = View::offered(app);
@@ -174,7 +174,7 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
         return;
     }
     let inside = ui.focus.in_middle();
-    if inside && ui.session.step_half(beside, forward) {
+    if inside && ui.session.step(beside, forward) {
         ui.focus = Focus::Middle;
         return;
     }

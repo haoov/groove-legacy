@@ -69,7 +69,7 @@ const fn pane(
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 61] = [
+pub const TABLE: [Spec; 62] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -118,6 +118,7 @@ pub const TABLE: [Spec; 61] = [
         &["alt+shift+right"],
     ),
     pane(A::SplitUnder, ("split.under", "split under"), &["alt+-"]),
+    pane(A::ClosePane, ("split.close", "close pane"), &["alt+x"]),
     pane(
         A::SplitBeside,
         ("split.beside", "split beside"),

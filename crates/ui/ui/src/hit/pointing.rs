@@ -14,8 +14,8 @@ impl Target {
             | Target::Pinned
             | Target::Overview
             | Target::Listing => Cursor::Default,
-            Target::Map | Target::HalfRule(false) => Cursor::RowResize,
-            Target::HalfRule(true) => Cursor::ColResize,
+            Target::Map | Target::PaneRule(_, false) => Cursor::RowResize,
+            Target::PaneRule(_, true) => Cursor::ColResize,
             Target::Half(_) => Cursor::Default,
             Target::ResourceEdge(_) | Target::BoardEdge(_) => Cursor::ColResize,
             Target::Chart(ChartHit::Grab(_)) => Cursor::Grab,

@@ -79,8 +79,8 @@ pub enum Held {
     Reading,
     /// A chart card moved or resized; the Graphs mode holds where it lands.
     Chart,
-    /// The hairline between the halves of the middle.
-    HalfRule,
+    /// A cut's hairline in the middle, by its number; true while its panes stand beside.
+    PaneRule(usize, bool),
     /// Text of Groove's own prompt, being selected.
     Prompt,
 }

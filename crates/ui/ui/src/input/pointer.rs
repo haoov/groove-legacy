@@ -63,8 +63,8 @@ pub(super) fn press(
     halved::keyed(ui, hits, (x, y));
     match hits.at(x, y) {
         Some(Target::Split(edge)) => grab(ui, edge, x, y, metrics),
-        Some(Target::HalfRule(_)) => {
-            halved::takes(ui);
+        Some(Target::PaneRule(at, beside)) => {
+            ui.held = Some(crate::Held::PaneRule(at, beside));
             Vec::new()
         }
         Some(Target::ResourceEdge(label)) => resources::held(ui, app, hits, (label, x)),
@@ -123,7 +123,7 @@ pub(super) fn moved(
         Some(Held::Column(_)) => crate::columns::dragged(ui, x, metrics),
         Some(Held::Reading | Held::Prompt) => agent::dragged(ui, hits, (x, y), metrics),
         Some(Held::Chart) => lifted::carried(ui, hits, (x, y), metrics),
-        Some(Held::HalfRule) => halved::carried(ui, hits, (x, y)),
+        Some(Held::PaneRule(at, beside)) => halved::carried(ui, hits, (*at, *beside), (x, y)),
         None => {
             graphs::pointed(ui, app, hits, (x, y));
         }

@@ -15,6 +15,7 @@ mod menu;
 mod motion;
 mod offsets;
 pub mod palette;
+mod panes;
 mod render;
 mod settle;
 mod ui;

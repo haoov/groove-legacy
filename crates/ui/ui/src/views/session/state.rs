@@ -18,15 +18,14 @@ use groove_ui_kit::widgets::Field;
 /// What the session surface remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SessionUi {
-    /// What the middle shows, or its half with the keys.
+    /// What the pane with the keys shows.
     pub view: View,
     /// The view last shown in each mode, by `Mode::at`, which its tab brings back.
     pub last: [Option<View>; 5],
-    /// The second half, while the middle is split.
-    pub halves: Option<super::halves::Halves>,
-    /// The split of each other session that was split when left, with its mode.
-    pub halves_of:
-        std::collections::BTreeMap<groove_types::SessionId, (View, super::halves::Halves)>,
+    /// The middle's panes, the one with the keys showing `view`.
+    pub panes: crate::panes::Pane,
+    /// The panes of each other session that was split when left, with the view that had the keys.
+    pub panes_of: std::collections::BTreeMap<groove_types::SessionId, (View, crate::panes::Pane)>,
     /// The mode shown when last settled.
     pub settled: View,
     /// The mode to bring up once the repo asked for is selected and read, and its commit shown when one.
