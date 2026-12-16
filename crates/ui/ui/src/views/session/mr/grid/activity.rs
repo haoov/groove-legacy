@@ -4,12 +4,12 @@ use groove_controllers::delivery_service::Snapshot;
 use groove_types::{Happened, MrEvent, MrThread};
 use groove_ui_kit::base::style::Role;
 
-use super::{Block, INSET, Line, MARK, Out, Owner, Section};
+use super::section::{Section, ruled};
+use super::{Block, INSET, MARK, Out, Owner, WORDS, head, lead};
 use crate::Ui;
-use crate::views::session::mr::activity::{self, Item, head::head};
+use crate::views::grid::Span;
+use crate::views::session::mr::activity::{self, Item};
 
-/// Where an item's words start: past the inset and the mark.
-const WORDS: usize = INSET + MARK;
 /// Where a reply's words start: past its `└ `.
 const REPLIED: usize = WORDS + MARK * 2;
 
@@ -35,19 +35,19 @@ pub(super) fn blocks<'a>(out: &mut Vec<Block<'a>>, read: &'a Snapshot, ui: &Ui) 
 }
 
 pub(super) fn rule<'a>(out: &mut Out<'a, '_>, rule: Section<'a>, empty: bool) {
-    out.push(Line::Section(rule), Owner::Section, false);
+    let row = ruled(out, rule);
+    out.push(row);
     if empty {
-        let none = Line::Words("Nothing yet.".into(), Role::Faint);
-        out.push(none, Owner::Section, false);
+        out.words("Nothing yet.", (Role::Faint, INSET), Owner::Section);
     }
 }
 
 pub(super) fn item<'a>(out: &mut Out<'a, '_>, item: &Item<'a>, last: bool) {
-    let when = activity::at(item);
+    let at = (activity::at(item), out.seen.now);
+    let said = head::head(activity::head::head(item), at);
     match *item {
         Item::Thread(thread) => {
-            let owner = Owner::Thread(thread, 0);
-            out.push(Line::Head(head(item), when), owner, false);
+            out.put(said, Owner::Thread(thread, 0));
             threaded(out, thread);
         }
         Item::Event(event) => {
@@ -55,13 +55,12 @@ pub(super) fn item<'a>(out: &mut Out<'a, '_>, item: &Item<'a>, last: bool) {
                 Happened::Pushed(commits) => commits.first().map(|one| one.sha.as_str()),
                 _ => None,
             };
-            let owner = owner.map_or(Owner::Nothing, Owner::Commit);
-            out.push(Line::Head(head(item), when), owner, false);
+            out.put(said, owner.map_or(Owner::Nothing, Owner::Commit));
             pushed(out, event);
         }
     }
     if !last {
-        out.push(Line::Blank, Owner::Nothing, true);
+        out.blank(true);
     }
 }
 
@@ -70,14 +69,16 @@ fn pushed<'a>(out: &mut Out<'a, '_>, event: &'a MrEvent) {
         return;
     };
     for one in commits {
-        let line = Line::Commit(&one.sha, &one.subject);
-        out.push(line, Owner::Commit(&one.sha), true);
+        out.put(
+            head::commit(&one.sha, &one.subject),
+            Owner::Commit(&one.sha),
+        );
     }
 }
 
 /// Its first note, its replies on `└`, then its keys or the reply being typed.
 fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
-    let draft = out.noting().filter(|one| one.thread == thread.id);
+    let draft = out.seen.noting.filter(|one| one.thread == thread.id);
     let edited = |note: &str| draft.is_some_and(|one| one.editing.as_deref() == Some(note));
     let role = match activity::resolved(thread) {
         true => Role::Ghost,
@@ -86,8 +87,10 @@ fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
     for (at, note) in thread.notes.iter().enumerate() {
         let owner = Owner::Thread(thread, at);
         if at > 0 {
-            out.push(Line::Fold, owner, true);
-            out.push(Line::Reply(note), owner, true);
+            let mut fold = lead(true);
+            fold.to(WORDS).push(Span::sign("┊", Role::Ghost));
+            out.put(fold, owner);
+            out.put(head::replied(note, owner, out.seen.now), owner);
         }
         let inset = if at == 0 { WORDS } else { REPLIED };
         match (draft, edited(&note.id)) {
@@ -97,12 +100,12 @@ fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
     }
     let owner = Owner::Thread(thread, 0);
     if activity::resolved(thread) {
-        out.push(Line::Resolved, owner, true);
+        out.words("resolved", (Role::Ghost, WORDS), owner);
     }
     match draft {
         Some(noting) if noting.editing.is_none() => out.typing(noting, WORDS, owner),
         Some(_) => {}
-        None if !super::acts(owner).is_empty() => out.push(Line::Acts, owner, true),
+        None if !super::acts(owner).is_empty() => out.keys(owner, true),
         None => {}
     }
 }

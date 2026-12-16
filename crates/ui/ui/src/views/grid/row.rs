@@ -32,6 +32,10 @@ pub(crate) struct Span<'a> {
     pub target: Option<Target>,
     /// An icon on the span's first cell, in place of its text.
     pub mark: Option<Mark>,
+    /// Whether `y` copies it.
+    pub kept: bool,
+    /// Whether the pointer lights it, with its neighbours of the same target.
+    pub lit: bool,
 }
 
 impl<'a> Span<'a> {
@@ -42,6 +46,16 @@ impl<'a> Span<'a> {
             face: Face::Thin,
             target: None,
             mark: None,
+            kept: true,
+            lit: false,
+        }
+    }
+
+    /// A sign drawn on its cells that `y` leaves out: a gutter, a bullet, a fold.
+    pub(crate) fn sign(text: impl Into<Cow<'a, str>>, role: Role) -> Self {
+        Self {
+            kept: false,
+            ..Self::thin(text, role)
         }
     }
 
@@ -61,12 +75,17 @@ impl<'a> Span<'a> {
     pub(crate) fn icon(mark: Mark, role: Role) -> Self {
         Self {
             mark: Some(mark),
-            ..Self::thin(" ", role)
+            ..Self::sign(" ", role)
         }
     }
 
     pub(crate) fn on(mut self, target: Target) -> Self {
         self.target = Some(target);
+        self
+    }
+
+    pub(crate) fn lit(mut self) -> Self {
+        self.lit = true;
         self
     }
 
@@ -114,6 +133,10 @@ pub(crate) struct Row<'a> {
     /// The letter keys the row answers.
     pub acts: Vec<(char, Target)>,
     pub ground: Ground,
+    /// The cell the ground starts at.
+    pub inset: usize,
+    /// What `h` and `l` press.
+    pub sides: Option<[Target; 2]>,
     /// The caret's cell in a field being typed.
     pub caret: Option<usize>,
     /// A rule over the row, under it: where a carried row would land.
@@ -154,7 +177,7 @@ impl<'a> Row<'a> {
     /// What `y` copies: the row's words, the end after them.
     pub(crate) fn text(&self) -> String {
         let said = |spans: &[Span]| -> String {
-            let words = spans.iter().filter(|one| one.mark.is_none());
+            let words = spans.iter().filter(|one| one.kept);
             words.map(|one| one.text.as_ref()).collect()
         };
         let (words, end) = (said(&self.spans), said(&self.end));

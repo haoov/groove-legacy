@@ -88,8 +88,6 @@ pub struct SessionUi {
     pub word: Option<String>,
     /// The blocks folded in each file, by the line that opens them.
     pub folds: std::collections::BTreeMap<String, crate::views::session::diff::blocks::Folds>,
-    /// How far the MR tab is scrolled, in pixels.
-    pub mr: f32,
     /// The pipeline's stages the user folded or opened against their default.
     pub stages: std::collections::BTreeSet<String>,
     /// What the MR's activity shows.

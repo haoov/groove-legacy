@@ -3,6 +3,8 @@
 use groove_types::MrThread;
 
 use super::Owner;
+use crate::hit::Target;
+use crate::views::grid::{Span, rule};
 use crate::views::session::Drafted;
 use crate::views::session::mr::MrAct;
 
@@ -70,4 +72,30 @@ pub(crate) fn owned(thread: &MrThread, note: usize) -> Vec<Act> {
         act('e', "edit", MrAct::Edit(thread.id.clone(), one.id.clone())),
         act('d', "delete", MrAct::Delete(one.id.clone())),
     ]
+}
+
+/// What the keys press on a row of `owner`.
+pub(super) fn keyed(owner: Owner) -> Vec<(char, Target)> {
+    let acts = acts(owner).into_iter();
+    acts.map(|one| (one.key, Target::MrAct(one.act))).collect()
+}
+
+/// What `enter` presses on a row of `owner`: a commit's change, a thread's or a finding's line.
+pub(super) fn entered(owner: Owner) -> Option<Target> {
+    match owner {
+        Owner::Commit(sha) => Some(Target::Commit(sha.to_string())),
+        Owner::Thread(..) | Owner::Finding(..) => {
+            let show = acts(owner).into_iter().find(|one| one.key == 'o')?;
+            Some(Target::MrAct(show.act))
+        }
+        _ => None,
+    }
+}
+
+/// `acts` as key chips.
+pub(super) fn shown<'a>(acts: Vec<Act>) -> Vec<Span<'a>> {
+    rule::keys(
+        acts.into_iter()
+            .map(|one| (one.key, one.word, Target::MrAct(one.act))),
+    )
 }

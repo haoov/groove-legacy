@@ -5,16 +5,17 @@ use groove_ui_kit::base::ground::Ground as Solid;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, ground, square, strip};
 use groove_ui_kit::text::row as text_row;
-use groove_ui_kit::widgets::{caret_bar, flat_row, icon};
+use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, icon};
 
 use super::row::{Face, Ground, Row, Span};
 use super::rule::cut_end;
-use crate::components::cells::{cell, cells};
+use crate::components::cells::{after, cell, cells};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 
 pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
-    grounded(ctx, line, row.ground);
+    let ground = after(ctx, line, row.inset);
+    grounded(ctx, ground, row.ground);
     if let Some(target) = &row.target {
         flat_row(ctx, line, target.clone(), false);
     }
@@ -30,13 +31,12 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
     } else {
         from.saturating_sub(1)
     };
-    let mut at = 0;
-    for span in &row.spans {
-        at = spanned(ctx, line, (at, room), span);
-    }
-    let mut at = from;
-    for span in end {
-        at = spanned(ctx, line, (at, cols), span);
+    let mut spans: Vec<_> = placed(&row.spans, (0, room)).collect();
+    spans.extend(placed(end, (from, cols)));
+    hit(ctx, line, &spans);
+    for (at, wide, span) in spans {
+        let rect = cells(ctx, line, (at, wide));
+        spanned(ctx, rect, (wide, span));
     }
     if let Some(at) = row.caret {
         let x = cells(ctx, line, (at, 0)).x;
@@ -45,17 +45,39 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
     dropped(ctx, line, row.drop);
 }
 
-/// `span` from cell `at`, cut at cell `room`; returns the cell after it.
-fn spanned(ctx: &mut Ctx, line: Rect, (at, room): (usize, usize), span: &Span) -> usize {
-    let left = room.saturating_sub(at);
-    if left == 0 {
-        return at;
+/// Each span's first cell and its cells from cell `at`, cut at cell `room`.
+fn placed<'r, 'a>(
+    spans: &'r [Span<'a>],
+    (mut at, room): (usize, usize),
+) -> impl Iterator<Item = (usize, usize, &'r Span<'a>)> {
+    spans.iter().filter_map(move |span| {
+        let (from, wide) = (at, span.width().min(room.saturating_sub(at)));
+        at += wide;
+        (wide > 0).then_some((from, wide, span))
+    })
+}
+
+/// One hit for each run of spans on the same target, lit under the pointer where they are.
+fn hit(ctx: &mut Ctx, line: Rect, spans: &[(usize, usize, &Span)]) {
+    let mut runs: Vec<(usize, usize, &Span)> = Vec::new();
+    for &(at, wide, span) in spans.iter().filter(|one| one.2.target.is_some()) {
+        match runs.last_mut() {
+            Some((_, to, first)) if *to == at && first.target == span.target => *to += wide,
+            _ => runs.push((at, at + wide, span)),
+        }
     }
-    let wide = span.width().min(left);
-    let rect = cells(ctx, line, (at, wide));
-    if let Some(target) = &span.target {
-        ctx.hit(rect, target.clone());
+    for (from, to, first) in runs {
+        let (rect, target) = (cells(ctx, line, (from, to - from)), first.target.clone());
+        match (first.lit, target) {
+            (true, Some(target)) => _ = glass_hoverable(ctx, rect, target),
+            (false, Some(target)) => ctx.hit(rect, target),
+            _ => {}
+        }
     }
+}
+
+/// `span` on its `wide` cells, cut to them.
+fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
     if let Some(mark) = span.mark {
         let size = ctx.tokens.icon.min(rect.h);
         icon(ctx, square(rect, size), mark, span.role);
@@ -71,12 +93,11 @@ fn spanned(ctx: &mut Ctx, line: Rect, (at, room): (usize, usize), span: &Span) -
                 .emphasised(ctx.styles.thin(span.role), false, true),
             Face::Code => ctx.styles.prose_code(span.role),
         };
-        match span.width() > left {
-            true => text_row(ctx, rect, 0.0, &cut_end(&span.text, left), style),
+        match span.width() > wide {
+            true => text_row(ctx, rect, 0.0, &cut_end(&span.text, wide), style),
             false => text_row(ctx, rect, 0.0, &span.text, style),
         }
     }
-    at + wide
 }
 
 /// Whether the pointer stands on the row or on one of its spans.

@@ -59,7 +59,7 @@ fn space_on_a_section_s_row_folds_it_and_holds_its_rule() {
     walked_to("[ ] port the prompt", &mut ui, &app);
     key(Key::Char(' '), &mut ui, &app);
     assert!(ui.session.cards.contains("plan"), "the plan folded");
-    assert!(held(&app, &ui).starts_with("▸ PLAN"), "{}", held(&app, &ui));
+    assert!(held(&app, &ui).starts_with("PLAN"), "{}", held(&app, &ui));
 }
 
 #[test]

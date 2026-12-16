@@ -5,15 +5,27 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::markdown::Row as Prose;
 use groove_ui_kit::markdown::parse::Bullet;
 
+use super::Said;
 use super::row::{Face, Ground, Row, Span};
 use crate::hit::Target;
 
 /// The cells a level of a list stands in.
 const DEPTH: usize = 2;
 
-/// `one` from cell `inset`, its words in `role`.
-pub(crate) fn row<'a>(one: &Prose, role: Role, inset: usize) -> Row<'a> {
-    let mut out = Row::blank();
+/// `text` as Markdown rows `cols` wide from cell `inset`, each after `lead`.
+pub(crate) fn rows<'a>(
+    (said, cols): (&Said, usize),
+    text: &str,
+    (role, inset): (Role, usize),
+    lead: &Row<'a>,
+) -> Vec<Row<'a>> {
+    let rows = said.of(text, cols.saturating_sub(inset).max(1));
+    let rows = rows.iter().map(|one| row(lead.clone(), one, (role, inset)));
+    rows.collect()
+}
+
+/// `one` after `out`'s spans, from cell `inset`, its words in `role`.
+pub(crate) fn row<'a>(mut out: Row<'a>, one: &Prose, (role, inset): (Role, usize)) -> Row<'a> {
     let indent = inset + one.depth * DEPTH;
     if let Some(bullet) = one.mark {
         let said = bulleted(bullet);
@@ -30,6 +42,7 @@ pub(crate) fn row<'a>(one: &Prose, role: Role, inset: usize) -> Row<'a> {
         (false, true) => Ground::Quote,
         _ => Ground::Plain,
     };
+    out.inset = inset;
     out
 }
 
@@ -52,8 +65,8 @@ fn spanned<'a>(span: &groove_ui_kit::markdown::parse::Span, role: Role) -> Span<
 
 fn bulleted<'a>(bullet: Bullet) -> Span<'a> {
     match bullet {
-        Bullet::Dot => Span::thin("•", Role::Faint),
-        Bullet::Number(n) => Span::thin(format!("{n}."), Role::Faint),
+        Bullet::Dot => Span::sign("•", Role::Faint),
+        Bullet::Number(n) => Span::sign(format!("{n}."), Role::Faint),
         Bullet::Box(false) => Span::icon(Mark::Unticked, Role::Faint),
         Bullet::Box(true) => Span::icon(Mark::Ticked, Role::Ok),
     }

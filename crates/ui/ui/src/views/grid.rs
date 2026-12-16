@@ -3,6 +3,7 @@
 
 mod column;
 mod counted;
+mod out;
 mod paint;
 mod pane;
 pub(crate) mod prose;
@@ -12,8 +13,9 @@ mod said;
 mod sight;
 mod walk;
 
-pub(crate) use column::{Kept, column, here, shown};
+pub(crate) use column::{column, here};
 pub(crate) use counted::{Counted, Counts, Starts};
+pub(crate) use out::Out;
 pub(crate) use pane::{Pane, Place, drawn};
 pub(crate) use row::{Fold, Ground, Row, RowKey, Span};
 pub(crate) use said::{Rows, Said};
@@ -23,11 +25,11 @@ pub(crate) use walk::walked;
 /// A row held: its block, and its row in the block.
 pub type Held = (usize, usize);
 
-/// `text` as a block's key.
-pub(crate) fn key_of(text: &str) -> u64 {
-    use std::hash::{DefaultHasher, Hash, Hasher};
+/// What names a block, as its key.
+pub(crate) fn key_of(name: impl std::hash::Hash) -> u64 {
+    use std::hash::{DefaultHasher, Hasher};
     let mut hasher = DefaultHasher::new();
-    text.hash(&mut hasher);
+    name.hash(&mut hasher);
     hasher.finish()
 }
 

@@ -8,9 +8,8 @@ use groove_types::{Repo, Task, Timestamp, Worktree};
 use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
-use crate::hit::Target;
 use crate::views::grid::rule::{Named, ruled};
-use crate::views::grid::{self as shared, Blocks, Fold, Row, RowKey, Said, Span, key_of, prose};
+use crate::views::grid::{self as shared, Blocks, Row, Said, Span, key_of, prose};
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
 use crate::views::session::plan::Planning;
@@ -153,11 +152,7 @@ impl<'a> Blocks for Overview<'a> {
     }
 
     fn lines(&self, at: usize) -> Vec<Row<'a>> {
-        let mut out = Out {
-            rows: Vec::new(),
-            seen: &self.seen,
-            head: (self.key(at), 0),
-        };
+        let mut out = Out::new(&self.seen, (self.key(at), 0));
         match &self.blocks[at] {
             Block::Head(page) => head::rows(&mut out, *page),
             Block::Task(task, body, open) => out.task(task, *body, *open),
@@ -178,38 +173,14 @@ impl<'a> Blocks for Overview<'a> {
     }
 }
 
-/// The rows a block lays out, what they need, and the block's first row.
-pub(super) struct Out<'a, 's> {
-    rows: Vec<Row<'a>>,
-    seen: &'s Seen<'a>,
-    head: RowKey,
-}
+pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;
 
 impl<'a> Out<'a, '_> {
-    pub(super) fn push(&mut self, row: Row<'a>) {
-        self.rows.push(row);
-    }
-
-    /// A row that folds the section `key` back to the block's first row.
-    pub(super) fn folding(&mut self, mut row: Row<'a>, key: &str) {
-        row.fold = Some(self.fold(key));
-        self.rows.push(row);
-    }
-
-    pub(super) fn fold(&self, key: &str) -> Fold {
-        let target = Target::CardFold(key.to_string());
-        Fold {
-            target,
-            head: self.head,
-        }
-    }
-
     /// `text` as Markdown rows past the inset, each folding the section `key`.
     pub(super) fn prose(&mut self, text: &str, role: Role, key: &str) {
-        let cols = self.seen.cols.saturating_sub(INSET).max(1);
-        let rows = self.seen.said.of(text, cols);
-        for one in rows.iter() {
-            self.folding(prose::row(one, role, INSET), key);
+        let seen = (self.seen.said, self.seen.cols);
+        for row in prose::rows(seen, text, (role, INSET), &Row::blank()) {
+            self.folding(row, key);
         }
     }
 

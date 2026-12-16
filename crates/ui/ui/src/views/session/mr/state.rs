@@ -1,10 +1,10 @@
-//! What FORGE remembers between frames: the row the keys hold, its prose and its blocks laid out.
+//! What FORGE remembers between frames: where its pane stands, its prose and its blocks laid out.
 
-use crate::views::grid::{Counted, Said};
+use crate::views::grid::{Counted, Place, Said};
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ForgeUi {
-    pub held: Option<super::grid::Held>,
+    pub place: Place,
     pub said: Said,
     pub counted: Counted<super::grid::Key>,
 }

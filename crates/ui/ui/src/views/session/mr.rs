@@ -12,20 +12,21 @@ use groove_ui_kit::widgets::Button;
 use super::cards;
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Hits, Scroller, Target};
-use crate::views::grid::{Kept, shown};
+use crate::hit::Target;
+use crate::views::grid::drawn;
 
 mod act;
 pub(crate) mod activity;
 pub mod aside;
-pub(crate) mod drawn;
 pub(crate) mod grid;
 mod job;
+mod pane;
 mod pipeline;
 mod state;
 
 pub use act::MrAct;
 pub use activity::Shown;
+pub(crate) use pane::ForgePane;
 pub use state::ForgeUi;
 
 pub(crate) const MR: &str = "mr";
@@ -76,14 +77,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     if read(app).is_none() {
         return absent(ctx, app, area);
     }
-    let kept = Kept {
-        laid: Hits::forge_mut,
-        scroller: Scroller::Mr,
-        top: ui.session.mr,
-        held: ui.session.forge.held,
-    };
-    let grid = |cols| grid::of(app, ui, cols);
-    shown(ctx, area, (grid, kept), drawn::draw);
+    drawn::<ForgePane>(ctx, app, ui, area);
 }
 
 /// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.

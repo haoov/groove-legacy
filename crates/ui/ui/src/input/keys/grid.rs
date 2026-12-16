@@ -65,6 +65,10 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
                 (None, None) => return None,
             }
         }
+        Normal::Left | Normal::Right => {
+            let [left, right] = held?.sides?;
+            Then::Press(if act == Normal::Left { left } else { right }, None)
+        }
         Normal::Act(key) => {
             let own = held.and_then(|row| found(&row.acts, key));
             Then::Press(own.or_else(|| found(&P::acts(app, ui), key))?, None)

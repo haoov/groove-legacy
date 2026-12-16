@@ -4,7 +4,9 @@ use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::row;
 
-use super::row::{Fold, Row, RowKey, Span};
+use std::borrow::Cow;
+
+use super::row::{Face, Fold, Row, RowKey, Span};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::agent_pane::parts::{cell, cells};
@@ -18,22 +20,6 @@ pub(crate) struct Named<'a> {
     pub title: &'a str,
     pub role: Role,
     pub open: bool,
-}
-
-/// The fold and the title, the dashes, then `end` against the right edge.
-pub(crate) fn rule(ctx: &mut Ctx, line: Rect, named: Named, end: Vec<Piece>) {
-    let fold = if named.open { "▾" } else { "▸" };
-    let head = named.title.chars().count() + 2;
-    put(ctx, line, (0, fold), (Role::Faint, false));
-    put(ctx, line, (2, named.title), (named.role, true));
-    let at = cells(ctx, line, (0, head));
-    ctx.hit(at, Target::CardFold(named.key.to_string()));
-    let cols = (line.w / cell(ctx)).floor() as usize;
-    let wide: usize = end.iter().map(|(text, ..)| text.chars().count()).sum();
-    let from = cols.saturating_sub(wide);
-    let dashes = "─".repeat(from.saturating_sub(head + 2));
-    put(ctx, line, (head + 1, &dashes), (fade(named.role), false));
-    pieces(ctx, line, from, end);
 }
 
 /// `pieces` from cell `at`, each a click where it has a target; returns the cell after them.
@@ -123,12 +109,40 @@ pub(crate) fn ruled<'a>(
     let dashes = "─".repeat(cols.saturating_sub(wide).saturating_sub(titled + 2));
     let fold = if named.open { "▾ " } else { "▸ " };
     let mut row = Row::of(vec![
-        Span::thin(fold, Role::Faint).on(target.clone()),
+        Span::sign(fold, Role::Faint).on(target.clone()),
         Span::named(named.title.to_string(), named.role).on(target.clone()),
         Span::gap(1),
-        Span::thin(dashes, fade(named.role)),
+        Span::sign(dashes, fade(named.role)),
     ]);
     row.end = end;
     row.fold = Some(Fold { target, head });
     row
+}
+
+/// One tab at a rule's end: `[WORD]` when chosen, ` WORD ` otherwise, the whole of it a click.
+pub(crate) fn tabbed<'a>(end: &mut Vec<Span<'a>>, label: String, (chosen, target): (bool, Target)) {
+    let (open, close, role) = match chosen {
+        true => ("[", "]", Role::Text),
+        false => (" ", " ", Role::Faint),
+    };
+    end.push(Span::sign(open, Role::Accent).on(target.clone()));
+    end.push(Span::named(label, role).on(target.clone()));
+    end.push(Span::sign(close, Role::Accent).on(target));
+}
+
+/// `r reply  x resolve`: each key in the accent, its word after it, the pair a lit click.
+pub(crate) fn keys<'a>(
+    acts: impl IntoIterator<Item = (char, &'static str, Target)>,
+) -> Vec<Span<'a>> {
+    let mut out = Vec::new();
+    for (key, word, target) in acts {
+        if !out.is_empty() {
+            out.push(Span::gap(2));
+        }
+        let sign = |text: Cow<'a, str>, role| Span::sign(text, role).on(target.clone()).lit();
+        out.push(sign(key.to_string().into(), Role::Accent).face(Face::Named));
+        out.push(sign(" ".into(), Role::Muted));
+        out.push(sign(word.into(), Role::Muted));
+    }
+    out
 }
