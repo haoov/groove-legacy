@@ -88,7 +88,7 @@ fn with_the_prompt_open_the_wheel_still_scrolls_the_transcript() {
         },
     };
     handle(wheel, &mut ui, &app, &hits, window());
-    assert!(ui.agent.scroll > 0.0, "the transcript moved");
+    assert!(ui.agent.place.scroll > 0.0, "the transcript moved");
     assert!(ui.prompting());
 }
 

@@ -9,7 +9,7 @@ use groove_ui_kit::markdown::{Row as Prose, compact};
 
 use crate::views::session::agent_pane::grid::GUTTER;
 
-pub(crate) type Rows = Rc<Vec<Prose>>;
+type Rows = Rc<Vec<Prose>>;
 
 /// How many laid-out texts the cache keeps before it starts again.
 const KEPT: usize = 4096;

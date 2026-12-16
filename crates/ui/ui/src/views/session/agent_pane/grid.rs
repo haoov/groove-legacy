@@ -1,68 +1,20 @@
 //! The conversation on a grid: every row one line high, every character one cell wide.
 
+use groove_controllers::session_service::Open;
 use groove_types::Timestamp;
-use groove_types::chat::{Chat, Edit, Entry, Glance, Proposed, Subagent, Tool};
+use groove_types::chat::{Chat, Entry};
 
-use super::attached::Chip;
-use super::proposed::{Decided, Stands};
-use super::rows::{Row, blocks, written};
+use super::proposed::Decided;
+use super::rows::{Row as Block, blocks};
 use crate::Ui;
+use crate::hit::Target;
+use crate::views::grid::{self as shared, Blocks, Fold, Row, key_of};
 
-use crate::views::grid::{self as shared, Blocks};
-pub(crate) use crate::views::grid::{Held, Rows, Said, Sight};
-
-/// What one row of the grid shows.
-#[derive(Debug, Clone)]
-pub(crate) enum Line<'a> {
-    Blank,
-    /// `── you · 4m ───`: who opens the turn, and when; `waits` for a message not yet read.
-    Rule {
-        agent: bool,
-        at: Option<Timestamp>,
-        waits: bool,
-    },
-    You {
-        text: String,
-        first: bool,
-        sent: bool,
-    },
-    Chip(Chip),
-    /// The agent's words: their rows, and which of them.
-    Said(Rows, usize),
-    Steps(&'a Glance, bool),
-    /// One row of a step: its kind's column as wide as `kinds`, then a piece of its target.
-    Step {
-        glance: &'a Glance,
-        at: usize,
-        piece: String,
-        first: bool,
-        kinds: usize,
-    },
-    Printed(&'a str, bool),
-    Edits(&'a [Entry]),
-    File(&'a Edit),
-    Sent(&'a Subagent, bool),
-    Tally(&'a Glance),
-    Answer(String),
-    Failed(&'a str, Option<Timestamp>),
-    Told(String),
-    Interrupted(Option<Timestamp>),
-    Tool(&'a Tool),
-    Proposal(&'a Proposed, Stands, Part),
-}
-
-/// Which row of a proposed command.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Part {
-    Head,
-    Line(String),
-    Reason(String),
-    Acts,
-}
+pub(crate) use crate::views::grid::{Said, Sight};
 
 /// The conversation's blocks, and what lays their rows out.
 pub(crate) struct Talk<'a> {
-    pub shown: Vec<Row<'a>>,
+    pub shown: Vec<Block<'a>>,
     seen: Seen<'a>,
 }
 
@@ -81,19 +33,37 @@ pub struct Key {
 /// The cells the gutter's mark and its space take.
 pub(crate) const GUTTER: usize = 2;
 
+/// What a block's rows need beyond the block.
+pub(crate) struct Seen<'s> {
+    pub open: &'s Open,
+    pub opened: &'s [String],
+    pub decided: Decided<'s>,
+    pub said: &'s Said,
+    pub cols: usize,
+    pub now: Timestamp,
+}
+
+pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;
+
 /// The conversation at `cols` characters: its blocks, then the messages waiting.
-pub(crate) fn of<'a>(chat: Option<&'a Chat>, ui: &'a Ui, cols: usize) -> Grid<'a> {
+pub(crate) fn of<'a>(
+    (chat, open): (Option<&'a Chat>, &'a Open),
+    ui: &'a Ui,
+    (cols, now): (usize, Timestamp),
+) -> Grid<'a> {
     let mut shown = blocks(chat);
     let waiting = chat.map_or(&[][..], Chat::queued).iter();
     let waiting = waiting.chain(chat.map_or(&[][..], Chat::sent));
     for (at, text) in waiting.enumerate() {
-        shown.push(Row::Queued {
+        shown.push(Block::Queued {
             text,
             head: at == 0,
+            from: at,
         });
     }
     let agent = &ui.agent;
     let seen = Seen {
+        open,
         opened: &agent.opened,
         decided: Decided {
             typed: &agent.typed,
@@ -101,6 +71,7 @@ pub(crate) fn of<'a>(chat: Option<&'a Chat>, ui: &'a Ui, cols: usize) -> Grid<'a
         },
         said: &agent.said,
         cols: cols.max(GUTTER + 1),
+        now,
     };
     let key = Key {
         revision: chat.map_or(0, Chat::revision),
@@ -115,18 +86,44 @@ pub(crate) fn of<'a>(chat: Option<&'a Chat>, ui: &'a Ui, cols: usize) -> Grid<'a
 }
 
 impl<'a> Blocks for Talk<'a> {
-    type Line = Line<'a>;
+    type Line = Row<'a>;
 
     fn count(&self) -> usize {
         self.shown.len()
     }
 
-    fn lines(&self, at: usize) -> Vec<Line<'a>> {
-        let mut rows = lines(self.shown[at], &self.seen);
-        if at + 1 < self.shown.len() {
-            rows.push(Line::Blank);
+    fn key(&self, at: usize) -> u64 {
+        match self.shown[at] {
+            Block::Entry { from, .. } | Block::Edits { from, .. } => key_of(("entry", from)),
+            Block::Queued { from, .. } => key_of(("queued", from)),
         }
-        rows
+    }
+
+    fn lines(&self, at: usize) -> Vec<Row<'a>> {
+        let block = self.shown[at];
+        let mut out = Out::new(&self.seen, (self.key(at), 0));
+        out.fold = folds(block).map(|target| Fold {
+            target,
+            head: (out.head.0, usize::from(block.head())),
+        });
+        if block.head() {
+            let (agent, at, waits) = match block {
+                Block::Queued { .. } => (false, None, true),
+                Block::Entry { entry, at, .. } => (!matches!(entry, Entry::You(_)), at, false),
+                Block::Edits { .. } => (true, None, false),
+            };
+            let seen = (self.seen.cols, self.seen.now);
+            out.push(super::parts::rule((agent, at, waits), seen));
+        }
+        match block {
+            Block::Queued { text, .. } => super::entry::you(&mut out, text, false),
+            Block::Edits { edits, .. } => super::edits::rows(&mut out, edits),
+            Block::Entry { entry, at, .. } => super::entry::rows(&mut out, entry, at),
+        }
+        if at + 1 < self.shown.len() {
+            out.rows.push(Row::blank());
+        }
+        out.rows
     }
 
     fn heads(&self, at: usize) -> bool {
@@ -134,83 +131,19 @@ impl<'a> Blocks for Talk<'a> {
     }
 }
 
-/// What a block's rows need beyond the block.
-pub(crate) struct Seen<'s> {
-    pub opened: &'s [String],
-    pub decided: Decided<'s>,
-    pub said: &'s Said,
-    pub cols: usize,
-}
-
-/// A block's rows, its turn's rule first.
-fn lines<'a>(block: Row<'a>, seen: &Seen) -> Vec<Line<'a>> {
-    let mut out = Vec::new();
-    let (agent, at, waits) = match block {
-        Row::Queued { .. } => (false, None, true),
-        Row::Entry { entry, at, .. } => (!matches!(entry, Entry::You(_)), at, false),
-        Row::Edits { .. } => (true, None, false),
-    };
-    if block.head() {
-        out.push(Line::Rule { agent, at, waits });
+/// What `space` opens or folds in the block: its steps, or the agent it sent.
+fn folds(block: Block) -> Option<Target> {
+    match block {
+        Block::Entry {
+            entry: Entry::Glance(glance),
+            ..
+        } => Some(Target::Commands(super::steps::key(glance))),
+        Block::Entry {
+            entry: Entry::Subagent(sub),
+            ..
+        } => Some(Target::Commands(sub.id.clone())),
+        _ => None,
     }
-    let (entry, at) = match block {
-        Row::Queued { text, .. } => return [out, you(text, false, seen.cols)].concat(),
-        Row::Edits { edits, .. } => return [out, edited(edits)].concat(),
-        Row::Entry { entry, at, .. } => (entry, at),
-    };
-    out.extend(entry_lines(entry, at, seen));
-    out
-}
-
-fn entry_lines<'a>(entry: &'a Entry, at: Option<Timestamp>, seen: &Seen) -> Vec<Line<'a>> {
-    let cols = seen.cols;
-    match entry {
-        Entry::You(text) => you(text, true, cols),
-        Entry::Said(text) => {
-            let rows = seen.said.of(text, cols);
-            (0..rows.len())
-                .map(|at| Line::Said(rows.clone(), at))
-                .collect()
-        }
-        Entry::Glance(glance) => super::steps::lines(glance, seen),
-        Entry::Edit(_) => edited(std::slice::from_ref(entry)),
-        Entry::Subagent(sub) => super::subagent::lines(sub, seen),
-        Entry::Failed(text) => failed(text, at, cols),
-        Entry::Proposed(one) => super::proposed::lines(one, seen),
-        Entry::Tool(tool) => vec![Line::Tool(tool)],
-        Entry::Interrupted => vec![Line::Interrupted(at)],
-    }
-}
-
-/// The user's command chips, then their words after the gutter's `›`.
-fn you<'a>(text: &str, sent: bool, cols: usize) -> Vec<Line<'a>> {
-    let (chips, text) = super::attached::parsed(text);
-    let mut out: Vec<Line> = chips.into_iter().map(Line::Chip).collect();
-    if text.trim().is_empty() {
-        return out;
-    }
-    let pieces = wrap(text, cols - GUTTER);
-    out.extend(pieces.into_iter().enumerate().map(|(at, text)| Line::You {
-        text,
-        first: at == 0,
-        sent,
-    }));
-    out
-}
-
-fn edited(edits: &[Entry]) -> Vec<Line<'_>> {
-    let files = written(edits).map(Line::File);
-    std::iter::once(Line::Edits(edits)).chain(files).collect()
-}
-
-/// What went wrong: its first line as the title, the rest under it.
-fn failed(text: &str, at: Option<Timestamp>, cols: usize) -> Vec<Line<'_>> {
-    let (title, rest) = text.split_once('\n').unwrap_or((text, ""));
-    let title = title.trim_end_matches([':', '.']);
-    let rest = wrap(rest.trim(), cols - GUTTER).into_iter().map(Line::Told);
-    std::iter::once(Line::Failed(title, at))
-        .chain(rest)
-        .collect()
 }
 
 /// `text` broken into rows of at most `cols` characters, after a space where one fits.
@@ -225,29 +158,4 @@ pub(crate) fn wrap(text: &str, cols: usize) -> Vec<String> {
         .map(|(line, start, end)| lines[line].chars().skip(start).take(end - start).collect())
         .map(|one: String| one.trim_end().to_string())
         .collect()
-}
-
-impl Line<'_> {
-    /// What `y` copies of the row.
-    pub(crate) fn text(&self) -> String {
-        match self {
-            Line::Rule { agent: true, .. } => "── agent".into(),
-            Line::Rule { .. } => "── you".into(),
-            Line::You { text, .. } | Line::Answer(text) | Line::Told(text) => text.clone(),
-            Line::Chip(chip) => format!("$ {}", chip.line),
-            Line::Said(rows, at) => rows[*at]
-                .spans
-                .iter()
-                .map(|one| one.text.as_str())
-                .collect(),
-            Line::Step { piece, .. } => piece.clone(),
-            Line::Printed(text, _) | Line::Failed(text, _) => text.to_string(),
-            Line::File(edit) => edit.path.clone(),
-            Line::Sent(sub, _) => format!("{} · {}", sub.kind, sub.task),
-            Line::Tool(tool) => tool.name.clone(),
-            Line::Proposal(_, _, Part::Line(text) | Part::Reason(text)) => text.clone(),
-            Line::Proposal(one, ..) => one.line.clone(),
-            _ => String::new(),
-        }
-    }
 }

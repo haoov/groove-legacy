@@ -1,6 +1,7 @@
 //! A repo's rows: `▾ project  remote`, then `feat/x   ↑3 •12 +4   !156  ● comments  ● ci   ✎ 2`.
 
 use groove_types::{Repo, Worktree, WorktreeDelivery};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
 use super::{INSET, Out, TREE};
@@ -14,7 +15,8 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, repo: &'a Repo, held: &[&'a Worktr
     let fold = Target::CardFold(key.to_string());
     let mut head = Row::blank();
     head.to(INSET);
-    head.push(Span::thin(if open { "▾ " } else { "▸ " }, Role::Faint).on(fold.clone()));
+    head.push(Span::folded(open, Role::Faint).on(fold.clone()));
+    head.push(Span::gap(1).on(fold.clone()));
     head.push(Span::named(repo.project.as_str(), Role::Text).on(fold));
     head.push(Span::gap(2));
     head.push(Span::thin(key, Role::Faint));
@@ -82,11 +84,12 @@ fn said<'a>(delivery: &WorktreeDelivery) -> Vec<Span<'a>> {
         }
     };
     for (word, role) in words {
-        out.push(Span::thin("  ● ", role));
+        out.extend([Span::gap(2), Span::icon(Mark::State, role), Span::gap(1)]);
         out.push(Span::thin(word, role));
     }
     if delivery.notes > 0 {
-        out.push(Span::thin("   ✎ ", Role::Faint));
+        let note = Span::icon(Mark::Note, Role::Faint);
+        out.extend([Span::gap(3), note, Span::gap(1)]);
         out.push(Span::thin(delivery.notes.to_string(), Role::Faint));
     }
     out

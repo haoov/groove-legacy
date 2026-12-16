@@ -110,14 +110,8 @@ fn the_conversation_shows_in_the_agent_pane() {
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let texts = all_texts(&frame);
     let shown = ["cache the quotes", "ran", "2", "26s", "then commit"];
-    for said in shown {
+    for said in shown.into_iter().chain(["you", "agent", " · waits"]) {
         assert!(texts.iter().any(|one| one == said), "{said}: {texts:?}");
-    }
-    for rule in ["── you ", "── you · waits "] {
-        assert!(
-            texts.iter().any(|one| one.starts_with(rule)),
-            "{rule}: {texts:?}"
-        );
     }
 }
 

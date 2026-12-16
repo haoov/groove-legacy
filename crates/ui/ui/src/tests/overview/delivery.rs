@@ -102,7 +102,18 @@ fn an_open_mr_shows_its_number_and_its_notes() {
     let app = open_with(None);
     let texts = drawn(&app);
     assert!(texts.iter().any(|t| t == "#7"), "{texts:?}");
-    assert!(texts.iter().any(|t| t.contains('✎')), "the notes mark");
+    let (frame, _) = view(
+        &app,
+        &super::overviewed(),
+        metrics(1280, 800, 1.0),
+        &mut groove_gfx::Fonts::embedded(),
+    );
+    let icons = frame.layers().iter().flat_map(|layer| layer.icons.iter());
+    let note = groove_ui_kit::base::mark::Mark::Note.shape();
+    assert!(
+        icons.into_iter().any(|one| one.icon == note),
+        "the notes mark"
+    );
     assert!(texts.iter().any(|t| t == "2"), "two notes: {texts:?}");
 }
 

@@ -4,7 +4,7 @@ use groove_types::Timestamp;
 use groove_types::chat::{Chat, Edit, Entry};
 
 /// A block the transcript draws: an entry with when it was said, a run of edits, or a message
-/// waiting for the agent's turn.
+/// waiting for the agent's turn; `from` the index of its first entry or message.
 #[derive(Clone, Copy)]
 pub(crate) enum Row<'a> {
     /// `head` when it opens a turn.
@@ -12,14 +12,17 @@ pub(crate) enum Row<'a> {
         entry: &'a Entry,
         at: Option<Timestamp>,
         head: bool,
+        from: usize,
     },
     Edits {
         edits: &'a [Entry],
         head: bool,
+        from: usize,
     },
     Queued {
         text: &'a str,
         head: bool,
+        from: usize,
     },
 }
 
@@ -70,7 +73,11 @@ pub(crate) fn blocks(chat: Option<&Chat>) -> Vec<Row<'_>> {
             .count();
         if count > 0 {
             let edits = &entries[at..at + count];
-            out.push(Row::Edits { edits, head });
+            out.push(Row::Edits {
+                edits,
+                head,
+                from: at,
+            });
             at += count;
             continue;
         }
@@ -80,6 +87,7 @@ pub(crate) fn blocks(chat: Option<&Chat>) -> Vec<Row<'_>> {
             entry,
             at: stamp,
             head,
+            from: at,
         });
         at += 1;
     }

@@ -5,21 +5,22 @@ use groove_ui_kit::base::ground::Ground as Solid;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, ground, square, strip};
 use groove_ui_kit::text::row as text_row;
-use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, icon};
+use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 
 use super::row::{Face, Ground, Row, Span};
 use super::rule::cut_end;
-use crate::components::cells::{after, cell, cells};
+use crate::components::cells::{cell, cells, sized};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 
 pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
-    let ground = after(ctx, line, row.inset);
+    let cell = cell(ctx);
+    let ground = sized(line, cell, (row.inset, usize::MAX / 2));
     grounded(ctx, ground, row.ground);
     if let Some(target) = &row.target {
         flat_row(ctx, line, target.clone(), false);
     }
-    let cols = (line.w / cell(ctx)).floor() as usize;
+    let cols = (line.w / cell).floor() as usize;
     let end = match &row.hovered {
         Some(hovered) if over(ctx, row) => hovered,
         _ => &row.end,
@@ -33,13 +34,12 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
     };
     let mut spans: Vec<_> = placed(&row.spans, (0, room)).collect();
     spans.extend(placed(end, (from, cols)));
-    hit(ctx, line, &spans);
+    hit(ctx, (line, cell), &spans);
     for (at, wide, span) in spans {
-        let rect = cells(ctx, line, (at, wide));
-        spanned(ctx, rect, (wide, span));
+        spanned(ctx, sized(line, cell, (at, wide)), (wide, span));
     }
     if let Some(at) = row.caret {
-        let x = cells(ctx, line, (at, 0)).x;
+        let x = sized(line, cell, (at, 0)).x;
         caret_bar(ctx, x, line, ctx.styles.color(Role::Accent));
     }
     dropped(ctx, line, row.drop);
@@ -58,7 +58,7 @@ fn placed<'r, 'a>(
 }
 
 /// One hit for each run of spans on the same target, lit under the pointer where they are.
-fn hit(ctx: &mut Ctx, line: Rect, spans: &[(usize, usize, &Span)]) {
+fn hit(ctx: &mut Ctx, (line, cell): (Rect, f32), spans: &[(usize, usize, &Span)]) {
     let mut runs: Vec<(usize, usize, &Span)> = Vec::new();
     for &(at, wide, span) in spans.iter().filter(|one| one.2.target.is_some()) {
         match runs.last_mut() {
@@ -67,7 +67,7 @@ fn hit(ctx: &mut Ctx, line: Rect, spans: &[(usize, usize, &Span)]) {
         }
     }
     for (from, to, first) in runs {
-        let (rect, target) = (cells(ctx, line, (from, to - from)), first.target.clone());
+        let (rect, target) = (sized(line, cell, (from, to - from)), first.target.clone());
         match (first.lit, target) {
             (true, Some(target)) => _ = glass_hoverable(ctx, rect, target),
             (false, Some(target)) => ctx.hit(rect, target),
@@ -78,9 +78,9 @@ fn hit(ctx: &mut Ctx, line: Rect, spans: &[(usize, usize, &Span)]) {
 
 /// `span` on its `wide` cells, cut to them.
 fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
-    if let Some(mark) = span.mark {
+    if let Some((mark, turn)) = span.mark {
         let size = ctx.tokens.icon.min(rect.h);
-        icon(ctx, square(rect, size), mark, span.role);
+        turned(ctx, square(rect, size), mark, turn, span.role);
     } else if !span.text.trim().is_empty() {
         let style = match span.face {
             Face::Thin => ctx.styles.thin(span.role),
@@ -116,11 +116,18 @@ fn grounded(ctx: &mut Ctx, line: Rect, kind: Ground) {
         Ground::Plain => return,
         Ground::Well => ctx.styles.well(),
         Ground::Code => ctx.styles.prose_code_ground(),
+        Ground::Deep => ctx.styles.deep(),
+        Ground::Tint(role) => ctx.styles.band_tint(role),
         Ground::Quote => {
             let edge = strip(line, 0.0, ctx.tokens.hairline * 2.0);
             return Panel::default()
                 .ground(ctx.styles.color(Role::Ghost))
                 .draw(ctx, edge);
+        }
+        Ground::Boxed(wide) => {
+            let boxed = cells(ctx, line, (0, wide));
+            let panel = Panel::default().ground(ctx.styles.deep());
+            return panel.border(ctx.styles.panel_edge()).draw(ctx, boxed);
         }
     };
     Panel::default().ground(color).draw(ctx, line);

@@ -48,5 +48,5 @@ impl Pane for OverviewPane {
 /// The Overview's rows in sight at the scroll, from the top of the pane.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     ctx.hit(area, Target::Overview);
-    drawn::<OverviewPane>(ctx, app, ui, area);
+    _ = drawn::<OverviewPane>(ctx, app, ui, area);
 }

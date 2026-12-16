@@ -14,7 +14,7 @@ use crate::views::session::View;
 use crate::views::session::mr::MrAct;
 
 /// The user's own MR, its pipeline failed, its first thread theirs and on a line.
-fn owned() -> groove_controllers::AppState {
+pub(in crate::tests::modes) fn owned() -> groove_controllers::AppState {
     let mut read = snapshot(MrState::Open, Some(CiState::Failed));
     read.details.mine = true;
     if let Some(ci) = read.ci.as_mut() {
@@ -33,7 +33,7 @@ fn owned() -> groove_controllers::AppState {
     showing(MrState::Open, read)
 }
 
-fn on_mr() -> crate::Ui {
+pub(in crate::tests::modes) fn on_mr() -> crate::Ui {
     let mut ui = moded();
     ui.session.view = View::Forge;
     ui

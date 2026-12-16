@@ -58,6 +58,12 @@ pub enum Mark {
     /// What a language server found wrong in a file, and what it warns of.
     Errors,
     Warnings,
+    /// An item of a list: a happening on an MR, a review's finding.
+    Item,
+    /// An agent the agent sent.
+    Sent,
+    /// How a thing stands, in its colour.
+    State,
 }
 
 impl Mark {
@@ -77,7 +83,7 @@ impl Mark {
             Mark::Ahead => Icon::ArrowUp,
             Mark::Behind => Icon::ArrowDown,
             Mark::Staged => Icon::Plus,
-            Mark::Modified | Mark::Context | Mark::Warnings => Icon::Dot,
+            Mark::Modified | Mark::Context | Mark::Warnings | Mark::State => Icon::Dot,
             Mark::Cluster => Icon::Kubernetes,
             Mark::Read | Mark::Copied => Icon::Check,
             Mark::Copy => Icon::Copy,
@@ -101,6 +107,8 @@ impl Mark {
             Mark::Split => Icon::Columns,
             Mark::Inline => Icon::Rows,
             Mark::File => Icon::File,
+            Mark::Item => Icon::Square,
+            Mark::Sent => Icon::Diamond,
         }
     }
 }

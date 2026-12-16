@@ -7,9 +7,9 @@ use groove_ui_kit::text::row;
 use std::borrow::Cow;
 
 use super::row::{Face, Fold, Row, RowKey, Span};
+use crate::components::cells::{cell, cells};
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::session::agent_pane::parts::{cell, cells};
 
 /// Characters on the grid: their text, their role, what a click on them does.
 pub(crate) type Piece = (String, Role, Option<Target>);
@@ -107,9 +107,9 @@ pub(crate) fn ruled<'a>(
     let titled = named.title.chars().count() + 2;
     let wide: usize = end.iter().map(Span::width).sum();
     let dashes = "─".repeat(cols.saturating_sub(wide).saturating_sub(titled + 2));
-    let fold = if named.open { "▾ " } else { "▸ " };
     let mut row = Row::of(vec![
-        Span::sign(fold, Role::Faint).on(target.clone()),
+        Span::folded(named.open, Role::Faint).on(target.clone()),
+        Span::gap(1).on(target.clone()),
         Span::named(named.title.to_string(), named.role).on(target.clone()),
         Span::gap(1),
         Span::sign(dashes, fade(named.role)),

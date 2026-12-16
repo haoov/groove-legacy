@@ -3,7 +3,7 @@
 pub(crate) mod aside;
 mod asked;
 pub(crate) mod attached;
-mod chat;
+pub(crate) mod chat;
 pub(crate) mod edits;
 mod entry;
 pub(crate) mod grid;
@@ -54,13 +54,12 @@ fn conversation(
     (app, ui): (&AppState, &Ui),
     (open, agent): (&Open, Option<&Agent>),
 ) {
-    let chat = app.agent.chat(&open.session.id);
     let foot = foot(ctx);
     let first = agent.and_then(|one| one.permissions.first());
     let asked = first.map(|one| (one, ui.agent.picked(&one.id).len()));
     let place = placed(open);
     let ends = asked::ends(ctx, asked, foot);
-    chat::draw(ctx, (open, chat), ui, ends);
+    chat::draw(ctx, app, ui, ends);
     ctx.layer();
     if let Some((one, picked)) = asked {
         let scrolled = ui.agent.asked_scroll(&one.id);

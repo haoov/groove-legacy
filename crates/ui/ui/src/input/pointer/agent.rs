@@ -76,7 +76,7 @@ fn unfolded(ui: &mut Ui, hits: &Hits, id: &str) -> Vec<Command> {
         ui.agent.opened.push(id.to_string());
     }
     if let Some(scroll) = hits.sent(id) {
-        ui.agent.scroll = scroll;
+        ui.agent.place.scroll = scroll;
     }
     Vec::new()
 }

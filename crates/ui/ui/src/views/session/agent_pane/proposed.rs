@@ -1,13 +1,12 @@
 //! A command the agent proposed: its line and why, then `r run · e edit · d drop`, or what became of it.
 
-use groove_gfx::Rect;
 use groove_types::chat::Proposed;
 use groove_ui_kit::base::style::Role;
 
-use super::grid::{GUTTER, Line, Part, Seen, wrap};
-use super::parts::{after, cut, gutter, tinted};
-use crate::ctx::Ctx;
+use super::grid::{GUTTER, Out, wrap};
+use super::parts::{after, marked};
 use crate::hit::Target;
+use crate::views::grid::{Ground, Row, Span, rule};
 
 /// What a card does to the proposal its tool call names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,59 +41,52 @@ impl Decided<'_> {
     }
 }
 
-/// Its head, its line and its reason wrapped, then its acts.
-pub(super) fn lines<'a>(one: &'a Proposed, seen: &Seen) -> Vec<Line<'a>> {
-    let stands = seen.decided.of(one);
-    let cols = seen.cols - GUTTER;
-    let typed = wrap(&format!(">> {}", one.line), cols)
-        .into_iter()
-        .map(Part::Line);
-    let reason = wrap(one.reason.as_deref().unwrap_or_default(), cols);
-    let parts = std::iter::once(Part::Head)
-        .chain(typed)
-        .chain(reason.into_iter().map(Part::Reason))
-        .chain(std::iter::once(Part::Acts));
-    parts
-        .map(|part| Line::Proposal(one, stands, part))
-        .collect()
-}
-
-/// One row of the card, tinted while it waits on the user.
-pub(super) fn draw(ctx: &mut Ctx, line: Rect, (one, stands): (&Proposed, Stands), part: &Part) {
+/// Its head, its line and its reason wrapped, then its keys; tinted while it waits.
+pub(super) fn rows<'a>(out: &mut Out<'a, '_>, one: &'a Proposed) {
+    let stands = out.seen.decided.of(one);
     let role = match stands {
         Stands::Waiting => Role::Accent,
         _ => Role::Ghost,
     };
-    if stands == Stands::Waiting {
-        tinted(ctx, line, Role::Accent);
+    let cols = out.seen.cols - GUTTER;
+    let mut rows = vec![marked(Span::sign("»", role))];
+    rows[0].push(Span::thin("proposed command", role));
+    let typed = wrap(&format!(">> {}", one.line), cols).into_iter();
+    let reason = wrap(one.reason.as_deref().unwrap_or_default(), cols).into_iter();
+    let worded = typed.map(|one| (one, Role::Text));
+    for (text, role) in worded.chain(reason.map(|one| (one, Role::Muted))) {
+        let mut row = after();
+        row.push(Span::thin(text, role));
+        rows.push(row);
     }
-    let room = after(ctx, line, GUTTER);
-    match part {
-        Part::Head => {
-            gutter(ctx, line, "»", role);
-            cut(ctx, room, "proposed command", role);
+    rows.push(acts(&one.id, stands));
+    let keyed = KEYS.map(|(key, _, act)| (key, Target::Proposed(one.id.clone(), act)));
+    for mut row in rows {
+        row.acts = keyed.to_vec();
+        if stands == Stands::Waiting {
+            row.ground = Ground::Tint(Role::Accent);
         }
-        Part::Line(text) => cut(ctx, room, text, Role::Text),
-        Part::Reason(text) => cut(ctx, room, text, Role::Muted),
-        Part::Acts => acts(ctx, room, (&one.id, stands)),
+        out.push(row);
     }
 }
 
+const KEYS: [(char, &str, ProposedAct); 3] = [
+    ('r', "run", ProposedAct::Run),
+    ('e', "edit", ProposedAct::Edit),
+    ('d', "drop", ProposedAct::Drop),
+];
+
 /// `r run  e edit  d drop` while it waits, each a click; once decided, what became of it.
-fn acts(ctx: &mut Ctx, room: Rect, (id, stands): (&str, Stands)) {
-    let (word, role) = match stands {
-        Stands::Typed => ("typed in the terminal", Role::Ok),
-        Stands::Dropped => ("dropped", Role::Ghost),
-        Stands::Waiting => ("", Role::Text),
-    };
-    if !word.is_empty() {
-        return cut(ctx, room, word, role);
+fn acts<'a>(id: &str, stands: Stands) -> Row<'a> {
+    let mut row = after();
+    match stands {
+        Stands::Typed => _ = row.push(Span::thin("typed in the terminal", Role::Ok)),
+        Stands::Dropped => _ = row.push(Span::thin("dropped", Role::Ghost)),
+        Stands::Waiting => {
+            let keys =
+                KEYS.map(|(key, word, act)| (key, word, Target::Proposed(id.to_string(), act)));
+            row.spans.extend(rule::keys(keys));
+        }
     }
-    let acts = [
-        ('r', "run", ProposedAct::Run),
-        ('e', "edit", ProposedAct::Edit),
-        ('d', "drop", ProposedAct::Drop),
-    ]
-    .map(|(key, word, act)| (key, word, Target::Proposed(id.to_string(), act)));
-    super::parts::keys(ctx, room, &acts);
+    row
 }

@@ -1,6 +1,7 @@
 //! The rows that open something in the gutter: an item's head, a reply's, a finding's, a commit.
 
 use groove_types::{Finding, MrNote, Timestamp};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::ago;
 
@@ -13,7 +14,7 @@ use crate::views::session::mr::activity::head::Head;
 pub(super) fn head<'a>(head: Head, (at, now): (Timestamp, Timestamp)) -> Row<'a> {
     let fade = |role| if head.dim { Role::Ghost } else { role };
     let mut row = Row::blank();
-    row.to(INSET).push(Span::sign("■", head.role));
+    row.to(INSET).push(Span::icon(Mark::Item, head.role));
     row.to(WORDS)
         .push(Span::named(head.who, fade(Role::Text)))
         .push(Span::gap(1))
@@ -53,7 +54,7 @@ pub(super) fn finding<'a>(one: &'a Finding) -> Row<'a> {
         crate::components::label_role(said.label)
     });
     let mut row = Row::blank();
-    row.to(INSET).push(Span::sign("■", role));
+    row.to(INSET).push(Span::icon(Mark::Item, role));
     row.to(WORDS);
     if let Some(said) = labelled {
         let label = groove_types::Labelled::prefix(said.label, &said.decorations);

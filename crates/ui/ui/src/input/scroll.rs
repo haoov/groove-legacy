@@ -179,7 +179,7 @@ fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, 
         _ => {}
     }
     let far = hits.extent(Scroller::Chat);
-    ui.agent.scroll = (ui.agent.scroll + delta.down(tokens.row)).clamp(0.0, far);
+    ui.agent.place.scroll = (ui.agent.place.scroll + delta.down(tokens.row)).clamp(0.0, far);
 }
 
 /// The wheel over one terminal of the manual section, at the cell it stands on.

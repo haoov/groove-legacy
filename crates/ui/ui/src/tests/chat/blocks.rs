@@ -70,10 +70,10 @@ fn the_agent_speaks_under_its_name_once_a_turn() {
         .expect("the conversation");
     let runs = frame.layers().iter().flat_map(|one| one.texts.iter());
     let named = runs
-        .filter(|run| run.text.starts_with("── agent") && chat.contains(run.x, run.y))
+        .filter(|run| run.text == "agent" && chat.contains(run.x, run.y))
         .count();
     assert_eq!(named, 1, "{texts:?}");
-    assert!(texts.iter().any(|one| one.starts_with("── you")));
+    assert!(texts.iter().any(|one| one == "you"));
 }
 
 #[test]

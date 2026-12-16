@@ -9,7 +9,9 @@ use super::{WORKTREE, chat_ui, ran, talking};
 use crate::hit::Hits;
 use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{all_texts, changed_files, window};
+use crate::views::grid::{Blocks, Pane};
 use crate::views::session::View;
+use crate::views::session::agent_pane::chat::ChatPane;
 use crate::{Region, Ui};
 
 /// A key in the conversation, against what the last frame drew.
@@ -66,7 +68,7 @@ fn j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one() {
     assert_eq!(yanked(&mut ui, &app), "five", "k first holds the last line");
     key('k', &mut ui, &app);
     assert!(
-        yanked(&mut ui, &app).starts_with("── agent"),
+        yanked(&mut ui, &app).starts_with("agent"),
         "a rule is a line"
     );
     key('k', &mut ui, &app);
@@ -79,9 +81,9 @@ fn j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one() {
     assert_eq!(yanked(&mut ui, &app), "four");
     key('j', &mut ui, &app);
     key('j', &mut ui, &app);
-    assert!(yanked(&mut ui, &app).starts_with("── agent"));
+    assert!(yanked(&mut ui, &app).starts_with("agent"));
     key('g', &mut ui, &app);
-    assert!(yanked(&mut ui, &app).starts_with("── you"));
+    assert!(yanked(&mut ui, &app).starts_with("you"));
 }
 
 #[test]
@@ -92,9 +94,11 @@ fn braces_jump_to_where_a_turn_starts() {
     let mut seen = Vec::new();
     for c in ['{', '{', '{', '{', '}', '}'] {
         key(c, &mut ui, &app);
-        seen.push(ui.agent.held.map(|one| (one.0, one.1)));
+        seen.push(ui.agent.place.held);
     }
-    let starts = [4, 3, 1, 0, 1, 3].map(|at| Some((at, 0)));
+    let at = (100, groove_types::Timestamp::now());
+    let grid = ChatPane::grid(&app, &ui, at).expect("a grid");
+    let starts = [4, 3, 1, 0, 1, 3].map(|at| Some((grid.blocks.key(at), 0)));
     assert_eq!(seen, starts);
 }
 
@@ -138,11 +142,14 @@ fn j_and_k_walk_through_an_entry_taller_than_the_pane() {
     for _ in 0..80 {
         key('k', &mut ui, &app);
     }
-    assert!(ui.agent.scroll > 0.0, "the column follows the line held");
+    assert!(
+        ui.agent.place.scroll > 0.0,
+        "the column follows the line held"
+    );
     let held = yanked(&mut ui, &app);
     assert!(held.starts_with("paragraph"), "{held}");
     key('G', &mut ui, &app);
-    assert_eq!(ui.agent.scroll, 0.0);
+    assert_eq!(ui.agent.place.scroll, 0.0);
 }
 
 #[test]

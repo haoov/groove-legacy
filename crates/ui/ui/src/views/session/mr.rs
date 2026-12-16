@@ -77,7 +77,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     if read(app).is_none() {
         return absent(ctx, app, area);
     }
-    drawn::<ForgePane>(ctx, app, ui, area);
+    _ = drawn::<ForgePane>(ctx, app, ui, area);
 }
 
 /// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.

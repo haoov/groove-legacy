@@ -1,17 +1,14 @@
 //! Reads, searches, commands and calls back to back, folded into one row counted in words;
 //! opened, each step's target wrapped and the last lines it printed, set in under it.
 
-use groove_gfx::Rect;
 use groove_types::chat::{Glance, Step};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::Panel;
-use groove_ui_kit::text::{Label, lasted};
-use groove_ui_kit::widgets::glass_hoverable;
+use groove_ui_kit::text::lasted;
 
-use super::grid::{GUTTER, Line, Seen, wrap};
-use super::parts::{after, cut, gutter, tally};
-use crate::ctx::Ctx;
+use super::grid::{GUTTER, Out, wrap};
+use super::parts::{after, marked, tally};
 use crate::hit::Target;
+use crate::views::grid::{Ground, Row, Span};
 
 /// The last lines of a command's output an opened block shows.
 const OUTPUT_LINES: usize = 8;
@@ -45,82 +42,61 @@ fn took(glance: &Glance, at: usize) -> Option<String> {
 }
 
 /// The head row; opened, a row for each piece of each step's target, then what it printed.
-pub(super) fn lines<'a>(glance: &'a Glance, seen: &Seen) -> Vec<Line<'a>> {
+pub(super) fn rows<'a>(out: &mut Out<'a, '_>, glance: &'a Glance) {
     if glance.steps.is_empty() {
-        return Vec::new();
+        return;
     }
-    let open = seen.opened.contains(&key(glance));
-    let mut out = vec![Line::Steps(glance, open)];
+    let open = out.seen.opened.contains(&key(glance));
+    out.push(head(glance, open));
     if !open {
-        return out;
+        return;
     }
     let word = |step: &Step| step.kind.word().chars().count();
     let kinds = glance.steps.iter().map(word).max().unwrap_or(0);
     for (at, step) in glance.steps.iter().enumerate() {
-        let timed = took(glance, at).map_or(0, |one| one.chars().count() + 1);
-        let room = seen.cols.saturating_sub(GUTTER + kinds + 1 + timed);
+        let took = took(glance, at);
+        let timed = took.as_ref().map_or(0, |one| one.chars().count() + 1);
+        let room = out.seen.cols.saturating_sub(GUTTER + kinds + 1 + timed);
+        let role = if failed(step) { Role::Bad } else { Role::Muted };
         let mut pieces = wrap(step.target.trim(), room);
         if pieces.is_empty() {
             pieces.push(String::new());
         }
-        out.extend(pieces.into_iter().enumerate().map(|(n, piece)| Line::Step {
-            glance,
-            at,
-            piece,
-            first: n == 0,
-            kinds,
-        }));
-        let printed = output(step).map(tail).unwrap_or_default();
-        out.extend(
-            printed
-                .into_iter()
-                .map(|one| Line::Printed(one, failed(step))),
-        );
+        for (n, piece) in pieces.into_iter().enumerate() {
+            let mut row = after();
+            if n == 0 {
+                row.push(Span::thin(step.kind.word().to_lowercase(), Role::Faint));
+                row.end = took
+                    .iter()
+                    .map(|one| Span::thin(one.clone(), Role::Ghost))
+                    .collect();
+            }
+            row.to(GUTTER + kinds + 1).push(Span::thin(piece, role));
+            out.push(row);
+        }
+        for line in output(step).map(tail).unwrap_or_default() {
+            out.push(printed(line, failed(step)));
+        }
     }
-    out
 }
 
 /// `▸ read 3 · ran 1 … 4s`: the block folded or opened, a click away.
-pub(super) fn head(ctx: &mut Ctx, line: Rect, glance: &Glance, open: bool) {
-    glass_hoverable(ctx, line, Target::Commands(key(glance)));
-    let mark = if open { "▾" } else { "▸" };
-    let mut room = gutter(ctx, line, mark, Role::Ghost);
+fn head<'a>(glance: &Glance, open: bool) -> Row<'a> {
+    let mut row = marked(Span::folded(open, Role::Ghost));
+    row.spans.extend(tally(glance));
     let whole = glance.since.zip(glance.until).map(|(a, b)| a.age_at(b));
     if let Some(took) = whole.filter(|one| !one.is_zero()).map(lasted) {
-        Label::new(&took, ctx.styles.body(Role::Ghost)).right(ctx, &mut room, 0.0);
+        row.end = vec![Span::thin(took, Role::Ghost)];
     }
-    tally(ctx, &mut room, glance);
-}
-
-/// One row of a step: its kind in its column, a piece of its target, its time on the first.
-pub(super) fn step(
-    ctx: &mut Ctx,
-    line: Rect,
-    (glance, at): (&Glance, usize),
-    piece: &str,
-    (first, kinds): (bool, usize),
-) {
-    let mut room = after(ctx, line, GUTTER);
-    if first {
-        if let Some(took) = took(glance, at) {
-            Label::new(&took, ctx.styles.body(Role::Ghost)).right(ctx, &mut room, 0.0);
-        }
-        let word = glance.steps[at].kind.word().to_lowercase();
-        Label::new(&word, ctx.styles.body(Role::Faint)).draw(ctx, room);
-    }
-    let role = if failed(&glance.steps[at]) {
-        Role::Bad
-    } else {
-        Role::Muted
-    };
-    let room = after(ctx, room, kinds + 1);
-    cut(ctx, room, piece, role);
+    row.target = Some(Target::Commands(key(glance)));
+    row
 }
 
 /// A line a command printed, set in on the terminal's ground.
-pub(super) fn printed(ctx: &mut Ctx, line: Rect, text: &str, failed: bool) {
-    let room = after(ctx, line, GUTTER + GUTTER);
-    Panel::default().ground(ctx.styles.deep()).draw(ctx, room);
+fn printed<'a>(text: &'a str, failed: bool) -> Row<'a> {
+    let mut row = Row::blank();
     let role = if failed { Role::Bad } else { Role::Faint };
-    cut(ctx, room, text, role);
+    row.to(GUTTER * 2).push(Span::thin(text, role));
+    (row.ground, row.inset) = (Ground::Deep, GUTTER * 2);
+    row
 }

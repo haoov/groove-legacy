@@ -106,9 +106,9 @@ fn time_a_frame_of_the_conversation() {
         let mut app = chatty(turns);
         let mut ui = chat_ui();
         let bottom = timed(&app, &ui, &mut fonts, 20);
-        ui.agent.scroll = DEEP;
+        ui.agent.place.scroll = DEEP;
         let middle = timed(&app, &ui, &mut fonts, 20);
-        ui.agent.scroll = 0.0;
+        ui.agent.place.scroll = 0.0;
         app.agent.agents[0].1.activity.status = AgentStatus::Working;
         let working = timed(&app, &ui, &mut fonts, 20);
         println!(
@@ -133,7 +133,7 @@ fn time_the_draw_of_the_conversation() {
         let runs = 200;
         let started = Instant::now();
         for at in 0..runs {
-            ui.agent.scroll = (at % 20) as f32 * 7.0;
+            ui.agent.place.scroll = (at % 20) as f32 * 7.0;
             let (frame, _) = view(&app, &ui, window(), renderer.fonts());
             renderer.render(&frame).expect("rendered");
         }

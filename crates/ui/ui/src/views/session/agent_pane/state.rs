@@ -17,12 +17,10 @@ pub enum Band {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AgentUi {
     pub prompt: views::session::Prompt,
-    /// How far the conversation is scrolled up from its end, in pixels.
-    pub scroll: f32,
+    /// The row the keys hold, and how far the conversation is scrolled up from its end.
+    pub place: crate::views::grid::Place,
     /// What a drag holds of the conversation: where it started and where it is, the scroll taken out.
     pub reading: Option<((f32, f32), (f32, f32))>,
-    /// The row the keys hold: a block, and on a run of edits one of its files.
-    pub held: Option<super::grid::Held>,
     /// The glances whose commands show whole, by their first command.
     pub opened: Vec<String>,
     pub said: super::grid::Said,
@@ -85,12 +83,12 @@ impl AgentUi {
 
     /// A point on the screen as one of the conversation's own, its scroll taken out.
     pub fn unscrolled(&self, (x, y): (f32, f32)) -> (f32, f32) {
-        (x, y - self.scroll)
+        (x, y - self.place.scroll)
     }
 
     /// The ends of what a drag holds of the conversation, on the screen at its scroll.
     pub fn held(&self) -> Option<((f32, f32), (f32, f32))> {
         let ((a, b), (c, d)) = self.reading?;
-        Some(((a, b + self.scroll), (c, d + self.scroll)))
+        Some(((a, b + self.place.scroll), (c, d + self.place.scroll)))
     }
 }

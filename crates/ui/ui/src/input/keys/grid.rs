@@ -6,7 +6,7 @@ use groove_ui_kit::base::ctx::Metrics;
 use crate::Ui;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::grid::{Pane, RowKey, Sight, walked};
+use crate::views::grid::{Pane, RowKey, Sight, kept, scrolled, walked};
 
 /// What the key does on the held row, read before the grid lets go of the state.
 enum Then {
@@ -31,9 +31,9 @@ pub(crate) fn keyed<P: Pane>(
             }
             sent
         }
-        Then::Walk(held, top) => {
+        Then::Walk(held, scroll) => {
             let place = P::place_mut(ui);
-            (place.held, place.top) = (held, top);
+            (place.held, place.scroll) = (held, scroll);
             Vec::new()
         }
     })
@@ -48,7 +48,7 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         room: laid.room.h,
     };
     let place = P::place(ui);
-    let scroll = sight.ended(place.top);
+    let scroll = scrolled::<P>(sight, place.scroll);
     let now = place.held.and_then(|one| grid.find(one));
     let held = now.and_then(|at| grid.line(at)).map(|(row, _)| row);
     Some(match act {
@@ -75,7 +75,7 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         }
         _ => {
             let (to, scroll) = walked(act, sight, || grid.heads(), (now, scroll))?;
-            Then::Walk(grid.key_at(to), sight.extent() - scroll)
+            Then::Walk(grid.key_at(to), kept::<P>(sight, scroll))
         }
     })
 }

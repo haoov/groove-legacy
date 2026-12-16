@@ -245,6 +245,10 @@ directly.
   `the_held_row_stays_on_what_it_holds_when_rows_land_above_it`,
   `space_on_a_section_s_row_folds_it_and_holds_its_rule`, `y_copies_the_held_row_s_words`
   and `enter_presses_what_a_click_on_the_row_presses`.
+- **A grid row draws only characters every mono face carries.** A span is clipped to its
+  cells, so a glyph from a fallback font is cut. Any other mark is an icon span.
+  *Example:* the conversation's edits open on `Mark::Edit`, not on `✎`. Enforced by
+  `a_grid_row_draws_only_characters_the_mono_faces_carry`.
 - **A new widget serves more than one view.** A part only one view draws stays in that
   view, made of kit widgets.
 - **Dead keys compose in winit.** Groove never enables an input method. Under ctrl or

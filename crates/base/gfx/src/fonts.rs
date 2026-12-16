@@ -221,6 +221,23 @@ impl Fonts {
         buf.layout_runs().map(|run| run.line_w).fold(0.0, f32::max)
     }
 
+    /// Whether every character of `text` is drawn from the mono family itself, none from a fallback.
+    pub fn covers(&mut self, text: &str, weight: Weight) -> bool {
+        let mut buf = Buffer::new(&mut self.system, Metrics::new(16.0, 16.0));
+        let attrs = self.attrs(Font::Mono, weight);
+        buf.set_text(text, &attrs, Shaping::Advanced, None);
+        buf.shape_until_scroll(&mut self.system, false);
+        let runs = buf.layout_runs();
+        let faces: Vec<_> = runs
+            .flat_map(|run| run.glyphs.iter().map(|one| one.font_id))
+            .collect();
+        let family = self.mono.name();
+        faces.into_iter().all(|id| {
+            let face = self.system.db().face(id);
+            face.is_some_and(|face| face.families.iter().any(|(name, _)| name == family))
+        })
+    }
+
     /// One character's width of the mono font at `size`, as the text is drawn.
     pub fn advance(&mut self, size: f32) -> f32 {
         self.measure("M", Font::Mono, Weight::Regular, size)

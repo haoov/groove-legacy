@@ -1,44 +1,32 @@
-//! What the conversation's rows share: the cell, a turn's rule, a gutter mark, the steps' tally.
+//! What the conversation's rows share: a gutter mark, a turn's rule, the steps' tally, the counts.
 
-use groove_gfx::Rect;
 use groove_types::Timestamp;
 use groove_types::chat::{Glance, Kind};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::Panel;
-use groove_ui_kit::text::{Label, ago, elide, row};
+use groove_ui_kit::text::ago;
 
 use super::grid::GUTTER;
-use crate::ctx::Ctx;
+use crate::views::grid::{Row, Span};
 
-pub(crate) use crate::components::cells::{after, cell, cells, keys};
-
-/// `text` on `line`, cut with `…` where it would run past.
-pub(crate) fn cut(ctx: &mut Ctx, line: Rect, text: &str, role: Role) {
-    cut_in(ctx, line, text, (role, false));
+/// A row with `mark` in the gutter, its words to follow from the gutter's end.
+pub(super) fn marked(mark: Span) -> Row {
+    let mut row = Row::of(vec![mark]);
+    row.to(GUTTER);
+    row
 }
 
-/// Words to read on `line`, in the light face.
-pub(crate) fn read(ctx: &mut Ctx, line: Rect, text: &str, role: Role) {
-    cut_in(ctx, line, text, (role, true));
-}
-
-fn cut_in(ctx: &mut Ctx, line: Rect, text: &str, (role, thin): (Role, bool)) {
-    let style = match thin {
-        true => ctx.styles.thin(role),
-        false => ctx.styles.body(role),
-    };
-    let shown = elide(ctx, text, &style, line.w);
-    row(ctx, line, 0.0, &shown, style);
-}
-
-pub(crate) fn tinted(ctx: &mut Ctx, line: Rect, role: Role) {
-    Panel::default()
-        .ground(ctx.styles.band_tint(role))
-        .draw(ctx, line);
+/// A row from the gutter's end.
+pub(super) fn after<'a>() -> Row<'a> {
+    let mut row = Row::blank();
+    row.to(GUTTER);
+    row
 }
 
 /// `── you · 4m ──────`: who opens the turn and when, the rule running to the column's end.
-pub(super) fn rule(ctx: &mut Ctx, line: Rect, (agent, at, waits): (bool, Option<Timestamp>, bool)) {
+pub(super) fn rule<'a>(
+    (agent, at, waits): (bool, Option<Timestamp>, bool),
+    (cols, now): (usize, Timestamp),
+) -> Row<'a> {
     let (name, role) = if agent {
         ("agent", Role::Accent)
     } else {
@@ -46,34 +34,59 @@ pub(super) fn rule(ctx: &mut Ctx, line: Rect, (agent, at, waits): (bool, Option<
     };
     let when = match (waits, at) {
         (true, _) => " · waits".to_string(),
-        (_, Some(at)) => format!(" · {}", ago(at.age_at(ctx.now))),
+        (_, Some(at)) => format!(" · {}", ago(at.age_at(now))),
         _ => String::new(),
     };
-    let said = format!("── {name}{when} ");
-    let cols = (line.w / cell(ctx)) as usize;
-    let dashes = cols.saturating_sub(said.chars().count());
-    let drawn = format!("{said}{}", "─".repeat(dashes));
-    row(ctx, line, 0.0, &drawn, ctx.styles.body(role));
-}
-
-/// A mark in the gutter at the left of `line`; returns the room after it.
-pub(super) fn gutter(ctx: &mut Ctx, line: Rect, mark: &str, role: Role) -> Rect {
-    Label::new(mark, ctx.styles.body(role)).draw(ctx, line);
-    after(ctx, line, GUTTER)
+    let mut row = Row::of(vec![
+        Span::sign("── ", role),
+        Span::named(name, role),
+        Span::thin(when, role),
+        Span::gap(1),
+    ]);
+    let dashes = cols.saturating_sub(row.width());
+    row.push(Span::sign("─".repeat(dashes), role));
+    row
 }
 
 /// `read 3 · searched 2 · ran 1`: each kind of step that happened, its word then its count.
-pub(super) fn tally(ctx: &mut Ctx, room: &mut Rect, glance: &Glance) {
+pub(super) fn tally<'a>(glance: &Glance) -> Vec<Span<'a>> {
     let counted = Kind::ALL.map(|kind| (kind, glance.count(kind)));
     let shown = counted.into_iter().filter(|(_, count)| *count > 0);
-    let gap = cell(ctx);
+    let mut out = Vec::new();
     for (at, (kind, count)) in shown.enumerate() {
         if at > 0 {
-            Label::new("·", ctx.styles.body(Role::Ghost)).left(ctx, room, gap);
+            out.extend([Span::gap(1), Span::sign("·", Role::Ghost), Span::gap(1)]);
         }
-        let word = kind.word().to_lowercase();
-        Label::new(&word, ctx.styles.body(Role::Muted)).left(ctx, room, gap);
-        let count = count.to_string();
-        Label::new(&count, ctx.styles.body(Role::Faint)).left(ctx, room, gap);
+        out.push(Span::thin(kind.word().to_lowercase(), Role::Muted));
+        out.push(Span::gap(1));
+        out.push(Span::thin(count.to_string(), Role::Faint));
+    }
+    out
+}
+
+/// `+12 -3`: what was added and removed; a zero writes nothing.
+pub(super) fn changes<'a>((added, removed): (u32, u32)) -> Vec<Span<'a>> {
+    let signed = [(added, Role::Ok, '+'), (removed, Role::Bad, '-')];
+    let mut out = Vec::new();
+    for (count, role, sign) in signed.into_iter().filter(|(count, ..)| *count > 0) {
+        if !out.is_empty() {
+            out.push(Span::gap(1));
+        }
+        out.push(Span::thin(format!("{sign}{count}"), role));
+    }
+    out
+}
+
+/// `text` cut to `cols` characters from its start, `…` where it was cut.
+pub(super) fn cut_start(text: &str, cols: usize) -> String {
+    let count = text.chars().count();
+    if count <= cols {
+        return text.to_string();
+    }
+    let kept: String = text.chars().skip(count + 1 - cols.max(1)).collect();
+    if cols == 0 {
+        kept
+    } else {
+        format!("…{kept}")
     }
 }

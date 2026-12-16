@@ -42,10 +42,16 @@ pub(crate) fn keys(ctx: &mut Ctx, room: Rect, acts: &[(char, &str, Target)]) {
 }
 
 /// The `wide` cells of `line` from cell `from`.
-pub(crate) fn cells(ctx: &mut Ctx, line: Rect, (from, wide): (usize, usize)) -> Rect {
-    let room = after(ctx, line, from);
-    let right = (room.w - wide as f32 * cell(ctx)).max(0.0);
-    room.pad(Edges {
+pub(crate) fn cells(ctx: &mut Ctx, line: Rect, at: (usize, usize)) -> Rect {
+    sized(line, cell(ctx), at)
+}
+
+/// The `wide` cells of `line` from cell `from`, each `cell` wide.
+pub(crate) fn sized(line: Rect, cell: f32, (from, wide): (usize, usize)) -> Rect {
+    let left = (from as f32 * cell).min(line.w);
+    let right = (line.w - left - wide as f32 * cell).max(0.0);
+    line.pad(Edges {
+        left,
         right,
         ..Edges::all(0.0)
     })

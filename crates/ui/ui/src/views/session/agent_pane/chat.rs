@@ -1,8 +1,9 @@
 //! The transcript's column: its grid's rows in sight at the scroll, resting on the column's foot.
 
-use groove_controllers::session_service::Open;
+use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
-use groove_types::chat::{Chat, Entry};
+use groove_types::Timestamp;
+use groove_types::chat::Entry;
 use groove_ui_kit::base::ctx::Run;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
@@ -10,18 +11,55 @@ use groove_ui_kit::shape::band;
 use groove_ui_kit::text::row;
 use groove_ui_kit::widgets::text_band;
 
-use super::grid::{self, Grid, Sight};
-use super::rows::Row;
+use super::grid::{self, Grid, Sight, Talk};
+use super::rows::Row as Block;
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::hit::chat::Laid;
 use crate::hit::read::{self, Line};
-use crate::hit::{Scroller, Target};
-use crate::views::grid::column;
+use crate::hit::{Hits, Scroller, Target};
+use crate::views::grid::{Blocks, Pane, Place, drawn};
 
 const EMPTY: &str = "The conversation shows here once the agent writes its transcript.";
 
+/// The conversation as a pane of the grid, resting on its last row.
+pub(crate) struct ChatPane;
+
+impl Pane for ChatPane {
+    type Blocks<'a> = Talk<'a>;
+    const SCROLLER: Scroller = Scroller::Chat;
+    const ENDED: bool = true;
+
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, at: (usize, Timestamp)) -> Option<Grid<'a>> {
+        let open = app.session.selected()?;
+        let chat = app.agent.chat(&open.session.id);
+        let grid = grid::of((chat, open), ui, at);
+        (grid.len() > 0).then_some(grid)
+    }
+
+    fn room(_ctx: &mut Ctx, area: Rect) -> Rect {
+        area
+    }
+
+    fn place(ui: &Ui) -> &Place {
+        &ui.agent.place
+    }
+
+    fn place_mut(ui: &mut Ui) -> &mut Place {
+        &mut ui.agent.place
+    }
+
+    fn laid(hits: &Hits) -> &Laid {
+        hits.chat()
+    }
+
+    fn laid_mut(hits: &mut Hits) -> &mut Laid {
+        hits.chat_mut()
+    }
+}
+
 /// The rows in sight, resting above `ends`, clipped to the pane.
-pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui, ends: f32) {
+pub(super) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, ends: f32) {
     let pane = ctx.app.layout.agent;
     ctx.hit(pane, Target::Chat);
     let [body, _] = column_in(
@@ -32,33 +70,13 @@ pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui,
         ],
     );
     let body = body.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
-    let cols = (body.w / super::parts::cell(ctx)).max(0.0) as usize;
-    let grid = grid::of(chat, ui, cols);
-    {
-        let kept = ctx.app.hits.chat_mut();
-        (kept.room, kept.cols) = (body, cols);
-    }
-    if grid.len() == 0 {
+    let mut shown = None;
+    let runs = ctx.read(|ctx| shown = drawn::<ChatPane>(ctx, app, ui, body));
+    let Some((grid, sight)) = shown else {
         let style = ctx.styles.body(Role::Faint);
         return row(ctx, band(body, 0.0, ctx.tokens.line), 0.0, EMPTY, style);
-    }
-    let sight = Sight {
-        rows: grid.len(),
-        line: ctx.tokens.line,
-        room: body.h,
     };
-    let scroll = ui.agent.scroll.min(sight.extent());
-    ctx.app.hits.scrolls(Scroller::Chat, sight.extent());
     sent(ctx, &grid, sight);
-    let runs = ctx.read(|ctx| {
-        ctx.clipped(pane, |ctx| {
-            let held = ui.agent.held.and_then(|one| grid.row_of(one));
-            let rows = grid.rows(sight.seen(scroll));
-            column(ctx, (body, sight, scroll), held, rows, |ctx, line, one| {
-                super::entry::draw(ctx, line, open, one);
-            });
-        })
-    });
     read_out(ctx, runs, pane);
     dragged(ctx, ui, pane);
 }
@@ -66,11 +84,11 @@ pub(super) fn draw(ctx: &mut Ctx, (open, chat): (&Open, Option<&Chat>), ui: &Ui,
 /// Each sent agent kept with the scroll that stands its head at the column's top.
 fn sent(ctx: &mut Ctx, grid: &Grid, sight: Sight) {
     for (block, one) in grid.blocks.shown.iter().enumerate() {
-        if let Row::Entry {
+        if let Block::Entry {
             entry: Entry::Subagent(sub),
             ..
         } = one
-            && let Some(at) = grid.row_of((block, usize::from(one.head())))
+            && let Some(at) = grid.find((grid.blocks.key(block), usize::from(one.head())))
         {
             ctx.app.hits.sent_at(&sub.id, sight.topped(at));
         }

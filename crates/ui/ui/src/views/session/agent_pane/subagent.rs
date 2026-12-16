@@ -1,61 +1,52 @@
 //! An agent the agent sent: its type, task, state and time; opened, its steps and its answer.
 
-use groove_gfx::Rect;
+use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry, Sent, Subagent};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::{Label, lasted};
-use groove_ui_kit::widgets::glass_hoverable;
+use groove_ui_kit::text::lasted;
 
-use super::grid::{GUTTER, Line, Seen, wrap};
-use super::parts::{after, cell, cut, gutter, read, tally};
-use crate::ctx::Ctx;
+use super::grid::{GUTTER, Out, wrap};
+use super::parts::{after, marked, tally};
 use crate::hit::Target;
+use crate::views::grid::{Row, Span};
 
 /// Its head row; opened, its steps counted and its whole answer under it.
-pub(super) fn lines<'a>(sub: &'a Subagent, seen: &Seen) -> Vec<Line<'a>> {
-    let open = seen.opened.contains(&sub.id);
-    let mut out = vec![Line::Sent(sub, open)];
+pub(super) fn rows<'a>(out: &mut Out<'a, '_>, sub: &'a Subagent) {
+    let open = out.seen.opened.contains(&sub.id);
+    out.push(head(sub, open, out.seen.now));
     if !open {
-        return out;
+        return;
     }
     if !sub.steps.steps.is_empty() {
-        out.push(Line::Tally(&sub.steps));
+        let mut row = after();
+        row.spans.extend(tally(&sub.steps));
+        out.push(row);
     }
     let answer = sub.answer.as_deref().unwrap_or_default();
-    out.extend(
-        wrap(answer, seen.cols - GUTTER)
-            .into_iter()
-            .map(Line::Answer),
-    );
-    out
-}
-
-/// `▸ ◆ explore · its task` at the left; its state and how long it took at the right.
-pub(super) fn head(ctx: &mut Ctx, line: Rect, sub: &Subagent, open: bool) {
-    glass_hoverable(ctx, line, Target::Commands(sub.id.clone()));
-    let mark = if open { "▾" } else { "▸" };
-    let mut top = gutter(ctx, line, mark, Role::Ghost);
-    let gap = cell(ctx);
-    if let Some(took) = took(ctx, sub) {
-        Label::new(&took, ctx.styles.body(Role::Ghost)).right(ctx, &mut top, 0.0);
+    for piece in wrap(answer, out.seen.cols - GUTTER) {
+        let mut row = after();
+        row.push(Span::thin(piece, Role::Muted));
+        out.push(row);
     }
+}
+
+/// `▸ ◆ explore · its task` at the left; its state and how long it took at the end.
+fn head<'a>(sub: &'a Subagent, open: bool, now: Timestamp) -> Row<'a> {
+    let mut row = marked(Span::folded(open, Role::Ghost));
+    row.push(Span::icon(Mark::Sent, Role::Hue(groove_types::Hue::Mauve)))
+        .push(Span::gap(1))
+        .push(Span::thin(sub.kind.as_str(), Role::Muted))
+        .push(Span::gap(1))
+        .push(Span::thin(format!("· {}", sub.task), Role::Faint));
     let (word, role) = state(sub.state);
-    Label::new(word, ctx.styles.body(role)).right(ctx, &mut top, gap);
-    let mark = ctx.styles.body(Role::Hue(groove_types::Hue::Mauve));
-    Label::new("◆", mark).left(ctx, &mut top, gap);
-    Label::new(&sub.kind, ctx.styles.body(Role::Muted)).left(ctx, &mut top, gap);
-    cut(ctx, top, &format!("· {}", sub.task), Role::Faint);
-}
-
-/// Its steps counted, under its head.
-pub(super) fn tallied(ctx: &mut Ctx, line: Rect, steps: &groove_types::chat::Glance) {
-    let mut room = after(ctx, line, GUTTER);
-    tally(ctx, &mut room, steps);
-}
-
-pub(super) fn answer(ctx: &mut Ctx, line: Rect, text: &str) {
-    let room = after(ctx, line, GUTTER);
-    read(ctx, room, text, Role::Muted);
+    row.end = vec![Span::thin(word, role)];
+    if let Some(took) = took(now, sub) {
+        row.end
+            .extend([Span::gap(1), Span::thin(took, Role::Ghost)]);
+    }
+    row.target = Some(Target::Commands(sub.id.clone()));
+    row
 }
 
 /// How it stands, in a word and its colour.
@@ -69,10 +60,10 @@ pub(super) fn state(sent: Sent) -> (&'static str, Role) {
 }
 
 /// How long it worked: to its answer, or to now while it works.
-pub(super) fn took(ctx: &Ctx, sub: &Subagent) -> Option<String> {
+fn took(now: Timestamp, sub: &Subagent) -> Option<String> {
     let since = sub.since?;
     let until = match sub.state {
-        Sent::Working => ctx.now,
+        Sent::Working => now,
         _ => sub.until?,
     };
     let took = since.age_at(until);

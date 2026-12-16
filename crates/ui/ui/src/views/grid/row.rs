@@ -30,8 +30,8 @@ pub(crate) struct Span<'a> {
     pub role: Role,
     pub face: Face,
     pub target: Option<Target>,
-    /// An icon on the span's first cell, in place of its text.
-    pub mark: Option<Mark>,
+    /// An icon from the span's first cell, in place of its text, turned by eighths.
+    pub mark: Option<(Mark, u8)>,
     /// Whether `y` copies it.
     pub kept: bool,
     /// Whether the pointer lights it, with its neighbours of the same target.
@@ -74,7 +74,16 @@ impl<'a> Span<'a> {
     /// An icon on one cell.
     pub(crate) fn icon(mark: Mark, role: Role) -> Self {
         Self {
-            mark: Some(mark),
+            mark: Some((mark, 0)),
+            ..Self::sign(" ", role)
+        }
+    }
+
+    /// `▾` while open, `▸` while folded.
+    pub(crate) fn folded(open: bool, role: Role) -> Self {
+        let turn = if open { 0 } else { Mark::RIGHTWARDS };
+        Self {
+            mark: Some((Mark::Down, turn)),
             ..Self::sign(" ", role)
         }
     }
@@ -117,6 +126,12 @@ pub(crate) enum Ground {
     Code,
     /// A quoted row: a rule down its left edge.
     Quote,
+    /// What a terminal printed.
+    Deep,
+    /// A row that waits on the user or tells of a failure, tinted in its role.
+    Tint(Role),
+    /// A terminal's chip: the deep ground `n` cells wide, edged.
+    Boxed(usize),
 }
 
 #[derive(Debug, Clone, Default)]

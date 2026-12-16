@@ -12,6 +12,7 @@ use crate::views::session::View;
 
 mod diff;
 mod files;
+mod glyphs;
 mod kubernetes;
 mod mr;
 mod overview;
@@ -242,7 +243,7 @@ fn the_transcript_stays_inside_the_middle_above_the_drawer() {
     let app = talking(said.collect());
     let mut ui = moded();
     ui.session.tabs = 1;
-    ui.agent.scroll = window().tokens().row * 10.0;
+    ui.agent.place.scroll = window().tokens().row * 10.0;
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
     let texts = frame.layers().iter().flat_map(|one| one.texts.iter());
