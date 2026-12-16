@@ -18,6 +18,8 @@ pub enum Act {
     Remove(u32),
     Add,
     Undo,
+    /// A step moved one place, down or up.
+    Move(u32, bool),
 }
 
 /// A step's words being typed: a new step without an id.

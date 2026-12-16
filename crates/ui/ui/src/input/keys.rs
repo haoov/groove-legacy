@@ -11,6 +11,7 @@ mod copy;
 mod forge;
 pub(crate) mod found;
 mod graphs;
+mod grid;
 mod listed;
 mod moves;
 mod naming;

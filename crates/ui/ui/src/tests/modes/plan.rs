@@ -11,13 +11,13 @@ use crate::tests::chat::talking;
 use crate::tests::{all_texts, click, press, typed, window};
 use crate::views::session::plan::Act;
 
-fn planned(app: &mut AppState, plan: Plan) {
+pub(super) fn planned(app: &mut AppState, plan: Plan) {
     let open = app.session.selected.clone().expect("a session");
     app.session.get_mut(&open).expect("open").plan = plan;
 }
 
 /// Two steps, the first done, under a summary.
-fn two_steps() -> Plan {
+pub(super) fn two_steps() -> Plan {
     let mut plan = Plan::default();
     let add = |text: &str| Op::Add {
         text: text.into(),

@@ -18,6 +18,8 @@ pub enum Target {
     Picker(Picks),
     /// An overview row.
     Worktree(WorktreeId),
+    /// A worktree entered: selected, and shown on FORGE with an MR, else on DIFF.
+    WorktreeOpened(WorktreeId),
     /// The overview's ground, under its rows.
     Overview,
     /// The board's panel, under its parts; a click on it does nothing.

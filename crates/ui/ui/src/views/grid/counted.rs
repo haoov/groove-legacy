@@ -3,7 +3,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-pub(crate) type Starts = Rc<Vec<usize>>;
+pub(crate) type Starts = Rc<Counts>;
+
+/// Where each block's rows start, then the row past the last; and each block's key.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Counts {
+    pub starts: Vec<usize>,
+    pub keys: Vec<u64>,
+}
 
 /// The starts last counted, under the key they were counted for.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,7 +28,7 @@ impl<K> Default for Counted<K> {
 
 impl<K: PartialEq> Counted<K> {
     /// The starts kept for `key`, or `count`'s, kept in their place.
-    pub(crate) fn of(&self, key: K, count: impl FnOnce() -> Vec<usize>) -> Starts {
+    pub(crate) fn of(&self, key: K, count: impl FnOnce() -> Counts) -> Starts {
         let mut kept = self.kept.borrow_mut();
         if let Some((was, starts)) = kept.as_ref()
             && *was == key

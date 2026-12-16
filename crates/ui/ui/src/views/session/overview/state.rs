@@ -1,9 +1,9 @@
-use crate::views::grid::{Counted, Said};
+use crate::views::grid::{Counted, Place, Said};
 
-/// The row held on the Overview, its prose laid out, where its blocks start.
+/// Where the Overview stands, its prose laid out, where its blocks start.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct OverviewUi {
-    pub held: Option<super::grid::Held>,
+    pub place: Place,
     pub said: Said,
     pub counted: Counted<super::grid::Key>,
 }

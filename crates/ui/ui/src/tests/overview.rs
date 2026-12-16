@@ -78,7 +78,10 @@ fn a_body_too_tall_for_the_tab_scrolls_and_never_reaches_past_its_width() {
         &hits,
         window,
     );
-    assert!(ui.session.overview > 0.0, "the wheel moved the tab");
+    assert!(
+        ui.session.overview_ui.place.top > 0.0,
+        "the wheel moved the tab"
+    );
     let (scrolled, _) = view(&app, &ui, window, &mut groove_gfx::Fonts::embedded());
     let now = scrolled.layers()[0]
         .texts

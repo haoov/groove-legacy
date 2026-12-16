@@ -4,6 +4,7 @@ use groove_controllers::{AppState, Command, session, workspace};
 use groove_types::WorktreeId;
 
 use crate::hit::{Hits, Target};
+use crate::views::session::View;
 use crate::{Corner, Focus, Menu, Of, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -141,6 +142,22 @@ pub(super) fn select_worktree(app: &AppState, worktree: WorktreeId) -> Vec<Comma
         session,
         worktree,
     })]
+}
+
+/// The worktree selected, then shown on FORGE when it has an MR, else on DIFF.
+pub(super) fn opened_worktree(ui: &mut Ui, app: &AppState, worktree: WorktreeId) -> Vec<Command> {
+    let Some(open) = app.session.selected() else {
+        return Vec::new();
+    };
+    let mr = app
+        .delivery
+        .row(&worktree, open.status_of(&worktree))
+        .mr
+        .is_some();
+    let sent = select_worktree(app, worktree);
+    let view = if mr { View::Forge } else { View::Diff };
+    ui.session.pick(view);
+    sent
 }
 
 /// The file opened in Files, in the other half of the middle.

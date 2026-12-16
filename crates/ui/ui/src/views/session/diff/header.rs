@@ -10,7 +10,7 @@ use crate::Ui;
 use crate::components::cells::cell;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::grid::rule::{Piece, pieces, tab};
+use crate::views::grid::rule::{Piece, ends, pieces, tab};
 
 /// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then `[INLINE] SPLIT  [LOCAL] BASE  [x]` at the right.
 pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
@@ -80,22 +80,6 @@ pub(super) fn committed(ctx: &mut Ctx, line: Rect, one: &CommitEntry) {
     ends(ctx, line, (start, end));
 }
 
-/// `start` from the left, `end` against the right; `start` cut where they would meet.
-fn ends(ctx: &mut Ctx, line: Rect, (start, end): (Vec<Piece>, Vec<Piece>)) {
-    let cols = (line.w / cell(ctx)).floor() as usize;
-    let wide: usize = end.iter().map(|(text, ..)| text.chars().count()).sum();
-    let from = cols.saturating_sub(wide);
-    let mut room = from.saturating_sub(1);
-    let mut kept = Vec::new();
-    for (text, role, target) in start {
-        let shown = cut_end(&text, room);
-        room = room.saturating_sub(shown.chars().count());
-        kept.push((shown, role, target));
-    }
-    pieces(ctx, line, 0, kept);
-    pieces(ctx, line, from, end);
-}
-
 /// The views, then what the change is read against unless it is read-only.
 fn switches(app: &AppState, ui: &Ui) -> Vec<Piece> {
     let mut end = Vec::new();
@@ -129,16 +113,6 @@ fn counts(app: &AppState, path: &str) -> Vec<Piece> {
     counted
         .map(|(sign, count, role)| (format!("{sign}{count}"), role, None))
         .collect()
-}
-
-/// `text` cut to `cols` characters from its end, `…` where it was cut.
-fn cut_end(text: &str, cols: usize) -> String {
-    let count = text.chars().count();
-    if count <= cols {
-        return text.to_string();
-    }
-    let kept: String = text.chars().take(cols.saturating_sub(1)).collect();
-    if cols == 0 { kept } else { kept + "…" }
 }
 
 /// `text` cut to `cols` characters from its start, `…` where it was cut.

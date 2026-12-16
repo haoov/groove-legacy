@@ -4,6 +4,7 @@ use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::row;
 
+use super::row::{Fold, Row, RowKey, Span};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::agent_pane::parts::{cell, cells};
@@ -49,7 +50,7 @@ pub(crate) fn pieces(ctx: &mut Ctx, line: Rect, mut at: usize, pieces: Vec<Piece
     at
 }
 
-/// `text` on `line` from cell `at`, in the label's weight when `named`.
+/// `text` on `line` from cell `at`: thin, or regular when `named`.
 pub(crate) fn put(
     ctx: &mut Ctx,
     line: Rect,
@@ -58,8 +59,8 @@ pub(crate) fn put(
 ) {
     let room = cells(ctx, line, (at, text.chars().count()));
     let style = match named {
-        true => ctx.styles.label(role),
-        false => ctx.styles.body(role),
+        true => ctx.styles.body(role),
+        false => ctx.styles.thin(role),
     };
     row(ctx, room, 0.0, text, style);
 }
@@ -82,4 +83,52 @@ pub(crate) fn tab(end: &mut Vec<Piece>, label: &str, (chosen, target): (bool, Ta
     end.push((open.to_string(), Role::Accent, hit.clone()));
     end.push((label.to_string(), role, hit.clone()));
     end.push((close.to_string(), Role::Accent, hit));
+}
+
+/// `text` cut to `cols` characters from its end, `…` where it was cut.
+pub(crate) fn cut_end(text: &str, cols: usize) -> String {
+    let count = text.chars().count();
+    if count <= cols {
+        return text.to_string();
+    }
+    let kept: String = text.chars().take(cols.saturating_sub(1)).collect();
+    if cols == 0 { kept } else { kept + "…" }
+}
+
+/// `start` from the left, `end` against the right; `start` cut where they would meet.
+pub(crate) fn ends(ctx: &mut Ctx, line: Rect, (start, end): (Vec<Piece>, Vec<Piece>)) {
+    let cols = (line.w / cell(ctx)).floor() as usize;
+    let wide: usize = end.iter().map(|(text, ..)| text.chars().count()).sum();
+    let from = cols.saturating_sub(wide);
+    let mut room = from.saturating_sub(1);
+    let mut kept = Vec::new();
+    for (text, role, target) in start {
+        let shown = cut_end(&text, room);
+        room = room.saturating_sub(shown.chars().count());
+        kept.push((shown, role, target));
+    }
+    pieces(ctx, line, 0, kept);
+    pieces(ctx, line, from, end);
+}
+
+/// `▾ TITLE ──── end` as a row `cols` wide: its fold and title fold it, back to `head`.
+pub(crate) fn ruled<'a>(
+    named: Named,
+    end: Vec<Span<'a>>,
+    (cols, head): (usize, RowKey),
+) -> Row<'a> {
+    let target = Target::CardFold(named.key.to_string());
+    let titled = named.title.chars().count() + 2;
+    let wide: usize = end.iter().map(Span::width).sum();
+    let dashes = "─".repeat(cols.saturating_sub(wide).saturating_sub(titled + 2));
+    let fold = if named.open { "▾ " } else { "▸ " };
+    let mut row = Row::of(vec![
+        Span::thin(fold, Role::Faint).on(target.clone()),
+        Span::named(named.title.to_string(), named.role).on(target.clone()),
+        Span::gap(1),
+        Span::thin(dashes, fade(named.role)),
+    ]);
+    row.end = end;
+    row.fold = Some(Fold { target, head });
+    row
 }

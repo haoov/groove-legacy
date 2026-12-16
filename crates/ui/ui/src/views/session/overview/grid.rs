@@ -4,18 +4,20 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_types::{Repo, Step, Task, Worktree};
+use groove_types::{Repo, Task, Timestamp, Worktree};
 use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
-use crate::views::grid::{self as shared, Blocks, Rows, Said};
+use crate::hit::Target;
+use crate::views::grid::rule::{Named, ruled};
+use crate::views::grid::{self as shared, Blocks, Fold, Row, RowKey, Said, Span, key_of, prose};
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
 use crate::views::session::plan::Planning;
 
+mod head;
 mod plan;
-
-pub use crate::views::grid::Held;
+mod repo;
 
 /// The cells a section's rows stand in from its rule.
 pub(crate) const INSET: usize = 2;
@@ -25,54 +27,7 @@ pub(crate) const TREE: usize = 4;
 pub(crate) const TASK: &str = "task";
 pub(crate) const PLAN: &str = "plan";
 pub(crate) const REPOS: &str = "repos";
-
-/// What one row of the grid shows.
-#[derive(Clone)]
-pub(crate) enum Line<'a> {
-    Blank,
-    /// The session's mark and title, then what opens its task's page.
-    Head(Option<&'a str>),
-    Rule(Rule<'a>),
-    Title(String),
-    Words(String, Role),
-    /// Markdown's row `at`, in `role`.
-    Prose(Rows, usize, Role),
-    /// When the summary was written, and what RESUME changed.
-    Summed,
-    Meter,
-    /// A step, the one being typed over it, and whether a carried step lands above or below.
-    Step(&'a Step, Option<&'a Planning>, (bool, bool)),
-    /// `+ add a step`, or the step being typed.
-    Add(Option<&'a Planning>),
-    Repo(&'a Repo, bool),
-    Worktree(&'a Worktree),
-}
-
-/// A section's rule.
-#[derive(Clone, Copy)]
-pub(crate) enum Rule<'a> {
-    Task(&'a Task, bool),
-    Plan(bool),
-    Repos(usize, bool),
-}
-
-/// What a row's keys act on.
-#[derive(Clone, Copy)]
-pub(crate) enum Owner<'a> {
-    Nothing,
-    Head(Option<&'a str>),
-    /// A section, by its fold's key.
-    Section(&'a str),
-    Plan,
-    Step(&'a Step),
-    Add,
-    Worktree(&'a Worktree),
-}
-
-pub(crate) struct Row<'a> {
-    pub line: Line<'a>,
-    pub owner: Owner<'a>,
-}
+const HEAD: &str = "head";
 
 /// What lays out its own rows.
 pub(crate) enum Block<'a> {
@@ -93,12 +48,14 @@ pub(crate) type Grid<'a> = shared::Grid<Overview<'a>>;
 
 /// What the rows need beyond the blocks.
 pub(crate) struct Seen<'a> {
+    pub app: &'a AppState,
     pub open: &'a Open,
     pub planning: Option<&'a Planning>,
     /// Where a carried step would land.
     pub drop: Option<usize>,
     pub said: &'a Said,
     pub cols: usize,
+    pub now: Timestamp,
 }
 
 /// The width, then what the rows are laid out from, hashed.
@@ -109,14 +66,21 @@ pub struct Key {
 }
 
 /// The selected session's Overview at `cols` characters.
-pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, open: &'a Open, cols: usize) -> Grid<'a> {
+pub(crate) fn of<'a>(
+    app: &'a AppState,
+    ui: &'a Ui,
+    (cols, now): (usize, Timestamp),
+) -> Option<Grid<'a>> {
+    let open = app.session.selected()?;
     let carried = matches!(ui.held, Some(crate::Held::Step { .. }));
     let seen = Seen {
+        app,
         open,
         planning: ui.session.planning.as_ref(),
         drop: ui.session.step_drop.filter(|_| carried),
         said: &ui.session.overview_ui.said,
         cols: cols.max(TREE + 1),
+        now,
     };
     let overview = Overview {
         blocks: blocks(app, ui, open),
@@ -127,7 +91,7 @@ pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, open: &'a Open, cols: usize)
         laid: laid(&overview),
     };
     let starts = (ui.session.overview_ui.counted).of(key, || shared::count(&overview));
-    shared::Grid::new(overview, starts)
+    Some(shared::Grid::new(overview, starts))
 }
 
 /// What decides how many rows each block lays out.
@@ -178,92 +142,97 @@ impl<'a> Blocks for Overview<'a> {
         self.blocks.len()
     }
 
+    fn key(&self, at: usize) -> u64 {
+        key_of(match &self.blocks[at] {
+            Block::Head(_) => HEAD,
+            Block::Task(..) => TASK,
+            Block::Plan(_) => PLAN,
+            Block::Repos(..) => REPOS,
+            Block::Repo(repo, ..) => repo.id.as_str(),
+        })
+    }
+
     fn lines(&self, at: usize) -> Vec<Row<'a>> {
         let mut out = Out {
             rows: Vec::new(),
             seen: &self.seen,
+            head: (self.key(at), 0),
         };
         match &self.blocks[at] {
-            Block::Head(page) => {
-                out.push(Line::Head(*page), Owner::Head(*page));
-                out.push(Line::Blank, Owner::Nothing);
-            }
+            Block::Head(page) => head::rows(&mut out, *page),
             Block::Task(task, body, open) => out.task(task, *body, *open),
             Block::Plan(open) => plan::rows(&mut out, *open),
             Block::Repos(count, open) => {
-                let rule = Line::Rule(Rule::Repos(*count, *open));
-                out.push(rule, Owner::Section(REPOS));
+                let title = format!("REPOS · {count}");
+                let named = Named {
+                    key: REPOS,
+                    title: &title,
+                    role: Role::Faint,
+                    open: *open,
+                };
+                out.push(ruled(named, Vec::new(), (out.seen.cols, out.head)));
             }
-            Block::Repo(repo, held, open) => out.repo(repo, held, *open),
+            Block::Repo(repo, held, open) => repo::rows(&mut out, repo, held, *open),
         }
         out.rows
     }
 }
 
-/// The rows a block lays out, and what they need.
+/// The rows a block lays out, what they need, and the block's first row.
 pub(super) struct Out<'a, 's> {
     rows: Vec<Row<'a>>,
     seen: &'s Seen<'a>,
+    head: RowKey,
 }
 
 impl<'a> Out<'a, '_> {
-    pub(super) fn push(&mut self, line: Line<'a>, owner: Owner<'a>) {
-        self.rows.push(Row { line, owner });
+    pub(super) fn push(&mut self, row: Row<'a>) {
+        self.rows.push(row);
+    }
+
+    /// A row that folds the section `key` back to the block's first row.
+    pub(super) fn folding(&mut self, mut row: Row<'a>, key: &str) {
+        row.fold = Some(self.fold(key));
+        self.rows.push(row);
+    }
+
+    pub(super) fn fold(&self, key: &str) -> Fold {
+        let target = Target::CardFold(key.to_string());
+        Fold {
+            target,
+            head: self.head,
+        }
+    }
+
+    /// `text` as Markdown rows past the inset, each folding the section `key`.
+    pub(super) fn prose(&mut self, text: &str, role: Role, key: &str) {
+        let cols = self.seen.cols.saturating_sub(INSET).max(1);
+        let rows = self.seen.said.of(text, cols);
+        for one in rows.iter() {
+            self.folding(prose::row(one, role, INSET), key);
+        }
     }
 
     fn task(&mut self, task: &'a Task, body: Option<&str>, open: bool) {
-        let owner = Owner::Section(TASK);
-        self.push(Line::Rule(Rule::Task(task, open)), owner);
+        let title = format!("TASK · {}", task.short_id);
+        let named = Named {
+            key: TASK,
+            title: &title,
+            role: Role::Faint,
+            open,
+        };
+        self.push(ruled(named, Vec::new(), (self.seen.cols, self.head)));
         if open {
             for piece in wrap(&task.title, self.seen.cols - INSET) {
-                self.push(Line::Title(piece), owner);
+                let mut row = Row::blank();
+                row.to(INSET).push(Span::named(piece, Role::Text));
+                self.folding(row, TASK);
             }
             if let Some(text) = body {
-                self.push(Line::Blank, owner);
-                self.prose(text, Role::Muted, owner);
+                self.folding(Row::blank(), TASK);
+                self.prose(text, Role::Muted, TASK);
             }
         }
-        self.push(Line::Blank, Owner::Nothing);
-    }
-
-    /// `text` as Markdown rows past the inset.
-    pub(super) fn prose(&mut self, text: &str, role: Role, owner: Owner<'a>) {
-        let cols = self.seen.cols.saturating_sub(INSET).max(1);
-        let rows = self.seen.said.of(text, cols);
-        for at in 0..rows.len() {
-            self.push(Line::Prose(rows.clone(), at, role), owner);
-        }
-    }
-
-    fn repo(&mut self, repo: &'a Repo, held: &[&'a Worktree], open: bool) {
-        let owner = Owner::Section(repo.id.as_str());
-        self.push(Line::Repo(repo, open), owner);
-        if open && held.is_empty() {
-            self.push(Line::Words("No worktree.".into(), Role::Faint), owner);
-        }
-        if open {
-            for one in held {
-                self.push(Line::Worktree(one), Owner::Worktree(one));
-            }
-        }
-        self.push(Line::Blank, Owner::Nothing);
-    }
-}
-
-impl Row<'_> {
-    /// What `y` copies of the row.
-    pub(crate) fn text(&self) -> String {
-        match &self.line {
-            Line::Title(text) | Line::Words(text, _) => text.clone(),
-            Line::Prose(rows, row, _) => rows[*row]
-                .spans
-                .iter()
-                .map(|one| one.text.as_str())
-                .collect(),
-            Line::Step(step, ..) => step.text.clone(),
-            Line::Repo(repo, _) => repo.project.clone(),
-            Line::Worktree(one) => one.branch.clone(),
-            _ => String::new(),
-        }
+        self.push(Row::blank());
     }
 }

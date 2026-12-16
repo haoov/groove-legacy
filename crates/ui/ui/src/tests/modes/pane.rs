@@ -1,0 +1,85 @@
+//! A pane of the grid, on the Overview: the held row kept by what it holds, a fold, a copy, enter.
+
+use groove_controllers::{AppState, Command, workspace};
+use groove_gfx::Fonts;
+use groove_types::Timestamp;
+
+use super::overview::overview;
+use super::plan::{planned, two_steps};
+use crate::input::{Input, Key};
+use crate::tests::chat::talking;
+use crate::tests::window;
+use crate::views::grid::Pane;
+use crate::views::session::overview::moded::OverviewPane;
+
+fn key(key: Key, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
+    let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
+    let input = Input::Key {
+        key,
+        mods: Default::default(),
+    };
+    crate::input::handle(input, ui, app, &hits, window())
+}
+
+/// The words of the row the keys hold.
+fn held(app: &AppState, ui: &crate::Ui) -> String {
+    let grid = OverviewPane::grid(app, ui, (100, Timestamp::now())).expect("a grid");
+    let key = ui.session.overview_ui.place.held.expect("a row held");
+    let at = grid.find(key).expect("the row held stands");
+    grid.line(at).expect("its row").0.text()
+}
+
+/// The keys walked down from the top until they hold a row whose words start with `text`.
+fn walked_to(text: &str, ui: &mut crate::Ui, app: &AppState) {
+    ui.focus = crate::Focus::Middle;
+    key(Key::Char('g'), ui, app);
+    for _ in 0..60 {
+        if held(app, ui).starts_with(text) {
+            return;
+        }
+        key(Key::Char('j'), ui, app);
+    }
+    panic!("no row starts with {text}");
+}
+
+#[test]
+fn the_held_row_stays_on_what_it_holds_when_rows_land_above_it() {
+    let mut app = talking(Vec::new());
+    let mut ui = overview();
+    walked_to("explorer/alpha", &mut ui, &app);
+    planned(&mut app, two_steps());
+    assert!(held(&app, &ui).starts_with("explorer/alpha"));
+}
+
+#[test]
+fn space_on_a_section_s_row_folds_it_and_holds_its_rule() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    walked_to("[ ] port the prompt", &mut ui, &app);
+    key(Key::Char(' '), &mut ui, &app);
+    assert!(ui.session.cards.contains("plan"), "the plan folded");
+    assert!(held(&app, &ui).starts_with("▸ PLAN"), "{}", held(&app, &ui));
+}
+
+#[test]
+fn y_copies_the_held_row_s_words() {
+    let app = talking(Vec::new());
+    let mut ui = overview();
+    walked_to("explorer/alpha", &mut ui, &app);
+    let copied = key(Key::Char('y'), &mut ui, &app);
+    let text = held(&app, &ui);
+    assert_eq!(
+        copied,
+        vec![Command::Workspace(workspace::Command::CopyText { text })]
+    );
+}
+
+#[test]
+fn enter_presses_what_a_click_on_the_row_presses() {
+    let app = talking(Vec::new());
+    let mut ui = overview();
+    walked_to("+ add a step", &mut ui, &app);
+    key(Key::Enter, &mut ui, &app);
+    assert!(ui.session.planning.is_some(), "the new step's field opened");
+}

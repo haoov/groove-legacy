@@ -237,6 +237,14 @@ directly.
 - **A view draws only through the kit.** The context's drawing primitives are private
   to `ui-kit`, so the compiler refuses a view that paints by hand. A view takes only
   geometry from `gfx`: enforced by `a_view_draws_through_the_context`.
+- **A pane is a grid of rows made of spans.** A view builds rows: spans on cells, what a
+  click and `enter` press, what `space` folds, the letters the row answers. The pane draws
+  them, walks them and copies them; a view never draws a row or walks one itself. The held
+  row is kept by its block's key, so it stays on what it holds while rows come and go.
+  Chrome stays around the grid: frames, popups' boxes, a row's ground. Enforced by
+  `the_held_row_stays_on_what_it_holds_when_rows_land_above_it`,
+  `space_on_a_section_s_row_folds_it_and_holds_its_rule`, `y_copies_the_held_row_s_words`
+  and `enter_presses_what_a_click_on_the_row_presses`.
 - **A new widget serves more than one view.** A part only one view draws stays in that
   view, made of kit widgets.
 - **Dead keys compose in winit.** Groove never enables an input method. Under ctrl or

@@ -1,5 +1,4 @@
 mod clusters;
-mod drawn;
 pub(crate) mod grid;
 pub mod moded;
 mod state;

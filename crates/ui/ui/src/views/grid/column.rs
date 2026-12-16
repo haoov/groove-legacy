@@ -53,13 +53,17 @@ pub(crate) fn column<L>(
     mut draw: impl FnMut(&mut Ctx, Rect, &L),
 ) {
     if let Some(at) = held {
-        let line = band(body, sight.y(at, scroll), sight.line);
-        Panel::default()
-            .ground(ctx.styles.here_ground())
-            .draw(ctx, line);
-        ruled(ctx, line, ctx.styles.here());
+        here(ctx, band(body, sight.y(at, scroll), sight.line));
     }
     for (at, one) in rows {
         draw(ctx, band(body, sight.y(at, scroll), sight.line), &one);
     }
+}
+
+/// The held row's faint ground and rule.
+pub(crate) fn here(ctx: &mut Ctx, line: Rect) {
+    Panel::default()
+        .ground(ctx.styles.here_ground())
+        .draw(ctx, line);
+    ruled(ctx, line, ctx.styles.here());
 }

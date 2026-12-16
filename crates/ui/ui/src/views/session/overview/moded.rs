@@ -2,29 +2,51 @@
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;
+use groove_types::Timestamp;
 
-use super::{drawn, grid};
+use super::grid::{self, Grid, Overview};
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Hits, Scroller, Target};
-use crate::views::grid::{Kept, shown};
+use crate::hit::{Hits, Scroller, Target, chat::Laid};
+use crate::views::grid::{Pane, Place, drawn};
+use crate::views::session::plan::Act;
 
 pub mod aside;
 
+/// The Overview as a pane of the grid.
+pub(crate) struct OverviewPane;
+
+impl Pane for OverviewPane {
+    type Blocks<'a> = Overview<'a>;
+    const SCROLLER: Scroller = Scroller::Overview;
+
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, at: (usize, Timestamp)) -> Option<Grid<'a>> {
+        grid::of(app, ui, at)
+    }
+
+    fn place(ui: &Ui) -> &Place {
+        &ui.session.overview_ui.place
+    }
+
+    fn place_mut(ui: &mut Ui) -> &mut Place {
+        &mut ui.session.overview_ui.place
+    }
+
+    fn laid(hits: &Hits) -> &Laid {
+        hits.overview()
+    }
+
+    fn laid_mut(hits: &mut Hits) -> &mut Laid {
+        hits.overview_mut()
+    }
+
+    fn acts(_app: &AppState, _ui: &Ui) -> Vec<(char, Target)> {
+        vec![('a', Target::Plan(Act::Add))]
+    }
+}
+
 /// The Overview's rows in sight at the scroll, from the top of the pane.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
-    let Some(open) = app.session.selected() else {
-        return;
-    };
-    let kept = Kept {
-        laid: Hits::overview_mut,
-        scroller: Scroller::Overview,
-        top: ui.session.overview,
-        held: ui.session.overview_ui.held,
-    };
     ctx.hit(area, Target::Overview);
-    let grid = |cols| grid::of(app, ui, open, cols);
-    let draw =
-        |ctx: &mut Ctx, line: Rect, row: &grid::Row| drawn::draw(ctx, (app, open), line, row);
-    shown(ctx, area, (grid, kept), draw);
+    drawn::<OverviewPane>(ctx, app, ui, area);
 }

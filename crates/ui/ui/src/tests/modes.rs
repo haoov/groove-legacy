@@ -15,6 +15,7 @@ mod files;
 mod kubernetes;
 mod mr;
 mod overview;
+mod pane;
 mod plan;
 mod split;
 

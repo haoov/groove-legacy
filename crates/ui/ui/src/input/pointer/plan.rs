@@ -35,6 +35,10 @@ pub(super) fn acted(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<
         Act::Step(_) => return Some(Vec::new()),
         Act::Edit(id) => return Some(editing(ui, app, Some(id))),
         Act::Add => return Some(editing(ui, app, None)),
+        Act::Move(id, down) => match moved(&open.plan.steps, id, down) {
+            ops if ops.is_empty() => return Some(Vec::new()),
+            ops => ops,
+        },
     };
     Some(vec![Command::Plan(plan::Command::Change { session, ops })])
 }
@@ -107,4 +111,17 @@ pub(super) fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let session = open.session.id.clone();
     let ops = vec![Op::Move { id: *id, before }];
     vec![Command::Plan(plan::Command::Change { session, ops })]
+}
+
+/// Step `id` moved one place `down` or up; nothing at either end.
+fn moved(steps: &[groove_types::Step], id: u32, down: bool) -> Vec<Op> {
+    let Some(was) = steps.iter().position(|one| one.id == id) else {
+        return Vec::new();
+    };
+    let before = match down {
+        true if was + 1 < steps.len() => steps.get(was + 2).map(|one| one.id),
+        false if was > 0 => Some(steps[was - 1].id),
+        _ => return Vec::new(),
+    };
+    vec![Op::Move { id, before }]
 }
