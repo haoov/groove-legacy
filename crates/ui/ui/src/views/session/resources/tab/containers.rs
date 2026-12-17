@@ -1,16 +1,13 @@
 //! A pod's containers as a table: a row each, unfolding into its image, usage, probes, ports and mounts.
 
-use groove_types::{
-    Container, PodPart, Pressure, State, Timestamp, Usage, bytes, cores, gauge, quantity,
-};
+use groove_types::{Container, PodPart, Pressure, State, Usage, bytes, cores, gauge, quantity};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
 use super::super::opened::Opened;
-use super::sections::age;
 use crate::hit::Target;
-use crate::views::grid::{Fold, Row, Span, tabled};
+use crate::views::grid::{AGED, Fold, Look, Row, Since, Span, tabled};
 use crate::views::session::graphs::Metric;
 
 /// How many cells a usage bar takes.
@@ -37,12 +34,7 @@ fn key(one: &Container) -> String {
 }
 
 /// The header, then a row each container, the unfolded ones followed by their lines.
-pub(super) fn rows(
-    tab: &Opened,
-    pod: &PodPart,
-    usage: Option<&Usage>,
-    now: Timestamp,
-) -> Vec<Row<'static>> {
+pub(super) fn rows(tab: &Opened, pod: &PodPart, usage: Option<&Usage>) -> Vec<Row<'static>> {
     let header = [
         "",
         "NAME",
@@ -50,6 +42,7 @@ pub(super) fn rows(
         "READY",
         "RESTARTS",
         "LAST ENDED",
+        "",
         "CPU",
         "",
         "MEMORY",
@@ -57,26 +50,19 @@ pub(super) fn rows(
     let mut cells = vec![header.map(|one| Span::sign(one, Role::Faint)).to_vec()];
     let metered: Vec<_> = pod.containers.iter().map(|one| used(one, usage)).collect();
     for (one, usage) in pod.containers.iter().zip(&metered) {
-        cells.push(row(tab, one, usage, now));
+        cells.push(row(tab, one, usage));
     }
     let mut laid = tabled(cells).into_iter();
     let mut out = vec![Row::of(lead(laid.next().unwrap_or_default()))];
     for ((one, cells), usage) in pod.containers.iter().zip(laid).zip(metered) {
         let shut = folded(tab, one);
         let target = Target::ResourceFold(key(one), shut);
-        let fold = Some(Fold {
-            target: target.clone(),
-            head: (0, 0),
-        });
-        let mut row = Row::of(lead(cells));
-        (row.target, row.fold) = (Some(target), fold.clone());
-        out.push(row);
-        if !shut {
-            out.extend(details(one, usage).into_iter().map(|mut row| {
-                row.fold.clone_from(&fold);
-                row
-            }));
-        }
+        let fold = Fold::new(
+            Look::Laid(Box::new(Row::of(lead(cells)))),
+            Vec::new(),
+            (target, !shut),
+        );
+        out.extend(fold.rows(0, || details(one, usage)));
     }
     out
 }
@@ -97,12 +83,7 @@ fn lead(cells: Vec<Span<'static>>) -> Vec<Span<'static>> {
 }
 
 /// A container's cells: its fold, name, state, readiness, restarts, last end, then its usage.
-fn row(
-    tab: &Opened,
-    one: &Container,
-    (cpu, memory): &(Metered, Metered),
-    now: Timestamp,
-) -> Vec<Span<'static>> {
+fn row(tab: &Opened, one: &Container, (cpu, memory): &(Metered, Metered)) -> Vec<Span<'static>> {
     let (said, role) = state(one);
     let name = match one.init {
         true => Span::named(format!("init · {}", one.name), Role::Faint),
@@ -126,7 +107,8 @@ fn row(
         Span::thin(one.restarts.to_string(), restarts)
             .on(charted)
             .lit(),
-        ended(one, now),
+        ended(one),
+        aged(one),
     ];
     for (metered, memory) in [(cpu, false), (memory, true)] {
         let target = Target::ContainerUsage(one.name.clone(), memory);
@@ -229,21 +211,22 @@ fn state(one: &Container) -> (String, Role) {
     }
 }
 
-/// `Error · exit 1 · 2m`.
-fn ended(one: &Container, now: Timestamp) -> Span<'static> {
+/// `Error · exit 1`.
+fn ended(one: &Container) -> Span<'static> {
     let Some(last) = &one.last else {
         return Span::sign("–", Role::Ghost);
     };
-    let when = last.at.map(|at| format!(" · {}", age(at, now)));
     let role = match last.exit {
         0 => Role::Muted,
         _ => Role::Bad,
     };
-    let said = format!(
-        "{} · exit {}{}",
-        last.reason,
-        last.exit,
-        when.unwrap_or_default()
-    );
-    Span::thin(said, role)
+    Span::thin(format!("{} · exit {}", last.reason, last.exit), role)
+}
+
+/// How long ago it last ended.
+fn aged(one: &Container) -> Span<'static> {
+    match one.last.as_ref().and_then(|last| last.at) {
+        Some(at) => Span::since_in(Since::Aged(at), Role::Muted, AGED),
+        None => Span::gap(0),
+    }
 }

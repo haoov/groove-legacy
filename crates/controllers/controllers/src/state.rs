@@ -48,13 +48,13 @@ pub struct AppState {
     next_pending: u64,
     pub task: groove_task_service::State,
     pub session: groove_session_service::State,
-    pub workspace: groove_workspace_service::State,
+    pub workspace: groove_types::Stamped<groove_workspace_service::State>,
     pub delivery: groove_delivery_service::State,
     pub agent: groove_agent_service::State,
     pub skill: groove_skill_service::State,
     pub shell: groove_shell_service::State,
     pub config: groove_config_service::State,
-    pub cluster: groove_cluster_service::State,
+    pub cluster: groove_types::Stamped<groove_cluster_service::State>,
     /// What the clipboard held when the surface asked; `Some(None)` when it held no text.
     pub pasted: Option<Option<String>>,
     /// What waits for a config revision to reach the disk.

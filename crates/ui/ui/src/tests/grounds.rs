@@ -12,7 +12,7 @@ use crate::{Ui, view};
 fn with_a_terminal() -> (groove_controllers::AppState, Ui) {
     let mut app = full_app();
     let session = app.session.selected.clone().expect("a session");
-    app.shell.reserve(&session, false);
+    app.shell.reserve(&session);
     let mut ui = Ui::default();
     ui.settle(&app);
     (app, ui)
@@ -39,7 +39,7 @@ fn a_button_or_a_row_lights_a_ground_under_the_pointer() {
         .and_then(|one| one.worktrees.first())
         .map(|one| one.id.clone());
     let worktree = Target::Worktree(worktree.expect("a worktree"));
-    for target in [Target::ShellNew, Target::ShellSplit, worktree] {
+    for target in [Target::KeysPopup, worktree] {
         let (still, lit) = (
             inside(&app, &mut ui, &target, false),
             inside(&app, &mut ui, &target, true),

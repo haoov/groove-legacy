@@ -69,7 +69,7 @@ fn a_session_closed_and_opened_again_starts_its_kubernetes_tab_clean() {
     ui.settle(&app);
     let closed = app.session.close(&a).expect("a was open");
     ui.settle(&app);
-    app.session.open.push(closed);
+    app.session.open.push(closed.into());
     app.session.select(&a, Timestamp::new(0));
     ui.settle(&app);
     assert!(

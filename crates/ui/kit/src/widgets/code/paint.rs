@@ -143,7 +143,7 @@ fn holding<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, text: &str, held: (usize, u
     let start = upto(ctx, text, from, &style);
     let mut end = upto(ctx, text, to, &style);
     if through {
-        end += ctx.advance;
+        end += ctx.cell.width;
     }
     let color = ctx.styles.held();
     text_band(ctx, rect, (start, end), color);
@@ -181,7 +181,7 @@ pub(super) fn upto<A: App>(
 ) -> f32 {
     let before: String = text.chars().take(column).collect();
     match before.is_ascii() {
-        true => before.len() as f32 * ctx.advance,
+        true => before.len() as f32 * ctx.cell.width,
         false => ctx.measure(&before, style),
     }
 }

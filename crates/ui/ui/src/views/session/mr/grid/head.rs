@@ -3,15 +3,14 @@
 use groove_types::{Finding, MrNote, Timestamp};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::ago;
 
 use super::{INSET, Owner, WORDS, acts, lead};
 use crate::hit::Target;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Row, Since, Span};
 use crate::views::session::mr::activity::head::Head;
 
 /// `■ who did what on what`, when at the end, faded once resolved.
-pub(super) fn head<'a>(head: Head, (at, now): (Timestamp, Timestamp)) -> Row<'a> {
+pub(super) fn head<'a>(head: Head, at: Timestamp) -> Row<'a> {
     let fade = |role| if head.dim { Role::Ghost } else { role };
     let mut row = Row::blank();
     row.to(INSET).push(Span::icon(Mark::Item, head.role));
@@ -23,20 +22,20 @@ pub(super) fn head<'a>(head: Head, (at, now): (Timestamp, Timestamp)) -> Row<'a>
         row.push(Span::gap(1))
             .push(Span::thin(target, fade(Role::Accent)));
     }
-    row.end = vec![Span::thin(ago(at.age_at(now)), Role::Ghost)];
+    row.end = vec![Span::since(Since::Ago(at), Role::Ghost)];
     row
 }
 
 /// `└ who replied · when`, then `e edit  d delete` on the user's own.
-pub(super) fn replied<'a>(note: &'a MrNote, owner: Owner<'a>, now: Timestamp) -> Row<'a> {
+pub(super) fn replied<'a>(note: &'a MrNote, owner: Owner<'a>) -> Row<'a> {
     let mut row = lead(true);
-    let when = format!("replied · {}", ago(note.created_at.age_at(now)));
     row.to(WORDS)
         .push(Span::sign("└", Role::Ghost))
         .push(Span::gap(1))
         .push(Span::named(note.author.as_str(), Role::Text))
         .push(Span::gap(1))
-        .push(Span::thin(when, Role::Ghost));
+        .push(Span::thin("replied · ", Role::Ghost))
+        .push(Span::since(Since::Ago(note.created_at), Role::Ghost));
     if let Owner::Thread(thread, at) = owner {
         let own = super::owned(thread, at);
         if !own.is_empty() {

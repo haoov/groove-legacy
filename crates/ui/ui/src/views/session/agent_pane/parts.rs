@@ -3,10 +3,9 @@
 use groove_types::Timestamp;
 use groove_types::chat::{Glance, Kind};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::ago;
 
 use super::grid::GUTTER;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Row, Since, Span};
 
 /// A row with `mark` in the gutter, its words to follow from the gutter's end.
 pub(super) fn marked(mark: Span) -> Row {
@@ -25,26 +24,25 @@ pub(super) fn after<'a>() -> Row<'a> {
 /// `── you · 4m ──────`: who opens the turn and when, the rule running to the column's end.
 pub(super) fn rule<'a>(
     (agent, at, waits): (bool, Option<Timestamp>, bool),
-    (cols, now): (usize, Timestamp),
+    cols: usize,
 ) -> Row<'a> {
     let (name, role) = if agent {
         ("agent", Role::Accent)
     } else {
         ("you", Role::Ghost)
     };
-    let when = match (waits, at) {
-        (true, _) => " · waits".to_string(),
-        (_, Some(at)) => format!(" · {}", ago(at.age_at(now))),
-        _ => String::new(),
-    };
-    let mut row = Row::of(vec![
-        Span::sign("── ", role),
-        Span::named(name, role),
-        Span::thin(when, role),
-        Span::gap(1),
-    ]);
-    let dashes = cols.saturating_sub(row.width());
-    row.push(Span::sign("─".repeat(dashes), role));
+    let mut row = Row::of(vec![Span::sign("── ", role), Span::named(name, role)]);
+    match (waits, at) {
+        (true, _) => _ = row.push(Span::thin(" · waits", role)),
+        (_, Some(at)) => {
+            _ = row
+                .push(Span::thin(" · ", role))
+                .push(Span::since(Since::Ago(at), role))
+        }
+        _ => {}
+    }
+    row.push(Span::gap(1));
+    row.push(Span::sign("─".repeat(cols), role));
     row
 }
 

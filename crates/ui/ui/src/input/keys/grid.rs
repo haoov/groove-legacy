@@ -6,7 +6,7 @@ use groove_ui_kit::base::ctx::Metrics;
 use crate::Ui;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::grid::{Pane, RowKey, Sight, kept, scrolled, walked};
+use crate::views::grid::{Blocks, Grid, Pane, RowKey, Sight, kept, scrolled, walked};
 
 /// What the key does on the held row, read before the grid lets go of the state.
 enum Then {
@@ -41,10 +41,10 @@ pub(crate) fn keyed<P: Pane>(
 
 fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -> Option<Then> {
     let laid = P::laid(seen.0);
-    let grid = P::grid(app, ui, (laid.cols, seen.1.now))?;
+    let grid = P::grid(app, ui, laid.cols)?;
     let sight = Sight {
         rows: grid.len(),
-        line: seen.1.tokens().line,
+        line: seen.1.cell.height,
         room: laid.room.h,
         foot: P::ENDED,
         pinned: grid.pinned,
@@ -54,21 +54,18 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
     let now = place.held.and_then(|one| grid.find(one));
     let held = now.and_then(|at| grid.line(at)).map(|(row, _)| row);
     Some(match act {
-        Normal::Copy => Then::Copy(held?.text()),
-        Normal::Fold => {
-            let fold = held?.fold?;
-            Then::Press(fold.target, Some(fold.head))
-        }
+        Normal::Copy => Then::Copy(held?.text(seen.1.now)),
+        Normal::Fold => folded(&grid, now?, held?.fold.clone()?.target),
         Normal::Open => {
             let held = held?;
-            match (held.entered().cloned(), held.fold) {
+            match (held.entered().cloned(), &held.fold) {
                 (Some(target), _) => Then::Press(target, None),
-                (None, Some(fold)) => Then::Press(fold.target, Some(fold.head)),
+                (None, Some(fold)) => folded(&grid, now?, fold.target.clone()),
                 (None, None) => return None,
             }
         }
         Normal::Left | Normal::Right => {
-            let [left, right] = held?.sides?;
+            let [left, right] = held?.sides.clone()?;
             let side = if act == Normal::Left { left } else { right };
             Then::Press(side, place.held)
         }
@@ -78,9 +75,16 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         }
         _ => {
             let (to, scroll) = walked(act, sight, || grid.heads(), (now, scroll))?;
+            let scroll = grid.clear(sight, (to, scroll));
             Then::Walk(grid.key_at(to), kept::<P>(sight, scroll))
         }
     })
+}
+
+/// The fold `target` pressed, its head held.
+fn folded<B: Blocks>(grid: &Grid<B>, at: usize, target: Target) -> Then {
+    let head = grid.head_of(at, &target).and_then(|one| grid.key_at(one));
+    Then::Press(target, head)
 }
 
 fn found(acts: &[(char, Target)], key: char) -> Option<Target> {

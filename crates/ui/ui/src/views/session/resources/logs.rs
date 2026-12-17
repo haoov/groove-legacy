@@ -6,7 +6,7 @@ use groove_types::{LogKey, LogRange, LogSource, PodPart};
 use super::opened::Opened;
 
 /// Which of the tab's views shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ObjectView {
     #[default]
     Describe,

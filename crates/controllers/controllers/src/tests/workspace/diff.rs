@@ -336,7 +336,7 @@ fn a_file_marked_read_is_remembered_by_the_session() {
 pub(super) fn based(state: &mut crate::AppState, branch: &str) {
     let id = state.session.selected.clone().expect("a session");
     let open = state.session.get_mut(&id).expect("the session");
-    for worktree in &mut open.worktrees {
+    for worktree in open.worktrees.iter_mut() {
         worktree.base_ref = Some(branch.to_string());
     }
 }

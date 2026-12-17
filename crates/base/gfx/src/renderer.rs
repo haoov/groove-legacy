@@ -170,11 +170,9 @@ impl Renderer {
         for (i, layer) in frame.layers.iter().enumerate() {
             self.push_layer(i, layer);
             for g in &layer.grids {
-                let cell = self.fonts.cell_size(g.font_size);
                 grid::push_grid(
                     i,
                     g,
-                    cell,
                     &mut self.quads,
                     &mut self.text,
                     &mut self.fonts,

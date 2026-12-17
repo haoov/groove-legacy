@@ -1,4 +1,4 @@
-//! The `shell` controller: one function per user action on a session's own terminals.
+//! The `shell` controller: one function per user action on a session's own terminal.
 
 mod pods;
 mod sent;
@@ -9,36 +9,22 @@ use groove_types::{SessionId, Target};
 
 use crate::{AppState, Services, Spawner};
 pub(crate) use sent::damaged;
-use start::{Made, open};
+use start::open;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// `shell.open`: a login shell in the session's directory, in a tab of its own.
+    /// `shell.open`: a login shell in the session's directory, in place of one that ended.
     Open {
         session: SessionId,
         cols: u16,
         rows: u16,
     },
-    /// `shell.split`: another shell beside the ones of the tab that is up.
-    Split {
-        session: SessionId,
-        cols: u16,
-        rows: u16,
-    },
-    /// `shell.pod`: a shell in a pod's container, in a tab named after it; refused read-only.
+    /// `shell.pod`: a shell in a pod's container, typed into the terminal; refused read-only.
     Pod {
         session: SessionId,
         pod: Box<Target>,
         container: Option<String>,
     },
-    /// `shell.close`: one terminal ended and taken away; its tab goes when it was the last.
-    Close { session: SessionId, id: u64 },
-    /// `shell.close_tab`: a tab and every terminal in it.
-    CloseTab { session: SessionId, tab: u64 },
-    /// `shell.select_tab`: which tab the section shows.
-    SelectTab { session: SessionId, tab: u64 },
-    /// `shell.focus`: the terminal the keys go to, its tab brought up.
-    Focus { session: SessionId, id: u64 },
     /// `shell.send`: bytes to the terminal, as typed.
     Send {
         session: SessionId,
@@ -92,8 +78,7 @@ pub enum Command {
     },
     /// `shell.copy`: what is selected on a terminal's grid, to the clipboard.
     Copy { session: SessionId, id: u64 },
-    /// `shell.type`: a line typed into the last terminal at its next prompt, run or left to
-    /// edit; a terminal opens when the session has none.
+    /// `shell.type`: a line typed at the terminal's next prompt, run or left to edit.
     Type {
         session: SessionId,
         text: String,
@@ -106,12 +91,7 @@ impl Command {
     pub fn id(&self) -> &'static str {
         match self {
             Command::Open { .. } => "shell.open",
-            Command::Split { .. } => "shell.split",
             Command::Pod { .. } => "shell.pod",
-            Command::Close { .. } => "shell.close",
-            Command::CloseTab { .. } => "shell.close_tab",
-            Command::SelectTab { .. } => "shell.select_tab",
-            Command::Focus { .. } => "shell.focus",
             Command::Send { .. } => "shell.send",
             Command::Paste { .. } => "shell.paste",
             Command::Resize { .. } => "shell.resize",
@@ -137,24 +117,13 @@ pub fn dispatch(
             cols,
             rows,
         } => {
-            login(state, services, spawner, (session, false), (cols, rows));
-        }
-        Command::Split {
-            session,
-            cols,
-            rows,
-        } => {
-            login(state, services, spawner, (session, true), (cols, rows));
+            login(state, services, spawner, session, (cols, rows));
         }
         Command::Pod {
             session,
             pod,
             container,
         } => pods::shell(state, services, spawner, (session, *pod, container)),
-        Command::Close { session, id } => close(state, &session, id),
-        Command::CloseTab { session, tab } => ended(state.shell.close_tab(&session, tab)),
-        Command::SelectTab { session, tab } => state.shell.select_tab(&session, tab),
-        Command::Focus { session, id } => state.shell.focus(&session, id),
         Command::Type {
             session,
             text,
@@ -208,19 +177,26 @@ fn to_terminal(state: &AppState, command: Command) {
     };
 }
 
-/// Groove's bash, alone or `beside` the tab's.
+/// The session's live terminal, or Groove's bash in place of one that ended.
 fn login(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
-    (session, beside): (SessionId, bool),
+    session: SessionId,
     size: (u16, u16),
 ) -> u64 {
+    if let Some(shell) = state
+        .shell
+        .shell(&session)
+        .filter(|_| state.shell.live(&session))
+    {
+        return shell.id;
+    }
     let made = start::groove_bash(state, size);
-    open(state, services, spawner, (session, beside), made)
+    open(state, services, spawner, session, made)
 }
 
-/// `text` typed into the last terminal, or into a new one when the session has none.
+/// `text` typed into the session's terminal, opened when it has none live.
 fn typed(
     state: &mut AppState,
     services: &Services,
@@ -228,25 +204,17 @@ fn typed(
     (session, text): (SessionId, String),
     size: (u16, u16),
 ) {
-    let id = match state.shell.last(&session) {
-        Some(id) => id,
-        None => login(state, services, spawner, (session.clone(), false), size),
-    };
-    state.shell.focus(&session, id);
+    let id = login(state, services, spawner, session.clone(), size);
     state.shell.type_in(&session, id, text);
 }
 
-pub fn close(state: &mut AppState, session: &SessionId, id: u64) {
-    ended(state.shell.close(session, id).into_iter().collect());
-}
-
-/// Every terminal of a session ended, when the session goes.
+/// The session's terminal ended, when the session goes.
 pub fn end(state: &mut AppState, session: &SessionId) {
     ended(state.shell.end(session));
 }
 
-fn ended(shells: Vec<groove_shell_service::Shell>) {
-    for terminal in shells.into_iter().filter_map(|shell| shell.terminal) {
+fn ended(shell: Option<groove_shell_service::Shell>) {
+    if let Some(terminal) = shell.and_then(|one| one.terminal) {
         let _ = terminal.terminate();
     }
 }

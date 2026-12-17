@@ -1,23 +1,20 @@
 //! The rows one block lays out, with what they are laid out from.
 
-use super::row::{Fold, Row, RowKey};
-use crate::hit::Target;
+use super::fold::Fold;
+use super::row::{Folding, Row};
 
 pub(crate) struct Out<'a, 's, S> {
     pub rows: Vec<Row<'a>>,
     pub seen: &'s S,
-    /// The block's first row.
-    pub head: RowKey,
     /// The fold every row pushed takes unless it has its own.
-    pub fold: Option<Fold>,
+    pub fold: Option<Folding>,
 }
 
 impl<'a, 's, S> Out<'a, 's, S> {
-    pub(crate) fn new(seen: &'s S, head: RowKey) -> Self {
+    pub(crate) fn new(seen: &'s S) -> Self {
         Self {
             rows: Vec::new(),
             seen,
-            head,
             fold: None,
         }
     }
@@ -29,16 +26,14 @@ impl<'a, 's, S> Out<'a, 's, S> {
         self.rows.push(row);
     }
 
-    /// A row that folds the section `key` back to the block's first row.
-    pub(crate) fn folding(&mut self, mut row: Row<'a>, key: &str) {
-        row.fold = Some(self.fold(key));
-        self.rows.push(row);
-    }
-
-    pub(crate) fn fold(&self, key: &str) -> Fold {
-        Fold {
-            target: Target::CardFold(key.to_string()),
-            head: self.head,
+    /// `fold`'s head `cols` wide, then what `body` pushes while it stands open.
+    pub(crate) fn folded(&mut self, fold: Fold<'a>, cols: usize, body: impl FnOnce(&mut Self)) {
+        let (open, back) = (fold.open, Some(fold.back()));
+        self.push(fold.head(cols));
+        if open {
+            let kept = std::mem::replace(&mut self.fold, back);
+            body(self);
+            self.fold = kept;
         }
     }
 }

@@ -49,7 +49,7 @@ fn a_review_opens_a_session_of_its_own_on_the_mrs_branch() {
     until(&spawner, &services, &mut state, |s| {
         !s.session.pool.is_empty()
     });
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
 
     opened(&mut state, &services, &spawner);
     let id = SessionId::new("review-g-kiwi-7");
@@ -91,7 +91,7 @@ fn opening_the_same_review_again_selects_the_session_it_already_has() {
     until(&spawner, &services, &mut state, |s| {
         !s.session.pool.is_empty()
     });
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
     opened(&mut state, &services, &spawner);
     let id = SessionId::new("review-g-kiwi-7");
     until(&spawner, &services, &mut state, |s| {
@@ -122,7 +122,7 @@ fn an_mr_the_queue_does_not_hold_opens_nothing() {
 fn a_review_takes_the_clone_the_pool_holds_without_listing_it_first() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
     assert!(state.session.pool.is_empty(), "nothing has listed it yet");
 
     opened(&mut state, &services, &spawner);
@@ -142,7 +142,7 @@ fn a_review_takes_the_clone_the_pool_holds_without_listing_it_first() {
 fn a_review_opens_on_the_whole_change_and_a_task_on_what_is_uncommitted() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
 
     opened(&mut state, &services, &spawner);
     let id = SessionId::new("review-g-kiwi-7");
@@ -180,7 +180,7 @@ fn a_co_review_opens_the_review_beside_on_the_co_review_skill() {
     until(&spawner, &services, &mut state, |s| {
         !s.session.pool.is_empty()
     });
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
     let co_review = session::Command::CoReview {
         project: "g/kiwi".into(),
         iid: 7,
@@ -205,7 +205,7 @@ fn an_mr_joins_the_selected_session_as_a_worktree_of_its_repo() {
     pooled_clone(home.path());
     crate::tests::fixture::worktree(&mut state, &services, &spawner);
     let id = state.session.selected.clone().expect("the session");
-    state.delivery.reviews = vec![asked()];
+    *state.delivery.reviews = vec![asked()];
 
     let join = session::Command::JoinReview {
         project: "g/kiwi".into(),

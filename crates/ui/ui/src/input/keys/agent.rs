@@ -4,10 +4,10 @@ use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
 
-/// A key at the manual section's selected terminal.
+/// A key at the drawer's terminal.
 pub(super) fn to_shell(key: Key, mods: Modifiers, app: &AppState) -> Option<Command> {
     let session = app.session.selected.clone()?;
-    let id = app.shell.shells(&session)?.focused()?;
+    let id = app.shell.held(&session)?;
     let bytes = encode(key, mods)?;
     Some(Command::Shell(groove_controllers::shell::Command::Send {
         session,

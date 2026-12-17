@@ -58,10 +58,8 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     if tall <= 0.0 || drawer.is_empty() || app.session.selected.is_none() {
         return;
     }
-    let list = Spec::wide(ctx.app.layout.list);
-    let [beside, _] = row_in(drawer, [Spec::fill(), list]);
     let foot = Spec::tall(ctx.tokens.bar);
-    let [over, rect, _] = column_in(beside, [Spec::fill(), Spec::tall(tall), foot]);
+    let [over, rect, _] = column_in(drawer, [Spec::fill(), Spec::tall(tall), foot]);
     let line = ctx.cell.height;
     ctx.layer();
     if over.h > 0.0 {
@@ -73,14 +71,14 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     let (sign, empty) = marks(ui);
     let mark = Spec::wide(ctx.cell.width * 2.0);
     let [glyph, room] = row_in(inside, [mark, Spec::fill()]);
-    let accent = ctx.styles.shell(Role::Accent, ctx.terminal);
+    let accent = ctx.styles.shell(Role::Accent, ctx.tokens.text);
     row(ctx, band(glyph, 0.0, line), 0.0, sign, accent);
     let prompt = ui.agent.line();
     let cols = columns(&ctx.tokens, ctx.cell.width, rect.w);
     let rows = pieces(&prompt.text(), cols);
     let shown = ((room.h / line).floor() as usize).max(1);
     if prompt.is_empty() {
-        let faint = ctx.styles.shell(Role::Faint, ctx.terminal);
+        let faint = ctx.styles.shell(Role::Faint, ctx.tokens.text);
         row(ctx, band(room, 0.0, line), 0.0, empty, faint);
     }
     let scroll = scrolled(prompt, &rows, (shown.min(rows.len()), line));
@@ -98,7 +96,8 @@ fn above(ctx: &mut Ctx, app: &AppState, ui: &Ui, inside: Rect) -> Rect {
     let [told, list, rest] =
         column_in(inside, [Spec::tall(line), Spec::tall(listed), Spec::fill()]);
     let [list, _] = column_in(list, [Spec::fill(), Spec::tall(gap)]);
-    if let Some(shell) = last_used(app) {
+    let selected = app.session.selected.as_ref();
+    if let Some(shell) = selected.and_then(|one| app.shell.shell(one)) {
         crate::views::session::told_row(ctx, told, shell, app);
     }
     listing(app, ui, |listed| {
@@ -137,12 +136,6 @@ fn offers<R>(app: &AppState, ui: &Ui, with: impl FnOnce(Listed) -> R) -> R {
     })
 }
 
-/// The session's terminal that last had the keys.
-fn last_used(app: &AppState) -> Option<&groove_controllers::shell_service::Shell> {
-    let shells = app.shell.shells(app.session.selected.as_ref()?)?;
-    shells.get(shells.focused()?)
-}
-
 /// How tall the `/` offers stand in the band, gap included.
 pub fn listed(app: &AppState, ui: &Ui, (row, gap): (f32, f32)) -> f32 {
     match listing(app, ui, |listed| commands::rows(&listed, ui.agent.offered)) {
@@ -174,7 +167,10 @@ fn typed(
     (inside, scroll): (Rect, f32),
     (rows, focused): (&[(usize, usize, usize)], bool),
 ) -> Typed {
-    let (line, style) = (ctx.cell.height, ctx.styles.shell(Role::Text, ctx.terminal));
+    let (line, style) = (
+        ctx.cell.height,
+        ctx.styles.shell(Role::Text, ctx.tokens.text),
+    );
     let mut drawn = Vec::new();
     ctx.clipped(inside, |ctx| {
         for (at, &piece) in rows.iter().enumerate() {

@@ -10,7 +10,7 @@ const RUNS: u32 = 20;
 
 /// A terminal pane the size an agent runs in.
 fn grid(cols: usize, rows: usize, at: usize) -> CellGrid {
-    let mut grid = CellGrid::new(0.0, 0.0, cols, rows, 13.0);
+    let mut grid = CellGrid::new(0.0, 0.0, cols, rows, 13.0, super::cell_of(13.0));
     let text = "the agent said something about a file and then said it again";
     for row in 0..rows {
         for col in 0..cols {

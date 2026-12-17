@@ -22,7 +22,7 @@ fn drawn<A: App>(
 ) {
     let cell = ctx.cell;
     let ground = ctx.styles.deep();
-    let mut grid = cells_of(screen, origin.0, origin.1, ctx.terminal);
+    let mut grid = cells_of(screen, origin, (ctx.tokens.text, cell));
     let cursor = cursor_of(screen);
     let focused = solid_in.is_some();
     match (solid_in, cursor) {
@@ -56,16 +56,21 @@ fn selected(one: &Selected, origin: (f32, f32), cell: CellSize) -> Rect {
 }
 
 /// The cells, the cursor drawn as the cell with its colours swapped.
-pub fn grid_of(screen: &Screen, x: f32, y: f32, font_size: f32, ground: Color) -> CellGrid {
-    let mut grid = cells_of(screen, x, y, font_size);
+pub fn grid_of(
+    screen: &Screen,
+    origin: (f32, f32),
+    sized: (f32, CellSize),
+    ground: Color,
+) -> CellGrid {
+    let mut grid = cells_of(screen, origin, sized);
     if let Some(at) = cursor_of(screen) {
         solid(&mut grid, at, ground);
     }
     grid
 }
 
-fn cells_of(screen: &Screen, x: f32, y: f32, font_size: f32) -> CellGrid {
-    let mut grid = CellGrid::new(x, y, screen.cols, screen.rows, font_size);
+fn cells_of(screen: &Screen, (x, y): (f32, f32), (size, cell): (f32, CellSize)) -> CellGrid {
+    let mut grid = CellGrid::new(x, y, screen.cols, screen.rows, size, cell);
     for (i, cell) in screen.cells.iter().enumerate() {
         grid.cells[i] = Cell {
             ch: if cell.spacer { WIDE_SPACER } else { cell.ch },

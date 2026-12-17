@@ -1,11 +1,13 @@
 //! One row drawn on its cells: its ground, its spans from the left, its end against the right.
 
+use std::borrow::Cow;
+
 use groove_gfx::Rect;
-use groove_ui_kit::base::ground::Ground as Solid;
+use groove_types::Timestamp;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::motion::turn as turn_of;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, band, ground, square, strip, underline};
+use groove_ui_kit::shape::{Panel, square, strip, underline};
 use groove_ui_kit::text::row as text_row;
 use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 
@@ -27,6 +29,7 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
         Some(hovered) if over(ctx, row) => hovered,
         _ => &row.end,
     };
+    let (said, end) = (told(&row.spans, ctx.now), told(end, ctx.now));
     let wide: usize = end.iter().map(Span::width).sum();
     let from = cols.saturating_sub(wide);
     let room = if end.is_empty() {
@@ -34,8 +37,8 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
     } else {
         from.saturating_sub(1)
     };
-    let mut spans: Vec<_> = placed(&row.spans, (0, room)).collect();
-    spans.extend(placed(end, (from, cols)));
+    let mut spans: Vec<_> = placed(&said, (0, room)).collect();
+    spans.extend(placed(&end, (from, cols)));
     hit(ctx, (line, cell), &spans);
     for (at, wide, span) in spans {
         spanned(ctx, sized(line, cell, (at, wide)), (wide, span));
@@ -44,7 +47,14 @@ pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
         let x = sized(line, cell, (at, 0)).x;
         caret_bar(ctx, x, line, ctx.styles.color(Role::Accent));
     }
-    dropped(ctx, line, row.drop);
+}
+
+/// `spans` with each age written at `now`.
+fn told<'r, 'a>(spans: &'r [Span<'a>], now: Timestamp) -> Cow<'r, [Span<'a>]> {
+    match spans.iter().any(|one| one.since.is_some()) {
+        true => spans.iter().map(|one| one.told(now)).collect(),
+        false => Cow::Borrowed(spans),
+    }
 }
 
 /// Each span's first cell and its cells from cell `at`, cut at cell `room`.
@@ -143,16 +153,4 @@ fn grounded(ctx: &mut Ctx, line: Rect, kind: Ground) {
         }
     };
     Panel::default().ground(color).draw(ctx, line);
-}
-
-/// The rule where a carried row would land, over or under the row.
-fn dropped(ctx: &mut Ctx, line: Rect, (above, below): (bool, bool)) {
-    let thick = ctx.tokens.hairline * 2.0;
-    let solid = Solid::Solid(Role::Working);
-    if above {
-        ground(ctx, band(line, -thick / 2.0, thick), solid);
-    }
-    if below {
-        ground(ctx, band(line, line.h - thick / 2.0, thick), solid);
-    }
 }

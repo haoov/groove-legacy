@@ -11,10 +11,14 @@ use crate::hit::Target;
 /// The blank cells between two keys.
 const KEYS_GAP: usize = 2;
 
+/// The cells `text` takes on the grid: two for a wide character.
+pub(crate) fn width(text: &str) -> usize {
+    unicode_width::UnicodeWidthStr::width(text)
+}
+
 /// One character's width on the grid.
-pub(crate) fn cell(ctx: &mut Ctx) -> f32 {
-    let style = ctx.styles.body(Role::Text);
-    ctx.measure("0", &style)
+pub(crate) fn cell(ctx: &Ctx) -> f32 {
+    ctx.cell.width
 }
 
 /// `line` past its first `cols` cells.
@@ -30,7 +34,7 @@ pub(crate) fn after(ctx: &mut Ctx, line: Rect, cols: usize) -> Rect {
 pub(crate) fn keys(ctx: &mut Ctx, room: Rect, acts: &[(char, &str, Target)]) {
     let mut from = 0;
     for (key, word, target) in acts {
-        let wide = word.chars().count() + 2;
+        let wide = width(word) + 2;
         let mut slot = cells(ctx, room, (from, wide));
         from += wide + KEYS_GAP;
         glass_hoverable(ctx, slot, target.clone());

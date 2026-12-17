@@ -1,17 +1,17 @@
 //! The sync running, or the last one, on rows: its progress, then each stage under its rule.
 
-use groove_types::{AppPart, Operation, Timestamp};
+use groove_types::{AppPart, Operation};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
 use super::super::opened::Opened;
 use super::stages::{Stage, State, Step, stages};
-use super::{argo, describe, managed};
+use super::{argo, managed};
 use crate::columns::Widths;
 use crate::hit::Target;
 use crate::views::grid::columned;
-use crate::views::grid::{Ground, Row, Span, key_of};
+use crate::views::grid::{Fold, Ground, Look, Row, Span, key_of};
 
 const LABELS: [&str; 4] = ["STATE", "KIND", "NAME", "STATUS"];
 /// The cells the progress bar takes.
@@ -23,7 +23,7 @@ pub(super) type Opens<'o> = &'o dyn Fn(&Step) -> Option<Target>;
 /// The header, the progress, then a block a stage: its rule, its steps unless folded, a blank.
 pub(super) fn blocks<'a>(
     (tab, part): (&Opened, &'a AppPart),
-    (cols, now): (usize, Timestamp),
+    cols: usize,
     (dragged, opens): (Option<&Widths>, Opens),
 ) -> Vec<(u64, Vec<Row<'a>>)> {
     let mut stages = stages(part);
@@ -40,35 +40,17 @@ pub(super) fn blocks<'a>(
         out.push((0, vec![Row::of(vec![Span::gap(2), said])]));
         return out;
     };
-    out.push((key_of("progress"), progress(part, operation, &stages, now)));
+    out.push((key_of("progress"), progress(part, operation, &stages)));
     let mut cells = cells.into_iter();
     for stage in &stages {
-        let mut rows = staged(tab, stage, cols);
-        let said = cells.by_ref().take(stage.steps.len());
-        let (open, fold) = (
-            !tab.folded(&stage.title, stage.settled()),
-            rows.1[0].fold.clone(),
-        );
-        for (one, said) in stage.steps.iter().zip(said).filter(|_| open) {
-            let mut row = Row::of(vec![Span::gap(2)]);
-            columned::set(&mut row, said, &wide);
-            (row.target, row.fold) = (opens(one), fold.clone());
-            row.enter = row.target.clone();
-            rows.1.push(row);
-        }
-        rows.1.push(Row::blank());
-        out.push(rows);
+        let said = cells.by_ref().take(stage.steps.len()).collect();
+        out.push(staged((tab, stage), (cols, &wide), said, opens));
     }
     out
 }
 
 /// The operation's row on its colour with a bar that fills resource by resource, then its message.
-fn progress<'a>(
-    part: &AppPart,
-    operation: &Operation,
-    stages: &[Stage],
-    now: Timestamp,
-) -> Vec<Row<'a>> {
+fn progress<'a>(part: &AppPart, operation: &Operation, stages: &[Stage]) -> Vec<Row<'a>> {
     let steps = stages.iter().flat_map(|stage| &stage.steps);
     let total = steps.clone().count().max(1);
     let done = steps.filter(|one| one.state == State::Done).count();
@@ -78,7 +60,7 @@ fn progress<'a>(
         tick: None,
         role: Role::Working,
     };
-    let mut first = Row::of(argo::stated(operation, now));
+    let mut first = Row::of(argo::stated(operation));
     first.end = vec![
         Span::bar(BAR, fill),
         Span::gap(2),
@@ -96,13 +78,26 @@ fn progress<'a>(
     rows
 }
 
-/// The stage's rule, which folds it.
-fn staged<'a>(tab: &Opened, stage: &Stage, cols: usize) -> (u64, Vec<Row<'a>>) {
+/// The stage's rule, then its steps unless it is folded, then a blank.
+fn staged<'a>(
+    (tab, stage): (&Opened, &Stage),
+    (cols, wide): (usize, &[usize]),
+    said: Vec<Vec<Span<'a>>>,
+    opens: Opens,
+) -> (u64, Vec<Row<'a>>) {
     let open = !tab.folded(&stage.title, stage.settled());
-    let key = key_of(&stage.title);
     let target = Target::ResourceFold(stage.title.clone(), !open);
-    let (rule, _) = describe::ruled((open, said(stage)), (target, key), cols);
-    (key, vec![rule])
+    let fold = Fold::new(Look::Rule(Role::Ghost), self::said(stage), (target, open));
+    let step = |(one, said)| {
+        let mut row = Row::of(vec![Span::gap(2)]);
+        columned::set(&mut row, said, wide);
+        row.target = opens(one);
+        row.enter = row.target.clone();
+        row
+    };
+    let mut rows = fold.rows(cols, || stage.steps.iter().zip(said).map(step).collect());
+    rows.push(Row::blank());
+    (key_of(&stage.title), rows)
 }
 
 /// `⟳ wave 0 · 38  16 applied · 2 applying · 20 waiting`, each count in its colour.

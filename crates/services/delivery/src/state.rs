@@ -11,12 +11,12 @@ use crate::{Delivered, Held, Polling, listed};
 
 #[derive(Debug, Default)]
 pub struct State {
-    held: BTreeMap<WorktreeId, Held>,
+    held: groove_types::Stamped<BTreeMap<WorktreeId, Held>>,
     pub poll: Polling,
     /// The selected worktree's threads.
     pub shown: Vec<Note>,
     /// What the forges ask this user to review.
-    pub reviews: Vec<ReviewMr>,
+    pub reviews: groove_types::Stamped<Vec<ReviewMr>>,
     /// Moves on with every answer taken for a worktree.
     taken: BTreeMap<WorktreeId, u64>,
     /// The pipeline job whose log the MR tab shows.
@@ -39,6 +39,10 @@ pub struct Line {
 }
 
 impl State {
+    pub fn held_stamp(&self) -> u64 {
+        self.held.stamp()
+    }
+
     pub fn held(&self, worktree: &WorktreeId) -> Option<&Held> {
         self.held.get(worktree)
     }

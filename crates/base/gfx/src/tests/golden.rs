@@ -174,7 +174,7 @@ fn grid_matches_golden() {
     let size = Size::new(240, 100);
     let p = Palette::MOCHA;
     let mut frame = Frame::new(size, p.base);
-    let mut grid = CellGrid::new(8.0, 8.0, 28, 5, 12.5);
+    let mut grid = CellGrid::new(8.0, 8.0, 28, 5, 12.5, super::cell_of(12.5));
     grid.write(0, 0, "┏━━━━━━━━━━━━━━━━━━━━━━━━━━┓", p.blue, false);
     grid.write(0, 1, "┃", p.blue, false);
     grid.write(2, 1, "$ cargo test -p groove", p.text, false);

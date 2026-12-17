@@ -96,7 +96,7 @@ fn braces_jump_to_where_a_turn_starts() {
         key(c, &mut ui, &app);
         seen.push(ui.agent.place.held);
     }
-    let at = (100, groove_types::Timestamp::now());
+    let at = 100;
     let grid = ChatPane::grid(&app, &ui, at).expect("a grid");
     let starts = [4, 3, 1, 0, 1, 3].map(|at| Some((grid.blocks.key(at), 0)));
     assert_eq!(seen, starts);

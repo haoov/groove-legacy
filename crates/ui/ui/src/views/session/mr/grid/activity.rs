@@ -54,8 +54,7 @@ pub(super) fn rule<'a>(out: &mut Out<'a, '_>, rule: Section<'a>, empty: bool) {
 }
 
 pub(super) fn item<'a>(out: &mut Out<'a, '_>, item: &Item<'a>, last: bool) {
-    let at = (activity::at(item), out.seen.now);
-    let said = head::head(activity::head::head(item), at);
+    let said = head::head(activity::head::head(item), activity::at(item));
     match *item {
         Item::Thread(thread) => {
             out.put(said, Owner::Thread(thread, 0));
@@ -101,7 +100,7 @@ fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
             let mut fold = lead(true);
             fold.to(WORDS).push(Span::sign("┊", Role::Ghost));
             out.put(fold, owner);
-            out.put(head::replied(note, owner, out.seen.now), owner);
+            out.put(head::replied(note, owner), owner);
         }
         let inset = if at == 0 { WORDS } else { REPLIED };
         match (draft, edited(&note.id)) {

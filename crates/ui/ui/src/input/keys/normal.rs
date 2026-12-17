@@ -183,8 +183,8 @@ fn room(ui: &Ui, app: &AppState, region: Region, (hits, metrics): (&Hits, Metric
     }
 }
 
-/// The grid of the terminal with the keys.
+/// The terminal's grid.
 fn shell(app: &AppState) -> Option<Target> {
     let session = app.session.selected.as_ref()?;
-    Some(Target::Shell(app.shell.shells(session)?.focused()?))
+    Some(Target::Shell(app.shell.held(session)?))
 }

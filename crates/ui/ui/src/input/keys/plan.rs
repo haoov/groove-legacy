@@ -11,7 +11,7 @@ pub(super) fn in_plan((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState
         return Vec::new();
     };
     match key {
-        Key::Escape => ui.session.planning = None,
+        Key::Escape => *ui.session.planning = None,
         Key::Enter => return kept(ui, app),
         key => drop(super::bar::typing(key, mods, &mut typing.field)),
     }
@@ -30,7 +30,7 @@ fn kept(ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let op = match typing.step {
         Some(id) => Op::Edit { id, text },
         None => {
-            ui.session.planning = Some(Default::default());
+            *ui.session.planning = Some(Default::default());
             Op::Add { text, before: None }
         }
     };

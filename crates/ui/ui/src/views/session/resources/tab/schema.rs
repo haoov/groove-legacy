@@ -6,7 +6,7 @@ use groove_ui_kit::base::style::Role;
 
 use super::super::opened::Opened;
 use crate::hit::Target;
-use crate::views::grid::{Fold, Row, Span, key_of};
+use crate::views::grid::{Fold, Folding, Look, Row, Span, key_of};
 use crate::views::session::agent_pane::grid::wrap;
 
 /// Each field shown, a block each: its row, then what it says under its name.
@@ -56,34 +56,39 @@ fn rows(
     cols: usize,
 ) -> Vec<Row<'static>> {
     let at = depth * 2;
-    let folds = !field.fields.is_empty();
-    let lead = match folds {
-        true => vec![Span::gap(at), Span::folded(open, Role::Ghost), Span::gap(1)],
-        false => vec![Span::gap(at + 2)],
-    };
-    let mut row = Row::of(lead);
-    row.push(Span::named(field.name.clone(), Role::Text));
-    row.push(Span::gap(2))
-        .push(Span::thin(field.ty.clone(), Role::Accent));
+    let mut said = vec![
+        Span::named(field.name.clone(), Role::Text),
+        Span::gap(2),
+        Span::thin(field.ty.clone(), Role::Accent),
+    ];
     if field.required {
-        row.push(Span::gap(2))
-            .push(Span::thin("required", Role::Attention));
+        said.extend([Span::gap(2), Span::thin("required", Role::Attention)]);
     }
-    let fold = |path: &str| Fold {
+    let folding = |path: &str| Folding {
         target: Target::SchemaField(path.to_string()),
-        head: (key_of(path), 0),
+        head: false,
     };
-    let fold = match folds {
-        true => Some(fold(path)),
-        false => above.map(fold),
+    let (row, back) = match field.fields.is_empty() {
+        false => {
+            let fold = Fold::new(
+                Look::Node(at, Role::Ghost),
+                said,
+                (Target::SchemaField(path.to_string()), open),
+            );
+            (fold.head(cols), Some(folding(path)))
+        }
+        true => {
+            let mut row = Row::of(vec![Span::gap(at + 2)]);
+            row.spans.extend(said);
+            row.fold = above.map(folding);
+            (row, above.map(folding))
+        }
     };
-    row.target = folds.then(|| Target::SchemaField(path.to_string()));
-    row.fold.clone_from(&fold);
     let said = wrap(&field.description, cols.saturating_sub(at + 4));
     let mut out = vec![row];
     out.extend(said.into_iter().map(|piece| {
         let mut row = Row::of(vec![Span::gap(at + 2), Span::thin(piece, Role::Faint)]);
-        row.fold.clone_from(&fold);
+        row.fold.clone_from(&back);
         row
     }));
     out

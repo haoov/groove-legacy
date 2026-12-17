@@ -56,7 +56,7 @@ fn editing(ui: &mut Ui, app: &AppState, step: Option<u32>) -> Vec<Command> {
     if let Some(words) = words {
         planning.field.set(&words);
     }
-    ui.session.planning = Some(planning);
+    *ui.session.planning = Some(planning);
     ui.focus = Focus::Middle;
     Vec::new()
 }

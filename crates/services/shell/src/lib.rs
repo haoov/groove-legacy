@@ -1,4 +1,4 @@
-//! The shell capability. Each session's own terminals, opened in its directory.
+//! The shell capability. Each session's own terminal, opened in its directory.
 
 mod closing;
 #[cfg(test)]
@@ -26,112 +26,54 @@ pub struct Shell {
     pub queued: Option<String>,
 }
 
-/// One tab of the section: its terminals side by side, and the one that takes the keys.
-#[derive(Debug)]
-pub struct Tab {
-    pub id: u64,
-    /// What it runs when it is not a login shell: `api-0 · web`.
-    pub name: Option<String>,
-    pub panes: Vec<Shell>,
-    pub focused: u64,
-}
-
-/// A session's tabs, in the order they stand.
-#[derive(Debug, Default)]
-pub struct Shells {
-    pub tabs: Vec<Tab>,
-    pub selected: Option<u64>,
-}
-
-impl Shells {
-    pub fn get(&self, id: u64) -> Option<&Shell> {
-        self.tabs
-            .iter()
-            .flat_map(|tab| &tab.panes)
-            .find(|one| one.id == id)
-    }
-
-    pub fn tab(&self) -> Option<&Tab> {
-        self.tabs.iter().find(|tab| Some(tab.id) == self.selected)
-    }
-
-    /// The selected tab's terminals, in the order they stand.
-    pub fn shown(&self) -> &[Shell] {
-        self.tab()
-            .map(|tab| tab.panes.as_slice())
-            .unwrap_or_default()
-    }
-
-    /// The terminal the keys go to.
-    pub fn focused(&self) -> Option<u64> {
-        self.tab().map(|tab| tab.focused)
-    }
-
-    /// Where a terminal stands among every terminal of the session, counted from one.
-    pub fn number(&self, id: u64) -> usize {
-        let mut all = self.tabs.iter().flat_map(|tab| &tab.panes);
-        all.position(|one| one.id == id).map_or(0, |at| at + 1)
-    }
-}
-
-/// The `shell` slice of `AppState`.
+/// The `shell` slice of `AppState`: each session's one terminal.
 #[derive(Debug, Default)]
 pub struct State {
-    sessions: Vec<(SessionId, Shells)>,
+    sessions: Vec<(SessionId, Shell)>,
     next: u64,
 }
 
 impl State {
-    pub fn shells(&self, session: &SessionId) -> Option<&Shells> {
+    pub fn shell(&self, session: &SessionId) -> Option<&Shell> {
         let held = self.sessions.iter().find(|(id, _)| id == session);
         held.map(|(_, one)| one)
     }
 
-    fn shells_mut(&mut self, session: &SessionId) -> &mut Shells {
-        if !self.sessions.iter().any(|(id, _)| id == session) {
-            self.sessions.push((session.clone(), Shells::default()));
-        }
-        let at = self.sessions.iter().position(|(id, _)| id == session);
-        &mut self.sessions[at.unwrap_or_default()].1
-    }
-
-    fn held_mut(&mut self, session: &SessionId) -> Option<&mut Shells> {
-        let held = self.sessions.iter_mut().find(|(id, _)| id == session);
-        held.map(|(_, one)| one)
-    }
-
-    /// A session whose last tab closed holds no entry.
-    fn emptied(&mut self) {
-        self.sessions.retain(|(_, one)| !one.tabs.is_empty());
-    }
-
     fn shell_mut(&mut self, session: &SessionId, id: u64) -> Option<&mut Shell> {
-        let held = self.sessions.iter_mut().find(|(one, _)| one == session)?;
-        let tabs = held.1.tabs.iter_mut();
-        tabs.flat_map(|tab| &mut tab.panes).find(|one| one.id == id)
+        let held = self.sessions.iter_mut().find(|(one, _)| one == session);
+        held.map(|(_, one)| one).filter(|one| one.id == id)
+    }
+
+    /// The id of the session's terminal.
+    pub fn held(&self, session: &SessionId) -> Option<u64> {
+        self.shell(session).map(|one| one.id)
     }
 
     pub fn terminal(&self, session: &SessionId, id: u64) -> Option<&Terminal> {
-        self.shells(session)?.get(id)?.terminal.as_ref()
+        let shell = self.shell(session).filter(|one| one.id == id)?;
+        shell.terminal.as_ref()
+    }
+
+    /// Whether the session's terminal starts or runs: held, not failed, not exited.
+    pub fn live(&self, session: &SessionId) -> bool {
+        let shell = self.shell(session);
+        shell.is_some_and(|one| one.failed.is_none() && one.exited.is_none())
     }
 
     /// Every running terminal of every session in these colours.
     pub fn recolor(&self, palette: AnsiPalette) {
-        let tabs = self.sessions.iter().flat_map(|(_, one)| &one.tabs);
-        let panes = tabs.flat_map(|tab| &tab.panes);
-        let running = panes.filter_map(|one| one.terminal.as_ref());
+        let running = self
+            .sessions
+            .iter()
+            .filter_map(|(_, one)| one.terminal.as_ref());
         running.for_each(|one| one.recolor(palette));
     }
 
-    /// A new terminal's place while it starts: in a tab of its own, or beside the selected
-    /// tab's. It takes the keys either way.
-    pub fn reserve(&mut self, session: &SessionId, beside: bool) -> u64 {
+    /// A new terminal's place while it starts, and the one it replaces for the caller to end.
+    pub fn reserve(&mut self, session: &SessionId) -> (u64, Option<Shell>) {
         self.next += 1;
-        let id = self.next;
-        self.next += 1;
-        let tab = self.next;
         let shell = Shell {
-            id,
+            id: self.next,
             terminal: None,
             failed: None,
             exited: None,
@@ -139,24 +81,9 @@ impl State {
             kubeconfig: None,
             queued: None,
         };
-        let shells = self.shells_mut(session);
-        let selected = shells.selected;
-        match shells.tabs.iter_mut().find(|one| Some(one.id) == selected) {
-            Some(current) if beside => {
-                current.panes.push(shell);
-                current.focused = id;
-            }
-            _ => {
-                shells.tabs.push(Tab {
-                    id: tab,
-                    name: None,
-                    panes: vec![shell],
-                    focused: id,
-                });
-                shells.selected = Some(tab);
-            }
-        }
-        id
+        let gone = self.end(session);
+        self.sessions.push((session.clone(), shell));
+        (self.next, gone)
     }
 
     /// What the spawn gave; a place closed while it started ends the terminal it got.
@@ -172,41 +99,6 @@ impl State {
             Err(e) => shell.failed = Some(e.message),
         }
         self.flush(session, id);
-    }
-
-    /// Names the tab the terminal `id` stands in.
-    pub fn name(&mut self, session: &SessionId, id: u64, name: String) {
-        let Some(shells) = self.held_mut(session) else {
-            return;
-        };
-        let mut tabs = shells.tabs.iter_mut();
-        if let Some(tab) = tabs.find(|tab| tab.panes.iter().any(|one| one.id == id)) {
-            tab.name = Some(name);
-        }
-    }
-
-    pub fn select_tab(&mut self, session: &SessionId, tab: u64) {
-        let Some(shells) = self.held_mut(session) else {
-            return;
-        };
-        if shells.tabs.iter().any(|one| one.id == tab) {
-            shells.selected = Some(tab);
-        }
-    }
-
-    /// The keys to one terminal, and its tab to the front.
-    pub fn focus(&mut self, session: &SessionId, id: u64) {
-        let Some(shells) = self.held_mut(session) else {
-            return;
-        };
-        let held = shells
-            .tabs
-            .iter_mut()
-            .find(|tab| tab.panes.iter().any(|one| one.id == id));
-        if let Some(tab) = held {
-            tab.focused = id;
-            shells.selected = Some(tab.id);
-        }
     }
 }
 
@@ -252,15 +144,6 @@ pub fn spec(program: &str, (cwd, home): (PathBuf, &Path), (cols, rows): (u16, u1
         ],
         rows,
         cols,
-    }
-}
-
-/// `kubectl` run with `argv` on a terminal, in `cwd`.
-pub fn kubectl(argv: Vec<String>, place: (PathBuf, &Path), size: (u16, u16)) -> PtySpec {
-    PtySpec {
-        program: "kubectl".to_string(),
-        args: argv,
-        ..spec("", place, size)
     }
 }
 

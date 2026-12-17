@@ -29,9 +29,9 @@ pub use timer::{IDLE, Timer, working};
 /// The `task` slice of `AppState`.
 #[derive(Debug, Default)]
 pub struct State {
-    pub tasks: Vec<Task>,
+    pub tasks: groove_types::Stamped<Vec<Task>>,
     /// The body each read task carries, by short id.
-    pub bodies: std::collections::BTreeMap<String, String>,
+    pub bodies: groove_types::Stamped<std::collections::BTreeMap<String, String>>,
     /// A read of the sources is out.
     pub reading: bool,
     /// Another read was asked for while one was out.
@@ -66,7 +66,7 @@ impl std::fmt::Debug for Built {
 impl State {
     /// The tasks a read brought back, newest read wins.
     pub fn loaded(&mut self, tasks: Vec<Task>) {
-        self.tasks = tasks;
+        *self.tasks = tasks;
         self.reading = false;
     }
 

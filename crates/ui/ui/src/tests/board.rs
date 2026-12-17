@@ -50,12 +50,12 @@ fn asked(project: &str, iid: u64, title: &str, ago: i64) -> ReviewMr {
 /// The fixture with three tasks up next and two MRs to review.
 fn filled() -> AppState {
     let mut app = full_app();
-    app.task.tasks = vec![
+    *app.task.tasks = vec![
         task("gh-a-b-1", "waiting one", "github.com/a/b#1"),
         task("gh-a-b-2", "waiting two", "github.com/a/b#2"),
         task("gh-a-b-3", "waiting three", "github.com/a/b#3"),
     ];
-    app.delivery.reviews = vec![
+    *app.delivery.reviews = vec![
         asked("acme/groove", 7, "fix(forge): read the checks", 3600),
         asked("acme/other", 12, "feat: a thing", 7200),
     ];

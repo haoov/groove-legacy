@@ -50,7 +50,7 @@ pub fn delete(
 fn gone(state: &mut AppState, spawner: &dyn Spawner, id: &SessionId) {
     agent::forget(state, spawner, id);
     if let Some(closed) = state.session.close(id) {
-        for worktree in &closed.worktrees {
+        for worktree in closed.worktrees.iter() {
             state.workspace.forget(&worktree.id);
         }
     }

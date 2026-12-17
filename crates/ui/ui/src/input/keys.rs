@@ -141,11 +141,6 @@ fn in_pane(
             return commands;
         }
     }
-    if ui.focus == Focus::Drawer
-        && let Some(commands) = opened::in_terminal((key, mods), app, keymap)
-    {
-        return commands;
-    }
     if stops_typing((key, mods), ui, app) {
         ui.switch_mode(app, crate::KeyMode::Normal);
         return Vec::new();

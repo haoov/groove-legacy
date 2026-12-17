@@ -28,7 +28,7 @@ fn frame() -> Frame {
         let text = format!("fn name_{row}(value: usize) -> usize");
         frame.text(text, 4.0, row as f32 * 18.0, 18.0, style());
     }
-    let mut grid = CellGrid::new(4.0, 150.0, 20, 2, 13.0);
+    let mut grid = CellGrid::new(4.0, 150.0, 20, 2, 13.0, super::cell_of(13.0));
     for (at, ch) in "the quick brown fox".chars().enumerate() {
         grid.set(at, 0, cell(ch));
     }

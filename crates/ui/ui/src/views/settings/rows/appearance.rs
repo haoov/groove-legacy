@@ -1,7 +1,7 @@
 //! The Appearance section's rows: the theme to pick, the mono family, a size per font.
 
 use groove_controllers::AppState;
-use groove_controllers::config_service::{Font, MIN_FONT, Preference};
+use groove_controllers::config_service::{MIN_FONT, Preference};
 use groove_types::{FontFamily, ThemeName};
 
 use super::preferences::count;
@@ -62,17 +62,16 @@ fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
 }
 
 fn sizes(app: &AppState) -> Vec<Row> {
-    let fonts = [
-        (Font::Interface, "ui size", "font text code diff points"),
-        (Font::Terminal, "terminal size", "font agent shell points"),
-    ];
-    let row = |(font, label, words)| {
-        let at = app.config.size(font);
-        let set = move |size| Preference::FontSize(font, size);
-        Row {
-            section: Section::Appearance,
-            ..count(label, words, (at, 1.0, MIN_FONT), "pt", set)
-        }
-    };
-    fonts.into_iter().map(row).collect()
+    let at = app.config.text_size();
+    let words = "font text code diff agent shell terminal points";
+    vec![Row {
+        section: Section::Appearance,
+        ..count(
+            "size",
+            words,
+            (at, 1.0, MIN_FONT),
+            "pt",
+            Preference::FontSize,
+        )
+    }]
 }

@@ -198,7 +198,12 @@ fn time_the_agent_pane() {
         let runs = 100;
         let started = Instant::now();
         for _ in 0..runs {
-            let grid = groove_ui_kit::widgets::grid_of(&screen, 0.0, 0.0, 13.0, Color::TRANSPARENT);
+            let grid = groove_ui_kit::widgets::grid_of(
+                &screen,
+                (0.0, 0.0),
+                (13.0, crate::tests::window().cell),
+                Color::TRANSPARENT,
+            );
             assert_eq!(grid.cells.len(), cols * rows);
         }
         println!(

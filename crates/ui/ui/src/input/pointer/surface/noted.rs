@@ -59,7 +59,7 @@ fn redrafting(ui: &mut Ui, app: &AppState, thread: String) {
         .unwrap_or_default();
     let mut box_ = Noting::drafting(crate::views::session::Drafted::Finding(at), &said);
     (box_.anchor, box_.thread) = (Some(anchor), thread);
-    ui.session.noting = Some(box_);
+    *ui.session.noting = Some(box_);
     ui.focus = crate::Focus::Middle;
 }
 
@@ -68,7 +68,7 @@ fn replying(ui: &mut Ui, app: &AppState, thread: String) {
     let Some(anchor) = held(app, &thread).and_then(|note| note.anchor.clone()) else {
         return;
     };
-    ui.session.noting = Some(Noting::reply(anchor, thread));
+    *ui.session.noting = Some(Noting::reply(anchor, thread));
     ui.focus = crate::Focus::Middle;
 }
 

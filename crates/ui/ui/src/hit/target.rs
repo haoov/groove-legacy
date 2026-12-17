@@ -126,20 +126,12 @@ pub enum Target {
     SetPreference(groove_controllers::config_service::Preference),
     /// What folds the manual section away, or opens it.
     ShellFold,
-    /// What opens a terminal in a tab of its own.
-    ShellNew,
-    /// What opens one beside the terminals of the tab that is up.
-    ShellSplit,
     /// An input of the drawer: a line, or its terminal.
     DrawerInput(Option<crate::views::session::agent_pane::Band>),
     /// `? keys` on the status line.
     KeysPopup,
-    /// One tab, and the cross that ends every terminal in it.
-    ShellTab(u64),
-    ShellCloseTab(u64),
-    /// One terminal's grid, which a click gives the keyboard, and the cross that ends it alone.
+    /// The terminal's grid, which a click gives the keyboard.
     Shell(u64),
-    ShellClose(u64),
     /// An open file's tab, which a click makes the active one.
     OpenTab(String),
     /// What closes that tab.

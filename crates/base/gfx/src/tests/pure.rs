@@ -127,7 +127,7 @@ fn a_record_bullet_draws_as_a_plain_dot_not_an_emoji() {
 
 #[test]
 fn grid_write_stops_at_the_edge() {
-    let mut grid = CellGrid::new(0.0, 0.0, 3, 1, 12.0);
+    let mut grid = CellGrid::new(0.0, 0.0, 3, 1, 12.0, super::cell_of(12.0));
     grid.set(
         2,
         0,

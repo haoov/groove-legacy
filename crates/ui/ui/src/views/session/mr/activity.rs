@@ -8,7 +8,7 @@ pub(crate) mod head;
 pub(crate) use head::resolved;
 
 /// What the activity shows: all of it, its threads, or its pushes.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Shown {
     #[default]
     All,

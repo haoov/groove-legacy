@@ -30,7 +30,7 @@ const POLL_MIN: u64 = 10;
 pub enum Preference {
     Theme(ThemeName),
     /// In points; the file keeps it inside what a font can read as.
-    FontSize(Font, f32),
+    FontSize(f32),
     MonoFamily(FontFamily),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
@@ -42,13 +42,6 @@ pub enum Preference {
 
 /// A size is never NaN: it comes from the file's number or a step of it.
 impl Eq for Preference {}
-
-/// What one font size draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Font {
-    Interface,
-    Terminal,
-}
 
 /// The parsed config, or nothing before first run.
 #[derive(Debug, Default)]
@@ -134,13 +127,7 @@ impl State {
         let (ui, held) = (&mut config.ui, &mut config.preferences);
         match one {
             Preference::Theme(theme) => ui.theme = theme,
-            Preference::FontSize(font, size) => {
-                let size = size.clamp(MIN_FONT, MAX_FONT);
-                match font {
-                    Font::Interface => ui.font_size = size,
-                    Font::Terminal => ui.terminal_font_size = Some(size),
-                }
-            }
+            Preference::FontSize(size) => ui.font_size = size.clamp(MIN_FONT, MAX_FONT),
             Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
@@ -170,20 +157,9 @@ impl State {
         self.config.as_ref().map(|c| c.ui.theme).unwrap_or_default()
     }
 
-    /// The interface's type size and the terminals', each inside what a font can read as.
+    /// The one type size of the interface, code and the terminal, inside what a font can read as.
     pub fn text_size(&self) -> f32 {
         self.sized(|ui| ui.font_size)
-    }
-
-    pub fn terminal_size(&self) -> f32 {
-        self.sized(|ui| ui.terminal_font_size.unwrap_or(ui.font_size))
-    }
-
-    pub fn size(&self, font: Font) -> f32 {
-        match font {
-            Font::Interface => self.text_size(),
-            Font::Terminal => self.terminal_size(),
-        }
     }
 
     fn sized(&self, of: impl Fn(&UiConfig) -> f32) -> f32 {

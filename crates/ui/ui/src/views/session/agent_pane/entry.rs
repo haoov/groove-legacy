@@ -4,15 +4,17 @@ use groove_types::Timestamp;
 use groove_types::chat::{Entry, Tool};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::ago;
 
 use super::attached::Chip;
 use super::grid::{GUTTER, Out, wrap};
 use super::parts::{after, marked};
-use crate::views::grid::{Ground, Row, Span, prose};
+use crate::views::grid::{Ground, Row, Since, Span, prose};
+
+/// The cells an age is centred for.
+const AGE: usize = 2;
 
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, entry: &'a Entry, at: Option<Timestamp>) {
-    let (cols, now) = (out.seen.cols, out.seen.now);
+    let cols = out.seen.cols;
     match entry {
         Entry::You(text) => you(out, text, true),
         Entry::Said(text) => {
@@ -27,7 +29,7 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, entry: &'a Entry, at: Option<Times
         Entry::Failed(text) => failed(out, text, at),
         Entry::Proposed(one) => super::proposed::rows(out, one),
         Entry::Tool(tool) => out.push(called(tool)),
-        Entry::Interrupted => out.push(interrupted(at, (cols, now))),
+        Entry::Interrupted => out.push(interrupted(at, cols)),
     }
 }
 
@@ -73,7 +75,7 @@ fn failed<'a>(out: &mut Out<'a, '_>, text: &'a str, at: Option<Timestamp>) {
     let mut row = marked(Span::icon(Mark::Close, Role::Bad));
     row.push(Span::named(title.trim_end_matches([':', '.']), Role::Bad));
     if let Some(at) = at {
-        row.end = vec![Span::thin(ago(at.age_at(out.seen.now)), Role::Ghost)];
+        row.end = vec![Span::since(Since::Ago(at), Role::Ghost)];
     }
     row.ground = Ground::Tint(Role::Bad);
     out.push(row);
@@ -86,18 +88,23 @@ fn failed<'a>(out: &mut Out<'a, '_>, text: &'a str, at: Option<Timestamp>) {
 }
 
 /// `──── Interrupted by you · 2m ────` across the column.
-fn interrupted<'a>(at: Option<Timestamp>, (cols, now): (usize, Timestamp)) -> Row<'a> {
-    let said = match at {
-        Some(at) => format!(" Interrupted by you · {} ", ago(at.age_at(now))),
-        None => " Interrupted by you ".to_string(),
-    };
-    let left = cols.saturating_sub(said.chars().count()) / 2;
-    let right = cols.saturating_sub(said.chars().count() + left);
-    Row::of(vec![
-        Span::sign("─".repeat(left), Role::Ghost),
-        Span::thin(said, Role::Ghost),
-        Span::sign("─".repeat(right), Role::Ghost),
-    ])
+fn interrupted<'a>(at: Option<Timestamp>, cols: usize) -> Row<'a> {
+    let said = Span::thin(" Interrupted by you ", Role::Ghost);
+    let when = at.map(|at| {
+        [
+            Span::thin("· ", Role::Ghost),
+            Span::since(Since::Ago(at), Role::Ghost),
+        ]
+    });
+    let wide = said.width() + when.as_ref().map_or(0, |_| AGE + 3);
+    let mut row = Row::of(vec![
+        Span::sign("─".repeat(cols.saturating_sub(wide) / 2), Role::Ghost),
+        said,
+    ]);
+    row.spans.extend(when.into_iter().flatten());
+    row.push(Span::gap(usize::from(at.is_some())));
+    row.push(Span::sign("─".repeat(cols), Role::Ghost));
+    row
 }
 
 /// Another tool: its name, what it was given, and how it stands.

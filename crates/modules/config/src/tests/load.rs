@@ -31,6 +31,16 @@ async fn a_file_loads_with_its_defaults() {
 }
 
 #[tokio::test]
+async fn a_file_that_still_sizes_the_terminal_loads_with_one_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = path(dir.path());
+    let old = r#"{ "git": { "worktree_root": "~" }, "ui": { "font_size": 15, "terminal_font_size": 11 } }"#;
+    std::fs::write(&file, old).unwrap();
+    let config = load(&file).await.unwrap().unwrap();
+    assert_eq!(config.ui.font_size, 15.0);
+}
+
+#[tokio::test]
 async fn a_broken_file_names_itself() {
     let dir = tempfile::tempdir().unwrap();
     let file = path(dir.path());

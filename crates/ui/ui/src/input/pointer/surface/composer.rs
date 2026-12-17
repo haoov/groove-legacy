@@ -13,7 +13,7 @@ pub(crate) fn composing(ui: &mut Ui, asked: Composing) -> Vec<Command> {
             act.map(Command::Delivery).into_iter().collect()
         }
         Composing::Cancel => {
-            ui.session.noting = None;
+            *ui.session.noting = None;
             Vec::new()
         }
     }

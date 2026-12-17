@@ -1,6 +1,6 @@
 //! The chords that move: a region and its fold, a pane's size, a list's rows, a terminal's tabs.
 
-use groove_controllers::{AppState, Command, session, shell, workspace};
+use groove_controllers::{Command, session, shell, workspace};
 
 use super::*;
 use crate::Focus;
@@ -86,22 +86,11 @@ fn ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do() {
     );
 }
 
-/// Two terminal tabs, the first selected, the terminals holding the keys.
-fn two_tabs() -> (AppState, Vec<u64>) {
+#[test]
+fn in_the_terminal_ctrl_w_goes_to_its_shell() {
     let mut app = full_app();
     let session = app.session.selected.clone().expect("a session");
-    app.shell.reserve(&session, false);
-    app.shell.reserve(&session, false);
-    let shells = app.shell.shells(&session).expect("the terminals");
-    let tabs: Vec<u64> = shells.tabs.iter().map(|tab| tab.id).collect();
-    app.shell.select_tab(&session, tabs[0]);
-    (app, tabs)
-}
-
-#[test]
-fn in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one() {
-    let (app, tabs) = two_tabs();
-    let session = app.session.selected.clone().expect("a session");
+    let id = app.shell.reserve(&session).0;
     let mut ui = Ui {
         focus: Focus::Drawer,
         ..Ui::default()
@@ -111,16 +100,13 @@ fn in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one() {
         ctrl: true,
         ..Modifiers::default()
     };
-    let stepped = press(Key::Tab, ctrl, &mut ui, &app);
-    let next = shell::Command::SelectTab {
-        session: session.clone(),
-        tab: tabs[1],
-    };
-    assert_eq!(stepped, [Command::Shell(next)]);
-    let closed = press(Key::Char('w'), ctrl, &mut ui, &app);
-    let close = shell::Command::CloseTab {
+    let sent = shell::Command::Send {
         session,
-        tab: tabs[0],
+        id,
+        bytes: vec![0x17],
     };
-    assert_eq!(closed, [Command::Shell(close)]);
+    assert_eq!(
+        press(Key::Char('w'), ctrl, &mut ui, &app),
+        [Command::Shell(sent)]
+    );
 }

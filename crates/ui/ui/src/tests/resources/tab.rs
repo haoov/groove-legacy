@@ -450,3 +450,19 @@ fn the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one() {
     let (texts, _) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "containers"), "{texts:?}");
 }
+
+#[test]
+fn a_new_read_of_the_object_shows_on_the_frame_after_one_already_laid() {
+    let (mut app, ui) = opened();
+    let before = wide(&app, &ui);
+    assert!(
+        !before.iter().any(|one| one == "ContainersNotReady"),
+        "{before:?}"
+    );
+    lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
+    let after = wide(&app, &ui);
+    assert!(
+        after.iter().any(|one| one == "ContainersNotReady"),
+        "{after:?}"
+    );
+}

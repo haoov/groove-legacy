@@ -22,7 +22,7 @@ use self::grid::Listed;
 use super::scope::{self, ResourcesUi};
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::views::grid::{self as shared, Grid, Row, Span, drawn, paint};
+use crate::views::grid::{Grid, Row, Span, drawn, key_of, paint};
 
 /// The keys listed, the order of their rows, and the order's build.
 type Ordered = (Vec<WatchKey>, Rc<Vec<(usize, usize)>>, u64);
@@ -76,20 +76,18 @@ fn grid_of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed
         plan,
         wide,
         names: scope::search(held).1,
-        asked: match ui.asking() {
-            Some(crate::Asking::Row(written)) => Some(written.uid.as_str()),
-            _ => None,
-        },
         logs: kind.kind == "Pod",
         syncs: kind.application(),
         sort: held.sort.as_ref(),
         failing: None,
+        revision: 0,
         app,
     };
     listed.failing = failing(app, &listed.keys);
-    let pinned = shared::Blocks::size(&listed, 0);
-    let starts = held.counted.of((built, pinned), || shared::count(&listed));
-    Some(Grid::new(listed, starts).pinning(pinned))
+    let config = app.config.revision;
+    listed.revision = key_of((built, held.widths.stamp(), config));
+    let pinned = listed.head().len();
+    Some(Grid::kept(listed, &held.counted, cols).pinning(pinned))
 }
 
 /// Why no row shows, or the rows.

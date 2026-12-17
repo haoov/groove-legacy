@@ -1,12 +1,10 @@
-//! The drawer: the terminals' grids, the agent's line, the status line at its foot.
+//! The drawer: the terminal's grid, the agent's line, the status line at its foot.
 
 mod grid;
-mod list;
 mod status;
 mod told;
 
 pub(crate) use grid::{foot_band, rows_tall, rows_used};
-pub(crate) use list::list_tall;
 pub(crate) use told::told_row;
 
 use groove_controllers::AppState;
@@ -17,11 +15,10 @@ use groove_gfx::{Edges, Rect};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Depth, Pane};
+use groove_ui_kit::widgets::{Depth, Pane};
 
 /// What the pointer does to a terminal's grid between events.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -41,42 +38,19 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
     let paned = Pane::new().depth(Depth::Floating).edged(focused);
     let mut body = paned.draw(ctx, rect).room;
     status::draw(ctx, &mut body, (app, ui, open));
-    let shells = app.shell.shells(&open.session.id);
-    let Some(shells) = shells.filter(|one| !one.tabs.is_empty()) else {
+    let Some(shell) = app.shell.shell(&open.session.id) else {
         if !ui.prompting() {
-            said(
-                ctx,
-                body,
-                "no terminal yet: + opens one in the session's directory",
-            );
+            said(ctx, body, "no terminal yet");
         }
         return;
     };
-    let listed = ctx.app.layout.list > 0.0;
-    if listed {
-        list::draw(ctx, body, shells);
-    }
-    let shown = shells.shown();
-    let panes = ctx
-        .app
-        .layout
-        .shell_panes(&ctx.tokens, (shown.len(), listed));
-    let typing = ui.on_terminal();
-    for (shell, pane) in shown.iter().zip(panes) {
-        let up = shells.focused() == Some(shell.id);
-        let seen = (typing && up, ui.prompting() && up);
-        grid(ctx, (pane, app), shell, (seen, shown.len() > 1));
-    }
+    let pane = ctx.app.layout.shell_pane(&ctx.tokens);
+    let seen = (ui.on_terminal(), ui.prompting());
+    grid(ctx, (pane, app), shell, seen);
 }
 
-/// One terminal's grid, or what stands in its place; a pane of several can close alone. `seen`:
-/// whether it has the keys, whether the agent's line stands for its prompt.
-fn grid(
-    ctx: &mut Ctx,
-    (pane, app): (Rect, &AppState),
-    shell: &Shell,
-    (seen, closable): ((bool, bool), bool),
-) {
+/// The terminal's grid, or what stands in its place.
+fn grid(ctx: &mut Ctx, (pane, app): (Rect, &AppState), shell: &Shell, seen: (bool, bool)) {
     ctx.hit(pane, Target::Shell(shell.id));
     match (&shell.terminal, &shell.failed) {
         (Some(terminal), _) => grid::anchored(ctx, (pane, shell, app), terminal, seen),
@@ -88,13 +62,6 @@ fn grid(
         let room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
         let words = format!("exited {code}");
         Label::new(&words, ctx.styles.small(Role::Faint)).draw(ctx, room);
-    }
-    if closable {
-        let [top, _] = column_in(pane, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-        let mut room = top.pad(Edges::across(0.0, ctx.tokens.xs));
-        ctx.layer();
-        let close = Button::icon(Mark::Close, 0, Target::ShellClose(shell.id), Role::Faint);
-        close.right(ctx, &mut room, 0.0);
     }
 }
 

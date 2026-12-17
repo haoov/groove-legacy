@@ -131,3 +131,19 @@ fn with_the_rail_folded_the_conversation_stays_clear_of_its_headers() {
         "no line reaches the bar room over the pane"
     );
 }
+
+#[test]
+fn a_turn_s_age_turns_with_the_clock_on_rows_kept_from_the_frame_before() {
+    let app = talking(vec![
+        Heard::Clock(Timestamp::new(0)),
+        Heard::You("cache the quotes".into()),
+    ]);
+    let ui = chat_ui();
+    let at = |seconds| {
+        let mut metrics = window();
+        metrics.now = Timestamp::new(seconds);
+        all_texts(&crate::view(&app, &ui, metrics, &mut Fonts::embedded()).0)
+    };
+    assert!(at(120).iter().any(|one| one == "2m"), "{:?}", at(120));
+    assert!(at(300).iter().any(|one| one == "5m"), "{:?}", at(300));
+}

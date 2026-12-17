@@ -4,7 +4,9 @@
 mod column;
 pub(crate) mod columned;
 mod counted;
+pub(crate) mod fold;
 mod out;
+pub(crate) mod overlay;
 mod paint;
 mod pane;
 pub(crate) mod prose;
@@ -12,16 +14,25 @@ pub(crate) mod row;
 pub(crate) mod rule;
 mod said;
 mod sight;
+mod since;
+#[cfg(test)]
+mod sound;
 mod walk;
 
+use std::rc::Rc;
+
+pub(crate) use crate::components::cells::width;
 pub(crate) use column::{here, tabled};
-pub(crate) use counted::{Counted, Counts, Starts};
+pub(crate) use counted::Counted;
+use counted::Counts;
+pub(crate) use fold::{Fold, Look};
 pub(crate) use out::Out;
 pub(crate) use paint::paint;
 pub(crate) use pane::{Pane, Place, drawn, kept, scrolled};
-pub(crate) use row::{Face, Fold, Ground, Row, RowKey, Span};
+pub(crate) use row::{Face, Folding, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
 pub(crate) use sight::Sight;
+pub(crate) use since::{AGED, PAST, Since};
 pub(crate) use walk::walked;
 
 /// A row held: its block, and its row in the block.
@@ -37,13 +48,12 @@ pub(crate) fn key_of(name: impl std::hash::Hash) -> u64 {
 
 /// What a grid is made of: blocks, each laying out its own rows.
 pub(crate) trait Blocks {
-    type Line;
     fn count(&self) -> usize;
     /// Block `at`'s rows, the blank that closes it included.
-    fn lines(&self, at: usize) -> Vec<Self::Line>;
-    /// How many rows block `at` lays out.
-    fn size(&self, at: usize) -> usize {
-        self.lines(at).len()
+    fn lines(&self, at: usize) -> Vec<Row<'_>>;
+    /// How many rows block `at` lays out, when it knows without laying them.
+    fn size(&self, _at: usize) -> Option<usize> {
+        None
     }
     /// Whether `{` `}` stop on block `at`.
     fn heads(&self, _at: usize) -> bool {
@@ -53,37 +63,45 @@ pub(crate) trait Blocks {
     fn key(&self, at: usize) -> u64 {
         at as u64
     }
+    /// The revision of all the rows read from.
+    fn revision(&self) -> u64;
+    /// The revision of what block `at` reads, when it moves apart from the rest.
+    fn stamp(&self, _at: usize) -> Option<u64> {
+        None
+    }
 }
 
-/// The blocks, and where each one's rows start, then the row past the last.
+/// The blocks, where each one's rows start, and the rows they laid.
 pub(crate) struct Grid<B> {
     pub blocks: B,
-    starts: Starts,
+    counts: Rc<Counts>,
     /// The first rows, which stay at the top while the rest scroll.
     pub pinned: usize,
 }
 
-/// Where each block's rows start, then the row past the last; and each block's key.
-pub(crate) fn count<B: Blocks>(blocks: &B) -> Counts {
-    let mut starts = Vec::with_capacity(blocks.count() + 1);
-    let mut keys = Vec::with_capacity(blocks.count());
-    let mut at = 0;
-    for block in 0..blocks.count() {
-        starts.push(at);
-        keys.push(blocks.key(block));
-        at += blocks.size(block);
-    }
-    starts.push(at);
-    Counts { starts, keys }
-}
-
 impl<B: Blocks> Grid<B> {
-    pub(crate) fn new(blocks: B, starts: Starts) -> Self {
-        Self {
+    /// The grid laid out with nothing kept.
+    #[cfg(test)]
+    pub(crate) fn new(blocks: B) -> Self {
+        let counts = Rc::new(counted::count(&blocks, 0, None));
+        Self::of(blocks, counts)
+    }
+
+    /// The grid at `cols`, its rows kept in `counted` while their revision holds.
+    pub(crate) fn kept(blocks: B, counted: &Counted, cols: usize) -> Self {
+        let counts = counted.of(&blocks, cols);
+        Self::of(blocks, counts)
+    }
+
+    fn of(blocks: B, counts: Rc<Counts>) -> Self {
+        let grid = Self {
             blocks,
-            starts,
+            counts,
             pinned: 0,
-        }
+        };
+        #[cfg(test)]
+        sound::sound(&grid);
+        grid
     }
 
     pub(crate) fn pinning(self, pinned: usize) -> Self {
@@ -91,69 +109,105 @@ impl<B: Blocks> Grid<B> {
     }
 
     pub(crate) fn len(&self) -> usize {
-        self.starts.starts.last().copied().unwrap_or_default()
+        self.counts.starts.last().copied().unwrap_or_default()
     }
 
     /// The row `key` names, or the last of its block when the block grew shorter.
     pub(crate) fn find(&self, (block, row): RowKey) -> Option<usize> {
-        let at = self.starts.keys.iter().position(|one| *one == block)?;
-        self.row_of((at, row))
+        self.row_of((self.counts.find(block)?, row))
     }
 
     /// The key of row `row`.
     pub(crate) fn key_at(&self, row: usize) -> Option<RowKey> {
         let (block, at) = self.held(row)?;
-        Some((*self.starts.keys.get(block)?, at))
+        Some((*self.counts.keys.get(block)?, at))
     }
 
     /// The row `held` names, kept inside its block.
     pub(crate) fn row_of(&self, (block, row): Held) -> Option<usize> {
-        let start = *self
-            .starts
-            .starts
-            .get(block)
-            .filter(|_| block < self.blocks.count())?;
-        let end = self.starts.starts[block + 1];
+        let starts = &self.counts.starts;
+        let start = *starts.get(block).filter(|_| block + 1 < starts.len())?;
+        let end = starts[block + 1];
         (end > start).then(|| (start + row).min(end - 1))
     }
 
     pub(crate) fn held(&self, row: usize) -> Option<Held> {
         let block = self.block_of(row)?;
-        Some((block, row - self.starts.starts[block]))
+        Some((block, row - self.counts.starts[block]))
     }
 
     fn block_of(&self, row: usize) -> Option<usize> {
-        (row < self.len()).then(|| self.starts.starts.partition_point(|one| *one <= row) - 1)
+        let starts = &self.counts.starts;
+        (row < self.len()).then(|| starts.partition_point(|one| *one <= row) - 1)
+    }
+
+    fn block(&self, at: usize) -> &[Row<'static>] {
+        self.counts.laid(at, || self.blocks.lines(at))
     }
 
     /// The first row of every block `{` `}` stop on.
     pub(crate) fn heads(&self) -> Vec<usize> {
-        let count = self.blocks.count();
+        let count = self.counts.keys.len();
         let heads = (0..count).filter(|at| self.blocks.heads(*at));
-        heads.map(|at| self.starts.starts[at]).collect()
+        heads.map(|at| self.counts.starts[at]).collect()
     }
 
     /// Row `row`, and the block it stands in.
-    pub(crate) fn line(&self, row: usize) -> Option<(B::Line, usize)> {
+    pub(crate) fn line(&self, row: usize) -> Option<(&Row<'static>, usize)> {
         let block = self.block_of(row)?;
-        let mut rows = self.blocks.lines(block);
-        let at = row - self.starts.starts[block];
-        (at < rows.len()).then(|| (rows.swap_remove(at), block))
+        let at = row - self.counts.starts[block];
+        Some((self.block(block).get(at)?, block))
     }
 
-    /// The rows in `range`, each beside its row, laid out one block at a time.
-    pub(crate) fn rows(&self, range: std::ops::Range<usize>) -> Vec<(usize, B::Line)> {
+    /// The rows in `range`, each beside its row.
+    pub(crate) fn rows(&self, range: std::ops::Range<usize>) -> Vec<(usize, &Row<'static>)> {
         let mut out = Vec::new();
         let Some(mut block) = self.block_of(range.start) else {
             return out;
         };
-        while block < self.blocks.count() && self.starts.starts[block] < range.end {
-            let start = self.starts.starts[block];
-            let rows = self.blocks.lines(block).into_iter().enumerate();
+        while block < self.counts.keys.len() && self.counts.starts[block] < range.end {
+            let start = self.counts.starts[block];
+            let rows = self.block(block).iter().enumerate();
             let shown = rows.map(|(at, one)| (start + at, one));
             out.extend(shown.filter(|(at, _)| range.contains(at)));
             block += 1;
         }
         out
+    }
+
+    /// The head that stays at the top while its fold's body scrolls under it.
+    pub(crate) fn stuck(&self, sight: Sight, scroll: f32) -> Option<usize> {
+        let top = sight.seen(scroll).start;
+        let fold = self.line(top)?.0.fold.as_ref().filter(|one| !one.head)?;
+        let head = self.head_of(top, &fold.target)?;
+        (head < top && head >= self.pinned).then_some(head)
+    }
+
+    /// The scroll nearest `scroll` that keeps row `row` out from under a stuck head.
+    pub(crate) fn clear(&self, sight: Sight, (row, scroll): (usize, f32)) -> f32 {
+        let under = sight.y(row, scroll) - sight.head() - sight.line;
+        match self.stuck(sight, scroll) {
+            Some(head) if head != row && under < 0.0 => (scroll - under).min(sight.extent()),
+            _ => scroll,
+        }
+    }
+
+    /// The head of the fold `target`, at row `row` or the nearest over it.
+    pub(crate) fn head_of(&self, row: usize, target: &crate::hit::Target) -> Option<usize> {
+        let heads = |one: &Row| {
+            one.fold
+                .as_ref()
+                .is_some_and(|f| f.head && f.target == *target)
+        };
+        let mut block = self.block_of(row)?;
+        loop {
+            let start = self.counts.starts[block];
+            let rows = self.block(block);
+            let upto = (row + 1 - start).min(rows.len());
+            if let Some(at) = rows[..upto].iter().rposition(heads) {
+                return Some(start + at);
+            }
+            block = block.checked_sub(1)?;
+        }
     }
 }

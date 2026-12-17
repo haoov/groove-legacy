@@ -20,7 +20,7 @@ fn a_line_after_two_chevrons_sends_its_output_once_and_a_plain_one_sends_nothing
         &services,
         &spawner,
     );
-    let id = state.shell.last(&session).expect("a terminal opens");
+    let id = state.shell.shell(&session).expect("a terminal opens").id;
     let shows = |text: &'static str| {
         let session = session.clone();
         move |s: &crate::AppState| {

@@ -4,7 +4,7 @@ use groove_gfx::{Edges, Rect};
 
 use super::{Folds, Layout};
 use crate::Ui;
-use groove_ui_kit::base::tokens::{SHELL_LIST, Tokens};
+use groove_ui_kit::base::tokens::Tokens;
 
 impl Layout {
     /// The stage right of the rail cut into the middle, the drawer and the sidebar.
@@ -34,13 +34,8 @@ impl Layout {
         let (floor, wide) = (column.bottom(), (right - left).max(0.0));
         let reach = (ui.split.manual * tokens.scale).floor();
         self.reach = reach.min((floor - column.y - sm).max(0.0));
-        self.list = match ui.session.tabs > 1 {
-            true => (SHELL_LIST * tokens.scale).floor().min(wide),
-            false => 0.0,
-        };
-        let beside = (wide - self.list).max(0.0);
         let band = match ui.prompting() {
-            true => crate::views::overlays::prompt::tall(tokens, (cell.0, cell.1, beside), ui)
+            true => crate::views::overlays::prompt::tall(tokens, (cell.0, cell.1, wide), ui)
                 .min((self.reach - bar).max(0.0)),
             false => 0.0,
         };
@@ -56,18 +51,13 @@ impl Layout {
     }
 }
 
-/// The command line as tall as its head over its rows and the agent's line, or over its list.
+/// The drawer as tall as its head over its terminal's rows and the agent's line.
 fn fitted(tokens: &Tokens, (cell, band): (f32, f32), ui: &Ui) -> f32 {
-    let tabs = ui.session.tabs;
-    let rows = match (tabs, &ui.session.used) {
-        (0, _) if band > 0.0 => 0.0,
-        (0, _) => tokens.row + tokens.md * 2.0,
-        (_, None) => f32::INFINITY,
-        (_, Some(used)) => used
-            .iter()
-            .map(|one| crate::views::session::rows_tall(*one, (cell, tokens.sm)))
-            .fold(0.0, f32::max),
+    let rows = match (ui.session.shell, &ui.session.used) {
+        (false, _) if band > 0.0 => 0.0,
+        (false, _) => tokens.row + tokens.md * 2.0,
+        (true, None) => f32::INFINITY,
+        (true, Some(used)) => crate::views::session::rows_tall(*used, (cell, tokens.sm)),
     };
-    let list = crate::views::session::list_tall(tokens, tabs);
-    tokens.bar + (rows + band).max(list)
+    tokens.bar + rows + band
 }

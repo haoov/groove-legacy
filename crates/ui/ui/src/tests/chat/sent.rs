@@ -47,7 +47,7 @@ fn a_working_agent_keeps_a_row_in_the_sidebar_that_opens_its_card_far_up_the_con
         "the card stands far up"
     );
     click(row, &mut ui, &app, &hits);
-    assert_eq!(ui.agent.opened, ["metrics"]);
+    assert_eq!(*ui.agent.opened, ["metrics"]);
     assert_eq!(Some(ui.agent.place.scroll), hits.sent("metrics"));
 }
 

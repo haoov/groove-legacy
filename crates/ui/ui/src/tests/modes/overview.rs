@@ -1,13 +1,16 @@
 //! The Overview tab in the modes layout: each repo apart on its card, the sidebar on the
 //! session's kind.
 
+use groove_controllers::{AppState, Command};
 use groove_gfx::Fonts;
 
 use super::moded;
 use crate::hit::Target;
+use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::chat::talking;
 use crate::tests::{all_texts, window};
 use crate::views::session::View;
+use crate::views::session::overview::grid::PLAN;
 
 pub(super) fn overview() -> crate::Ui {
     let mut ui = moded();
@@ -66,4 +69,42 @@ fn a_card_s_head_folds_the_card_on_the_overview() {
         hits.rect_of(&worktree).is_none(),
         "its worktree rows fold away"
     );
+}
+
+fn key(key: Key, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
+    let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
+    let mods = Modifiers::default();
+    handle(Input::Key { key, mods }, ui, app, &hits, window())
+}
+
+/// What `y` copies of the row held.
+fn held(ui: &mut crate::Ui, app: &AppState) -> String {
+    match &key(Key::Char('y'), ui, app)[..] {
+        [Command::Workspace(groove_controllers::workspace::Command::CopyText { text })] => {
+            text.clone()
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn space_in_a_fold_s_body_folds_it_and_holds_its_head_which_k_reaches() {
+    let app = talking(Vec::new());
+    let mut ui = overview();
+    key(Key::Char('g'), &mut ui, &app);
+    for _ in 0..20 {
+        if held(&mut ui, &app).starts_with("UPDATE asks") {
+            break;
+        }
+        key(Key::Char('j'), &mut ui, &app);
+    }
+    key(Key::Char('k'), &mut ui, &app);
+    assert!(
+        held(&mut ui, &app).starts_with("PLAN"),
+        "k reaches the head"
+    );
+    key(Key::Char('j'), &mut ui, &app);
+    key(Key::Char(' '), &mut ui, &app);
+    assert!(ui.session.cards.contains(PLAN), "the plan folded");
+    assert!(held(&mut ui, &app).starts_with("PLAN"), "its head held");
 }

@@ -10,12 +10,10 @@ pub(super) fn window() -> Metrics {
         size: groove_gfx::Size::new(1600, 900),
         scale: 1.0,
         text: design.text,
-        terminal: design.text,
         cell: groove_gfx::CellSize {
             width: 8.0,
             height: 17.0,
         },
-        advance: 8.0,
         tick: 0,
         now: groove_types::Timestamp::now(),
     }

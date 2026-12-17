@@ -6,9 +6,9 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::lasted;
 
 use super::grid::{GUTTER, Out, wrap};
-use super::parts::{after, marked, tally};
+use super::parts::{after, tally};
 use crate::hit::Target;
-use crate::views::grid::{Ground, Row, Span};
+use crate::views::grid::{Fold, Ground, Look, Row, Span};
 
 /// The last lines of a command's output an opened block shows.
 const OUTPUT_LINES: usize = 8;
@@ -82,14 +82,13 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, glance: &'a Glance) {
 
 /// `▸ read 3 · ran 1 … 4s`: the block folded or opened, a click away.
 fn head<'a>(glance: &Glance, open: bool) -> Row<'a> {
-    let mut row = marked(Span::folded(open, Role::Ghost));
-    row.spans.extend(tally(glance));
+    let target = Target::Commands(key(glance));
+    let mut fold = Fold::new(Look::Node(0, Role::Ghost), tally(glance), (target, open));
     let whole = glance.since.zip(glance.until).map(|(a, b)| a.age_at(b));
     if let Some(took) = whole.filter(|one| !one.is_zero()).map(lasted) {
-        row.end = vec![Span::thin(took, Role::Ghost)];
+        fold.end = vec![Span::thin(took, Role::Ghost)];
     }
-    row.target = Some(Target::Commands(key(glance)));
-    row
+    fold.head(0)
 }
 
 /// A line a command printed, set in on the terminal's ground.

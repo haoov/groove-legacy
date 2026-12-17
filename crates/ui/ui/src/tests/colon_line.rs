@@ -169,7 +169,7 @@ fn the_agent_s_line_is_the_drawer_s_first_input_and_esc_comes_back_to_it() {
     assert_eq!(ui.agent.command.text(), "sess", "its draft kept");
     let mut app = app;
     let session = app.session.selected.clone().expect("a session");
-    app.shell.reserve(&session, false);
+    app.shell.reserve(&session);
     ui.set_input(None);
     press(Key::Escape, super::ALT, &mut ui, &app);
     press(Key::Escape, Modifiers::default(), &mut ui, &app);

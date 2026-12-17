@@ -122,7 +122,7 @@ fn the_reply_takes_a_paste_without_its_carriage_returns() {
     ui.session.view = View::Diff;
     let anchor = groove_types::Anchor::line("src/lib.rs", 0);
     app.delivery.shown = vec![crate::tests::diff::thread_on(&anchor)];
-    ui.session.noting = Some(crate::views::session::Noting::reply(anchor, "t1".into()));
+    *ui.session.noting = Some(crate::views::session::Noting::reply(anchor, "t1".into()));
     ui.focus = crate::Focus::Middle;
     paste("  one\r\n  two\r\n", &mut ui, &app);
     let typed = ui.session.noting.as_ref().map(|one| one.buffer.text());

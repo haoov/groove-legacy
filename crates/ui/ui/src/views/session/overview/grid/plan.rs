@@ -1,13 +1,11 @@
 //! The plan's rows: its rule, RESUME's summary, the meter, a row each step, the row that adds one.
 
-use groove_types::{Author, Plan, Step, StepState, Timestamp};
+use groove_types::{Author, Plan, Step, StepState};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::since;
 
 use super::{INSET, Out, PLAN};
 use crate::hit::Target;
-use crate::views::grid::rule::{Named, ruled};
-use crate::views::grid::{Ground, Row, Span};
+use crate::views::grid::{Face, Fold, Ground, Row, Since, Span};
 use crate::views::session::plan::{self, Act, Planning};
 
 /// What `PLAN` asks before RESUME has summed the session up.
@@ -20,36 +18,22 @@ const WORDS: usize = INSET + 4;
 pub(super) fn rows(out: &mut Out, open: bool) {
     let seen = out.seen;
     let plan = &seen.open.plan;
-    let title = format!("PLAN{}", state(plan, seen.now));
-    let named = Named {
-        key: PLAN,
-        title: &title,
-        role: Role::Accent,
-        open,
-    };
-    out.push(ruled(named, acts(seen.open), (seen.cols, out.head)));
-    if !open {
-        return out.push(Row::blank());
-    }
-    match &plan.summary {
-        Some(one) => {
-            out.prose(&one.text, Role::Text, PLAN);
-            out.folding(summed(plan, seen.now), PLAN);
+    let fold = Fold::carded(state(plan), Role::Accent, (PLAN, open)).ended(acts(seen.open));
+    out.folded(fold, seen.cols, |out| {
+        match &plan.summary {
+            Some(one) => {
+                out.prose(&one.text, Role::Text);
+                out.push(summed(plan));
+            }
+            None => out.push(words(ASK, Role::Faint)),
         }
-        None => out.folding(words(ASK, Role::Faint), PLAN),
-    }
-    out.folding(meter(plan, seen.cols), PLAN);
-    let last = plan.steps.len().saturating_sub(1);
-    for (at, one) in plan.steps.iter().enumerate() {
-        let mut row = step(one, seen.planning);
-        row.drop = (
-            seen.drop == Some(at),
-            at == last && seen.drop == Some(plan.steps.len()),
-        );
-        out.folding(row, PLAN);
-    }
-    let adding = seen.planning.filter(|one| one.step.is_none());
-    out.folding(add(adding), PLAN);
+        out.push(meter(plan, seen.cols));
+        for one in &plan.steps {
+            out.push(step(one, seen.planning));
+        }
+        let adding = seen.planning.filter(|one| one.step.is_none());
+        out.push(add(adding));
+    });
     out.push(Row::blank());
 }
 
@@ -72,39 +56,45 @@ fn acts<'a>(open: &groove_controllers::session_service::Open) -> Vec<Span<'a>> {
     out
 }
 
-/// ` · 4 of 9 · edited by the agent 1m ago`, as much of it as there is.
-fn state(plan: &Plan, now: Timestamp) -> String {
-    let mut out = String::new();
+/// `PLAN · 4 of 9 · edited by the agent 1m ago`, as much of it as there is.
+fn state<'a>(plan: &Plan) -> Vec<Span<'a>> {
+    let mut out = String::from("PLAN");
     if let Some(progress) = plan::progress(plan) {
         out.push_str(&format!(" · {progress}"));
     }
-    if let Some((by, at)) = plan.edited {
-        let who = match by {
-            Author::You => "you",
-            other => other.label(),
-        };
-        out.push_str(&format!(" · edited by {who} {}", since(at.age_at(now))));
-    }
-    out
+    let Some((by, at)) = plan.edited else {
+        return vec![Span::named(out, Role::Accent)];
+    };
+    let who = match by {
+        Author::You => "you",
+        other => other.label(),
+    };
+    out.push_str(&format!(" · edited by {who} "));
+    let age = Span {
+        face: Face::Named,
+        ..Span::since(Since::Past(at), Role::Accent)
+    };
+    vec![Span::named(out, Role::Accent), age]
 }
 
 /// When the summary was written and from how many turns, what RESUME changed, then `undo`.
-fn summed<'a>(plan: &Plan, now: Timestamp) -> Row<'a> {
+fn summed<'a>(plan: &Plan) -> Row<'a> {
     let Some(summary) = &plan.summary else {
         return Row::blank();
     };
-    let turns = summary.turns.map(|one| format!(" · from {one} turns"));
-    let age = since(summary.written_at.age_at(now));
-    let mut said = format!(
-        "summed up by the agent · {age}{}",
-        turns.unwrap_or_default()
-    );
+    let mut said = summary
+        .turns
+        .map(|one| format!(" · from {one} turns"))
+        .unwrap_or_default();
     let mut row = Row::blank();
     if let Some((ticked, added)) = plan.resumed() {
         said.push_str(&format!(" · plan ✓{ticked} +{added}"));
         row.end = vec![Span::thin("undo", Role::Muted).on(Target::Plan(Act::Undo))];
     }
-    row.to(INSET).push(Span::thin(said, Role::Ghost));
+    row.to(INSET)
+        .push(Span::thin("summed up by the agent · ", Role::Ghost))
+        .push(Span::since(Since::Past(summary.written_at), Role::Ghost))
+        .push(Span::thin(said, Role::Ghost));
     row
 }
 

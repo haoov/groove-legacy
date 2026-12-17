@@ -65,7 +65,7 @@ impl Family {
     }
 }
 
-/// The monospace cell in whole pixels.
+/// One cell of the mono font: its advance and its line.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct CellSize {
     pub width: f32,
@@ -241,15 +241,6 @@ impl Fonts {
     /// One character's width of the mono font at `size`, as the text is drawn.
     pub fn advance(&mut self, size: f32) -> f32 {
         self.measure("M", Font::Mono, Weight::Regular, size)
-    }
-
-    /// The cell of the mono font at `size`: its advance and 1.35 em, both rounded.
-    pub fn cell_size(&mut self, size: f32) -> CellSize {
-        let advance = self.advance(size);
-        CellSize {
-            width: advance.round().max(1.0),
-            height: (size * 1.35).round().max(1.0),
-        }
     }
 }
 

@@ -102,7 +102,7 @@ fn a_pick_comes_back_first_before_a_letter_is_typed() {
     let mut app = full_app();
     app.session
         .open
-        .push(crate::tests::open("gh-o-r-7", "Gamma"));
+        .push(crate::tests::open("gh-o-r-7", "Gamma").into());
     let mut ui = Ui::default();
     press(Key::Char('s'), crate::tests::ALT, &mut ui, &app);
     typed("gam", &mut ui, &app);

@@ -179,47 +179,6 @@ fn on_the_rail_enter_hands_the_keys_to_the_middle() {
 }
 
 #[test]
-fn alt_brackets_step_through_the_terminal_tabs() {
-    let mut app = full_app();
-    let session = SessionId::new("a");
-    let first = app.shell.reserve(&session, false);
-    let second = app.shell.reserve(&session, false);
-    let tabs: Vec<u64> = app
-        .shell
-        .shells(&session)
-        .expect("shells")
-        .tabs
-        .iter()
-        .map(|tab| tab.id)
-        .collect();
-    assert_eq!(tabs.len(), 2, "{first} and {second} each in a tab");
-    let mut ui = Ui {
-        focus: Focus::Drawer,
-        ..Ui::default()
-    };
-    let selected = app.shell.shells(&session).and_then(|one| one.selected);
-    let next = press(Key::Char(']'), crate::tests::ALT, &mut ui, &app);
-    let other = tabs
-        .iter()
-        .copied()
-        .find(|tab| Some(*tab) != selected)
-        .expect("another tab");
-    assert!(
-        matches!(
-            &next[..],
-            [groove_controllers::Command::Shell(groove_controllers::shell::Command::SelectTab { tab, .. })]
-                if *tab == other
-        ),
-        "{next:?}"
-    );
-    let previous = press(Key::Char('['), crate::tests::ALT, &mut ui, &app);
-    assert!(
-        matches!(&previous[..], [groove_controllers::Command::Shell(_)]),
-        "{previous:?}"
-    );
-}
-
-#[test]
 fn alt_brackets_step_through_the_views_of_the_tab_shown() {
     let app = full_app();
     let mut ui = Ui::default();

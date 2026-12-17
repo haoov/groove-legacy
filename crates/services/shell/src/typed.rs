@@ -1,15 +1,10 @@
-//! What Groove types into a terminal for the user, and the cluster each terminal points at.
+//! What Groove types into a terminal for the user, and the cluster it points at.
 
 use groove_types::SessionId;
 
 use crate::State;
 
 impl State {
-    /// The terminal a proposed line goes to: the one the selected tab gives the keys.
-    pub fn last(&self, session: &SessionId) -> Option<u64> {
-        self.shells(session)?.focused()
-    }
-
     /// `text` typed into the terminal `id` once it waits on a line.
     pub fn type_in(&mut self, session: &SessionId, id: u64, text: String) {
         if let Some(shell) = self.shell_mut(session, id) {
@@ -36,7 +31,7 @@ impl State {
 
     /// The terminal's `KUBECONFIG` when its cluster was not read from that one yet.
     pub fn unnamed(&self, session: &SessionId, id: u64) -> Option<String> {
-        let shell = self.shells(session)?.get(id)?;
+        let shell = self.shell(session).filter(|one| one.id == id)?;
         let now = shell.terminal.as_ref()?.kubeconfig()?;
         (shell.kubeconfig.as_ref() != Some(&now)).then_some(now)
     }

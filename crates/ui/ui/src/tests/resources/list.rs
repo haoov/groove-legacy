@@ -162,7 +162,7 @@ fn a_column_s_edge_drags_its_width_in_whole_cells_kept_for_the_kind_and_drawn_wi
         .get("pods")
         .and_then(|one| one.get("READY"))
         .copied();
-    let moved = ((header.w + 40.0) / window().advance).round();
+    let moved = ((header.w + 40.0) / window().cell.width).round();
     assert_eq!(wide, Some(moved), "kept in whole cells");
     let (_, hits) = drawn(&app, &ui);
     let after = hits

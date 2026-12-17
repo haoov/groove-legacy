@@ -10,7 +10,7 @@ use super::spec::{code, general, opened, pane, spec};
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 66] = [
+pub const TABLE: [Spec; 65] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -178,11 +178,6 @@ pub const TABLE: [Spec; 66] = [
         A::Terminals,
         ("terminals.toggle", "drawer or middle"),
         &["alt+'"],
-    ),
-    pane(
-        A::NewTerminal,
-        ("terminals.new", "new terminal"),
-        &["alt+shift+'"],
     ),
     pane(
         A::Reload,

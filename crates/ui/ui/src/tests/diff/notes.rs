@@ -318,7 +318,7 @@ fn j_holds_a_thread_s_rows_where_r_replies_and_then_steps_to_the_next_line() {
     key('r', &mut ui);
     let noting = ui.session.noting.as_ref().expect("a reply opened");
     assert_eq!(noting.thread, "t1");
-    ui.session.noting = None;
+    *ui.session.noting = None;
     let moved = (0..4)
         .map(|_| key('j', &mut ui))
         .find(|one| !one.is_empty());

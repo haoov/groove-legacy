@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::around::lineage;
 use super::super::opened::{Link, Opened, Opens};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Row, Span};
+use crate::views::grid::{Face, Fold, Look, Row, Span};
 
 /// One object it stands among: a tag, a name, what it says, the tab it opens; set in by `depth`.
 pub(super) struct Entry {
@@ -73,29 +73,20 @@ fn group(
     tags: usize,
 ) -> Vec<Row<'static>> {
     let shut = tab.folded(&key(title), false);
-    let target = Target::ResourceFold(key(title), shut);
-    let fold = Fold {
-        target: target.clone(),
-        head: (0, 0),
-    };
-    let mut row = Row::of(vec![
-        Span::gap(2),
-        Span::folded(!shut, Role::Ghost).on(target.clone()),
-        Span::gap(1),
-        Span::named(title, Role::Text).on(target),
+    let said = vec![
+        Span::named(title, Role::Text),
         Span::gap(1),
         Span::sign(entries.len().to_string(), Role::Ghost),
-    ]);
-    row.fold = Some(fold.clone());
-    let mut out = vec![row];
-    if !shut {
-        out.extend(entries.into_iter().map(|one| line(one, tags, &fold)));
-    }
-    out
+    ];
+    let target = Target::ResourceFold(key(title), shut);
+    let fold = Fold::new(Look::Node(2, Role::Ghost), said, (target, !shut));
+    fold.rows(0, || {
+        entries.into_iter().map(|one| line(one, tags)).collect()
+    })
 }
 
 /// `deploy  shop-api  2/2 ready`: its tag, its name, which opens its tab, what it says.
-fn line(one: Entry, tags: usize, fold: &Fold) -> Row<'static> {
+fn line(one: Entry, tags: usize) -> Row<'static> {
     let mut row = Row::of(vec![
         Span::gap(4),
         Span::sign(one.tag.clone(), Role::Ghost),
@@ -112,7 +103,6 @@ fn line(one: Entry, tags: usize, fold: &Fold) -> Row<'static> {
         row.push(Span::gap(2)).push(Span::sign(said, role));
     }
     row.enter = one.open.map(|link| Target::ResourceOpen(Box::new(link)));
-    row.fold = Some(fold.clone());
     row
 }
 

@@ -144,9 +144,6 @@ pub struct UiConfig {
     /// The type size of the interface and of code.
     #[serde(default = "default_font_size")]
     pub font_size: f32,
-    /// Unset means the interface size.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub terminal_font_size: Option<f32>,
     #[serde(default)]
     pub theme: ThemeName,
     /// Empty means the bundled font.
@@ -167,7 +164,6 @@ impl Default for UiConfig {
     fn default() -> Self {
         Self {
             font_size: default_font_size(),
-            terminal_font_size: None,
             theme: ThemeName::default(),
             font_family: String::new(),
             mono_font_family: String::new(),

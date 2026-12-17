@@ -68,6 +68,12 @@ impl Exec {
         Ok(argv)
     }
 
+    /// The `kubectl` line a shell runs on a terminal, each word quoted as a shell reads it.
+    pub fn line(&self) -> Result<String, Error> {
+        let words: Vec<String> = self.terminal()?.iter().map(|one| quoted(one)).collect();
+        Ok(format!("kubectl {}", words.join(" ")))
+    }
+
     /// `psql -c 'select 1'`: the command as a shell would read it, what does not print escaped.
     pub fn shown(&self) -> String {
         let words: Vec<String> = self.command.iter().map(|one| quoted(one)).collect();

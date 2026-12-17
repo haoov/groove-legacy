@@ -1,14 +1,14 @@
 //! The described view: a block each section, under a rule that folds it.
 
 use groove_controllers::AppState;
-use groove_types::{Described, Timestamp};
+use groove_types::Described;
 use groove_ui_kit::base::style::Role;
 
 use super::super::opened::{Opened, Section};
 use super::read::{events, usage};
 use super::{argo, containers, destined, relations, revisions, sections};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Ground, Row, Span, key_of};
+use crate::views::grid::{Fold, Ground, Look, Row, Span, key_of};
 
 /// A section: what its rule says after the fold, the ground it stands on, its rows.
 pub(super) struct Part<'a> {
@@ -51,76 +51,41 @@ impl<'a> Part<'a> {
 pub(super) fn blocks(
     app: &AppState,
     (tab, object): (&Opened, &Described),
-    (cols, now): (usize, Timestamp),
+    cols: usize,
 ) -> Vec<(u64, Vec<Row<'static>>)> {
-    let parts = parts(app, (tab, object), (cols, now));
+    let parts = parts(app, (tab, object), cols);
     parts
         .into_iter()
         .map(|part| laid(part, tab, cols))
         .collect()
 }
 
-/// The section's rule, then its rows unless it is folded, then a blank; each row folds back to
-/// the first row of its fold.
+/// The section's rule, then its rows unless it is folded, then a blank.
 fn laid<'a>(part: Part<'a>, tab: &Opened, cols: usize) -> (u64, Vec<Row<'a>>) {
-    let key = key_of(part.section);
     let open = !tab.shut.contains(&part.section);
     let target = Target::ResourceSection(part.section);
-    let (mut rule, folds) = ruled((open, part.said), (target, key), cols);
-    rule.ground = part.ground;
-    let mut rows = vec![rule];
-    for mut row in part.rows.into_iter().filter(|_| open) {
-        if part.whole {
-            row.ground = part.ground;
+    let (ground, whole) = (part.ground, part.whole);
+    let fold = Fold::new(Look::Rule(Role::Ghost), part.said, (target, open));
+    let mut rows = fold.rows(cols, || part.rows);
+    for (at, row) in rows.iter_mut().enumerate() {
+        if at == 0 || whole {
+            row.ground = ground;
         }
-        let own = row.fold.take().map(|fold| {
-            let first = rows.iter().position(|one| one.fold.as_ref() == Some(&fold));
-            let at = first.unwrap_or(rows.len());
-            Fold {
-                head: (key, at),
-                ..fold
-            }
-        });
-        row.fold = own.or_else(|| Some(folds.clone()));
-        rows.push(row);
     }
     rows.push(Row::blank());
-    (key, rows)
-}
-
-/// `▾ said ───` across `cols`, which `target` folds, and the fold its rows go back to.
-pub(super) fn ruled<'a>(
-    (open, said): (bool, Vec<Span<'a>>),
-    (target, key): (Target, u64),
-    cols: usize,
-) -> (Row<'a>, Fold) {
-    let mut rule = Row::of(vec![Span::folded(open, Role::Faint), Span::gap(1)]);
-    rule.spans.extend(said);
-    let dashes = cols.saturating_sub(rule.width() + 2);
-    rule.push(Span::gap(1));
-    rule.push(Span::sign("─".repeat(dashes), Role::Ghost));
-    let fold = Fold {
-        target: target.clone(),
-        head: (key, 0),
-    };
-    (rule.target, rule.fold) = (Some(target), Some(fold.clone()));
-    (rule, fold)
+    (key_of(part.section), rows)
 }
 
 /// Each section the object has, in order.
-fn parts(
-    app: &AppState,
-    (tab, object): (&Opened, &Described),
-    (cols, now): (usize, Timestamp),
-) -> Vec<Part<'static>> {
+fn parts(app: &AppState, (tab, object): (&Opened, &Described), cols: usize) -> Vec<Part<'static>> {
     let pod = object.pod.as_deref();
     let argo = object.app.as_deref();
-    let mut parts = argo.map(|one| argo::parts(one, now)).unwrap_or_default();
+    let mut parts = argo.map(argo::parts).unwrap_or_default();
     if let Some(pod) = pod {
-        let rows = sections::conditions(&pod.conditions, now);
+        let rows = sections::conditions(&pod.conditions);
         parts.push(Part::new(Section::Conditions, rows).count(pod.conditions.len()));
     }
-    parts.extend(argo.map(|one| revisions::part(app, tab, (one, now))));
+    parts.extend(argo.map(|one| revisions::part(app, tab, one)));
     let windows = app.cluster.store.windows.get(&tab.link.pod());
     parts.extend(argo.map(|one| argo::policy(one, windows.map(|(read, _)| read))));
     let facts = match argo {
@@ -128,11 +93,11 @@ fn parts(
             let context = destined::context(app, &tab.link.context, &one.destination);
             argo::facts(one, context, app.cluster.found.is_some())
         }
-        None => sections::summary(app, tab, object, now),
+        None => sections::summary(app, tab, object),
     };
     parts.push(Part::new(Section::Summary, sections::facts(facts)));
     if let Some(pod) = pod {
-        let rows = containers::rows(tab, pod, usage(app, tab).as_ref(), now);
+        let rows = containers::rows(tab, pod, usage(app, tab).as_ref());
         parts.push(Part::new(Section::Containers, rows).count(pod.containers.len()));
     }
     for (section, pairs) in [
@@ -149,16 +114,16 @@ fn parts(
             None => part,
         });
     }
-    parts.push(happened(app, (tab, object), now));
+    parts.push(happened(app, (tab, object)));
     parts
 }
 
 /// The events about the object, warnings first, and how many warn.
-fn happened(app: &AppState, (tab, object): (&Opened, &Described), now: Timestamp) -> Part<'static> {
+fn happened(app: &AppState, (tab, object): (&Opened, &Described)) -> Part<'static> {
     let events = events(app, tab, object);
     let rows: Vec<_> = events.iter().filter_map(|one| one.event.as_ref()).collect();
     let warned = rows.iter().filter(|one| one.warning).count();
-    let part = Part::new(Section::Events, sections::events(&rows, now)).count(rows.len());
+    let part = Part::new(Section::Events, sections::events(&rows)).count(rows.len());
     match warned {
         0 => part,
         _ => part.note(format!("{warned} warning"), Role::Warn),

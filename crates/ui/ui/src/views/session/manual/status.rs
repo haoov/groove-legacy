@@ -1,11 +1,10 @@
-//! The drawer's status line: the key mode, its input, what the agent does, `? keys`, `+`, `split`.
+//! The drawer's status line: the key mode, its input, what the agent does, `? keys`.
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::AgentStatus;
 use groove_types::chat::{Chat, Entry, Glance};
-use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::{Label, lasted};
 use groove_ui_kit::widgets::{Button, Tab, cap, glass_hoverable, status_line, status_tabs};
@@ -26,7 +25,7 @@ pub(super) fn draw(ctx: &mut Ctx, room: &mut Rect, (app, ui, open): (&AppState, 
         crate::views::session::status::chip(ctx, &mut line, app, ui);
     }
     status_tabs(ctx, &mut line, inputs(ui), true);
-    actions(ctx, &mut line, terminals(app, open));
+    keys(ctx, &mut line);
     let mut line = line.pad(Edges::across(md, 0.0));
     match glance(app, open) {
         Some(glance) => working(ctx, line, &glance),
@@ -54,27 +53,13 @@ fn inputs(ui: &Ui) -> Vec<Tab<'static, Target>> {
         .collect()
 }
 
-/// How many terminals the session holds, past one.
-fn terminals(app: &AppState, open: &Open) -> Option<String> {
-    let shells = app.shell.shells(&open.session.id)?;
-    let count: usize = shells.tabs.iter().map(|tab| tab.panes.len()).sum();
-    (count > 1).then(|| format!("{count} terminals"))
-}
-
-/// `? keys`, `+`, `split` and the terminals' count at the right of `room`, each while it fits.
-fn actions(ctx: &mut Ctx, room: &mut Rect, count: Option<String>) {
+/// `? keys` at the right of `room`, while it fits.
+fn keys(ctx: &mut Ctx, room: &mut Rect) {
     let (ground, hover) = (ctx.styles.ground(), ctx.styles.glass_hover());
     let keys = Button::new("? keys", Target::KeysPopup, Role::Faint, ground);
     let keys = keys.flat().hover(hover);
     if keys.width(ctx) <= room.w {
         keys.right(ctx, room, ctx.tokens.md);
-    }
-    let splits = Button::new("split", Target::ShellSplit, Role::Faint, ground);
-    splits.flat().hover(hover).right(ctx, room, ctx.tokens.xs);
-    let new = Button::icon(Mark::Add, 0, Target::ShellNew, Role::Faint);
-    new.right(ctx, room, ctx.tokens.sm);
-    if let Some(count) = count {
-        Label::new(&count, ctx.styles.log(Role::Faint)).right(ctx, room, ctx.tokens.md);
     }
 }
 

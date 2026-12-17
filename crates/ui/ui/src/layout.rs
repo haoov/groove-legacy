@@ -4,7 +4,7 @@ use groove_gfx::{CellSize, Edges, Rect, Size};
 
 use crate::Ui;
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::{SHELL_LIST, Tokens};
+use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Boxes, Node, Spec};
 
 mod folds;
@@ -27,10 +27,8 @@ pub struct Layout {
     pub sidebar: Rect,
     /// The command line at the middle's foot, as tall as its rows.
     pub manual: Rect,
-    /// How tall the command line stands at most: its terminals' height.
+    /// How tall the command line stands at most: its terminal's height.
     pub reach: f32,
-    /// How wide the terminals' list stands at the command line's right; nothing with one tab.
-    pub list: f32,
     /// The agent's line at the command line's foot, while it stands open.
     pub band: f32,
     /// The window but the rail: the session's ground.
@@ -58,7 +56,6 @@ impl Layout {
             stage,
             manual: none,
             reach: 0.0,
-            list: 0.0,
             band: 0.0,
         }
     }
@@ -74,26 +71,12 @@ impl Layout {
         )
     }
 
-    /// The command line's `count` grids side by side, left of the terminals' list while `listed`.
-    pub fn shell_panes(&self, tokens: &Tokens, (count, listed): (usize, bool)) -> Vec<Rect> {
+    /// The terminal's grid in the drawer, over its band.
+    pub fn shell_pane(&self, tokens: &Tokens) -> Rect {
         let mut body = self.manual;
         body.take_bottom(tokens.bar);
-        if listed {
-            body.take_right((SHELL_LIST * tokens.scale).floor().min(body.w));
-        }
         body.take_bottom(self.band.min(body.h));
-        let count = count.max(1);
-        let rules = tokens.hairline * (count - 1) as f32;
-        let wide = ((body.w - rules) / count as f32).floor();
-        let mut panes: Vec<Rect> = (1..count)
-            .map(|_| {
-                let pane = body.take_left(wide);
-                body.take_left(tokens.hairline);
-                pane
-            })
-            .collect();
-        panes.push(body);
-        panes
+        body
     }
 }
 

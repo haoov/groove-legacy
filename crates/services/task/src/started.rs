@@ -19,7 +19,7 @@ impl State {
                 .and_modify(|held| *held = (*held).min(day))
                 .or_insert(day);
         }
-        for task in &mut self.tasks {
+        for task in self.tasks.iter_mut() {
             task.dates.start = task
                 .dates
                 .start

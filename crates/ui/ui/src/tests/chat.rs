@@ -263,7 +263,7 @@ fn the_prompt_keeps_its_spaces_and_selects_and_copies_as_a_note_does() {
     let (row, _) = hits.typed().rows[0];
     let y = row.y + row.h / 2.0;
     pressed(row.x, y, &mut ui, &app, &hits);
-    drag_at(row.x + window().advance * 3.0, y, &mut ui, &app, &hits);
+    drag_at(row.x + window().cell.width * 3.0, y, &mut ui, &app, &hits);
     release(&mut ui, &app, &hits);
     assert_eq!(press(Key::Char('c'), CTRL, &mut ui, &app), copied("one"));
 }

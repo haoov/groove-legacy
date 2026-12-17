@@ -14,8 +14,7 @@ impl State {
     /// The unranked stand first, the last opened on top.
     pub fn in_section(&self, section: Section) -> Vec<&Open> {
         let mut tops: Vec<(usize, &Open)> = self
-            .open
-            .iter()
+            .opens()
             .enumerate()
             .filter(|(_, one)| one.state.section == section)
             .collect();

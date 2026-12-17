@@ -31,7 +31,7 @@ fn alt_a_opens_the_command_line_on_the_agent_s_line_and_a_terminal_when_none() {
 #[test]
 fn alt_a_over_a_terminal_opens_none_and_alt_t_gives_the_terminal_the_keys() {
     let mut app = full_app();
-    app.shell.reserve(&session(&app), false);
+    app.shell.reserve(&session(&app));
     let mut ui = Ui::default();
     assert!(press(Key::Char('a'), ALT, &mut ui, &app).is_empty());
     assert!(ui.on_line());
@@ -45,14 +45,14 @@ fn alt_a_over_a_terminal_opens_none_and_alt_t_gives_the_terminal_the_keys() {
 #[test]
 fn a_short_screen_fits_the_command_line_to_its_rows_and_the_pointer_finds_its_first_row() {
     let mut app = full_app();
-    let id = app.shell.reserve(&session(&app), false);
+    let id = app.shell.reserve(&session(&app)).0;
     app.shell.started(&session(&app), id, Ok(printed()));
     let mut ui = Ui::default();
     ui.settle(&app);
     let hits = drawn_hits(&app, &ui);
     let pane = hits.rect_of(&Target::Shell(id)).expect("its pane");
     let tokens = window().tokens();
-    let whole = crate::layout::Layout::full(window(), &ui).shell_panes(&tokens, (1, false))[0];
+    let whole = crate::layout::Layout::full(window(), &ui).shell_pane(&tokens);
     assert!(pane.h < whole.h, "{pane:?} shorter than {whole:?}");
     let ((x, y), _) = hits.grid(id).expect("its grid's origin");
     let asked = pressed(x + 1.0, y + 1.0, &mut ui, &app, &hits);
@@ -111,7 +111,7 @@ fn entering_a_session_opens_a_terminal_once_when_it_holds_none() {
         Some(Command::Shell(open))
     );
     assert_eq!(crate::input::shelled(&mut ui, &app), None, "once a visit");
-    app.shell.reserve(&session(&app), false);
+    app.shell.reserve(&session(&app));
     let mut ui = Ui::default();
     ui.settle(&app);
     assert_eq!(crate::input::shelled(&mut ui, &app), None, "one is there");

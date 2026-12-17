@@ -52,5 +52,6 @@ Five, and they do not move. Growth is answered inside them.
 | [architecture.md](architecture.md) | the layers, their rules, platforms, state and threads, rendering, tests |
 | [trace.md](trace.md) | one action, `delivery.close_mr`, followed from the `:` line to the feed |
 | [design.md](design.md) | the surfaces and the rules they follow |
+| [grid.md](grid.md) | the character grid every pane draws on: its layers, rules and frame |
 | [capabilities/](capabilities/) | one file per capability: its tool sets and the rules each follows |
 | [shared.md](shared.md) | the skills and knowledge a team shares |

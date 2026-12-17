@@ -72,16 +72,18 @@ pub struct Opened {
     pub link: Link,
     pub view: super::ObjectView,
     pub logs: super::LogsUi,
-    pub argo: super::ArgoUi,
+    pub argo: groove_types::Stamped<super::ArgoUi>,
     /// The column the rows of each group sort by, and whether descending.
-    pub sort: Option<(String, bool)>,
+    pub sort: groove_types::Stamped<Option<(String, bool)>>,
     /// The groups and rows folded against how they start.
-    pub toggled: std::collections::BTreeMap<String, bool>,
+    pub toggled: groove_types::Stamped<std::collections::BTreeMap<String, bool>>,
     /// The sections folded shut; the annotations, the relations and the events until opened.
-    pub shut: std::collections::BTreeSet<Section>,
+    pub shut: groove_types::Stamped<std::collections::BTreeSet<Section>>,
     pub place: crate::views::grid::Place,
     /// How far the YAML is scrolled sideways.
     pub across: f32,
+    pub counted: crate::views::grid::Counted,
+    pub sheet: super::tab::Kept,
 }
 
 impl Opened {
@@ -90,12 +92,19 @@ impl Opened {
             link,
             view: super::ObjectView::Describe,
             logs: super::LogsUi::default(),
-            argo: super::ArgoUi::default(),
-            sort: None,
-            toggled: std::collections::BTreeMap::new(),
-            shut: [Section::Annotations, Section::Relations, Section::Events].into(),
+            argo: Default::default(),
+            sort: Default::default(),
+            toggled: Default::default(),
+            shut: std::collections::BTreeSet::from([
+                Section::Annotations,
+                Section::Relations,
+                Section::Events,
+            ])
+            .into(),
             place: Default::default(),
             across: 0.0,
+            counted: Default::default(),
+            sheet: Default::default(),
         }
     }
 

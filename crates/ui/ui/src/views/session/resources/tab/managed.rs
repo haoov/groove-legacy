@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use groove_controllers::AppState;
-use groove_types::{AppPart, AppResource, SyncedResource, Timestamp, health_of};
+use groove_types::{AppPart, AppResource, SyncedResource, health_of};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
@@ -12,11 +12,11 @@ use super::super::opened::{Link, Opened};
 use super::super::{ArgoUi, Filter, Write};
 use super::filters::{self, Held};
 use super::stages::Step;
-use super::{describe, destined, syncing};
+use super::{destined, syncing};
 use crate::columns::Widths;
 use crate::hit::Target;
 use crate::views::grid::columned;
-use crate::views::grid::{Ground, Row, Span, key_of};
+use crate::views::grid::{Fold, Look, Row, Span, key_of};
 use crate::{Asking, Ui};
 
 /// The pinned block's key.
@@ -30,7 +30,7 @@ struct Mode<'a> {
     rows: Vec<&'a AppResource>,
 }
 
-/// What lays a kind's rows out: the filter, the columns, the row asked about.
+/// What lays a kind's rows out: the filter and the columns.
 struct Laying<'a> {
     app: &'a AppState,
     held: Held<'a>,
@@ -39,29 +39,27 @@ struct Laying<'a> {
     wide: Vec<usize>,
     cols: usize,
     context: Option<String>,
-    asked: Option<String>,
 }
 
 /// The pinned block, its filters then its header; then the resources or the sync under it.
 pub(super) fn blocks<'a>(
     app: &'a AppState,
     (ui, tab): (&'a Ui, &'a Opened),
-    (cols, now): (usize, Timestamp),
+    cols: usize,
 ) -> Vec<(u64, Vec<Row<'a>>)> {
     let Some((held, _)) = filters::read(app, tab) else {
         return Vec::new();
     };
     let filter = tab.argo.filter(held.0, held.1);
-    let dragged = Some(&ui.session.resources.tab_widths);
+    let dragged = Some(&*ui.session.resources.tab_widths);
     let context = destined::context(app, &tab.link.context, &held.0.destination);
     let mut out = match filter {
         Filter::Syncing => {
             let opens = |step: &Step| stepped(app, (held.0, context.as_deref()), step);
-            syncing::blocks((tab, held.0), (cols, now), (dragged, &opens))
+            syncing::blocks((tab, held.0), cols, (dragged, &opens))
         }
         _ => {
             let laying = Laying {
-                asked: asked(ui),
                 wide: Vec::new(),
                 app,
                 held,
@@ -115,29 +113,37 @@ fn kind<'a>(
 ) -> (u64, Vec<Row<'a>>) {
     let quiet = laying.filter == Filter::All && quiet(laying.held, group);
     let open = !laying.tab.folded(group.kind, quiet);
-    let key = key_of(group.kind);
     let target = Target::ResourceFold(group.kind.to_string(), !open);
-    let said = said(laying.held, group);
-    let (rule, fold) = describe::ruled((open, said), (target, key), laying.cols);
-    let mut rows = vec![rule];
-    for (one, said) in group.rows.iter().zip(cells).filter(|_| open) {
-        let mut row = Row::of(vec![Span::gap(2)]);
-        columned::set(&mut row, said, &laying.wide);
-        let link = destined::link(laying.app, laying.context.as_deref(), one);
-        row.target = opens(laying.filter, one, link);
-        row.enter = row.target.clone();
-        let path = drifted(one);
-        if laying.asked.as_ref() == Some(&path) {
-            row.ground = Ground::Tint(Role::Accent);
-        }
-        if one.out_of_sync() || one.prune {
-            row.acts.push(('s', Target::ResourceSyncOne(path)));
-        }
-        row.fold = Some(fold.clone());
-        rows.push(row);
-    }
+    let fold = Fold::new(
+        Look::Rule(Role::Ghost),
+        said(laying.held, group),
+        (target, open),
+    );
+    let body = || {
+        group
+            .rows
+            .iter()
+            .zip(cells)
+            .map(|one| drifting(laying, one))
+            .collect()
+    };
+    let mut rows = fold.rows(laying.cols, body);
     rows.push(Row::blank());
-    (key, rows)
+    (key_of(group.kind), rows)
+}
+
+/// A resource's row: what a click opens, `s` where it drifts.
+fn drifting<'a>(laying: &Laying<'a>, (one, said): (&&'a AppResource, Vec<Span<'a>>)) -> Row<'a> {
+    let mut row = Row::of(vec![Span::gap(2)]);
+    columned::set(&mut row, said, &laying.wide);
+    let link = destined::link(laying.app, laying.context.as_deref(), one);
+    row.target = opens(laying.filter, one, link);
+    row.enter = row.target.clone();
+    let path = drifted(one);
+    if one.out_of_sync() || one.prune {
+        row.acts.push(('s', Target::ResourceSyncOne(path)));
+    }
+    row
 }
 
 /// The object a step of the sync opens, when the Application lists it.
@@ -152,14 +158,15 @@ fn stepped(
     Some(Target::ResourceOpen(Box::new(link)))
 }
 
-/// The drift path of the resource a sync alone is asked for.
-fn asked(ui: &Ui) -> Option<String> {
+/// The resource a sync alone is asked for, by its sync.
+pub(super) fn asked(ui: &Ui) -> Option<Target> {
     let Some(Asking::Row(written)) = ui.asking() else {
         return None;
     };
     let one = written.resources.first()?;
     let synced = matches!(written.write, Write::Sync { .. });
-    synced.then(|| groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name))
+    let path = groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name);
+    synced.then_some(Target::ResourceSyncOne(path))
 }
 
 fn drifted(one: &AppResource) -> String {
@@ -277,7 +284,7 @@ fn synced(one: &AppResource) -> Span<'static> {
 
 /// The order a column picks, rows of one group compared by `key`.
 pub(super) fn order<R>(rows: &mut [R], tab: &Opened, key: impl Fn(&R, &str) -> String) {
-    let Some((label, descending)) = &tab.sort else {
+    let Some((label, descending)) = &*tab.sort else {
         return;
     };
     rows.sort_by(|a, b| {

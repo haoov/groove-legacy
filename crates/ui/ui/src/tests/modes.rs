@@ -183,11 +183,11 @@ fn the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_m
     let mut ui = moded();
     let none = Layout::of(window(), &ui);
     assert!(!none.manual.is_empty(), "its head with no terminal");
-    ui.session.tabs = 1;
-    ui.session.used = Some(vec![crate::layout::Used {
+    ui.session.shell = true;
+    ui.session.used = Some(crate::layout::Used {
         output: 5,
         prompt: Some(1),
-    }]);
+    });
     let held = Layout::of(window(), &ui);
     assert!(held.manual.h > none.manual.h, "taller by its rows");
     assert_eq!((held.manual.x, held.manual.w), (held.agent.x, held.agent.w));
@@ -198,38 +198,17 @@ fn the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_m
 }
 
 #[test]
-fn the_command_line_grows_to_hold_its_terminals_list() {
-    let mut ui = moded();
-    ui.session.used = Some(vec![crate::layout::Used {
-        output: 0,
-        prompt: Some(1),
-    }]);
-    ui.session.tabs = 1;
-    let one = Layout::of(window(), &ui);
-    ui.session.tabs = 6;
-    let six = Layout::of(window(), &ui);
-    let tokens = window().tokens();
-    let room = six.manual.h - tokens.bar;
-    assert!(six.manual.h > one.manual.h, "taller for the list");
-    assert!(room >= 6.0 * tokens.row, "every tab's row: {room}");
-    assert!(
-        six.list > 0.0 && one.list == 0.0,
-        "a list with more than one tab"
-    );
-}
-
-#[test]
 fn an_empty_shell_at_its_prompt_stands_as_tall_as_the_agent_s_empty_line() {
     let mut ui = moded();
     ui.focus = crate::Focus::Drawer;
     ui.set_input(Some(crate::views::session::agent_pane::Band::Agent));
     let agent = Layout::of(window(), &ui).manual;
     ui.set_input(None);
-    ui.session.tabs = 1;
-    ui.session.used = Some(vec![crate::layout::Used {
+    ui.session.shell = true;
+    ui.session.used = Some(crate::layout::Used {
         output: 0,
         prompt: Some(1),
-    }]);
+    });
     assert_eq!(
         Layout::of(window(), &ui).manual,
         agent,
@@ -242,7 +221,7 @@ fn the_transcript_stays_inside_the_middle_above_the_drawer() {
     let said = (0..60).map(|at| Heard::Said(format!("step {at} done")));
     let app = talking(said.collect());
     let mut ui = moded();
-    ui.session.tabs = 1;
+    ui.session.shell = true;
     ui.agent.place.scroll = window().tokens().row * 10.0;
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let layout = Layout::of(window(), &ui);
@@ -301,7 +280,7 @@ fn the_agents_sent_stand_in_the_sidebar_and_no_dock_over_the_foot() {
     assert!(sidebar.contains(row.x + 1.0, row.y + 1.0), "in the sidebar");
     click(row, &mut ui, &app, &hits);
     assert_eq!(
-        ui.agent.opened,
+        *ui.agent.opened,
         ["metrics"],
         "its block opened, far up the conversation"
     );

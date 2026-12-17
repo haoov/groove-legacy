@@ -11,7 +11,7 @@ use super::plan::Plan;
 use crate::columns::Widths;
 use crate::hit::Target;
 use crate::views::grid::columned::{self, GAP};
-use crate::views::grid::{Blocks, Ground, Row, Span, key_of};
+use crate::views::grid::{Blocks, Row, Span, key_of};
 use crate::views::session::resources::ObjectView;
 
 /// The objects listed, a row each, and what lays their rows out.
@@ -23,8 +23,6 @@ pub(crate) struct Listed<'a> {
     pub(super) plan: Plan,
     pub(super) wide: Vec<usize>,
     pub(super) names: Vec<&'a str>,
-    /// The row a question stands on.
-    pub(super) asked: Option<&'a str>,
     /// Whether the rows have logs.
     pub(super) logs: bool,
     /// Whether the rows are Applications, which sync.
@@ -32,6 +30,7 @@ pub(crate) struct Listed<'a> {
     pub(super) sort: Option<&'a (String, bool)>,
     /// Why the rows are not live, over the header.
     pub(super) failing: Option<&'a str>,
+    pub(super) revision: u64,
     pub(super) app: &'a AppState,
 }
 
@@ -55,24 +54,26 @@ impl<'a> Listed<'a> {
 }
 
 impl<'a> Blocks for Listed<'a> {
-    type Line = Row<'a>;
-
     fn count(&self) -> usize {
         self.order.len() + 1
     }
 
-    fn size(&self, at: usize) -> usize {
-        match at {
+    fn size(&self, at: usize) -> Option<usize> {
+        Some(match at {
             0 => 1 + usize::from(self.failing.is_some()),
             _ => 1,
-        }
+        })
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
     }
 
     fn key(&self, at: usize) -> u64 {
         self.one(at).map_or(at as u64, |(_, row)| key_of(&row.uid))
     }
 
-    fn lines(&self, at: usize) -> Vec<Row<'a>> {
+    fn lines(&self, at: usize) -> Vec<Row<'_>> {
         if at == 0 {
             return self.head();
         }
@@ -96,9 +97,6 @@ impl<'a> Blocks for Listed<'a> {
         }
         if self.syncs {
             row.acts.push(('s', Target::ResourceSync(uid.clone())));
-        }
-        if self.asked == Some(uid.as_str()) {
-            row.ground = Ground::Tint(Role::Accent);
         }
         vec![row]
     }

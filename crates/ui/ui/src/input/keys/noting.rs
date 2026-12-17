@@ -14,7 +14,7 @@ pub(super) fn in_note(key: Key, mods: Modifiers, ui: &mut Ui, keymap: &Keymap) -
         return Vec::new();
     };
     match key {
-        Key::Escape => ui.session.noting = None,
+        Key::Escape => *ui.session.noting = None,
         Key::Enter if mods.shift => {
             noting.buffer.edit(&Edit::Newline);
         }

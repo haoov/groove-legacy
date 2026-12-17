@@ -35,10 +35,7 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
     let sink = sink(ui, app);
     let session = app.session.selected.clone();
     let shell = match sink {
-        Some(Sink::Terminal) => session
-            .as_ref()
-            .and_then(|one| app.shell.shells(one))
-            .and_then(|one| one.focused()),
+        Some(Sink::Terminal) => session.as_ref().and_then(|one| app.shell.held(one)),
         _ => None,
     };
     Aim {
@@ -186,12 +183,12 @@ fn pasted_in_settings(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     vec![Command::Config(paste)]
 }
 
-/// The clipboard at the open session's selected terminal.
+/// The clipboard at the open session's terminal.
 fn typed_at_shell(text: &str, app: &AppState) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    let Some(id) = app.shell.shells(&session).and_then(|one| one.focused()) else {
+    let Some(id) = app.shell.held(&session) else {
         return Vec::new();
     };
     let text = text.to_string();

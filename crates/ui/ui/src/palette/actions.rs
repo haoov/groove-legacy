@@ -56,18 +56,11 @@ fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     if crate::views::session::View::offered(app).contains(&crate::views::session::View::Graphs) {
         out.push(act("graphs", "Graphs", Act::Key(Action::GraphsTab)));
     }
-    out.extend([
-        act(
-            "terminal new",
-            "New terminal",
-            Act::Key(Action::NewTerminal),
-        ),
-        act(
-            "worktree reload",
-            "Reload the worktree",
-            Act::Key(Action::Reload),
-        ),
-    ]);
+    out.extend([act(
+        "worktree reload",
+        "Reload the worktree",
+        Act::Key(Action::Reload),
+    )]);
     out
 }
 

@@ -23,7 +23,7 @@ pub fn chars_of(
 ) -> Chars {
     Chars {
         left: Block::of(ctx, gutters).content(ctx, rect) - across,
-        advance: ctx.advance,
+        advance: ctx.cell.width,
         scroll,
     }
 }
@@ -48,7 +48,7 @@ pub fn across_extent<'a>(
     rect: Rect,
     texts: impl Iterator<Item = &'a str>,
 ) -> f32 {
-    let advance = ctx.advance;
+    let advance = ctx.cell.width;
     let widest = texts.map(|text| text.chars().count()).max().unwrap_or(0);
     let room = rect.right() - Block::of(ctx, gutters).content(ctx, rect) - ctx.tokens.md;
     (widest as f32 * advance - room).max(0.0)

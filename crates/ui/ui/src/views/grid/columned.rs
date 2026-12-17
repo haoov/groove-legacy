@@ -25,7 +25,7 @@ pub(crate) fn widths(
         .zip(widest)
         .map(|(label, widest)| match held(label) {
             Some(cells) => (cells as usize).max(1),
-            None => widest.max(label.chars().count() + 2),
+            None => widest.max(super::width(label) + 2),
         })
         .collect();
     let gaps = GAP * wide.len().saturating_sub(1);

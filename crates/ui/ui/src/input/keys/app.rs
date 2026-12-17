@@ -51,8 +51,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::MrTab
         | Action::Resources
         | Action::GraphsTab => super::tabbed::tabbed(action, ui, app),
-        Action::Terminals => terminals(ui),
-        Action::NewTerminal => return new_terminal(ui, selected),
+        Action::Terminals => return terminals(ui, app),
         Action::Reload => return vec![Command::Workspace(workspace::Command::Load)],
         _ => {}
     }
@@ -113,52 +112,22 @@ fn beside(ui: &mut Ui, right: bool) -> Focus {
     }
 }
 
-/// The keys to the terminals, or back to the middle when they have them.
-fn terminals(ui: &mut Ui) {
-    ui.focus = match ui.focus == Focus::Drawer {
-        true => Focus::Middle,
-        false => Focus::Drawer,
-    };
-}
-
-fn new_terminal(ui: &mut Ui, selected: Option<groove_types::SessionId>) -> Vec<Command> {
-    let Some(session) = selected else {
+/// The keys to the terminal, opened if none runs, or back to the middle when it has them.
+fn terminals(ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    if ui.focus == Focus::Drawer {
+        ui.focus = Focus::Middle;
+        return Vec::new();
+    }
+    ui.focus = Focus::Drawer;
+    let session = app.session.selected.clone();
+    let Some(session) = session.filter(|one| !app.shell.live(one)) else {
         return Vec::new();
     };
-    ui.focus = Focus::Drawer;
-    ui.set_input(None);
-    let (cols, rows) = groove_controllers::session::FIRST_SIZE;
+    let (cols, rows) = session::FIRST_SIZE;
     vec![Command::Shell(shell::Command::Open {
         session,
         cols,
         rows,
-    })]
-}
-
-/// The selected session's next or previous terminal tab, from the last back to the first.
-pub(super) fn terminal_tab(app: &AppState, forward: bool) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone() else {
-        return Vec::new();
-    };
-    let Some(shells) = app.shell.shells(&session) else {
-        return Vec::new();
-    };
-    let len = shells.tabs.len();
-    let at = shells
-        .tabs
-        .iter()
-        .position(|tab| Some(tab.id) == shells.selected)
-        .unwrap_or(0);
-    let next = match forward {
-        true => (at + 1) % len.max(1),
-        false => (at + len.max(1) - 1) % len.max(1),
-    };
-    let Some(tab) = shells.tabs.get(next) else {
-        return Vec::new();
-    };
-    vec![Command::Shell(shell::Command::SelectTab {
-        session,
-        tab: tab.id,
     })]
 }
 
@@ -196,10 +165,10 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     };
 }
 
-/// The next or the previous terminal while one has the keys, else the tab's next or previous view.
+/// The tab's next or previous view, while the terminal does not have the keys.
 fn tabbed(forward: bool, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if ui.focus == Focus::Drawer {
-        return terminal_tab(app, forward);
+        return Vec::new();
     }
     if let View::Kubernetes(pinned) = ui.session.view {
         return object_view(forward, ui, app, pinned.is_some());

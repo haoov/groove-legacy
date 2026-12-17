@@ -122,7 +122,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
         }
         Target::ResourceSort(label) => {
             let sort = match held.tab_mut() {
-                Some(tab) => &mut tab.sort,
+                Some(tab) => &mut *tab.sort,
                 None => &mut held.sort,
             };
             *sort = groove_ui_kit::widgets::sort_clicked(sort.take(), label.clone());

@@ -9,14 +9,11 @@ use crate::{Overlay, Ui};
 impl Ui {
     /// Reads the layout's state, drops what a move left, lands a pending mode, and leaves Kubernetes with no cluster.
     pub fn settle(&mut self, app: &AppState) {
-        let shells = app
-            .session
-            .selected
-            .as_ref()
-            .and_then(|one| app.shell.shells(one));
-        self.session.tabs = shells.map_or(0, |one| one.tabs.len());
+        let selected = app.session.selected.as_ref();
+        let shell = selected.and_then(|one| app.shell.shell(one));
+        self.session.shell = shell.is_some();
         let agent = self.prompting();
-        self.session.used = shells.and_then(|one| crate::views::session::rows_used(one, agent));
+        self.session.used = shell.and_then(|one| crate::views::session::rows_used(one, agent));
         self.session.reading = app.workspace.commit.is_some();
         self.review(app);
         self.kept_resources(app);
@@ -93,7 +90,7 @@ impl Ui {
         if was == now {
             return;
         }
-        (self.session.naming, self.session.noting) = (None, None);
+        (self.session.naming, *self.session.noting) = (None, None);
         let session_left = was.0 != now.0;
         if session_left {
             self.session.owed_shell = now.0.clone();

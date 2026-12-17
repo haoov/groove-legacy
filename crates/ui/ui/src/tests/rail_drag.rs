@@ -10,8 +10,8 @@ use crate::{Overlay, Ui};
 /// Delta, Gamma, Beta, Alpha from the top: all active, unranked, the last opened first.
 fn four() -> AppState {
     let mut app = app();
-    app.session.open.push(open("c", "Gamma"));
-    app.session.open.push(open("d", "Delta"));
+    app.session.open.push(open("c", "Gamma").into());
+    app.session.open.push(open("d", "Delta").into());
     app
 }
 

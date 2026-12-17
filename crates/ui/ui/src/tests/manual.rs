@@ -1,40 +1,38 @@
-//! The command line: `+` opens a terminal, a click gives it the keyboard.
+//! The drawer's terminal: the chord opens it, a click gives it the keyboard.
 
 use groove_controllers::{AppState, Command, shell};
 
 use super::*;
 use crate::Focus;
 use crate::hit::Target;
-use crate::layout::{Layout, grid_in};
 
 fn session(app: &AppState) -> groove_types::SessionId {
     app.session.selected.clone().expect("a session is open")
 }
 
 #[test]
-fn plus_opens_a_terminal_its_grid_holds_beside_the_terminals_list() {
+fn the_terminals_chord_opens_a_terminal_only_when_none_runs() {
     let mut app = full_app();
-    app.shell.reserve(&session(&app), false);
     let mut ui = Ui::default();
-    ui.set_input(None);
-    let hits = drawn_hits(&app, &ui);
-    let plus = hits.rect_of(&Target::ShellNew).expect("the button");
-    let asked = click(plus, &mut ui, &app, &hits);
-    let tokens = window().tokens();
-    let pane = Layout::full(window(), &ui).shell_panes(&tokens, (1, true))[0];
-    let (cols, rows) = grid_in(pane, &tokens, window().cell);
+    let asked = press(Key::Char('\''), crate::tests::ALT, &mut ui, &app);
+    let (cols, rows) = groove_controllers::session::FIRST_SIZE;
     let open = shell::Command::Open {
         session: session(&app),
         cols,
         rows,
     };
     assert_eq!(asked, [Command::Shell(open)]);
+    assert_eq!(ui.focus, Focus::Drawer);
+    press(Key::Char('\''), crate::tests::ALT, &mut ui, &app);
+    app.shell.reserve(&session(&app));
+    let again = press(Key::Char('\''), crate::tests::ALT, &mut ui, &app);
+    assert!(again.is_empty(), "the live one takes the keys");
 }
 
 #[test]
 fn a_clicked_terminal_takes_the_keys_and_the_paste() {
     let mut app = full_app();
-    let id = app.shell.reserve(&session(&app), false);
+    let id = app.shell.reserve(&session(&app)).0;
     let mut ui = Ui::default();
     ui.set_input(None);
     let hits = drawn_hits(&app, &ui);
@@ -58,44 +56,16 @@ fn a_clicked_terminal_takes_the_keys_and_the_paste() {
 }
 
 #[test]
-fn a_split_tab_stands_its_panes_side_by_side_and_a_click_asks_for_that_one() {
-    let mut app = full_app();
-    let left = app.shell.reserve(&session(&app), false);
-    let right = app.shell.reserve(&session(&app), true);
-    let mut ui = Ui::default();
-    ui.set_input(None);
-    let hits = drawn_hits(&app, &ui);
-    let (one, two) = (
-        hits.rect_of(&Target::Shell(left)).expect("the left pane"),
-        hits.rect_of(&Target::Shell(right)).expect("the right pane"),
-    );
-    assert!(one.right() <= two.x, "left stands left of right");
-    let asked = click(one, &mut ui, &app, &hits);
-    let focus = shell::Command::Focus {
-        session: session(&app),
-        id: left,
-    };
-    assert_eq!(asked.first(), Some(&Command::Shell(focus)));
-    app.shell.focus(&session(&app), left);
-    let hits = drawn_hits(&app, &ui);
-    assert_eq!(
-        hits.rect_of(&Target::Shell(left)),
-        Some(one),
-        "and it stays where it was"
-    );
-}
-
-#[test]
 fn a_press_on_a_terminal_selects_and_letting_go_copies() {
     let mut app = full_app();
-    let id = app.shell.reserve(&session(&app), false);
+    let id = app.shell.reserve(&session(&app)).0;
     let mut ui = Ui::default();
     ui.set_input(None);
     let hits = drawn_hits(&app, &ui);
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     let asked = click(grid, &mut ui, &app, &hits);
     let said: Vec<&str> = asked.iter().map(|one| one.id()).collect();
-    assert_eq!(said, ["shell.focus", "shell.select"]);
+    assert_eq!(said, ["shell.select"]);
     assert_eq!(
         ui.held,
         Some(crate::Held::Selecting(crate::Grid::Shell(id)))
@@ -119,8 +89,7 @@ fn a_press_on_a_terminal_selects_and_letting_go_copies() {
 #[test]
 fn the_copy_chord_on_a_terminal_copies_that_terminal() {
     let mut app = full_app();
-    let id = app.shell.reserve(&session(&app), false);
-    app.shell.focus(&session(&app), id);
+    let id = app.shell.reserve(&session(&app)).0;
     let mut ui = Ui {
         focus: Focus::Drawer,
         ..Ui::default()
@@ -137,7 +106,7 @@ fn the_copy_chord_on_a_terminal_copies_that_terminal() {
 #[test]
 fn a_program_that_reads_the_mouse_hears_it_and_shift_selects_instead() {
     let mut app = full_app();
-    let id = app.shell.reserve(&session(&app), false);
+    let id = app.shell.reserve(&session(&app)).0;
     let reader = mouse_reader();
     app.shell.started(&session(&app), id, Ok(reader));
     let mut ui = Ui::default();
@@ -157,11 +126,11 @@ fn a_program_that_reads_the_mouse_hears_it_and_shift_selects_instead() {
             ..Modifiers::default()
         },
     };
-    assert_eq!(act(press(false), &mut ui), ["shell.focus", "shell.click"]);
+    assert_eq!(act(press(false), &mut ui), ["shell.click"]);
     let moved = Input::Move { x: x + 40.0, y };
     assert_eq!(act(moved.clone(), &mut ui), ["shell.drag"]);
     assert_eq!(act(Input::Release, &mut ui), ["shell.click"]);
-    assert_eq!(act(press(true), &mut ui), ["shell.focus", "shell.select"]);
+    assert_eq!(act(press(true), &mut ui), ["shell.select"]);
     assert_eq!(
         act(moved, &mut ui),
         ["shell.select"],

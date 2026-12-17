@@ -1,6 +1,6 @@
 use groove_types::{ClusterChange, Config, GitConfig, Hue, UiConfig};
 
-use crate::{Font, Preference, Source, State};
+use crate::{Preference, Source, State};
 
 fn with(font_size: f32) -> State {
     let config = Config {
@@ -42,12 +42,11 @@ fn a_size_no_font_can_read_as_is_refused() {
 }
 
 #[test]
-fn the_terminal_takes_the_interface_size_until_it_has_its_own() {
+fn one_size_steps_and_stops_at_the_largest() {
     let mut state = with(17.0);
-    assert_eq!(state.terminal_size(), 17.0);
-    state.set(Preference::FontSize(Font::Terminal, 11.0));
-    assert_eq!((state.text_size(), state.terminal_size()), (17.0, 11.0));
-    state.set(Preference::FontSize(Font::Interface, 90.0));
+    state.set(Preference::FontSize(11.0));
+    assert_eq!(state.text_size(), 11.0);
+    state.set(Preference::FontSize(90.0));
     assert_eq!(
         state.text_size(),
         32.0,

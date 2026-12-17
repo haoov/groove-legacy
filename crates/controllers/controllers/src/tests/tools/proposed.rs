@@ -20,5 +20,5 @@ fn a_proposed_command_is_answered_at_once_and_nothing_runs() {
     );
     assert!(!answer.failed, "{}", answer.text);
     assert!(answer.text.contains("Do not wait"), "{}", answer.text);
-    assert!(state.shell.shells(&session).is_none(), "no terminal opens");
+    assert!(state.shell.shell(&session).is_none(), "no terminal opens");
 }

@@ -25,6 +25,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 
+pub use pane::Kept;
 pub(crate) use pane::ObjectPane;
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};

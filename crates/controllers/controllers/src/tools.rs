@@ -84,7 +84,7 @@ pub(crate) fn task_of(state: &AppState, call: &Call) -> Option<ExternalId> {
 
 /// Every worktree of that session.
 pub(crate) fn worktrees(state: &AppState, call: &Call) -> Option<Vec<Worktree>> {
-    about(state, call).map(|open| open.worktrees.clone())
+    about(state, call).map(|open| open.worktrees.to_vec())
 }
 
 /// The worktree a call names, in whichever open session holds it.

@@ -33,7 +33,7 @@ pub(crate) fn told_row(ctx: &mut Ctx, line: Rect, shell: &Shell, app: &AppState)
     }
     let mut room = line;
     for (text, role) in &said {
-        let label = Label::new(text, ctx.styles.shell(*role, ctx.terminal));
+        let label = Label::new(text, ctx.styles.shell(*role, ctx.tokens.text));
         label.left(ctx, &mut room, ctx.tokens.lg);
     }
 }

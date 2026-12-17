@@ -1,4 +1,4 @@
-//! A user's shell in a pod: a tab named after it, refused on a read-only context.
+//! A user's shell in a pod: typed into the session's terminal, refused on a read-only context.
 
 use groove_types::{Attached, ClusterChange, KubeKind, SessionId, Target};
 
@@ -52,14 +52,15 @@ fn shell(session: &SessionId) -> Cmd {
 }
 
 #[test]
-fn a_pod_s_shell_opens_in_a_tab_named_after_its_container() {
+fn a_pod_s_shell_is_typed_into_the_session_s_terminal() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = session(home.path(), (&mut state, &services, &spawner));
     dispatch(shell(&id), &mut state, &services, &spawner);
-    let shells = state.shell.shells(&id).expect("a tab");
-    let tab = shells.tab().expect("the tab up");
-    assert_eq!(tab.name.as_deref(), Some("db-0 · postgres"));
-    assert_eq!(tab.panes.len(), 1);
+    let held = state.shell.shell(&id).expect("a terminal opens");
+    let line = held.queued.as_deref().unwrap_or_default();
+    let wanted = "kubectl --context kind --namespace paxone exec db-0";
+    assert!(line.starts_with(wanted), "{line}");
+    assert!(line.contains("--container postgres"), "{line}");
 }
 
 #[test]
@@ -73,7 +74,7 @@ fn a_read_only_context_refuses_a_pod_s_shell() {
     dispatch(Cmd::Config(set), &mut state, &services, &spawner);
     spawner.drain(&mut state, &services);
     dispatch(shell(&id), &mut state, &services, &spawner);
-    assert!(state.shell.shells(&id).is_none(), "no tab");
+    assert!(state.shell.shell(&id).is_none(), "no terminal");
     let told = state
         .errors
         .iter()

@@ -85,7 +85,7 @@ pub enum Held {
     Prompt,
 }
 
-/// A terminal's grid: one of the session's shells.
+/// The terminal's grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grid {
     Shell(u64),

@@ -1,15 +1,12 @@
 //! The Overview on a grid: the head, the task, the plan, then each repo with its worktrees.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
-
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_types::{Repo, Task, Timestamp, Worktree};
+use groove_types::{Repo, Task, Worktree};
 use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
-use crate::views::grid::rule::{Named, ruled};
-use crate::views::grid::{self as shared, Blocks, Row, Said, Span, key_of, prose};
+use crate::views::grid::{self as shared, Blocks, Fold, Row, Said, Span, key_of, prose};
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
 use crate::views::session::plan::Planning;
@@ -41,6 +38,7 @@ pub(crate) enum Block<'a> {
 pub(crate) struct Overview<'a> {
     pub blocks: Vec<Block<'a>>,
     pub seen: Seen<'a>,
+    revision: u64,
 }
 
 pub(crate) type Grid<'a> = shared::Grid<Overview<'a>>;
@@ -50,66 +48,35 @@ pub(crate) struct Seen<'a> {
     pub app: &'a AppState,
     pub open: &'a Open,
     pub planning: Option<&'a Planning>,
-    /// Where a carried step would land.
-    pub drop: Option<usize>,
     pub said: &'a Said,
     pub cols: usize,
-    pub now: Timestamp,
-}
-
-/// The width, then what the rows are laid out from, hashed.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Key {
-    cols: usize,
-    laid: u64,
 }
 
 /// The selected session's Overview at `cols` characters.
-pub(crate) fn of<'a>(
-    app: &'a AppState,
-    ui: &'a Ui,
-    (cols, now): (usize, Timestamp),
-) -> Option<Grid<'a>> {
+pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
     let open = app.session.selected()?;
-    let carried = matches!(ui.held, Some(crate::Held::Step { .. }));
     let seen = Seen {
         app,
         open,
         planning: ui.session.planning.as_ref(),
-        drop: ui.session.step_drop.filter(|_| carried),
         said: &ui.session.overview_ui.said,
         cols: cols.max(TREE + 1),
-        now,
     };
     let overview = Overview {
         blocks: blocks(app, ui, open),
         seen,
+        revision: revision(app, ui),
     };
-    let key = Key {
-        cols: overview.seen.cols,
-        laid: laid(&overview),
-    };
-    let starts = (ui.session.overview_ui.counted).of(key, || shared::count(&overview));
-    Some(shared::Grid::new(overview, starts))
+    let counted = &ui.session.overview_ui.counted;
+    Some(shared::Grid::kept(overview, counted, cols))
 }
 
-/// What decides how many rows each block lays out.
-fn laid(overview: &Overview) -> u64 {
-    let mut hash = DefaultHasher::new();
-    for block in &overview.blocks {
-        match block {
-            Block::Head(page) => page.hash(&mut hash),
-            Block::Task(task, body, open) => (&task.title, body, open).hash(&mut hash),
-            Block::Plan(open) => {
-                let plan = &overview.seen.open.plan;
-                let summary = plan.summary.as_ref().map(|one| &one.text);
-                (open, summary, plan.steps.len()).hash(&mut hash);
-            }
-            Block::Repos(count, open) => (count, open).hash(&mut hash),
-            Block::Repo(repo, held, open) => (&repo.id, held.len(), open).hash(&mut hash),
-        }
-    }
-    hash.finish()
+/// The stamps of what the rows read.
+fn revision(app: &AppState, ui: &Ui) -> u64 {
+    let task = (app.task.tasks.stamp(), app.task.bodies.stamp());
+    let delivery = (app.delivery.held_stamp(), app.delivery.reviews.stamp());
+    let seen = (ui.session.cards.stamp(), ui.session.planning.stamp());
+    key_of((app.session.selected_stamp(), task, delivery, seen))
 }
 
 /// The head, the task, the plan, then the repos.
@@ -135,10 +102,12 @@ fn blocks<'a>(app: &'a AppState, ui: &Ui, open: &'a Open) -> Vec<Block<'a>> {
 }
 
 impl<'a> Blocks for Overview<'a> {
-    type Line = Row<'a>;
-
     fn count(&self) -> usize {
         self.blocks.len()
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
     }
 
     fn key(&self, at: usize) -> u64 {
@@ -151,21 +120,15 @@ impl<'a> Blocks for Overview<'a> {
         })
     }
 
-    fn lines(&self, at: usize) -> Vec<Row<'a>> {
-        let mut out = Out::new(&self.seen, (self.key(at), 0));
+    fn lines(&self, at: usize) -> Vec<Row<'_>> {
+        let mut out = Out::new(&self.seen);
         match &self.blocks[at] {
             Block::Head(page) => head::rows(&mut out, *page),
             Block::Task(task, body, open) => out.task(task, *body, *open),
             Block::Plan(open) => plan::rows(&mut out, *open),
             Block::Repos(count, open) => {
-                let title = format!("REPOS · {count}");
-                let named = Named {
-                    key: REPOS,
-                    title: &title,
-                    role: Role::Faint,
-                    open: *open,
-                };
-                out.push(ruled(named, Vec::new(), (out.seen.cols, out.head)));
+                let fold = Fold::card(format!("REPOS · {count}"), Role::Faint, (REPOS, *open));
+                out.push(fold.head(out.seen.cols));
             }
             Block::Repo(repo, held, open) => repo::rows(&mut out, repo, held, *open),
         }
@@ -176,34 +139,31 @@ impl<'a> Blocks for Overview<'a> {
 pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;
 
 impl<'a> Out<'a, '_> {
-    /// `text` as Markdown rows past the inset, each folding the section `key`.
-    pub(super) fn prose(&mut self, text: &str, role: Role, key: &str) {
+    /// `text` as Markdown rows past the inset.
+    pub(super) fn prose(&mut self, text: &str, role: Role) {
         let seen = (self.seen.said, self.seen.cols);
         for row in prose::rows(seen, text, (role, INSET), &Row::blank()) {
-            self.folding(row, key);
+            self.push(row);
         }
     }
 
     fn task(&mut self, task: &'a Task, body: Option<&str>, open: bool) {
-        let title = format!("TASK · {}", task.short_id);
-        let named = Named {
-            key: TASK,
-            title: &title,
-            role: Role::Faint,
-            open,
-        };
-        self.push(ruled(named, Vec::new(), (self.seen.cols, self.head)));
-        if open {
-            for piece in wrap(&task.title, self.seen.cols - INSET) {
+        let fold = Fold::card(
+            format!("TASK · {}", task.short_id),
+            Role::Faint,
+            (TASK, open),
+        );
+        self.folded(fold, self.seen.cols, |out| {
+            for piece in wrap(&task.title, out.seen.cols - INSET) {
                 let mut row = Row::blank();
                 row.to(INSET).push(Span::named(piece, Role::Text));
-                self.folding(row, TASK);
+                out.push(row);
             }
             if let Some(text) = body {
-                self.folding(Row::blank(), TASK);
-                self.prose(text, Role::Muted, TASK);
+                out.push(Row::blank());
+                out.prose(text, Role::Muted);
             }
-        }
+        });
         self.push(Row::blank());
     }
 }

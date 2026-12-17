@@ -9,15 +9,13 @@ use crate::{CellGrid, Fonts, Rect, Size, boxdraw};
 pub(crate) fn push_grid(
     layer: usize,
     grid: &CellGrid,
-    cell: CellSize,
     quads: &mut QuadPass,
     text: &mut TextPass,
     fonts: &mut Fonts,
     size: Size,
 ) {
     for (col, row, c) in grid.iter() {
-        let x = grid.x + col as f32 * cell.width;
-        let y = grid.y + row as f32 * cell.height;
+        let (x, y, cell) = snapped(grid, col, row);
         if !c.bg.is_transparent() {
             let rect = Rect::new(x, y, cell.width, cell.height);
             quads.push(layer, rect, c.bg, 1.0, grid.clip, size);
@@ -46,4 +44,16 @@ pub(crate) fn push_grid(
             ),
         }
     }
+}
+
+/// The cell at `col`, `row`, its edges on whole pixels.
+fn snapped(grid: &CellGrid, col: usize, row: usize) -> (f32, f32, CellSize) {
+    let edge = |from: f32, at: usize, step: f32| (from + at as f32 * step).round();
+    let (x, y) = (
+        edge(grid.x, col, grid.cell.width),
+        edge(grid.y, row, grid.cell.height),
+    );
+    let width = edge(grid.x, col + 1, grid.cell.width) - x;
+    let height = edge(grid.y, row + 1, grid.cell.height) - y;
+    (x, y, CellSize { width, height })
 }

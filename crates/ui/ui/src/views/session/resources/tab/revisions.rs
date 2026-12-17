@@ -2,21 +2,16 @@
 
 use groove_controllers::cluster_service::Revised;
 use groove_controllers::{AppState, Command, cluster};
-use groove_types::{AppPart, AppSource, RevisionMeta, Timestamp};
+use groove_types::{AppPart, AppSource, RevisionMeta};
 use groove_ui_kit::base::style::Role;
 
 use super::super::opened::{Link, Opened, Opens, Section};
 use super::describe::Part;
-use super::sections::age;
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Ground, Row, Span, tabled};
+use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, tabled};
 
 /// The section, titled by the sync: `OUT OF SYNC · 3 resources · target moved` on the warning.
-pub(super) fn part(
-    app: &AppState,
-    tab: &Opened,
-    (part, now): (&AppPart, Timestamp),
-) -> Part<'static> {
+pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static> {
     let (state, role) = match part.sync.as_str() {
         "OutOfSync" => ("OUT OF SYNC".to_string(), Role::Warn),
         "" => ("SYNC UNKNOWN".to_string(), Role::Faint),
@@ -36,7 +31,7 @@ pub(super) fn part(
     if part.sources.iter().any(moved) {
         said.push("target moved".into());
     }
-    let mut out = Part::new(Section::Sync, rows(app, tab, (part, now)));
+    let mut out = Part::new(Section::Sync, rows(app, tab, part));
     out.said = vec![Span::named(state, role)];
     if !said.is_empty() {
         out.said
@@ -49,8 +44,8 @@ pub(super) fn part(
 }
 
 /// The header, then each source and its revisions, the revisions' cells set in columns.
-fn rows(app: &AppState, tab: &Opened, (part, now): (&AppPart, Timestamp)) -> Vec<Row<'static>> {
-    let mut lines = lines(app, tab, (part, now));
+fn rows(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Row<'static>> {
+    let mut lines = lines(app, tab, part);
     let header = ["", "REVISION", "AUTHOR", "WHEN", "MESSAGE"];
     let mut cells = vec![header.map(|one| Span::sign(one, Role::Faint)).to_vec()];
     let revisions = lines.iter_mut().filter(|(revision, _)| *revision);
@@ -69,41 +64,42 @@ fn rows(app: &AppState, tab: &Opened, (part, now): (&AppPart, Timestamp)) -> Vec
 }
 
 /// Each source's row, then its revisions' unless it is folded; `true` for a revision.
-fn lines(
-    app: &AppState,
-    tab: &Opened,
-    (part, now): (&AppPart, Timestamp),
-) -> Vec<(bool, Row<'static>)> {
+fn lines(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<(bool, Row<'static>)> {
     let mut out = Vec::new();
     for (at, one) in part.sources.iter().enumerate() {
         let shut = tab.folded(&key(at), false);
-        let fold = Fold {
-            target: Target::ResourceFold(key(at), shut),
-            head: (0, 0),
+        let fold = source(one, at, (Target::ResourceFold(key(at), shut), !shut));
+        let body = || revisions(app, (tab, part), (at, one));
+        let rows = fold.rows(0, body).into_iter().enumerate();
+        out.extend(rows.map(|(n, row)| (n > 0, row)));
+    }
+    out
+}
+
+/// The revisions source `at` stands at, newest first.
+fn revisions(
+    app: &AppState,
+    (tab, part): (&Opened, &AppPart),
+    (at, one): (usize, &AppSource),
+) -> Vec<Row<'static>> {
+    let stands = stands(one);
+    let behind = stands.len() > 1;
+    let mut out = Vec::new();
+    for (at_row, (tag, role, revision)) in stands.into_iter().enumerate() {
+        let revised = revised(&tab.link, part, at, revision);
+        let read = match app.cluster.store.revisions.get(&revised) {
+            Some(Ok(meta)) if one.git() => Read::Meta(meta),
+            Some(Err(why)) if one.git() => Read::Failed(why),
+            _ => Read::None,
         };
-        out.push((false, source(one, at, &fold)));
-        if shut {
-            continue;
-        }
-        let stands = stands(one);
-        let behind = stands.len() > 1;
-        for (at_row, (tag, role, revision)) in stands.into_iter().enumerate() {
-            let revised = revised(&tab.link, part, at, revision);
-            let read = match app.cluster.store.revisions.get(&revised) {
-                Some(Ok(meta)) if one.git() => Read::Meta(meta),
-                Some(Err(why)) if one.git() => Read::Failed(why),
-                _ => Read::None,
-            };
-            let opens = opens(one, revision);
-            let mut row = Row::blank();
-            row.enter = opens
-                .clone()
-                .map(|one| Target::ResourceFollow(Box::new(one)));
-            let behind = behind && at_row > 0;
-            row.spans = cells((tag, role, revision), opens, (&read, behind), now);
-            row.fold = Some(fold.clone());
-            out.push((true, row));
-        }
+        let opens = opens(one, revision);
+        let mut row = Row::blank();
+        row.enter = opens
+            .clone()
+            .map(|one| Target::ResourceFollow(Box::new(one)));
+        let behind = behind && at_row > 0;
+        row.spans = cells((tag, role, revision), opens, (&read, behind));
+        out.push(row);
     }
     out
 }
@@ -120,7 +116,6 @@ fn cells(
     (tag, role, revision): (&'static str, Role, &str),
     opens: Option<Opens>,
     (read, behind): (&Read, bool),
-    now: Timestamp,
 ) -> Vec<Span<'static>> {
     let shown = groove_types::short_sha(revision);
     let sha = match (opens.is_some(), behind) {
@@ -135,18 +130,24 @@ fn cells(
         Read::Failed(why) => return [out, vec![Span::sign((*why).clone(), Role::Bad)]].concat(),
         Read::Meta(meta) => meta,
     };
-    let when = words.date.map(|at| format!("{} ago", age(at, now)));
+    let when = match words.date {
+        Some(at) => Span::since_in(Since::Past(at), Role::Ghost, PAST),
+        None => Span::gap(0),
+    };
     let said = if behind { Role::Muted } else { Role::Text };
     out.extend([
         Span::sign(words.author.clone(), Role::Muted),
-        Span::sign(when.unwrap_or_default(), Role::Ghost),
+        Span {
+            kept: false,
+            ..when
+        },
         Span::sign(words.message.clone(), said),
     ]);
     out
 }
 
 /// `▾ SOURCE 1  git  gitlab.com/deploy  main · envs/acc`; a click on its name folds it.
-fn source(one: &AppSource, at: usize, fold: &Fold) -> Row<'static> {
+fn source(one: &AppSource, at: usize, folds: (Target, bool)) -> Fold<'static> {
     let kind = match &one.chart {
         Some(chart) => format!("chart {chart}"),
         None => "git".into(),
@@ -165,22 +166,16 @@ fn source(one: &AppSource, at: usize, fold: &Fold) -> Row<'static> {
         false => Span::thin(bare(&one.repo), Role::Text),
     };
     let copy = Target::ResourceCopy(bare(&one.repo), opens.map(Box::new));
-    let folds = fold.target.clone();
-    let shut = matches!(&folds, Target::ResourceFold(_, true));
-    let mut row = Row::of(vec![
-        Span::gap(2),
-        Span::folded(!shut, Role::Faint).on(folds.clone()),
-        Span::gap(1),
-        Span::named(format!("SOURCE {}", at + 1), Role::Text).on(folds),
+    let said = vec![
+        Span::named(format!("SOURCE {}", at + 1), Role::Text),
         Span::gap(2),
         Span::sign(kind, Role::Faint),
         Span::gap(2),
         address.on(copy).lit(),
         Span::gap(2),
         Span::sign(details.join(" · "), Role::Faint),
-    ]);
-    row.fold = Some(fold.clone());
-    row
+    ];
+    Fold::new(Look::Node(2, Role::Faint), said, folds)
 }
 
 /// The commits the sources stand at, each read once from Argo CD.

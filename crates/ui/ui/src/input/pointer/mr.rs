@@ -17,7 +17,7 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
             None => Vec::new(),
         },
         MrAct::Reply(id) => {
-            ui.session.noting = Some(Noting::under(id));
+            *ui.session.noting = Some(Noting::under(id));
             ui.focus = crate::Focus::Middle;
             Vec::new()
         }
@@ -27,7 +27,7 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
         }),
         MrAct::Edit(id, note) => {
             let body = said(app, &id, &note).unwrap_or_default();
-            ui.session.noting = Some(Noting::edit(id, note, &body));
+            *ui.session.noting = Some(Noting::edit(id, note, &body));
             ui.focus = crate::Focus::Middle;
             Vec::new()
         }
@@ -90,7 +90,7 @@ fn redraft(ui: &mut Ui, app: &AppState, part: Drafted) -> Vec<Command> {
         Drafted::Finding(at) => draft.findings.get(at).map(|one| one.body.clone()),
     };
     if let Some(said) = said {
-        ui.session.noting = Some(Noting::drafting(part, &said));
+        *ui.session.noting = Some(Noting::drafting(part, &said));
         ui.focus = crate::Focus::Middle;
     }
     Vec::new()

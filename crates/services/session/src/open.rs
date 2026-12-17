@@ -10,7 +10,7 @@ pub struct Open {
     pub session: Session,
     pub state: SessionState,
     pub repos: Vec<Repo>,
-    pub worktrees: Vec<Worktree>,
+    pub worktrees: groove_types::Stamped<Vec<Worktree>>,
     /// What git says of each worktree.
     pub status: BTreeMap<WorktreeId, WorktreeStatus>,
     /// The files read, per worktree, as the session remembers them.
@@ -23,7 +23,7 @@ pub struct Open {
     /// Its agent was asked for a resume that has not landed yet.
     pub resuming: bool,
     /// The review its agent drafted on each worktree holding someone else's MR.
-    pub drafts: BTreeMap<WorktreeId, groove_types::ReviewDraft>,
+    pub drafts: groove_types::Stamped<BTreeMap<WorktreeId, groove_types::ReviewDraft>>,
     /// Its graphs panel, in the order the charts were added.
     pub charts: Vec<groove_types::Chart>,
     pub chart_range: groove_types::ChartRange,

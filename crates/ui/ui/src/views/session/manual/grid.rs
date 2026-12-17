@@ -2,7 +2,7 @@
 //! rows stand in a band there under Groove's own row, or hide under the agent's line.
 
 use groove_controllers::AppState;
-use groove_controllers::shell_service::{Shell, Shells, Terminal};
+use groove_controllers::shell_service::{Shell, Terminal};
 use groove_gfx::{Edges, Rect};
 use groove_types::Screen;
 use groove_ui_kit::layout::{Spec, column_in};
@@ -53,24 +53,19 @@ pub(super) fn anchored(
     screen(ctx, band, at, (&line, focused));
 }
 
-/// The rows each shown terminal uses; `None` while one is not anchored at its foot.
-pub(crate) fn rows_used(shells: &Shells, agent: bool) -> Option<Vec<Used>> {
-    let mut out = Vec::new();
-    for shell in shells.shown() {
-        let Some(terminal) = &shell.terminal else {
-            continue;
-        };
-        if !terminal.anchored() {
-            return None;
-        }
-        let here = agent && shells.focused() == Some(shell.id);
-        let (_, used, banded) = measured(terminal, here);
-        out.push(Used {
-            output: banded.unwrap_or(used),
-            prompt: banded.map(|from| used - from),
-        });
+/// The rows the terminal uses; `None` while it is not anchored at its foot.
+pub(crate) fn rows_used(shell: &Shell, agent: bool) -> Option<Used> {
+    let Some(terminal) = &shell.terminal else {
+        return Some(Used::default());
+    };
+    if !terminal.anchored() {
+        return None;
     }
-    Some(out)
+    let (_, used, banded) = measured(terminal, agent);
+    Some(Used {
+        output: banded.unwrap_or(used),
+        prompt: banded.map(|from| used - from),
+    })
 }
 
 /// How tall a pane stands to show `used`: its output padded, then the prompt's band.

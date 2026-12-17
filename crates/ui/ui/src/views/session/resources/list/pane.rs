@@ -2,12 +2,12 @@
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;
-use groove_types::Timestamp;
 
 use super::grid::Listed;
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Hits, Scroller, chat::Laid};
+use crate::hit::{Hits, Scroller, Target, chat::Laid};
+use crate::views::grid::overlay::Marks;
 use crate::views::grid::{Grid, Pane, Place};
 
 pub(crate) struct ListPane;
@@ -16,11 +16,7 @@ impl Pane for ListPane {
     type Blocks<'a> = Listed<'a>;
     const SCROLLER: Scroller = Scroller::Resources;
 
-    fn grid<'a>(
-        app: &'a AppState,
-        ui: &'a Ui,
-        (cols, _): (usize, Timestamp),
-    ) -> Option<Grid<Listed<'a>>> {
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed<'a>>> {
         super::grid_of(app, ui, cols)
     }
 
@@ -42,5 +38,13 @@ impl Pane for ListPane {
 
     fn room(_ctx: &mut Ctx, area: Rect) -> Rect {
         area
+    }
+
+    fn marks(_app: &AppState, ui: &Ui) -> Marks {
+        let asked = match ui.asking() {
+            Some(crate::Asking::Row(written)) => Some(Target::ResourceRow(written.uid.clone())),
+            _ => None,
+        };
+        Marks { asked, drop: None }
     }
 }

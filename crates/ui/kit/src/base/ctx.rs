@@ -12,13 +12,10 @@ use crate::base::tokens::Tokens;
 pub struct Metrics {
     pub size: Size,
     pub scale: f32,
-    /// What the config says to draw the interface and code with, in points.
+    /// What the config says to draw the interface, code and terminals with, in points.
     pub text: f32,
-    pub terminal: f32,
-    /// One cell of the terminal font.
+    /// One cell of the mono font: every grid and the terminal stand on it.
     pub cell: CellSize,
-    /// One character's width of the code font.
-    pub advance: f32,
     /// Milliseconds since start.
     pub tick: u64,
     /// The wall clock, for what says how long ago.
@@ -29,6 +26,14 @@ impl Metrics {
     /// Every number a frame draws with, at this window's scale and sizes.
     pub fn tokens(&self) -> Tokens {
         Tokens::sized(self.scale, self.text)
+    }
+
+    /// The one cell at this scale and size: the mono advance, one line tall.
+    pub fn cell(fonts: &mut Fonts, scale: f32, text: f32) -> CellSize {
+        CellSize {
+            width: fonts.advance(text * scale).max(1.0),
+            height: Tokens::sized(scale, text).line,
+        }
     }
 }
 
@@ -44,12 +49,8 @@ pub struct Ctx<'a, A: App> {
     pub styles: Styles,
     /// The whole window, which a modal centres in.
     pub window: Rect,
-    /// One cell of the terminal font, which every terminal's grid stands on.
+    /// One cell of the mono font, which every grid stands on.
     pub cell: CellSize,
-    /// The terminal font's size, scaled.
-    pub terminal: f32,
-    /// One character's width of the code font.
-    pub advance: f32,
     pub tick: u64,
     pub now: Timestamp,
     pub app: A,
@@ -84,8 +85,6 @@ impl<'a, A: App> Ctx<'a, A> {
             styles: Styles::new(theme, tokens),
             window: metrics.size.rect(),
             cell: metrics.cell,
-            terminal: metrics.terminal * metrics.scale,
-            advance: metrics.advance,
             tick: metrics.tick,
             now: metrics.now,
             app,

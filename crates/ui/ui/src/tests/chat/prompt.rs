@@ -2,8 +2,8 @@
 
 use groove_controllers::{Command, agent};
 use groove_gfx::Fonts;
+use groove_types::SessionId;
 use groove_types::chat::Heard;
-use groove_types::{SessionId, Timestamp};
 
 use super::{chat_ui, talking};
 use crate::Focus;
@@ -72,7 +72,7 @@ fn sending_shows_the_end_and_j_back_in_the_conversation_holds_its_last_row() {
         mods: Modifiers::default(),
     };
     handle(j, &mut ui, &app, &hits, window());
-    let at = (hits.chat().cols, Timestamp::default());
+    let at = hits.chat().cols;
     let grid = ChatPane::grid(&app, &ui, at).expect("the conversation");
     assert_eq!(ui.agent.place.held, grid.key_at(grid.len() - 1));
     assert_eq!(ui.agent.place.scroll, 0.0);

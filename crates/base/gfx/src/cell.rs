@@ -1,3 +1,4 @@
+use crate::fonts::CellSize;
 use crate::{Color, Rect};
 
 /// The second cell of a wide character.
@@ -36,18 +37,20 @@ pub struct CellGrid {
     pub cols: usize,
     pub rows: usize,
     pub font_size: f32,
+    pub cell: CellSize,
     pub cells: Vec<Cell>,
     pub(crate) clip: Rect,
 }
 
 impl CellGrid {
-    pub fn new(x: f32, y: f32, cols: usize, rows: usize, font_size: f32) -> Self {
+    pub fn new(x: f32, y: f32, cols: usize, rows: usize, font_size: f32, cell: CellSize) -> Self {
         Self {
             x,
             y,
             cols,
             rows,
             font_size,
+            cell,
             cells: vec![Cell::default(); cols * rows],
             clip: Rect::default(),
         }

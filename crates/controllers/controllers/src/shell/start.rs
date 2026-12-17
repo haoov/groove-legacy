@@ -39,15 +39,16 @@ pub(super) fn groove_bash(state: &AppState, size: (u16, u16)) -> Made {
     })
 }
 
-/// A new terminal's place at once, alone or `beside` the tab's; what it runs spawned in a job.
+/// A new terminal's place at once, in place of the last; what it runs spawned in a job.
 pub(super) fn open(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
-    (session, beside): (SessionId, bool),
+    session: SessionId,
     made: Made,
 ) -> u64 {
-    let id = state.shell.reserve(&session, beside);
+    let (id, gone) = state.shell.reserve(&session);
+    super::ended(gone);
     let palette = groove_shell_service::palette(state.config.theme());
     let (sink, service) = (spawner.sink(), services.session.clone());
     spawner.spawn(Box::pin(async move {

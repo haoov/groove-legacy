@@ -46,10 +46,10 @@ pub struct SessionUi {
     pub kept: Kept,
     /// The user folded the sidebar away.
     pub folded: bool,
-    /// The rows the shown terminals use, the drawer fitted to them; `None` while one is not.
-    pub used: Option<Vec<crate::layout::Used>>,
-    /// The selected session's terminal tabs.
-    pub tabs: usize,
+    /// The rows the terminal uses, the drawer fitted to them; `None` while it is not.
+    pub used: Option<crate::layout::Used>,
+    /// The selected session holds a terminal.
+    pub shell: bool,
     pub grids: super::manual::GridsUi,
     /// A commit is shown in place of the working tree.
     pub reading: bool,
@@ -95,9 +95,9 @@ pub struct SessionUi {
     pub forge: crate::views::session::mr::ForgeUi,
     pub overview_ui: crate::views::session::overview::OverviewUi,
     /// The Overview's and the MR's cards the user folded, by key.
-    pub cards: std::collections::BTreeSet<String>,
+    pub cards: groove_types::Stamped<std::collections::BTreeSet<String>>,
     /// A step's words being typed on the PLAN card.
-    pub planning: Option<super::plan::Planning>,
+    pub planning: groove_types::Stamped<Option<super::plan::Planning>>,
     /// Where a carried step would land, counted over the steps.
     pub step_drop: Option<usize>,
     /// Which of the two views the stream is drawn in.
@@ -113,7 +113,7 @@ pub struct SessionUi {
     /// A path being named, where the tree asked for it.
     pub naming: Option<Naming>,
     /// A reply being typed under a thread.
-    pub noting: Option<Noting>,
+    pub noting: groove_types::Stamped<Option<Noting>>,
     /// The resolved threads opened out of their fold.
     pub unfolded: Vec<String>,
     /// The row NORMAL holds where no line stands, and the caret it was held at.

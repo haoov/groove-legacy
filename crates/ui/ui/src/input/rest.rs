@@ -27,10 +27,7 @@ pub fn rest(ui: &mut Ui, app: &AppState, tick: u64) -> Option<Command> {
 /// A terminal for the session just entered, when it holds none.
 pub fn shelled(ui: &mut Ui, app: &AppState) -> Option<Command> {
     let session = ui.session.owed_shell.take()?;
-    let held = app
-        .shell
-        .shells(&session)
-        .is_some_and(|one| !one.tabs.is_empty());
+    let held = app.shell.shell(&session).is_some();
     let (cols, rows) = groove_controllers::session::FIRST_SIZE;
     let open = groove_controllers::shell::Command::Open {
         session,

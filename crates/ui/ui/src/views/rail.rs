@@ -131,7 +131,7 @@ fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
 fn ask_count(app: &AppState) -> usize {
     let asks =
         |open: &&Open| app.agent.class(&open.session.id) == groove_types::AttentionClass::NeedsYou;
-    app.session.open.iter().filter(asks).count()
+    app.session.opens().filter(asks).count()
 }
 
 /// One item per line of the rail, scrolled and clipped to `area`; the carried one ghosted.

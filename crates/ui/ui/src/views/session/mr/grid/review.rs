@@ -3,11 +3,10 @@
 
 use groove_types::{Finding, ReviewDraft};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::ago;
 
 use super::section::{Section, ruled};
 use super::{INSET, MARK, Out, Owner, head, lead};
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Row, Since, Span};
 use crate::views::session::Drafted;
 
 /// The rule, when it was drafted and what it says, up to its findings.
@@ -24,9 +23,12 @@ pub(super) fn head<'a>(out: &mut Out<'a, '_>, (draft, open): (Option<&'a ReviewD
         }
         (false, _) => return out.blank(false),
     };
-    let age = ago(draft.written_at.age_at(out.seen.now));
-    let said = format!("drafted by the agent · {age} · not posted");
-    out.words(said, (Role::Ghost, INSET), owner);
+    let mut row = lead(false);
+    row.to(INSET)
+        .push(Span::thin("drafted by the agent · ", Role::Ghost));
+    row.push(Span::since(Since::Ago(draft.written_at), Role::Ghost));
+    row.push(Span::thin(" · not posted", Role::Ghost));
+    out.put(row, owner);
     out.blank(false);
     sub(out, "SAYS".to_string(), Owner::Says);
     part(out, (&draft.says, Drafted::Says), Owner::Says);

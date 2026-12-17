@@ -1,7 +1,6 @@
 //! NORMAL in the conversation: the grid's own keys on its pane, a proposal's keys on its rows.
 
 use groove_controllers::{AppState, Command};
-use groove_types::Timestamp;
 use groove_ui_kit::base::ctx::Metrics;
 
 use crate::Ui;
@@ -28,13 +27,10 @@ pub(super) fn acted(
 
 /// The block `id` opened or folded under its head, the rows over it kept where they stand.
 pub(crate) fn toggled(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), id: &str) {
-    let rows = |ui: &Ui| {
-        let at = (hits.chat().cols, Timestamp::default());
-        ChatPane::grid(app, ui, at).map_or(0, |grid| grid.len())
-    };
+    let rows = |ui: &Ui| ChatPane::grid(app, ui, hits.chat().cols).map_or(0, |grid| grid.len());
     let sight = |rows: usize| Sight {
         rows,
-        line: metrics.tokens().line,
+        line: metrics.cell.height,
         room: hits.chat().room.h,
         foot: true,
         pinned: 0,

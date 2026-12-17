@@ -137,7 +137,7 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
     for n in 0..20 {
         app.session
             .open
-            .push(open(&format!("s{n}"), &format!("Session {n}")));
+            .push(open(&format!("s{n}"), &format!("Session {n}")).into());
     }
     let mut ui = Ui::default();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
@@ -172,8 +172,12 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
 /// Alpha idle, Beta working, Gamma done and not seen, Delta failed, opened in that order.
 fn four_states() -> AppState {
     let mut app = app();
-    app.session.open.push(crate::tests::open("c", "Gamma"));
-    app.session.open.push(crate::tests::open("d", "Delta"));
+    app.session
+        .open
+        .push(crate::tests::open("c", "Gamma").into());
+    app.session
+        .open
+        .push(crate::tests::open("d", "Delta").into());
     working(&mut app, "b", 0);
     stands(&mut app, "c", AgentStatus::Done { seen: false }, 0);
     let error = AgentStatus::Error {

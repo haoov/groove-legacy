@@ -2,12 +2,12 @@
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;
-use groove_types::Timestamp;
 
 use super::grid::{self, Grid, Overview};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
+use crate::views::grid::overlay::Marks;
 use crate::views::grid::{Pane, Place, drawn};
 use crate::views::session::plan::Act;
 
@@ -20,8 +20,8 @@ impl Pane for OverviewPane {
     type Blocks<'a> = Overview<'a>;
     const SCROLLER: Scroller = Scroller::Overview;
 
-    fn grid<'a>(app: &'a AppState, ui: &'a Ui, at: (usize, Timestamp)) -> Option<Grid<'a>> {
-        grid::of(app, ui, at)
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
+        grid::of(app, ui, cols)
     }
 
     fn place(ui: &Ui) -> &Place {
@@ -43,6 +43,25 @@ impl Pane for OverviewPane {
     fn acts(_app: &AppState, _ui: &Ui) -> Vec<(char, Target)> {
         vec![('a', Target::Plan(Act::Add))]
     }
+
+    fn marks(app: &AppState, ui: &Ui) -> Marks {
+        Marks {
+            asked: None,
+            drop: dropped(app, ui),
+        }
+    }
+}
+
+/// The step a carried step lands over, or under the last.
+fn dropped(app: &AppState, ui: &Ui) -> Option<(Target, bool)> {
+    let carried = matches!(ui.held, Some(crate::Held::Step { .. }));
+    let at = ui.session.step_drop.filter(|_| carried)?;
+    let steps = &app.session.selected()?.plan.steps;
+    let (step, below) = match steps.get(at) {
+        Some(one) => (one, false),
+        None => (steps.last()?, true),
+    };
+    Some((Target::Plan(Act::Step(step.id)), below))
 }
 
 /// The Overview's rows in sight at the scroll, from the top of the pane.

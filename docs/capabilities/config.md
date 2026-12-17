@@ -75,8 +75,9 @@ The shared repo; the skills with their switches, as [../shared.md](../shared.md)
 all vendored, and draws code, the diff, the agent and the shells. Mono draws no
 ligatures. An empty or unknown family is IBM Plex Mono. A change redraws at once.
 
-**Three sizes**, stepped by one point: the interface, the editor (code and diff), and the
-terminals. An unset terminal size is the editor's.
+**One size**, stepped by one point, draws the interface, code, the diff, the agent and the
+terminal. Every grid and the terminal stand on one cell of the mono font at that size. A
+file that still sets `terminal_font_size` loads, and the field is ignored.
 
 ## Preferences
 

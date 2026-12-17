@@ -23,8 +23,10 @@ mod finding;
 mod first_run;
 mod focus;
 mod focus_line;
+mod fold;
 mod frame;
 mod graphs;
+mod grid;
 mod grounds;
 mod hover;
 mod keymap;
@@ -57,7 +59,7 @@ mod structure;
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
-use groove_gfx::{CellSize, Rect, Size};
+use groove_gfx::{Rect, Size};
 use groove_types::{
     FileDiff, FileStatus, PoolEntry, Repo, RepoId, Session, SessionId, SessionState, Timestamp,
     Worktree, WorktreeId,
@@ -261,7 +263,7 @@ fn on_file() -> Ui {
     ui
 }
 
-fn window() -> Metrics {
+pub(crate) fn window() -> Metrics {
     metrics(WINDOW.0, WINDOW.1, 1.0)
 }
 
@@ -271,12 +273,7 @@ pub(crate) fn metrics(w: u32, h: u32, scale: f32) -> Metrics {
         size: Size::new(w, h),
         scale,
         text: design.text,
-        terminal: design.text,
-        cell: CellSize {
-            width: 8.0 * scale,
-            height: 17.0 * scale,
-        },
-        advance: groove_gfx::Fonts::embedded().advance(design.text * scale),
+        cell: Metrics::cell(&mut groove_gfx::Fonts::embedded(), scale, design.text),
         tick: 0,
         now: Timestamp::new(0),
     }
@@ -292,7 +289,7 @@ fn open(id: &str, title: &str) -> Open {
         },
         state: SessionState::default(),
         repos: vec![],
-        worktrees: vec![],
+        worktrees: Default::default(),
         status: Default::default(),
         read: Default::default(),
         clusters: vec![],
@@ -307,8 +304,8 @@ fn open(id: &str, title: &str) -> Open {
 
 fn app() -> AppState {
     let mut app = AppState::default();
-    app.session.open.push(open("a", "Alpha"));
-    app.session.open.push(open("b", "Beta"));
+    app.session.open.push(open("a", "Alpha").into());
+    app.session.open.push(open("b", "Beta").into());
     app.session.selected = Some(SessionId::new("a"));
     app.session.pool = vec![PoolEntry {
         slug: "gitlab.example.com/g/kiwi".into(),
@@ -347,7 +344,7 @@ fn with_repo(mut app: AppState) -> AppState {
         .iter()
         .map(|open| groove_controllers::session_service::Living {
             session: open.session.clone(),
-            worktrees: open.worktrees.clone(),
+            worktrees: open.worktrees.to_vec(),
             repos: open.repos.len(),
             opened: open.session.created_at,
         })

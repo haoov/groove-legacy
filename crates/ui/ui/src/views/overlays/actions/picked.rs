@@ -90,7 +90,7 @@ fn closed(path: &str, owes: bool, others: &[String], at: usize) -> Picked {
     }
 }
 
-/// A shell in a pod, in a tab of the drawer, opened to take the keys.
+/// A shell in a pod, typed into the drawer's terminal, opened to take the keys.
 fn shelled(session: &groove_types::SessionId, one: &crate::Shelled) -> Picked {
     let shell = groove_controllers::shell::Command::Pod {
         session: session.clone(),
@@ -139,7 +139,7 @@ pub struct Picked {
     pub commands: Vec<Command>,
     pub asking: Option<Asking>,
     pub naming: Option<Naming>,
-    /// The terminal drawer opens, its new tab taking the keys.
+    /// The terminal drawer opens, its terminal taking the keys.
     pub drawer: bool,
     /// Words put in the agent's prompt.
     pub prompting: Option<String>,

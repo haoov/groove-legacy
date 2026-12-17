@@ -51,7 +51,7 @@ fn replying(text: &str) -> (AppState, Ui) {
     app.delivery.shown = vec![thread()];
     let mut ui = on_diff();
     ui.session.view = crate::views::session::View::Files;
-    ui.session.noting = Some(Noting::reply(Anchor::line("src/lib.rs", 1), "t1".into()));
+    *ui.session.noting = Some(Noting::reply(Anchor::line("src/lib.rs", 1), "t1".into()));
     ui.focus = crate::Focus::Middle;
     typed(text, &mut ui, &app);
     (app, ui)

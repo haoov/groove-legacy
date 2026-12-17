@@ -181,7 +181,7 @@ fn caret_at(hits: &Hits, (x, y): (f32, f32), metrics: Metrics) -> Option<Caret> 
     let rows = &hits.typed().rows;
     let below = rows.iter().position(|(rect, _)| y < rect.bottom());
     let (rect, (line, start, end)) = rows[below.unwrap_or(rows.len().checked_sub(1)?)];
-    let across = ((x - rect.x) / metrics.advance).round().max(0.0) as usize;
+    let across = ((x - rect.x) / metrics.cell.width).round().max(0.0) as usize;
     Some(Caret::new(line, (start + across).min(end)))
 }
 

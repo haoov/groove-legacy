@@ -1,20 +1,19 @@
 //! An agent the agent sent: its type, task, state and time; opened, its steps and its answer.
 
-use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry, Sent, Subagent};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::lasted;
 
 use super::grid::{GUTTER, Out, wrap};
-use super::parts::{after, marked, tally};
+use super::parts::{after, tally};
 use crate::hit::Target;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Fold, Look, Row, Since, Span};
 
 /// Its head row; opened, its steps counted and its whole answer under it.
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, sub: &'a Subagent) {
     let open = out.seen.opened.contains(&sub.id);
-    out.push(head(sub, open, out.seen.now));
+    out.push(head(sub, open));
     if !open {
         return;
     }
@@ -32,21 +31,22 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, sub: &'a Subagent) {
 }
 
 /// `▸ ◆ explore · its task` at the left; its state and how long it took at the end.
-fn head<'a>(sub: &'a Subagent, open: bool, now: Timestamp) -> Row<'a> {
-    let mut row = marked(Span::folded(open, Role::Ghost));
-    row.push(Span::icon(Mark::Sent, Role::Hue(groove_types::Hue::Mauve)))
-        .push(Span::gap(1))
-        .push(Span::thin(sub.kind.as_str(), Role::Muted))
-        .push(Span::gap(1))
-        .push(Span::thin(format!("· {}", sub.task), Role::Faint));
+fn head<'a>(sub: &'a Subagent, open: bool) -> Row<'a> {
+    let said = vec![
+        Span::icon(Mark::Sent, Role::Hue(groove_types::Hue::Mauve)),
+        Span::gap(1),
+        Span::thin(sub.kind.as_str(), Role::Muted),
+        Span::gap(1),
+        Span::thin(format!("· {}", sub.task), Role::Faint),
+    ];
+    let target = Target::Commands(sub.id.clone());
+    let mut fold = Fold::new(Look::Node(0, Role::Ghost), said, (target, open));
     let (word, role) = state(sub.state);
-    row.end = vec![Span::thin(word, role)];
-    if let Some(took) = took(now, sub) {
-        row.end
-            .extend([Span::gap(1), Span::thin(took, Role::Ghost)]);
+    fold.end = vec![Span::thin(word, role)];
+    if let Some(took) = took(sub) {
+        fold.end.extend([Span::gap(1), took]);
     }
-    row.target = Some(Target::Commands(sub.id.clone()));
-    row
+    fold.head(0)
 }
 
 /// How it stands, in a word and its colour.
@@ -60,14 +60,13 @@ pub(super) fn state(sent: Sent) -> (&'static str, Role) {
 }
 
 /// How long it worked: to its answer, or to now while it works.
-fn took(now: Timestamp, sub: &Subagent) -> Option<String> {
+fn took<'a>(sub: &Subagent) -> Option<Span<'a>> {
     let since = sub.since?;
-    let until = match sub.state {
-        Sent::Working => now,
-        _ => sub.until?,
-    };
-    let took = since.age_at(until);
-    (!took.is_zero()).then(|| lasted(took))
+    if sub.state == Sent::Working {
+        return Some(Span::since(Since::Lasted(since), Role::Ghost));
+    }
+    let took = since.age_at(sub.until?);
+    (!took.is_zero()).then(|| Span::thin(lasted(took), Role::Ghost))
 }
 
 /// The agents the dock follows: every one still working, and those done since the user last spoke.

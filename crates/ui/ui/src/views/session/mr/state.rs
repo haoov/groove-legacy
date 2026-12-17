@@ -6,5 +6,5 @@ use crate::views::grid::{Counted, Place, Said};
 pub struct ForgeUi {
     pub place: Place,
     pub said: Said,
-    pub counted: Counted<super::grid::Key>,
+    pub counted: Counted,
 }

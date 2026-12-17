@@ -77,7 +77,7 @@ fn a_double_click_in_the_prompt_takes_its_word() {
     typed("one two", &mut ui, &app);
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let (row, _) = hits.typed().rows[0];
-    let on = (row.x + window().advance * 5.0, row.y + row.h / 2.0);
+    let on = (row.x + window().cell.width * 5.0, row.y + row.h / 2.0);
     clicked(2, on, &mut ui, &app);
     assert_eq!(press(Key::Char('c'), CTRL, &mut ui, &app), copied("two"));
 }

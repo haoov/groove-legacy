@@ -48,10 +48,10 @@ pub(crate) fn dragged(ui: &mut Ui, x: f32, metrics: Metrics) {
     let least = metrics.tokens().icon * 2.0;
     let width = (drag.width + x - drag.from).max(least);
     let held = &mut ui.session.resources;
-    let cells = (width / metrics.advance).round().max(1.0);
+    let cells = (width / metrics.cell.width).round().max(1.0);
     let (widths, width) = match drag.table {
         Columns::Kind(kind) => (held.widths.entry(kind).or_default(), cells),
-        Columns::Tab => (&mut held.tab_widths, cells),
+        Columns::Tab => (&mut *held.tab_widths, cells),
         Columns::Board(list) => (ui.board.widths.entry(list).or_default(), width),
     };
     widths.insert(drag.label, width);

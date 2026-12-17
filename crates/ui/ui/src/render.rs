@@ -211,34 +211,30 @@ fn walks(app: &AppState, ui: &Ui) -> Vec<Command> {
     }
 }
 
-/// The open section's terminals, each to the grid its pane now holds.
+/// The session's terminal to the grid its pane now holds.
 fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    let Some(shells) = app.shell.shells(&session) else {
+    let Some(shell) = app.shell.shell(&session) else {
         return Vec::new();
     };
     let (tokens, layout) = (metrics.tokens(), Layout::full(metrics, ui));
-    let shown = shells.shown();
-    let panes = layout.shell_panes(&tokens, (shown.len(), shells.tabs.len() > 1));
-    shown
-        .iter()
-        .zip(panes)
-        .filter_map(|(shell, pane)| {
-            let (cols, rows) = crate::layout::grid_in(pane, &tokens, metrics.cell);
-            let terminal = shell.terminal.as_ref()?;
-            (terminal.size() != (cols, rows)).then(|| {
-                let (session, id) = (session.clone(), shell.id);
-                Command::Shell(groove_controllers::shell::Command::Resize {
-                    session,
-                    id,
-                    cols,
-                    rows,
-                })
-            })
-        })
-        .collect()
+    let (cols, rows) = crate::layout::grid_in(layout.shell_pane(&tokens), &tokens, metrics.cell);
+    let Some(terminal) = shell.terminal.as_ref() else {
+        return Vec::new();
+    };
+    if terminal.size() == (cols, rows) {
+        return Vec::new();
+    }
+    let id = shell.id;
+    let resize = groove_controllers::shell::Command::Resize {
+        session,
+        id,
+        cols,
+        rows,
+    };
+    vec![Command::Shell(resize)]
 }
 
 /// The Graphs mode in sight, no settings or board over it.

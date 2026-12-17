@@ -1,14 +1,13 @@
 //! The conversation on a grid: every row one line high, every character one cell wide.
 
 use groove_controllers::session_service::Open;
-use groove_types::Timestamp;
 use groove_types::chat::{Chat, Entry};
 
 use super::proposed::Decided;
 use super::rows::{Row as Block, blocks};
 use crate::Ui;
 use crate::hit::Target;
-use crate::views::grid::{self as shared, Blocks, Fold, Row, key_of};
+use crate::views::grid::{self as shared, Blocks, Folding, Row, key_of};
 
 pub(crate) use crate::views::grid::{Said, Sight};
 
@@ -16,19 +15,10 @@ pub(crate) use crate::views::grid::{Said, Sight};
 pub(crate) struct Talk<'a> {
     pub shown: Vec<Block<'a>>,
     seen: Seen<'a>,
+    revision: u64,
 }
 
 pub(crate) type Grid<'a> = shared::Grid<Talk<'a>>;
-
-/// The conversation's revision, the width, and what is open, typed and dropped.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Key {
-    revision: u64,
-    cols: usize,
-    opened: Vec<String>,
-    typed: Vec<String>,
-    dropped: Vec<String>,
-}
 
 /// The cells the gutter's mark and its space take.
 pub(crate) const GUTTER: usize = 2;
@@ -40,7 +30,6 @@ pub(crate) struct Seen<'s> {
     pub decided: Decided<'s>,
     pub said: &'s Said,
     pub cols: usize,
-    pub now: Timestamp,
 }
 
 pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;
@@ -49,7 +38,7 @@ pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;
 pub(crate) fn of<'a>(
     (chat, open): (Option<&'a Chat>, &'a Open),
     ui: &'a Ui,
-    (cols, now): (usize, Timestamp),
+    cols: usize,
 ) -> Grid<'a> {
     let mut shown = blocks(chat);
     let waiting = chat.map_or(&[][..], Chat::queued).iter();
@@ -71,23 +60,24 @@ pub(crate) fn of<'a>(
         },
         said: &agent.said,
         cols: cols.max(GUTTER + 1),
-        now,
     };
-    let key = Key {
-        revision: chat.map_or(0, Chat::revision),
-        cols: seen.cols,
-        opened: agent.opened.clone(),
-        typed: agent.typed.clone(),
-        dropped: agent.dropped.clone(),
+    let talk = Talk {
+        shown,
+        seen,
+        revision: key_of((
+            chat.map_or(0, Chat::revision),
+            (
+                agent.opened.stamp(),
+                agent.typed.stamp(),
+                agent.dropped.stamp(),
+            ),
+            open.worktrees.stamp(),
+        )),
     };
-    let talk = Talk { shown, seen };
-    let starts = agent.counted.of(key, || shared::count(&talk));
-    shared::Grid::new(talk, starts)
+    shared::Grid::kept(talk, &agent.counted, cols)
 }
 
 impl<'a> Blocks for Talk<'a> {
-    type Line = Row<'a>;
-
     fn count(&self) -> usize {
         self.shown.len()
     }
@@ -99,12 +89,16 @@ impl<'a> Blocks for Talk<'a> {
         }
     }
 
-    fn lines(&self, at: usize) -> Vec<Row<'a>> {
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn lines(&self, at: usize) -> Vec<Row<'_>> {
         let block = self.shown[at];
-        let mut out = Out::new(&self.seen, (self.key(at), 0));
-        out.fold = folds(block).map(|target| Fold {
+        let mut out = Out::new(&self.seen);
+        out.fold = folds(block).map(|target| Folding {
             target,
-            head: (out.head.0, usize::from(block.head())),
+            head: false,
         });
         if block.head() {
             let (agent, at, waits) = match block {
@@ -112,8 +106,7 @@ impl<'a> Blocks for Talk<'a> {
                 Block::Entry { entry, at, .. } => (!matches!(entry, Entry::You(_)), at, false),
                 Block::Edits { .. } => (true, None, false),
             };
-            let seen = (self.seen.cols, self.seen.now);
-            out.push(super::parts::rule((agent, at, waits), seen));
+            out.push(super::parts::rule((agent, at, waits), self.seen.cols));
         }
         match block {
             Block::Queued { text, .. } => super::entry::you(&mut out, text, false),

@@ -151,12 +151,11 @@ explorer's tree and `? file`; they cover the whole worktree, not only the diff.
 
 ## Terminal
 
-**A session's terminals run the user's login shell in the session's own directory**, not
-in a worktree, or `kubectl exec` in a pod a list row names. A tab holds one terminal, or
-several side by side. Closing, deleting or
-adopting the session ends its terminals.
+**A session's terminal runs the user's login shell in the session's own directory**, not
+in a worktree. A session holds one terminal; a new one replaces it only once it ended.
+Closing, deleting or adopting the session ends its terminal.
 
-**Keys, a paste and the wheel go to the selected terminal as bytes**; nothing is parsed.
+**Keys, a paste and the wheel go to the terminal as bytes**; nothing is parsed.
 
 ## Git
 

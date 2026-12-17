@@ -27,18 +27,14 @@ pub(super) fn opened(ui: &mut Ui, app: &AppState, band: Band) -> Vec<Command> {
     inputs(ui, app, Some(band))
 }
 
-/// The command line on `band`'s line or its terminal, with the keys; a terminal opens if none.
+/// The command line on `band`'s line or its terminal, with the keys; a terminal opens if none runs.
 pub(crate) fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
     ui.focus = crate::Focus::Drawer;
     ui.set_input(band);
-    let held = app
-        .shell
-        .shells(&session)
-        .is_some_and(|one| !one.tabs.is_empty());
-    match held {
+    match app.shell.live(&session) {
         true => Vec::new(),
         false => {
             let open = shell::Command::Open {

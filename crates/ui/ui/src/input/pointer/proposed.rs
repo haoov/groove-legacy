@@ -1,4 +1,4 @@
-//! What a click on the card of a command the agent proposed does: type it into the last terminal
+//! What a click on the card of a command the agent proposed does: type it into the terminal
 //! after `>>` and run it, type it there to edit, or drop it.
 
 use groove_controllers::{AppState, Command, shell};
@@ -33,11 +33,7 @@ pub(in crate::input) fn acted(
         ui.focus = Focus::Drawer;
         ui.set_input(None);
     }
-    let listed = app
-        .shell
-        .shells(&session)
-        .is_some_and(|one| one.tabs.len() > 1);
-    let (cols, rows) = super::shell::sized(ui, metrics, (1, listed));
+    let (cols, rows) = super::shell::sized(ui, metrics);
     let typed = shell::Command::Type {
         session,
         text,

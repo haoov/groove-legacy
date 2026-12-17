@@ -36,9 +36,9 @@ pub struct ResourcesUi {
     /// The column the rows are ordered by, and whether downwards.
     pub sort: Option<(String, bool)>,
     /// The widths dragged in the list, by kind, then by column.
-    pub widths: std::collections::BTreeMap<String, crate::columns::Widths>,
+    pub widths: groove_types::Stamped<std::collections::BTreeMap<String, crate::columns::Widths>>,
     /// The widths dragged in an object's tab, by column.
-    pub tab_widths: crate::columns::Widths,
+    pub tab_widths: groove_types::Stamped<crate::columns::Widths>,
     /// The list's order as the last frame built it.
     pub kept: super::list::Kept,
     /// The objects open in tabs beside the list, and the one shown; none is the list.
@@ -46,7 +46,7 @@ pub struct ResourcesUi {
     pub showing: Option<usize>,
     /// Where the list stands, and its rows counted.
     pub place: crate::views::grid::Place,
-    pub counted: crate::views::grid::Counted<(u64, usize)>,
+    pub counted: crate::views::grid::Counted,
     /// How far the list is scrolled sideways.
     pub across: f32,
     /// How far the kinds sidebar is scrolled.

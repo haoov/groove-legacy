@@ -6,6 +6,7 @@ use groove_types::Timestamp;
 
 use super::overview::overview;
 use super::plan::{planned, two_steps};
+use crate::hit::Target;
 use crate::input::{Input, Key};
 use crate::tests::chat::talking;
 use crate::tests::window;
@@ -23,10 +24,10 @@ fn key(key: Key, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
 
 /// The words of the row the keys hold.
 fn held(app: &AppState, ui: &crate::Ui) -> String {
-    let grid = OverviewPane::grid(app, ui, (100, Timestamp::now())).expect("a grid");
+    let grid = OverviewPane::grid(app, ui, 100).expect("a grid");
     let key = ui.session.overview_ui.place.held.expect("a row held");
     let at = grid.find(key).expect("the row held stands");
-    grid.line(at).expect("its row").0.text()
+    grid.line(at).expect("its row").0.text(Timestamp::now())
 }
 
 /// The keys walked down from the top until they hold a row whose words start with `text`.
@@ -82,4 +83,34 @@ fn enter_presses_what_a_click_on_the_row_presses() {
     walked_to("+ add a step", &mut ui, &app);
     key(Key::Enter, &mut ui, &app);
     assert!(ui.session.planning.is_some(), "the new step's field opened");
+}
+
+#[test]
+fn the_plan_s_rule_stays_on_top_while_its_steps_scroll_under_it_and_a_click_on_it_folds() {
+    use groove_types::{Author, Op, Plan};
+    let mut app = talking(Vec::new());
+    let mut plan = Plan::default();
+    let ops: Vec<Op> = (1..=60)
+        .map(|at| Op::Add {
+            text: format!("step {at}"),
+            before: None,
+        })
+        .collect();
+    plan.apply(&ops, Author::Agent, Timestamp::now()).unwrap();
+    planned(&mut app, plan);
+    let mut ui = overview();
+    walked_to("[ ] step 50", &mut ui, &app);
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let rule = Target::CardFold("plan".into());
+    let at = hits.rect_of(&rule).expect("the plan's rule is drawn");
+    let room = hits.overview().room;
+    assert!(
+        (at.y - room.y).abs() < 1.0,
+        "at the pane's top: {at:?} in {room:?}"
+    );
+    crate::tests::click(at, &mut ui, &app, &hits);
+    assert!(
+        ui.session.cards.contains("plan"),
+        "a click on it folds the plan"
+    );
 }

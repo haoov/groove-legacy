@@ -273,6 +273,7 @@ fn clicked_in(app: &AppState, ui: &mut Ui) {
 #[test]
 fn a_failing_watch_says_the_list_is_not_live_over_the_rows_it_holds() {
     let (mut app, ui) = listing();
+    _ = drawn(&app, &ui);
     let key = key("staging", Some("shop"));
     app.cluster
         .store

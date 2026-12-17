@@ -24,7 +24,7 @@ fn working_a_task() -> groove_controllers::AppState {
     let mut one = task("gh-haoov-groove-50", "Harden Groove", external.as_str());
     one.dates.start = Some(Day::parse("2026-09-14").unwrap());
     one.dates.due = Some(Day::parse("2026-09-30").unwrap());
-    app.task.tasks = vec![one];
+    *app.task.tasks = vec![one];
     app.task.bodies.insert(
         "gh-haoov-groove-50".into(),
         "Close the gates before the release.".into(),
@@ -209,4 +209,22 @@ fn a_long_repo_name_is_whole_and_stops_before_its_path() {
         path.x
     );
     assert_eq!(name.text, long, "and is never cut for it");
+}
+
+#[test]
+fn a_body_read_again_shows_on_the_frame_after_one_already_laid() {
+    let mut app = working_a_task();
+    let ui = overviewed();
+    let (texts, _) = render(&app, &ui, metrics(1280, 800, 1.0));
+    assert!(
+        texts.iter().any(|t| t.contains("Close the gates")),
+        "{texts:?}"
+    );
+    let body = "Open the gates after the release.".to_string();
+    app.task.bodies.insert("gh-haoov-groove-50".into(), body);
+    let (texts, _) = render(&app, &ui, metrics(1280, 800, 1.0));
+    assert!(
+        texts.iter().any(|t| t.contains("Open the gates")),
+        "{texts:?}"
+    );
 }

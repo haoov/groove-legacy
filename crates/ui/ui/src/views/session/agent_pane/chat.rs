@@ -2,7 +2,6 @@
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
-use groove_types::Timestamp;
 use groove_types::chat::Entry;
 use groove_ui_kit::base::ctx::Run;
 use groove_ui_kit::base::style::Role;
@@ -30,10 +29,10 @@ impl Pane for ChatPane {
     const SCROLLER: Scroller = Scroller::Chat;
     const ENDED: bool = true;
 
-    fn grid<'a>(app: &'a AppState, ui: &'a Ui, at: (usize, Timestamp)) -> Option<Grid<'a>> {
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
         let open = app.session.selected()?;
         let chat = app.agent.chat(&open.session.id);
-        let grid = grid::of((chat, open), ui, at);
+        let grid = grid::of((chat, open), ui, cols);
         (grid.len() > 0).then_some(grid)
     }
 

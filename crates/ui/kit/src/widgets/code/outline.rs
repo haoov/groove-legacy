@@ -13,7 +13,7 @@ pub(super) fn guides<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, code: &Code<'_, A
     let color = ctx.styles.guide();
     let thin = ctx.tokens.hairline;
     for column in code.outline.guides {
-        let x = rect.x + *column as f32 * ctx.advance;
+        let x = rect.x + *column as f32 * ctx.cell.width;
         ctx.quad(Rect::new(x, rect.y, thin, rect.h), color);
     }
 }

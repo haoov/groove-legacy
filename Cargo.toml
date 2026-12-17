@@ -39,6 +39,7 @@ tree-sitter = "0.27"
 tree-sitter-bash = "0.25"
 tree-sitter-go = "0.25"
 tree-sitter-md = "0.5"
+unicode-width = "0.2"
 pulldown-cmark = { version = "0.13", default-features = false }
 taffy = { version = "0.14", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 tree-sitter-python = "0.25"

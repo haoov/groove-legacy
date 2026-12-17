@@ -1,6 +1,6 @@
 //! Settings › Appearance: the theme, the two font families and the three sizes.
 
-use groove_controllers::config_service::{Font, Preference};
+use groove_controllers::config_service::Preference;
 use groove_controllers::{Command, config};
 use groove_types::{FontFamily, ThemeName};
 
@@ -42,18 +42,15 @@ fn appearance_offers_every_mono_family_and_a_click_picks_one() {
 }
 
 #[test]
-fn the_interface_and_the_terminal_have_their_own_size_and_a_step_up_asks_for_one_point_more() {
+fn one_size_draws_everything_and_a_step_up_asks_for_one_point_more() {
     let (app, mut ui) = opened();
     ui.settings.section = crate::views::settings::Section::Appearance;
     let (texts, hits) = drawn(&app, &ui);
-    for row in ["ui size", "terminal size"] {
-        assert!(texts.iter().any(|t| t == row), "{row}: {texts:?}");
-    }
-    let at = app.config.terminal_size();
-    let more = Preference::FontSize(Font::Terminal, at + 1.0);
+    assert!(texts.iter().any(|t| t == "size"), "{texts:?}");
+    let more = Preference::FontSize(app.config.text_size() + 1.0);
     let plus = hits
         .rect_of(&Target::SetPreference(more.clone()))
-        .expect("the terminal's +");
+        .expect("the size's +");
     let asked = click(plus, &mut ui, &app, &hits);
     assert_eq!(
         asked,

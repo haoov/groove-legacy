@@ -1,20 +1,19 @@
 //! The MR on a grid: every row one line high, every character one cell wide.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
 
 use groove_controllers::AppState;
 use groove_controllers::delivery_service::Snapshot;
-use groove_types::{Finding, ReviewDraft, Timestamp};
+use groove_types::{Finding, ReviewDraft};
 use groove_ui_kit::base::style::Role;
 
 use super::activity::Item;
-use super::{ACTIVITY, MR, REVIEW, Shown};
+use super::{ACTIVITY, MR, REVIEW};
 use crate::Ui;
 use crate::hit::Target;
-use crate::views::grid::{self as shared, Blocks, Fold, Ground, Row, Said, Span, key_of, prose};
+use crate::views::grid::{self as shared, Blocks, Folding, Ground, Row, Said, Span, key_of, prose};
+use crate::views::session::Noting;
 use crate::views::session::agent_pane::grid::wrap;
-use crate::views::session::{Drafted, Noting};
 
 mod activity;
 mod acts;
@@ -61,6 +60,7 @@ pub(crate) enum Block<'a> {
 pub(crate) struct Forge<'a> {
     pub blocks: Vec<Block<'a>>,
     seen: Seen<'a>,
+    revision: u64,
 }
 
 pub(crate) type Grid<'a> = shared::Grid<Forge<'a>>;
@@ -70,50 +70,27 @@ pub(crate) struct Seen<'s> {
     pub noting: Option<&'s Noting>,
     pub said: &'s Said,
     pub cols: usize,
-    pub now: Timestamp,
-}
-
-/// The MR's revision, the width, the folds and the filter, the draft and the box being typed.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Key {
-    read: u64,
-    cols: usize,
-    cards: BTreeSet<String>,
-    shown: Shown,
-    draft: Option<ReviewDraft>,
-    noting: Option<(String, Option<String>, Option<Drafted>, usize)>,
 }
 
 /// The selected worktree's MR at `cols` characters, once its forge has read it.
-pub(crate) fn of<'a>(
-    app: &'a AppState,
-    ui: &'a Ui,
-    (cols, now): (usize, Timestamp),
-) -> Option<Grid<'a>> {
+pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
     let read = super::read(app)?;
     let seen = Seen {
         noting: ui.session.noting.as_ref(),
         said: &ui.session.forge.said,
         cols: cols.max(WORDS + 1),
-        now,
-    };
-    let key = Key {
-        read: read.revision.get(),
-        cols: seen.cols,
-        cards: ui.session.cards.clone(),
-        shown: ui.session.activity,
-        draft: super::draft_of(app).cloned(),
-        noting: seen.noting.map(|one| {
-            let lines = one.buffer.lines();
-            (one.thread.clone(), one.editing.clone(), one.drafted, lines)
-        }),
     };
     let forge = Forge {
         blocks: blocks(app, ui, read),
         seen,
+        revision: key_of((
+            read.revision.get(),
+            (ui.session.cards.stamp(), ui.session.activity),
+            app.session.selected().map(|one| one.drafts.stamp()),
+            ui.session.noting.stamp(),
+        )),
     };
-    let starts = ui.session.forge.counted.of(key, || shared::count(&forge));
-    Some(shared::Grid::new(forge, starts))
+    Some(shared::Grid::kept(forge, &ui.session.forge.counted, cols))
 }
 
 /// The MR's section, the review's where it stands, then the activity's.
@@ -144,8 +121,6 @@ fn section(block: Block) -> &'static str {
 }
 
 impl<'a> Blocks for Forge<'a> {
-    type Line = Row<'a>;
-
     fn count(&self) -> usize {
         self.blocks.len()
     }
@@ -161,13 +136,17 @@ impl<'a> Blocks for Forge<'a> {
         }
     }
 
-    fn lines(&self, at: usize) -> Vec<Row<'a>> {
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn lines(&self, at: usize) -> Vec<Row<'_>> {
         let block = self.blocks[at];
-        let mut out = Out::new(&self.seen, (self.key(at), 0));
+        let mut out = Out::new(&self.seen);
         let key = section(block);
-        out.fold = Some(Fold {
+        out.fold = Some(Folding {
             target: Target::CardFold(key.to_string()),
-            head: (key_of(key), 0),
+            head: false,
         });
         match block {
             Block::Mr(read, open) => out.mr(read, open),

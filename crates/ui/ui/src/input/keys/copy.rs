@@ -4,14 +4,14 @@ use groove_controllers::{AppState, Command};
 
 use crate::{Focus, Grid};
 
-/// The selection of the terminal that has the keys, to the clipboard.
+/// The terminal's selection, to the clipboard, while it has the keys.
 pub(super) fn copied(focus: Focus, app: &AppState) -> Vec<Command> {
     let grid = match focus {
         Focus::Drawer => app
             .session
             .selected
             .as_ref()
-            .and_then(|session| app.shell.shells(session)?.focused())
+            .and_then(|session| app.shell.held(session))
             .map(Grid::Shell),
         _ => None,
     };

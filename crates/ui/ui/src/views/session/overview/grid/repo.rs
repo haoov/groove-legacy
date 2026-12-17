@@ -8,30 +8,28 @@ use super::{INSET, Out, TREE};
 use crate::components::delivery::{ci_said, ended, of_state, review_said};
 use crate::hit::Target;
 use crate::views::grid::rule::cut_end;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Fold, Look, Row, Span};
 
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, repo: &'a Repo, held: &[&'a Worktree], open: bool) {
     let key = repo.id.as_str();
-    let fold = Target::CardFold(key.to_string());
-    let mut head = Row::blank();
-    head.to(INSET);
-    head.push(Span::folded(open, Role::Faint).on(fold.clone()));
-    head.push(Span::gap(1).on(fold.clone()));
-    head.push(Span::named(repo.project.as_str(), Role::Text).on(fold));
-    head.push(Span::gap(2));
-    head.push(Span::thin(key, Role::Faint));
-    out.folding(head, key);
-    if open && held.is_empty() {
-        let mut row = Row::blank();
-        row.to(INSET).push(Span::thin("No worktree.", Role::Faint));
-        out.folding(row, key);
-    }
-    if open {
+    let said = vec![
+        Span::named(repo.project.as_str(), Role::Text),
+        Span::gap(2),
+        Span::thin(key, Role::Faint),
+    ];
+    let target = Target::CardFold(key.to_string());
+    let fold = Fold::new(Look::Node(INSET, Role::Faint), said, (target, open));
+    out.folded(fold, out.seen.cols, |out| {
+        if held.is_empty() {
+            let mut row = Row::blank();
+            row.to(INSET).push(Span::thin("No worktree.", Role::Faint));
+            out.push(row);
+        }
         for one in held {
             let row = worktree(out, one);
-            out.folding(row, key);
+            out.push(row);
         }
-    }
+    });
     out.push(Row::blank());
 }
 

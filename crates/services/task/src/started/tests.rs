@@ -30,7 +30,7 @@ fn task() -> Task {
 #[test]
 fn a_task_the_source_gives_no_start_starts_with_its_first_session() {
     let mut state = crate::State {
-        tasks: vec![task()],
+        tasks: vec![task()].into(),
         ..Default::default()
     };
     let days = [5, 3, 9].map(|at| (external(), Timestamp::new(at * DAY).day()));

@@ -6,8 +6,7 @@ use groove_ui_kit::base::style::Role;
 
 use super::Out;
 use crate::hit::Target;
-use crate::views::grid::rule::{Named, ruled as rule, tabbed};
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Fold, Row, Span};
 use crate::views::session::mr::activity::SHOWN;
 use crate::views::session::mr::{ACTIVITY, MR, MrAct, REVIEW, Shown};
 
@@ -28,76 +27,50 @@ pub(crate) enum Section<'a> {
 }
 
 pub(super) fn ruled<'a>(out: &Out<'a, '_>, section: Section<'a>) -> Row<'a> {
-    let mut end = Vec::new();
-    let (key, title, role, open) = match section {
+    let fold = match section {
         Section::Mr(read, open) => {
             let state = read.details.state.as_str().to_uppercase();
-            end.push(Span::named(state, Role::Accent));
-            (MR, format!("MR · {}", read.number), Role::Faint, open)
+            let title = format!("MR · {}", read.number);
+            Fold::card(title, Role::Faint, (MR, open)).ended(vec![Span::named(state, Role::Accent)])
         }
         Section::Review(draft, open) => {
-            if let Some(draft) = draft {
-                verdicts(&mut end, draft.verdict);
+            let fold = Fold::card("YOUR REVIEW".to_string(), Role::Accent, (REVIEW, open));
+            match draft {
+                Some(draft) => fold.tabs(verdicts(draft.verdict)),
+                None => fold,
             }
-            (REVIEW, "YOUR REVIEW".to_string(), Role::Accent, open)
         }
         Section::Activity(open, shown, waiting, fix) => {
-            chips(&mut end, (shown, waiting));
+            let title = "ACTIVITY".to_string();
+            let mut fold = Fold::card(title, Role::Attention, (ACTIVITY, open));
+            fold = fold.tabs(chips(shown, waiting));
             if fix {
-                end.push(Span::gap(1));
-                end.push(Span::named("fix", Role::Accent).on(Target::MrAct(MrAct::FixNotes)));
+                fold.end.push(Span::gap(1));
+                let fixes = Target::MrAct(MrAct::FixNotes);
+                fold.end.push(Span::named("fix", Role::Accent).on(fixes));
             }
-            (ACTIVITY, "ACTIVITY".to_string(), Role::Attention, open)
+            fold
         }
     };
-    let named = Named {
-        key,
-        title: &title,
-        role,
-        open,
-    };
-    let mut row = rule(named, end, (out.seen.cols, out.head));
-    row.sides = sides(section);
-    row
+    fold.head(out.seen.cols)
 }
 
-/// `[ALL] THREADS · 2  COMMITS`, the one shown in brackets.
-fn chips(end: &mut Vec<Span>, (shown, waiting): (Shown, usize)) {
+/// `ALL`, `THREADS · 2`, `COMMITS`, the one shown chosen.
+fn chips(shown: Shown, waiting: usize) -> Vec<(String, bool, Target)> {
     let threads = match waiting {
         0 => "THREADS".to_string(),
         count => format!("THREADS · {count}"),
     };
-    let chips = [
-        ("ALL".to_string(), Shown::All),
-        (threads, Shown::Threads),
-        ("COMMITS".to_string(), Shown::Commits),
-    ];
-    for (label, one) in chips {
-        tabbed(end, label, (one == shown, Target::ActivityShown(one)));
-    }
+    let labels = ["ALL".to_string(), threads, "COMMITS".to_string()];
+    let tab = |(label, one): (String, &Shown)| (label, *one == shown, Target::ActivityShown(*one));
+    labels.into_iter().zip(SHOWN.iter()).map(tab).collect()
 }
 
-/// The verdict's tabs, the one picked in brackets.
-fn verdicts(end: &mut Vec<Span>, picked: ReviewVerdict) {
-    for (label, one) in VERDICTS {
-        let target = Target::MrAct(MrAct::Verdict(one));
-        tabbed(end, label.to_string(), (one == picked, target));
-    }
-}
-
-/// The tabs beside the one chosen, held at either end.
-fn sides(section: Section) -> Option<[Target; 2]> {
-    let beside = |at: usize, last: usize| [at.saturating_sub(1), (at + 1).min(last)];
-    match section {
-        Section::Activity(_, shown, ..) => {
-            let at = SHOWN.iter().position(|one| *one == shown)?;
-            Some(beside(at, SHOWN.len() - 1).map(|one| Target::ActivityShown(SHOWN[one])))
-        }
-        Section::Review(Some(draft), _) => {
-            let at = VERDICTS.iter().position(|(_, one)| *one == draft.verdict)?;
-            let verdict = |one: usize| Target::MrAct(MrAct::Verdict(VERDICTS[one].1));
-            Some(beside(at, VERDICTS.len() - 1).map(verdict))
-        }
-        _ => None,
-    }
+/// The verdict's tabs, the one picked chosen.
+fn verdicts(picked: ReviewVerdict) -> Vec<(String, bool, Target)> {
+    let tab = |(label, one): &(&str, ReviewVerdict)| {
+        let target = Target::MrAct(MrAct::Verdict(*one));
+        (label.to_string(), *one == picked, target)
+    };
+    VERDICTS.iter().map(tab).collect()
 }

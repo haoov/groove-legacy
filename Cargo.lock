@@ -1884,6 +1884,7 @@ dependencies = [
  "groove-types",
  "groove-ui-kit",
  "serde_json",
+ "unicode-width",
 ]
 
 [[package]]

@@ -1,5 +1,7 @@
 //! What the agent pane remembers between frames: the prompt, the scroll, a drag, what is open.
 
+use groove_types::Stamped;
+
 use crate::views;
 
 /// Which line the band at the command line's foot holds.
@@ -22,9 +24,9 @@ pub struct AgentUi {
     /// What a drag holds of the conversation: where it started and where it is, the scroll taken out.
     pub reading: Option<((f32, f32), (f32, f32))>,
     /// The glances whose commands show whole, by their first command.
-    pub opened: Vec<String>,
+    pub opened: Stamped<Vec<String>>,
     pub said: super::grid::Said,
-    pub counted: crate::views::grid::Counted<super::grid::Key>,
+    pub counted: crate::views::grid::Counted,
     /// The command `/` offers that Enter or Tab takes.
     pub offered: usize,
     /// Escape put the offers away until the prompt changes.
@@ -34,9 +36,9 @@ pub struct AgentUi {
     /// How far the command on the ask that id names is scrolled down, in pixels.
     pub asked: (String, f32),
     /// The proposed commands typed into a terminal, by their tool call.
-    pub typed: Vec<String>,
+    pub typed: Stamped<Vec<String>>,
     /// The proposed commands the user dropped, by their tool call.
-    pub dropped: Vec<String>,
+    pub dropped: Stamped<Vec<String>>,
     pub band: Band,
     /// The command line shows its terminal, not a line.
     pub shell: bool,

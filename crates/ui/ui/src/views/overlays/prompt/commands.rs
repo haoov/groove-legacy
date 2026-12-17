@@ -84,7 +84,7 @@ pub(super) fn draw(ctx: &mut Ctx, (rect, row): (Rect, f32), listed: &Listed, cho
 }
 
 fn name_width(ctx: &mut Ctx, offers: &[Offer], sign: &str) -> f32 {
-    let style = ctx.styles.shell(Role::Text, ctx.terminal);
+    let style = ctx.styles.shell(Role::Text, ctx.tokens.text);
     let widths = offers
         .iter()
         .map(|one| ctx.measure(&format!("{sign}{}", one.label), &style));
@@ -109,6 +109,6 @@ fn offer(
         [Spec::wide(widest), Spec::wide(ctx.tokens.lg), Spec::fill()],
     );
     room = rest;
-    Label::new(&name, ctx.styles.shell(Role::Text, ctx.terminal)).draw(ctx, slot);
-    Label::new(one.detail, ctx.styles.shell(Role::Faint, ctx.terminal)).draw(ctx, room);
+    Label::new(&name, ctx.styles.shell(Role::Text, ctx.tokens.text)).draw(ctx, slot);
+    Label::new(one.detail, ctx.styles.shell(Role::Faint, ctx.tokens.text)).draw(ctx, room);
 }

@@ -84,7 +84,7 @@ fn the_keys_leaving_a_region_take_it_back_to_normal() {
 fn a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back() {
     let mut app = full_app();
     let session = app.session.selected.clone().expect("a session");
-    app.shell.reserve(&session, false);
+    app.shell.reserve(&session);
     let mut ui = Ui {
         focus: Focus::Drawer,
         ..Ui::default()
@@ -217,7 +217,7 @@ fn the_code_stays_in_normal_when_the_keys_come_from_the_agent_s_line() {
 fn alt_shift_j_and_k_go_between_the_middle_and_the_terminal_while_typing() {
     let mut app = opened();
     let session = app.session.selected.clone().expect("a session");
-    app.shell.reserve(&session, false);
+    app.shell.reserve(&session);
     let mut ui = on_code();
     press(Key::Char('i'), PLAIN, &mut ui, &app);
     let alt_shift = Modifiers {

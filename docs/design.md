@@ -58,10 +58,10 @@ its row.
   `a_click_on_a_file_hands_the_middle_the_keys` and
   `ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way`.
 - **Alt reaches the session, ctrl what is in it.** An `alt` chord works from every region,
-  the agent and the terminals included: the `:` line, a region, the board on `alt+b`,
+  the agent and the terminal included: the `:` line, a region, the board on `alt+b`,
   closing the session on `alt+shift+q`. A `ctrl` chord acts inside the region and leaves the
-  terminals' keys to them, except `ctrl+w` and `ctrl+tab`.
-  Enforced by `alt_shift_q_closes_the_session`.
+  terminal's keys to it. Enforced by `alt_shift_q_closes_the_session` and
+  `in_the_terminal_ctrl_w_goes_to_its_shell`.
 - **A list walks from the keyboard.** `ctrl+j` and `ctrl+k` step down and up any list,
   the rows of the band at the command line's foot included, as the arrows do. Enforced by
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
@@ -69,21 +69,19 @@ its row.
   does what a click does, space does it too and keeps the keys in the sidebar, Left and Right fold a folder, and `[` and `]` change the list.
   Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys` and
   `space_opens_the_file_and_the_sidebar_keeps_the_keys`.
-- **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
-  `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
-  they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
+- **The rail answers too.** On the rail, Enter hands the keys to the middle.
+  `alt+]` and `alt+[` step through the views of the tab shown. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
   its rows, Enter opens one on Describe, `l` on its logs, `s` asks to sync an Application,
   `y` copies it. Describe and Schema
   are panes of the grid too: `j` and `k` walk their rows, space folds the section or the
   field held, Enter opens a link, `y` copies the value.
-  `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or terminals, `ctrl+w` closes the
+  `ctrl+tab` and `ctrl+shift+tab` walk the open files or objects, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
   `y_copies_the_list_s_held_row`,
   `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link`,
-  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back`,
-  `s_on_an_application_row_of_the_list_asks_its_sync` and
-  `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
+  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back` and
+  `s_on_an_application_row_of_the_list_asks_its_sync`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
   by row, a click lands along the line, its number stands on its first row only, and nothing
@@ -423,12 +421,12 @@ middle runs left across the rail's column; neither folded panel draws anything. 
 
 **The command line stands open at the middle's foot, as tall as its rows.** Its foot is its
 status line: the [key mode](glossary.md#key-mode) while it has the keys, its inputs
-`TERMINAL`, `AGENT`, `:` and `?` with the one in use held, what the agent does, the terminals'
-count, `+`, `split` and `? keys`; a click on an input takes it. Over it stand the rows the shown
-terminals use, up to the height the user dragged; the terminals keep that height, so a row
-never wraps again. With more than one tab, a list at its right holds a row a tab under the head, and the command line grows to hold it. The agent's line runs left of the list, with no hint. With no
-terminal, it says so. `alt+'` gives the terminal the keys, and a second press
-gives them back to the middle. A screen stands against its pane's foot: the rows in use end at
+`TERMINAL`, `AGENT`, `:` and `?` with the one in use held, what the agent does and `? keys`; a
+click on an input takes it. A session holds one terminal. Over the status line stand the rows it
+uses, up to the height the user dragged; the terminal keeps that height, so a row never wraps
+again. The agent's line runs across it, with no hint. With no terminal, it says so. `alt+'` gives
+the terminal the keys, and opens a new one when none runs; a second press gives them back to
+the middle. A screen stands against its pane's foot: the rows in use end at
 the foot, and the pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
 the agent's line's own, a gap above it; while a command runs, no band. Groove sets bash's prompt
 to `$ ` and draws its own row over it in that band, as over the agent's line: the folder's last name, the
@@ -436,8 +434,7 @@ branch, the cluster and the last command's exit and time. Its text takes the mon
 its top. The command line docks under the middle and pushes it up; no row of the middle
 stands under it. Enforced by
 `the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_middle`,
-`the_command_line_grows_to_hold_its_terminals_list`,
-`plus_opens_a_terminal_its_grid_holds_beside_the_terminals_list`,
+`the_terminals_chord_opens_a_terminal_only_when_none_runs`,
 `the_drawer_s_line_picks_its_input`,
 `a_short_screen_fits_the_command_line_to_its_rows_and_the_pointer_finds_its_first_row`,
 `the_prompt_row_is_known_while_the_shell_waits_and_not_while_a_command_runs`,
@@ -1062,11 +1059,11 @@ the skills. Enforced by
 
 **A pod's row opens a shell in it.** Its right-click offers **shell** first, one per
 container once the pod's tab has read several, kubectl's own pick otherwise. It opens the
-terminal drawer on a new tab named after the pod and its container, the keys going to it,
-running `kubectl exec` with bash where the container has it, sh otherwise. Nothing asks
-first, and a context set read-only refuses it; a shell already open stays. Enforced by
+terminal drawer, the keys going to it, and types `kubectl exec` with bash where the container
+has it, sh otherwise, at the terminal's next prompt. Nothing asks first, and a context set
+read-only refuses it. Enforced by
 `a_pod_s_shell_opens_the_drawer_with_the_keys_going_to_it`,
-`a_pod_s_shell_opens_in_a_tab_named_after_its_container`,
+`a_pod_s_shell_is_typed_into_the_session_s_terminal`,
 `a_read_only_context_refuses_a_pod_s_shell` and
 `a_shell_in_a_pod_takes_the_keys_on_a_terminal`.
 
@@ -1108,7 +1105,7 @@ count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_some
 | Providers | each task source, Notion or GitHub: its toggle with its gaps counted, where it is read from, then its fields, its status values and its priority values under their own headings, each a picker with what its gap costs beside it · forge tokens, gh and glab, present or missing |
 | Clusters | a table, not rows: each added context with its hue and name, its read-only and Argo hub toggles, its login and remove; only the toggles and buttons act · then the kubeconfig's other contexts, each with add |
 | Agent | the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle |
-| Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · font, mono everywhere: IBM Plex Mono, JetBrains Mono, Lilex · three sizes: interface, editor, terminal · reduce motion |
+| Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · font, mono everywhere: IBM Plex Mono, JetBrains Mono, Lilex · one size for all · reduce motion |
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |
 | Preferences | the forge poll's interval and its stale threshold |
 | Keymap | every action with its chords; a chord is rebound by pressing it |

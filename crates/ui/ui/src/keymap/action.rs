@@ -52,7 +52,6 @@ pub enum Action {
     SelectWorktree,
     SelectSession,
     Terminals,
-    NewTerminal,
     Reload,
     Save,
     Hover,

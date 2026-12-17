@@ -1,28 +1,28 @@
 //! An Argo CD Application's sections: its last sync on its outcome's colour, its conditions, its summary.
 
-use groove_types::{AppCondition, AppPart, Operation, Retry, SyncWindows, Timestamp};
+use groove_types::{AppCondition, AppPart, Operation, Retry, SyncWindows};
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
 use super::super::opened::Section;
 use super::describe::Part;
-use super::sections::{self, Fact, age};
-use crate::views::grid::{Ground, Row, Span, tabled};
+use super::sections::{self, Fact};
+use crate::views::grid::{Ground, Row, Since, Span, tabled};
 
 /// The operation on its colour, then the conditions where there are some.
-pub(super) fn parts(app: &AppPart, now: Timestamp) -> Vec<Part<'static>> {
+pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {
     let mut out = Vec::new();
     if let Some(operation) = &app.operation {
         let note = match operation.running() {
             true => "running",
             false => "last sync",
         };
-        let mut part = Part::new(Section::Operation, operated(operation, now));
+        let mut part = Part::new(Section::Operation, operated(operation));
         (part.ground, part.whole) = (tint(app).map_or(Ground::Plain, Ground::Tint), true);
         out.push(part.note(note.into(), Role::Faint));
     }
     if !app.conditions.is_empty() {
-        let rows = conditions(&app.conditions, now);
+        let rows = conditions(&app.conditions);
         out.push(Part::new(Section::Conditions, rows).count(app.conditions.len()));
     }
     out
@@ -39,9 +39,9 @@ pub(super) fn tint(app: &AppPart) -> Option<Role> {
 }
 
 /// The operation's row, what it says, then each resource it could not apply.
-fn operated(operation: &Operation, now: Timestamp) -> Vec<Row<'static>> {
+fn operated(operation: &Operation) -> Vec<Row<'static>> {
     let mut first = Row::of(vec![Span::gap(2)]);
-    first.spans.extend(stated(operation, now));
+    first.spans.extend(stated(operation));
     let mut out = vec![first];
     if !operation.message.is_empty() {
         let said = Span::thin(operation.message.clone(), Role::Text);
@@ -68,7 +68,7 @@ fn operated(operation: &Operation, now: Timestamp) -> Vec<Row<'static>> {
 }
 
 /// `✗ Sync failed  to a1b2c3d · started 4m ago by auto-sync · 38s · retry 2`.
-pub(super) fn stated(operation: &Operation, now: Timestamp) -> Vec<Span<'static>> {
+pub(super) fn stated(operation: &Operation) -> Vec<Span<'static>> {
     let (mark, said, role) = match operation.phase.as_str() {
         "Failed" => (Mark::Unmet, "Sync failed", Role::Bad),
         "Error" => (Mark::Unmet, "Sync error", Role::Bad),
@@ -76,35 +76,62 @@ pub(super) fn stated(operation: &Operation, now: Timestamp) -> Vec<Span<'static>
         "Terminating" => (Mark::Busy, "Stopping", Role::Working),
         _ => (Mark::Met, "Synced", Role::Ok),
     };
-    let mut about = Vec::new();
-    if let Some(revision) = &operation.revision {
-        about.push(format!("to {}", groove_types::short_sha(revision)));
-    }
-    if let Some(started) = operation.started {
-        let by = match operation.by.is_empty() {
-            true => String::new(),
-            false => format!(" by {}", operation.by),
-        };
-        about.push(format!("started {} ago{by}", age(started, now)));
-    }
-    let ended = operation.finished.or(operation.running().then_some(now));
-    if let (Some(started), Some(ended)) = (operation.started, ended) {
-        about.push(age(started, ended));
-    }
-    if operation.retries > 0 {
-        about.push(format!("retry {}", operation.retries));
-    }
-    vec![
+    let mut out = vec![
         Span::icon(mark, role),
         Span::gap(1),
         Span::named(said, role),
         Span::gap(2),
-        Span::thin(about.join(" · "), Role::Faint),
-    ]
+    ];
+    for (at, part) in about(operation).into_iter().enumerate() {
+        if at > 0 {
+            out.push(Span::thin(" · ", Role::Faint));
+        }
+        out.extend(part);
+    }
+    out
+}
+
+/// What the operation's row says after its outcome, a part each.
+fn about(operation: &Operation) -> Vec<Vec<Span<'static>>> {
+    let faint = |text: String| Span::thin(text, Role::Faint);
+    let mut out = Vec::new();
+    if let Some(revision) = &operation.revision {
+        out.push(vec![faint(format!(
+            "to {}",
+            groove_types::short_sha(revision)
+        ))]);
+    }
+    let Some(started) = operation.started else {
+        return out;
+    };
+    let by = match operation.by.is_empty() {
+        true => String::new(),
+        false => format!(" by {}", operation.by),
+    };
+    let ago = Span::since(Since::Aged(started), Role::Faint);
+    out.push(vec![
+        faint("started ".into()),
+        ago,
+        faint(format!(" ago{by}")),
+    ]);
+    match operation.finished {
+        Some(ended) => {
+            let took = started.age_at(ended).as_secs();
+            out.push(vec![faint(groove_types::human_age(took))]);
+        }
+        None if operation.running() => {
+            out.push(vec![Span::since(Since::Aged(started), Role::Faint)]);
+        }
+        None => {}
+    }
+    if operation.retries > 0 {
+        out.push(vec![faint(format!("retry {}", operation.retries))]);
+    }
+    out
 }
 
 /// A condition: a warning in yellow, an error in red, what it says, and since when.
-fn conditions(all: &[AppCondition], now: Timestamp) -> Vec<Row<'static>> {
+fn conditions(all: &[AppCondition]) -> Vec<Row<'static>> {
     let cells = all.iter().map(|one| {
         let role = match one.kind.ends_with("Warning") {
             true => Role::Warn,
@@ -115,7 +142,7 @@ fn conditions(all: &[AppCondition], now: Timestamp) -> Vec<Row<'static>> {
             Span::thin(one.message.clone(), Role::Text),
         ]
     });
-    let since = all.iter().map(|one| one.at.map(|at| age(at, now)));
+    let since = all.iter().map(|one| one.at);
     let rows = tabled(cells.collect()).into_iter().zip(since);
     rows.map(|(cells, since)| sections::ended(cells, since))
         .collect()

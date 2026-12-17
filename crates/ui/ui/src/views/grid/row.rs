@@ -2,10 +2,12 @@
 
 use std::borrow::Cow;
 
+use groove_types::Timestamp;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
+use super::since::Since;
 use crate::hit::Target;
 
 /// A row held: its block's key, and its row in the block.
@@ -27,7 +29,7 @@ pub(crate) enum Face {
 }
 
 /// Characters on consecutive cells, in one face and role, a click where it has a target.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Span<'a> {
     pub text: Cow<'a, str>,
     pub role: Role,
@@ -41,6 +43,8 @@ pub(crate) struct Span<'a> {
     pub lit: bool,
     /// A bar across its cells, in place of its text.
     pub bar: Option<Bar>,
+    /// The age it tells in place of its text.
+    pub since: Option<Since>,
 }
 
 impl<'a> Span<'a> {
@@ -54,6 +58,44 @@ impl<'a> Span<'a> {
             kept: true,
             lit: false,
             bar: None,
+            since: None,
+        }
+    }
+
+    /// The age of `since`, written at paint.
+    pub(crate) fn since(since: Since, role: Role) -> Self {
+        Self {
+            since: Some(since),
+            ..Self::thin("", role)
+        }
+    }
+
+    fn owned(self) -> Span<'static> {
+        Span {
+            text: Cow::Owned(self.text.into_owned()),
+            ..self
+        }
+    }
+
+    /// The age of `since` in `cells` held whatever it writes, as a table's cell.
+    pub(crate) fn since_in(since: Since, role: Role, cells: usize) -> Self {
+        Self {
+            text: " ".repeat(cells).into(),
+            ..Self::since(since, role)
+        }
+    }
+
+    /// The span with its age written at `now`, padded to the cells it was laid in.
+    pub(crate) fn told(&self, now: Timestamp) -> Self {
+        let Some(since) = self.since else {
+            return self.clone();
+        };
+        let mut text = since.text(now);
+        let short = self.width().saturating_sub(super::width(&text));
+        text.push_str(&" ".repeat(short));
+        Self {
+            text: text.into(),
+            ..self.clone()
         }
     }
 
@@ -118,15 +160,15 @@ impl<'a> Span<'a> {
     }
 
     pub(crate) fn width(&self) -> usize {
-        self.text.chars().count()
+        super::width(&self.text)
     }
 }
 
-/// What `space` opens or closes, and the row it leaves held.
+/// What `space` opens or closes, and whether the row is its head, which stays held.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Fold {
+pub(crate) struct Folding {
     pub target: Target,
-    pub head: RowKey,
+    pub head: bool,
 }
 
 /// What stands under a row's characters.
@@ -148,7 +190,7 @@ pub(crate) enum Ground {
     Boxed(usize),
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Row<'a> {
     pub spans: Vec<Span<'a>>,
     /// Against the right edge; the spans are cut where they would meet it.
@@ -158,7 +200,7 @@ pub(crate) struct Row<'a> {
     /// What a click on the row does, and `enter` unless `enter` says otherwise.
     pub target: Option<Target>,
     pub enter: Option<Target>,
-    pub fold: Option<Fold>,
+    pub fold: Option<Folding>,
     /// The letter keys the row answers.
     pub acts: Vec<(char, Target)>,
     pub ground: Ground,
@@ -168,8 +210,6 @@ pub(crate) struct Row<'a> {
     pub sides: Option<[Target; 2]>,
     /// The caret's cell in a field being typed.
     pub caret: Option<usize>,
-    /// A rule over the row, under it: where a carried row would land.
-    pub drop: (bool, bool),
 }
 
 impl<'a> Row<'a> {
@@ -181,6 +221,17 @@ impl<'a> Row<'a> {
         Self {
             spans,
             ..Self::default()
+        }
+    }
+
+    /// The row with its text owned.
+    pub(crate) fn owned(self) -> Row<'static> {
+        let owned = |spans: Vec<Span<'a>>| spans.into_iter().map(Span::owned).collect();
+        Row {
+            spans: owned(self.spans),
+            end: owned(self.end),
+            hovered: self.hovered.map(owned),
+            ..self
         }
     }
 
@@ -204,10 +255,10 @@ impl<'a> Row<'a> {
     }
 
     /// What `y` copies: the row's words, the end after them.
-    pub(crate) fn text(&self) -> String {
+    pub(crate) fn text(&self, now: Timestamp) -> String {
         let said = |spans: &[Span]| -> String {
             let words = spans.iter().filter(|one| one.kept);
-            words.map(|one| one.text.as_ref()).collect()
+            words.map(|one| one.told(now).text.into_owned()).collect()
         };
         let (words, end) = (said(&self.spans), said(&self.end));
         let words = words.trim();

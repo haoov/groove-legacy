@@ -110,7 +110,7 @@ pub use quantity::{Gauge, Pressure, bytes, cores, gauge, quantity};
 pub use ran::{FENCE_CLOSE, FENCE_OPEN, ShellRun, fenced};
 pub use repo::{PoolEntry, Repo, Worktree, WorktreeSpec, WorktreeStatus};
 pub use review::{ReviewMr, review_for, review_of};
-pub use revision::Revision;
+pub use revision::{Revision, Stamped};
 pub use secret::Secret;
 pub use session::{Section, Session, SessionState, Skill};
 pub use sought::{Sought, ranked, runs, sought, spans};
