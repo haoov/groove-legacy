@@ -73,13 +73,14 @@ its row.
   `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
   they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
-  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it. Describe is a pane
-  of the grid too: `j` and `k` walk its rows, space folds the section or the row held, Enter
-  opens a link, `y` copies the value.
+  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it. Describe and Schema
+  are panes of the grid too: `j` and `k` walk their rows, space folds the section or the
+  field held, Enter opens a link, `y` copies the value.
   `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or terminals, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
   `y_copies_the_list_s_held_row`,
-  `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link` and
+  `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link`,
+  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
@@ -883,8 +884,9 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   and `logs` for a pod. The object is read, with its events and its owners by name, and a pod's
   usage every 15 s, while it shows. As YAML it is the file editor's own view of the object,
   read-only.
-- **Schema.** `schema` shows the fields of the object's kind as a tree: each field's type,
-  `required` and its description wrapped; a caret a click opens folds its own fields. The
+- **Schema.** `schema` shows the fields of the object's kind as a tree of rows, a block each
+  field: its type, `required`, then its description wrapped under its name. A click or space
+  on a field folds its own fields; space on a field without any folds the one it stands in. The
   fields come from the cluster's OpenAPI the first time the view shows, kept a day on disk.
   Enforced by `the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one`.
 - **Describe.** Described, it is a pane of the grid, a block each section under a rule that

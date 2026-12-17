@@ -24,7 +24,7 @@ pub use scope::{ResourcesUi, WHOLE_MARK, WHOLE_NAME, contexts, kind, wants};
 pub use scoping::{How, ScopeLine, Scoping, choose, lines as scope_lines};
 pub use sidebar::served;
 pub(crate) use tab::ObjectPane;
-pub use tab::{describing, due as tab_due, object_views, schema_key, wants as tab_wants};
+pub use tab::{due as tab_due, gridded, object_views, schema_key, wants as tab_wants};
 pub use written::{Write, Written, desired};
 
 use groove_controllers::{Command, cluster};

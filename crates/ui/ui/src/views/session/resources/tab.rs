@@ -35,7 +35,7 @@ use super::health::{colour, status_colour};
 use super::opened::Opened;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Row, Span, drawn};
 
 /// The view shown under the heading, or why the object holds nothing yet.
 pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
@@ -43,32 +43,31 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
         return standing(ctx, rest, app, tab);
     };
     let dragged = &ui.session.resources.tab_widths;
-    match ui.session.object_view().unwrap_or(tab.view) {
-        ObjectView::Yaml => {
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    match (view, object.app.as_deref()) {
+        (ObjectView::Resources, Some(part)) => managed::draw(ctx, rest, (app, tab, part), dragged),
+        (ObjectView::Yaml, _) => {
             let bar = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
             let [bar, yaml] = column_in(rest, [bar, Spec::fill()]);
             written::draw(ctx, bar, app, &tab.link.key());
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
-        ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
-        ObjectView::Schema => schema::draw(ctx, rest, app, tab),
-        ObjectView::Describe => describe::draw(ctx, rest, app, ui),
-        ObjectView::Resources => match object.app.as_deref() {
-            Some(part) => managed::draw(ctx, rest, (app, tab, part), dragged),
-            None => describe::draw(ctx, rest, app, ui),
-        },
-        ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
+        (ObjectView::Logs, _) => logs::draw(ctx, rest, app, (ui, tab)),
+        (ObjectView::Diff, _) => drifted(ctx, rest, (app, ui), tab),
+        (ObjectView::Schema | ObjectView::Describe | ObjectView::Resources, _) => {
+            _ = drawn::<ObjectPane>(ctx, app, ui, rest);
+        }
     }
 }
 
-/// Whether the middle shows the open object described.
-pub fn describing(app: &AppState, ui: &crate::Ui) -> bool {
+/// Whether the middle shows the open object on rows of the grid.
+pub fn gridded(app: &AppState, ui: &crate::Ui) -> bool {
     let Some(tab) = ui.session.resources.tab() else {
         return false;
     };
     let view = ui.session.object_view().unwrap_or(tab.view);
     let read = tab.link.read(app);
-    ui.session.view.kube() && read.is_some_and(|one| describe::describes(view, one))
+    ui.session.view.kube() && read.is_some_and(|one| pane::gridded(view, one))
 }
 
 /// What the object says of itself, each word in its colour, two cells apart.

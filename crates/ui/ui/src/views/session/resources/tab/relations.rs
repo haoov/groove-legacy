@@ -60,29 +60,38 @@ pub(super) fn related(app: &AppState, tab: &Opened, object: &Described) -> Relat
         owner,
     };
     for (title, entries) in groups {
-        let shut = tab.folded(&key(title), false);
-        let target = Target::ResourceFold(key(title), shut);
-        let fold = Fold {
-            target: target.clone(),
-            head: (0, 0),
-        };
-        let mut row = Row::of(vec![
-            Span::gap(2),
-            Span::folded(!shut, Role::Ghost).on(target.clone()),
-            Span::gap(1),
-            Span::named(title, Role::Text).on(target.clone()),
-            Span::gap(1),
-            Span::sign(entries.len().to_string(), Role::Ghost),
-        ]);
-        row.fold = Some(fold.clone());
-        related.rows.push(row);
         related.total += entries.len();
-        if !shut {
-            let rows = entries.into_iter().map(|one| line(one, tags, &fold));
-            related.rows.extend(rows);
-        }
+        related.rows.extend(group(tab, (title, entries), tags));
     }
     related
+}
+
+/// A group's row, which folds, then its objects unless it is folded.
+fn group(
+    tab: &Opened,
+    (title, entries): (&'static str, Vec<Entry>),
+    tags: usize,
+) -> Vec<Row<'static>> {
+    let shut = tab.folded(&key(title), false);
+    let target = Target::ResourceFold(key(title), shut);
+    let fold = Fold {
+        target: target.clone(),
+        head: (0, 0),
+    };
+    let mut row = Row::of(vec![
+        Span::gap(2),
+        Span::folded(!shut, Role::Ghost).on(target.clone()),
+        Span::gap(1),
+        Span::named(title, Role::Text).on(target),
+        Span::gap(1),
+        Span::sign(entries.len().to_string(), Role::Ghost),
+    ]);
+    row.fold = Some(fold.clone());
+    let mut out = vec![row];
+    if !shut {
+        out.extend(entries.into_iter().map(|one| line(one, tags, &fold)));
+    }
+    out
 }
 
 /// `deploy  shop-api  2/2 ready`: its tag, its name, which opens its tab, what it says.

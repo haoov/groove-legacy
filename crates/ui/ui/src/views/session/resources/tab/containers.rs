@@ -55,24 +55,7 @@ pub(super) fn rows(
         "MEMORY",
     ];
     let mut cells = vec![header.map(|one| Span::sign(one, Role::Faint)).to_vec()];
-    let used = |one: &Container| {
-        let all = usage?.containers.iter();
-        all.clone().find(|(name, ..)| *name == one.name).cloned()
-    };
-    let metered: Vec<_> = pod
-        .containers
-        .iter()
-        .map(|one| {
-            let used = used(one);
-            let cpu = metered(&one.cpu, used.as_ref().map(|(_, cpu, _)| *cpu), cores);
-            let memory = metered(
-                &one.memory,
-                used.as_ref().map(|(.., memory)| *memory),
-                bytes,
-            );
-            (cpu, memory)
-        })
-        .collect();
+    let metered: Vec<_> = pod.containers.iter().map(|one| used(one, usage)).collect();
     for (one, usage) in pod.containers.iter().zip(&metered) {
         cells.push(row(tab, one, usage, now));
     }
@@ -96,6 +79,15 @@ pub(super) fn rows(
         }
     }
     out
+}
+
+/// The container's cpu and memory against their request and limit.
+fn used(one: &Container, usage: Option<&Usage>) -> (Metered, Metered) {
+    let all = usage.map(|usage| usage.containers.iter());
+    let used = all.and_then(|mut all| all.find(|(name, ..)| *name == one.name));
+    let cpu = metered(&one.cpu, used.map(|(_, cpu, _)| *cpu), cores);
+    let memory = metered(&one.memory, used.map(|(.., memory)| *memory), bytes);
+    (cpu, memory)
 }
 
 fn lead(cells: Vec<Span<'static>>) -> Vec<Span<'static>> {

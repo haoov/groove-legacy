@@ -1,20 +1,14 @@
 //! The described view: a block each section, under a rule that folds it.
 
-use std::rc::Rc;
-
 use groove_controllers::AppState;
-use groove_gfx::Rect;
 use groove_types::{Described, Timestamp};
 use groove_ui_kit::base::style::Role;
 
-use super::super::ObjectView;
 use super::super::opened::{Opened, Section};
 use super::read::{events, usage};
 use super::{argo, containers, destined, relations, revisions, sections};
-use crate::Ui;
-use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::grid::{self, Blocks, Fold, Grid, Ground, Row, Span, drawn, key_of};
+use crate::views::grid::{Fold, Ground, Row, Span, key_of};
 
 /// A section: what its rule says after the fold, the ground it stands on, its rows.
 pub(super) struct Part<'a> {
@@ -53,62 +47,17 @@ impl<'a> Part<'a> {
     }
 }
 
-/// The sections' rows, a block each, under the section's key.
-pub(crate) struct Sheet<'a> {
-    parts: Vec<(u64, Vec<Row<'a>>)>,
-}
-
-impl<'a> Blocks for Sheet<'a> {
-    type Line = Row<'a>;
-
-    fn count(&self) -> usize {
-        self.parts.len()
-    }
-
-    fn lines(&self, at: usize) -> Vec<Row<'a>> {
-        self.parts[at].1.clone()
-    }
-
-    fn size(&self, at: usize) -> usize {
-        self.parts[at].1.len()
-    }
-
-    fn key(&self, at: usize) -> u64 {
-        self.parts[at].0
-    }
-}
-
-/// Whether `view` shows the object described: Describe, or Resources on anything but an Application.
-pub(crate) fn describes(view: ObjectView, object: &Described) -> bool {
-    match view {
-        ObjectView::Describe => true,
-        ObjectView::Resources => object.app.is_none(),
-        _ => false,
-    }
-}
-
-/// The open object described at `cols` characters, while its tab shows it so.
-pub(crate) fn grid_of<'a>(
-    app: &'a AppState,
-    ui: &'a Ui,
+/// Each section's rows, a block each under the section's key.
+pub(super) fn blocks(
+    app: &AppState,
+    (tab, object): (&Opened, &Described),
     (cols, now): (usize, Timestamp),
-) -> Option<Grid<Sheet<'a>>> {
-    let tab = ui.session.resources.tab()?;
-    let object = tab.link.read(app)?;
-    if !describes(ui.session.object_view().unwrap_or(tab.view), object) {
-        return None;
-    }
+) -> Vec<(u64, Vec<Row<'static>>)> {
     let parts = parts(app, (tab, object), (cols, now));
-    let parts = parts.into_iter().map(|part| laid(part, tab, cols));
-    let sheet = Sheet {
-        parts: parts.collect(),
-    };
-    let starts = Rc::new(grid::count(&sheet));
-    Some(Grid::new(sheet, starts))
-}
-
-pub(super) fn draw(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
-    drawn::<super::ObjectPane>(ctx, app, ui, body);
+    parts
+        .into_iter()
+        .map(|part| laid(part, tab, cols))
+        .collect()
 }
 
 /// The section's rule, then its rows unless it is folded, then a blank; each row folds back to

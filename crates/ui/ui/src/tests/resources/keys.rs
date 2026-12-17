@@ -140,3 +140,40 @@ fn j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_l
     let shown = ui.session.resources.tab().map(|one| one.link.name.as_str());
     assert_eq!(shown, Some("node-2"), "enter opens the node");
 }
+
+#[test]
+fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
+    use super::fixture::{crashing, lands, link, opened};
+    let (mut app, mut ui) = opened();
+    let pod = link("api-0", pods());
+    lands(&mut app, &pod.key(), vec![crashing()]);
+    let field = |name: &str, fields| groove_types::SchemaField {
+        name: name.into(),
+        ty: "object".into(),
+        required: false,
+        description: String::new(),
+        fields,
+    };
+    let spec = field("spec", vec![field("containers", Vec::new())]);
+    app.cluster.store.begin_schema(&pod.context, &pods());
+    app.cluster
+        .store
+        .set_schema(&pod.context, &pods(), Some(vec![spec]));
+    ui.session
+        .resources
+        .tab_mut()
+        .expect("the pod")
+        .show(ObjectView::Schema);
+    ui.focus = Focus::Middle;
+    let key = crate::views::session::resources::schema_key("spec");
+    let open = |ui: &Ui| {
+        let tab = ui.session.resources.tab();
+        tab.and_then(|one| one.toggled.get(&key).copied()) == Some(true)
+    };
+    sent(&[Key::Char('j'), Key::Char(' ')], &mut ui, &app);
+    assert!(open(&ui), "space unfolds spec");
+    sent(&[Key::Char('j'), Key::Char(' ')], &mut ui, &app);
+    assert!(!open(&ui), "space on containers folds spec");
+    let held = ui.session.resources.tab().and_then(|one| one.place.held);
+    assert_eq!(held, Some((key_of("spec"), 0)), "and holds it");
+}

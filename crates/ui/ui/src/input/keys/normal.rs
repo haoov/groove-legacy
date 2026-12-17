@@ -76,15 +76,7 @@ fn acted(
 ) -> Vec<Command> {
     let tokens = seen.1.tokens();
     let page = room(ui, app, region, seen).h / 2.0;
-    let own = match region {
-        Region::Chat => super::chat::acted(act, ui, app, seen),
-        Region::Forge => super::forge::acted(act, ui, app, seen),
-        Region::Overview => super::overview::acted(act, ui, app, seen),
-        Region::Table => super::grid::keyed::<ListPane>(act, ui, app, seen),
-        Region::Object => super::grid::keyed::<ObjectPane>(act, ui, app, seen),
-        _ => None,
-    };
-    if let Some(commands) = own {
+    if let Some(commands) = own(act, region, ui, app, seen) {
         return commands;
     }
     match (act, region) {
@@ -117,6 +109,24 @@ fn acted(
         _ => {}
     }
     Vec::new()
+}
+
+/// What the region's own rows do with the key.
+fn own(
+    act: Normal,
+    region: Region,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Option<Vec<Command>> {
+    match region {
+        Region::Chat => super::chat::acted(act, ui, app, seen),
+        Region::Forge => super::forge::acted(act, ui, app, seen),
+        Region::Overview => super::overview::acted(act, ui, app, seen),
+        Region::Table => super::grid::keyed::<ListPane>(act, ui, app, seen),
+        Region::Object => super::grid::keyed::<ObjectPane>(act, ui, app, seen),
+        _ => None,
+    }
 }
 
 /// Farther than any column scrolls.
