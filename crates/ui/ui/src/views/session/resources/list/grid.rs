@@ -34,6 +34,8 @@ pub(crate) struct Listed<'a> {
     pub(super) asked: Option<&'a str>,
     /// Whether the rows have logs.
     pub(super) logs: bool,
+    /// Whether the rows are Applications, which sync.
+    pub(super) syncs: bool,
     pub(super) app: &'a AppState,
 }
 
@@ -77,6 +79,9 @@ impl<'a> Blocks for Listed<'a> {
         row.enter = Some(show(ObjectView::Describe));
         if self.logs {
             row.acts.push(('l', show(ObjectView::Logs)));
+        }
+        if self.syncs {
+            row.acts.push(('s', Target::ResourceSync(uid.clone())));
         }
         if self.asked == Some(uid.as_str()) {
             row.ground = Ground::Tint(Role::Accent);

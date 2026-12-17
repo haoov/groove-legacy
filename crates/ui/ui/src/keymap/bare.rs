@@ -63,7 +63,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, planned};
 
-pub const BARE: [Bare; 53] = [
+pub const BARE: [Bare; 54] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -173,6 +173,12 @@ pub const BARE: [Bare; 53] = [
         ("its logs, on pods", "Open"),
         &[Table],
         N::Act('l'),
+    ),
+    bare(
+        (C('s'), false, "s"),
+        ("sync it, on Applications", "Open"),
+        &[Table],
+        N::Act('s'),
     ),
     bare(
         (C('['), false, "[ ]"),

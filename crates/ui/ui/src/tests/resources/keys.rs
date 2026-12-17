@@ -177,3 +177,18 @@ fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
     let held = ui.session.resources.tab().and_then(|one| one.place.held);
     assert_eq!(held, Some((key_of("spec"), 0)), "and holds it");
 }
+
+#[test]
+fn s_on_an_application_row_of_the_list_asks_its_sync() {
+    let (app, mut ui) = super::argo::listed();
+    ui.focus = Focus::Middle;
+    sent(&[Key::Char('j'), Key::Char('s')], &mut ui, &app);
+    let Some(crate::Asking::Row(written)) = ui.asking() else {
+        panic!("the sync asked: {:?}", ui.overlay);
+    };
+    let sync = crate::views::session::resources::Write::Sync { prune: false };
+    assert_eq!(
+        (written.write, written.link.name.as_str()),
+        (sync, "billing-acc")
+    );
+}

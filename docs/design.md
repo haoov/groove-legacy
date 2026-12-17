@@ -73,14 +73,16 @@ its row.
   `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
   they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
-  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it. Describe and Schema
+  its rows, Enter opens one on Describe, `l` on its logs, `s` asks to sync an Application,
+  `y` copies it. Describe and Schema
   are panes of the grid too: `j` and `k` walk their rows, space folds the section or the
   field held, Enter opens a link, `y` copies the value.
   `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or terminals, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
   `y_copies_the_list_s_held_row`,
   `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link`,
-  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back` and
+  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back`,
+  `s_on_an_application_row_of_the_list_asks_its_sync` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
@@ -915,15 +917,16 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   revision. An Application's heading adds the commit its first git source on a branch
   synced to, short. An Application's describe holds its last sync, red when it failed and blue
   while it runs, its heading included; its conditions; its sync, a table with each source on
-  its folding band with where it reads from, then the commit it targets and the one it last
-  synced as coloured words, one row when they agree, each with the author, age and first line of its
-  message read once from Argo CD; its rule is the sync state with the resources out of sync
-  and whether the target moved, on the warning's tint while out of sync; its sync policy, automated or not, the sync options, the retry and the
-  project's sync windows, open or shut, read again each minute; its heading's REFRESH runs
-  at once and its SYNC opens the diff it would apply and asks in a popup, a prune toggle off
-  until switched on, then opens the resources on the sync; a row's menu offers sync, sync with
-  prune, refresh and hard refresh; a resource out of sync or to prune offers its own sync,
-  asked in the popup. A sync sends no sync options, so the Application's own apply; and
+  its folding row with where it reads from, then the commit it targets and the one it last
+  synced as coloured words, one row when they agree, each with the author, age and first
+  line of its message read once from Argo CD; its rule is the sync state with the resources
+  out of sync and whether the target moved, on the warning's tint while out of sync; its
+  sync policy, automated or not, the sync options, the retry and the project's sync windows,
+  open or shut, read again each minute; its heading's REFRESH runs at once and its SYNC
+  opens the diff it would apply and asks in a popup, a prune toggle off until switched on,
+  then opens the resources on the sync; a row's menu offers sync, refresh and hard refresh,
+  the prune left to the popup's toggle; a resource out of sync or to prune offers its own
+  sync, asked in the popup. A sync sends no sync options, so the Application's own apply; and
   where it syncs to. The summary names the context the
   destination stands on: the Application's own for the in-cluster address, else the one
   added whose server matches, read once from the kubeconfig without a sign-in check. A

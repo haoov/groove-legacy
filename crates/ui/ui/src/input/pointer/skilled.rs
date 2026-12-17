@@ -68,7 +68,6 @@ fn writes(
     if link.kind.application() {
         writes.extend([
             Write::Sync { prune: false },
-            Write::Sync { prune: true },
             Write::Refresh { hard: false },
             Write::Refresh { hard: true },
         ]);

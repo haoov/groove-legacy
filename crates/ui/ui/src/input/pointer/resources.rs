@@ -85,6 +85,21 @@ fn argo(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     Some(Vec::new())
 }
 
+/// The sync of a list row's Application, asked in the popup.
+fn synced(ui: &mut Ui, app: &AppState, uid: &str) -> Option<()> {
+    let open = app.session.selected()?;
+    let link = resources::row_link(app, open, &ui.session.resources, uid)?;
+    let written = resources::Written {
+        session: open.session.id.clone(),
+        uid: uid.to_string(),
+        link,
+        write: resources::Write::Sync { prune: false },
+        resources: Vec::new(),
+    };
+    ui.ask(crate::Asking::Row(Box::new(written)));
+    Some(())
+}
+
 /// A click on the sidebar, the list, or an object's tab.
 fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     let held = &mut ui.session.resources;
@@ -118,6 +133,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;
             ui.session.resources.open(link);
         }
+        Target::ResourceSync(uid) => synced(ui, app, uid)?,
         Target::ResourceShow(uid, view) => {
             let open = app.session.selected()?;
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;

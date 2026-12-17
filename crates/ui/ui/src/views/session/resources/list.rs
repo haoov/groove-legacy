@@ -81,6 +81,7 @@ fn grid_of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed
             _ => None,
         },
         logs: kind.kind == "Pod",
+        syncs: kind.application(),
         app,
     };
     let starts = held.counted.of(built, || shared::count(&listed));
