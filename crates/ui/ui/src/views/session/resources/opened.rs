@@ -79,11 +79,9 @@ pub struct Opened {
     pub toggled: std::collections::BTreeMap<String, bool>,
     /// The sections folded shut; the annotations, the relations and the events until opened.
     pub shut: std::collections::BTreeSet<Section>,
-    pub scroll: f32,
+    pub place: crate::views::grid::Place,
     /// How far the YAML is scrolled sideways.
     pub across: f32,
-    /// The value last copied from the tab.
-    pub copied: Option<String>,
 }
 
 impl Opened {
@@ -96,10 +94,14 @@ impl Opened {
             sort: None,
             toggled: std::collections::BTreeMap::new(),
             shut: [Section::Annotations, Section::Relations, Section::Events].into(),
-            scroll: 0.0,
+            place: Default::default(),
             across: 0.0,
-            copied: None,
         }
+    }
+
+    /// `view` shown from its top.
+    pub fn show(&mut self, view: super::ObjectView) {
+        (self.view, self.place) = (view, Default::default());
     }
 
     /// `key` turned the other way from how it was drawn, `shut` or open.
@@ -169,7 +171,7 @@ impl super::ResourcesUi {
             Some(at) => {
                 let tab = &mut self.opened[at];
                 tab.logs.following &= tab.view != super::ObjectView::Logs;
-                &mut tab.scroll
+                &mut tab.place.scroll
             }
             None => &mut self.place.scroll,
         }
@@ -179,7 +181,7 @@ impl super::ResourcesUi {
     pub fn scroll(&self) -> f32 {
         match self.tab() {
             Some(one) if one.view == super::ObjectView::Logs && one.logs.following => f32::MAX,
-            Some(one) => one.scroll,
+            Some(one) => one.place.scroll,
             None => self.place.scroll,
         }
     }

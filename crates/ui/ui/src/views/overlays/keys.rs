@@ -109,6 +109,7 @@ fn word(region: Region) -> &'static str {
         Region::Sidebar => "the sidebar",
         Region::Code => "the code",
         Region::Table => "the list",
+        Region::Object => "the object",
         Region::Chat => "the conversation",
         Region::Forge => "the MR",
         Region::Overview => "the overview",

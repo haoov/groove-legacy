@@ -49,6 +49,6 @@ fn ring_of(region: Region) -> Option<Ring> {
         Region::Code => Some(Ring::Code),
         Region::Terminal => Some(Ring::Terminal),
         Region::Rail | Region::Sidebar | Region::Table => Some(Ring::List),
-        Region::Chat | Region::Forge | Region::Overview | Region::Reading => None,
+        Region::Chat | Region::Forge | Region::Overview | Region::Object | Region::Reading => None,
     }
 }

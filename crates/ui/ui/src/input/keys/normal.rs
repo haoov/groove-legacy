@@ -10,7 +10,7 @@ use crate::hit::{Hits, Target};
 use crate::keymap::{Keymap, Normal, normal};
 use crate::layout::Layout;
 use crate::views::session::agent_pane::Band;
-use crate::views::session::resources::ListPane;
+use crate::views::session::resources::{ListPane, ObjectPane};
 use crate::{KeyMode, Overlay, Region, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -56,6 +56,7 @@ fn moves_by_keys(act: Normal, region: Region) -> bool {
         | Region::Forge
         | Region::Overview
         | Region::Table
+        | Region::Object
         | Region::Reading
         | Region::Terminal => false,
         Region::Code => !matches!(
@@ -80,6 +81,7 @@ fn acted(
         Region::Forge => super::forge::acted(act, ui, app, seen),
         Region::Overview => super::overview::acted(act, ui, app, seen),
         Region::Table => super::grid::keyed::<ListPane>(act, ui, app, seen),
+        Region::Object => super::grid::keyed::<ObjectPane>(act, ui, app, seen),
         _ => None,
     };
     if let Some(commands) = own {

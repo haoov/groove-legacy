@@ -1,15 +1,13 @@
-//! What the object stands among, as the list's table: what owns it, what it uses, what uses it.
+//! What the object stands among: what owns it, what it uses, what uses it.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
 use groove_types::Described;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::{Cell, Column, Shown, Width};
 
 use super::super::around::lineage;
-use super::super::opened::{Link, Opened};
-use super::{copy, grouped};
-use crate::ctx::Ctx;
+use super::super::opened::{Link, Opened, Opens};
+use crate::hit::Target;
+use crate::views::grid::{Face, Fold, Row, Span};
 
 /// One object it stands among: a tag, a name, what it says, the tab it opens; set in by `depth`.
 pub(super) struct Entry {
@@ -20,26 +18,14 @@ pub(super) struct Entry {
     open: Option<Link>,
 }
 
-/// A line of the table: a group's heading, which folds, or one of its objects.
-pub(super) enum Line {
-    Heading {
-        title: &'static str,
-        count: usize,
-        shut: bool,
-    },
-    Entry(Box<Entry>),
+/// Each group's row, which folds, then its objects; how many they hold; the first owner.
+pub(super) struct Related {
+    pub rows: Vec<Row<'static>>,
+    pub total: usize,
+    pub owner: Option<String>,
 }
 
-/// How many objects the lines' groups hold, folded or not.
-pub(super) fn total(lines: &[Line]) -> usize {
-    let counts = lines.iter().map(|one| match one {
-        Line::Heading { count, .. } => *count,
-        Line::Entry(_) => 0,
-    });
-    counts.sum()
-}
-
-pub(super) fn lines(app: &AppState, tab: &Opened, object: &Described) -> Vec<Line> {
+pub(super) fn related(app: &AppState, tab: &Opened, object: &Described) -> Related {
     let mut uses = Vec::new();
     let mut used = Vec::new();
     if let Some(pod) = &object.pod {
@@ -55,21 +41,70 @@ pub(super) fn lines(app: &AppState, tab: &Opened, object: &Described) -> Vec<Lin
             used.push(entry("svc", &name, None, link));
         }
     }
-    let groups = [
-        ("owned by", owned(app, tab, object)),
-        ("uses", uses),
-        ("used by", used),
-    ];
-    let mut out = Vec::new();
-    for (title, entries) in groups.into_iter().filter(|(_, all)| !all.is_empty()) {
+    let owned = owned(app, tab, object);
+    let owner = owned
+        .first()
+        .map(|one| format!("owned by {}/{}", one.tag, one.name));
+    let groups = [("owned by", owned), ("uses", uses), ("used by", used)];
+    let groups: Vec<_> = groups
+        .into_iter()
+        .filter(|(_, all)| !all.is_empty())
+        .collect();
+    let tags = groups
+        .iter()
+        .flat_map(|(_, all)| all.iter().map(|one| one.tag.len()));
+    let tags = tags.max().unwrap_or(0) + 2;
+    let mut related = Related {
+        rows: Vec::new(),
+        total: 0,
+        owner,
+    };
+    for (title, entries) in groups {
         let shut = tab.folded(&key(title), false);
-        let count = entries.len();
-        out.push(Line::Heading { title, count, shut });
+        let target = Target::ResourceFold(key(title), shut);
+        let fold = Fold {
+            target: target.clone(),
+            head: (0, 0),
+        };
+        let mut row = Row::of(vec![
+            Span::gap(2),
+            Span::folded(!shut, Role::Ghost).on(target.clone()),
+            Span::gap(1),
+            Span::named(title, Role::Text).on(target.clone()),
+            Span::gap(1),
+            Span::sign(entries.len().to_string(), Role::Ghost),
+        ]);
+        row.fold = Some(fold.clone());
+        related.rows.push(row);
+        related.total += entries.len();
         if !shut {
-            out.extend(entries.into_iter().map(|one| Line::Entry(Box::new(one))));
+            let rows = entries.into_iter().map(|one| line(one, tags, &fold));
+            related.rows.extend(rows);
         }
     }
-    out
+    related
+}
+
+/// `deploy  shop-api  2/2 ready`: its tag, its name, which opens its tab, what it says.
+fn line(one: Entry, tags: usize, fold: &Fold) -> Row<'static> {
+    let mut row = Row::of(vec![
+        Span::gap(4),
+        Span::sign(one.tag.clone(), Role::Ghost),
+        Span::gap(tags - one.tag.len() + one.depth * 2),
+    ]);
+    let opens = one.open.clone().map(|link| Box::new(Opens::Object(link)));
+    let copy = Target::ResourceCopy(one.name.clone(), opens);
+    let name = match one.open.is_some() {
+        true => Span::thin(one.name, Role::Accent).face(Face::Link),
+        false => Span::thin(one.name, Role::Text),
+    };
+    row.push(name.on(copy).lit());
+    if let Some((said, role)) = one.status {
+        row.push(Span::gap(2)).push(Span::sign(said, role));
+    }
+    row.enter = one.open.map(|link| Target::ResourceOpen(Box::new(link)));
+    row.fold = Some(fold.clone());
+    row
 }
 
 fn key(title: &str) -> String {
@@ -108,48 +143,6 @@ fn owned(app: &AppState, tab: &Opened, object: &Described) -> Vec<Entry> {
         });
     }
     out
-}
-
-/// One line, under the table's header when `header`.
-pub(super) fn draw(ctx: &mut Ctx, rect: Rect, (line, header): (&Line, bool), last: Option<&str>) {
-    let caret = Cell::fold(true, Role::Ghost);
-    let columns = [
-        Column::plain("", Width::FitCell(&caret)),
-        Column::plain("KIND", Width::Fit("secret")),
-        Column::plain("NAME", Width::FitBody("shop-worker-5d6b9c7f4")),
-        Column::plain("STATUS", Width::Fill),
-    ];
-    let one = match line {
-        Line::Heading { title, count, shut } => {
-            let cells = vec![
-                Cell::small(*title, Role::Text),
-                Cell::small(count.to_string(), Role::Ghost),
-            ];
-            let heading = grouped::heading((&key(title), *shut), cells);
-            grouped::single(ctx, &columns, header).one(ctx, rect, heading);
-            return;
-        }
-        Line::Entry(one) => one,
-    };
-    let (said, role) = one.status.clone().unwrap_or((String::new(), Role::Muted));
-    let cells = vec![
-        Cell::small("", Role::Ghost),
-        Cell::small(one.tag.as_str(), Role::Ghost),
-        Cell::small("", Role::Text),
-        Cell::body(said, role),
-    ];
-    let laid = grouped::single(ctx, &columns, header).one(ctx, rect, Shown::row(cells));
-    let name = laid
-        .cell(0, 2)
-        .pad(Edges::across(ctx.tokens.md * one.depth as f32, 0.0));
-    let role = if one.open.is_some() {
-        Role::Accent
-    } else {
-        Role::Text
-    };
-    copy::Copied::new(&one.name, role, last)
-        .open(one.open.clone())
-        .draw(ctx, name);
 }
 
 /// `Deployment` reads `deploy`, as `kubectl` shortens it; anything else in lower case.

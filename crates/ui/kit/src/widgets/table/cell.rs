@@ -8,7 +8,7 @@ use crate::base::ctx::{App, Ctx};
 use crate::base::mark::Mark;
 use crate::base::style::Role;
 use crate::text::{elide, lit_row, row};
-use crate::widgets::Badge;
+use crate::widgets::{Badge, Bar};
 
 #[derive(Debug)]
 pub struct Cell<'a> {
@@ -30,14 +30,6 @@ enum Size {
     Label,
     /// The tabs' own: mono, small.
     Tab,
-}
-
-/// A short track before the text: its fill and a tick, each a part of the whole, in a role.
-#[derive(Debug, Clone, Copy)]
-struct Bar {
-    fill: Option<f32>,
-    tick: Option<f32>,
-    role: Role,
 }
 
 impl<'a> Cell<'a> {
@@ -220,33 +212,6 @@ impl<'a> Cell<'a> {
         match self.size {
             Size::Small | Size::Tab => (ctx.tokens.small, ctx.tokens.xs),
             Size::Body | Size::Label => (ctx.tokens.icon, ctx.tokens.sm),
-        }
-    }
-}
-
-impl Bar {
-    fn draw<A: App>(self, ctx: &mut Ctx<'_, A>, rect: Rect) {
-        let thick = ctx.tokens.xs * 2.0;
-        let track = rect.align((rect.w, thick), Align::Start, Align::Center);
-        let round = thick / 2.0;
-        ctx.rounded(track, ctx.styles.line(), round);
-        if let Some(fill) = self.fill {
-            let filled = Rect {
-                w: track.w * fill.clamp(0.0, 1.0),
-                ..track
-            };
-            ctx.rounded(filled, ctx.styles.color(self.role), round);
-        }
-        if let Some(tick) = self.tick {
-            let x = track.x + track.w * tick.clamp(0.0, 1.0);
-            let tall = thick * 2.0;
-            let mark = Rect::new(
-                x - ctx.tokens.hairline,
-                track.y - thick / 2.0,
-                ctx.tokens.hairline * 2.0,
-                tall,
-            );
-            ctx.quad(mark, ctx.styles.color(Role::Text));
         }
     }
 }

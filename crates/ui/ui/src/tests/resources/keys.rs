@@ -86,3 +86,57 @@ fn y_copies_the_list_s_held_row() {
     let name = first.rsplit('/').next().unwrap_or_default();
     assert!(text.contains(name) && text.contains("Running"), "{text}");
 }
+
+/// Each key sent to the frame drawn; what the last one asked.
+fn sent(keys: &[Key], ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    let mut asked = Vec::new();
+    for key in keys {
+        let (_, hits) = drawn(app, ui);
+        let mods = Modifiers::default();
+        asked = handle(
+            crate::input::Input::Key { key: *key, mods },
+            ui,
+            app,
+            &hits,
+            window(),
+        );
+    }
+    asked
+}
+
+/// `j` until `y` copies `text`; whether it did.
+fn walked_to(text: &str, ui: &mut Ui, app: &AppState) -> bool {
+    (0..80).any(|_| {
+        let copied = sent(&[Key::Char('j'), Key::Char('y')], ui, app);
+        let copy = groove_controllers::workspace::Command::CopyText { text: text.into() };
+        copied == [Command::Workspace(copy)]
+    })
+}
+
+#[test]
+fn j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link() {
+    use super::fixture::{crashing, lands, link, opened};
+    let (mut app, mut ui) = opened();
+    let nodes = kind("", "Node", "nodes", false);
+    let mut kinds = app.cluster.store.kinds("staging").expect("kinds").to_vec();
+    kinds.push(nodes.clone());
+    app.cluster.store.set_kinds("staging", kinds);
+    lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
+    ui.focus = Focus::Middle;
+    assert!(
+        walked_to("10.2.4.118", &mut ui, &app),
+        "y copies the pod ip alone"
+    );
+    sent(&[Key::Char(' ')], &mut ui, &app);
+    let summary = crate::views::session::resources::Section::Summary;
+    let tab = ui.session.resources.tab().expect("the pod");
+    assert!(
+        tab.shut.contains(&summary),
+        "space folds the section it stands in"
+    );
+    sent(&[Key::Char(' ')], &mut ui, &app);
+    assert!(walked_to("node-2", &mut ui, &app), "the node's row");
+    sent(&[Key::Enter], &mut ui, &app);
+    let shown = ui.session.resources.tab().map(|one| one.link.name.as_str());
+    assert_eq!(shown, Some("node-2"), "enter opens the node");
+}

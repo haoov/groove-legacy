@@ -22,6 +22,8 @@ pub enum Region {
     Code,
     /// The Kubernetes list.
     Table,
+    /// An object's described view, one row held.
+    Object,
     /// The agent's conversation, one row held.
     Chat,
     /// The MR on FORGE, one row held.
@@ -65,6 +67,9 @@ impl Ui {
             Focus::Drawer => Region::Terminal,
             Focus::Middle if Editing::keyed(app, self).is_some() => Region::Code,
             Focus::Middle if self.listing_resources() => Region::Table,
+            Focus::Middle if crate::views::session::resources::describing(app, self) => {
+                Region::Object
+            }
             Focus::Middle if self.session.view == crate::View::Agent => Region::Chat,
             Focus::Middle if self.session.view == crate::View::Forge => Region::Forge,
             Focus::Middle if self.session.view == crate::View::Overview => Region::Overview,

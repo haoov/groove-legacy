@@ -2,8 +2,10 @@
 
 use groove_gfx::Rect;
 use groove_ui_kit::base::ground::Ground as Solid;
+use groove_ui_kit::base::mark::Mark;
+use groove_ui_kit::base::motion::turn as turn_of;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, band, ground, square, strip};
+use groove_ui_kit::shape::{Panel, band, ground, square, strip, underline};
 use groove_ui_kit::text::row as text_row;
 use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 
@@ -78,7 +80,13 @@ fn hit(ctx: &mut Ctx, (line, cell): (Rect, f32), spans: &[(usize, usize, &Span)]
 
 /// `span` on its `wide` cells, cut to them.
 fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
-    if let Some((mark, turn)) = span.mark {
+    if let Some(bar) = span.bar {
+        bar.draw(ctx, rect);
+    } else if let Some((mark, turn)) = span.mark {
+        let turn = match mark {
+            Mark::Busy => turn_of(ctx.tick),
+            _ => turn,
+        };
         let size = ctx.tokens.icon.min(rect.h);
         turned(ctx, square(rect, size), mark, turn, span.role);
     } else if !span.text.trim().is_empty() {
@@ -92,7 +100,11 @@ fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
                 .styles
                 .emphasised(ctx.styles.thin(span.role), false, true),
             Face::Code => ctx.styles.prose_code(span.role),
+            Face::Link => ctx.styles.thin(span.role),
         };
+        if span.face == Face::Link {
+            underline(ctx, rect, style.size, ctx.styles.color(span.role));
+        }
         match span.width() > wide {
             true => text_row(ctx, rect, 0.0, &cut_end(&span.text, wide), style),
             false => text_row(ctx, rect, 0.0, &span.text, style),

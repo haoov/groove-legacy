@@ -73,10 +73,13 @@ its row.
   `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
   they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
-  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it.
+  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it. Describe is a pane
+  of the grid too: `j` and `k` walk its rows, space folds the section or the row held, Enter
+  opens a link, `y` copies the value.
   `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or terminals, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
-  `y_copies_the_list_s_held_row` and
+  `y_copies_the_list_s_held_row`,
+  `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
@@ -884,23 +887,19 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   `required` and its description wrapped; a caret a click opens folds its own fields. The
   fields come from the cluster's OpenAPI the first time the view shows, kept a day on disk.
   Enforced by `the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one`.
-- **Describe.** Described, it is one column of sections, each folding under its heading:
-  conditions, a summary of facts a line each, a pod's containers, labels, annotations,
-  relations and events. Its relations are the list's table under headings that fold (what
-  owns it with its ready count, what it uses and how — mounted at a path, read as env by a
-  container, pulling images —, what uses it); its containers the list's table (state,
-  ready, restarts, the last end, CPU and memory each a bar of the usage against the limit
-  with the request a tick, both told under the pointer) whose rows unfold into the image,
-  probes, ports and mounts a line each, the ones not ready unfolded. Annotations, relations
-  and events start folded. A name, an address, an image, a label or an event's message
-  copies on a click: the copy mark shows on hover and turns to a green tick once copied. A
-  link copies the same way; `ctrl`+click opens its object. Each section stands on a
-  sunk card as the overview's do, its heading on the card's band, ruled off under it and lit
-  whole with its caret under the pointer; a folded one is its band alone. Every entry stands on
-  a line of its own, a condition included, and the containers and the relations are the list's
-  grid. Enforced by
-  `a_section_stands_on_a_sunk_card_headed_by_its_band_and_its_conditions_a_line_each`. A copy under the pointer lights on a square glass
-  ground, and a usage's tip floats on glass.
+- **Describe.** Described, it is a pane of the grid, a block each section under a rule that
+  folds it: conditions, a summary of facts a row each, a pod's containers, labels,
+  annotations, relations and events. Its relations fold under each group (what owns it with
+  its ready count, what it uses and how — mounted at a path, read as env by a container,
+  pulling images —, what uses it); its containers are a table of whole cells (state, ready,
+  restarts, the last end, CPU and memory each a bar of the usage against the limit with the
+  request a tick) whose rows unfold into the image, the usage, probes, ports and mounts a
+  row each, the ones not ready unfolded. Annotations, relations and events start folded. A
+  name, an address, an image, a label or an event's message copies on a click; `y` copies
+  the value of the row held, never its key. A link is underlined; Enter or `ctrl`+click
+  opens it. Enforced by `a_condition_stands_on_one_row_with_why_it_is_not_met`,
+  `a_container_not_ready_stands_unfolded_with_its_usage_and_a_click_folds_it` and
+  `a_click_on_a_value_copies_it`.
 - **Logs.** Its logs are the file editor's view too, read-only, on the grid, with a
   scrollbar whose thumb drags: a
   tab per container and one for all of them, the current run or the previous one, the last
@@ -915,10 +914,9 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   synced to, short. An Application's describe holds its last sync, red when it failed and blue
   while it runs, its heading included; its conditions; its sync, a table with each source on
   its folding band with where it reads from, then the commit it targets and the one it last
-  synced as badges, one row when they agree, each with the author, age and first line of its
-  message read once from Argo CD, its columns dragged wider as the resources'; its heading is
-  the sync state with the resources out of sync and whether the target moved, in yellow while
-  out of sync; its sync policy, automated or not, the sync options, the retry and the
+  synced as coloured words, one row when they agree, each with the author, age and first line of its
+  message read once from Argo CD; its rule is the sync state with the resources out of sync
+  and whether the target moved, on the warning's tint while out of sync; its sync policy, automated or not, the sync options, the retry and the
   project's sync windows, open or shut, read again each minute; its heading's REFRESH runs
   at once and its SYNC opens the diff it would apply and asks in a popup, a prune toggle off
   until switched on, then opens the resources on the sync; a row's menu offers sync, sync with

@@ -2,19 +2,18 @@
 
 mod argo;
 mod containers;
-mod copy;
 mod describe;
 mod destined;
 mod found;
 mod grouped;
 mod logs;
 mod managed;
+mod pane;
 mod read;
 mod relations;
 mod revisions;
 mod schema;
 mod sections;
-mod source_band;
 mod stages;
 mod syncing;
 mod wants;
@@ -27,6 +26,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 
+pub(crate) use pane::ObjectPane;
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
 
@@ -52,13 +52,23 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
         }
         ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
         ObjectView::Schema => schema::draw(ctx, rest, app, tab),
-        ObjectView::Describe => describe::draw(ctx, rest, app, (tab, object), dragged),
+        ObjectView::Describe => describe::draw(ctx, rest, app, ui),
         ObjectView::Resources => match object.app.as_deref() {
             Some(part) => managed::draw(ctx, rest, (app, tab, part), dragged),
-            None => describe::draw(ctx, rest, app, (tab, object), dragged),
+            None => describe::draw(ctx, rest, app, ui),
         },
         ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
     }
+}
+
+/// Whether the middle shows the open object described.
+pub fn describing(app: &AppState, ui: &crate::Ui) -> bool {
+    let Some(tab) = ui.session.resources.tab() else {
+        return false;
+    };
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    let read = tab.link.read(app);
+    ui.session.view.kube() && read.is_some_and(|one| describe::describes(view, one))
 }
 
 /// What the object says of itself, each word in its colour, two cells apart.

@@ -46,7 +46,7 @@ fn a_row_opens_its_object_s_tab_which_follows_it_by_name() {
 }
 
 /// What the described view of the crashing pod shows.
-const DESCRIBED: [&str; 20] = [
+const DESCRIBED: [&str; 21] = [
     "CrashLoopBackOff",
     "waiting · CrashLoopBackOff",
     "worker",
@@ -54,7 +54,8 @@ const DESCRIBED: [&str; 20] = [
     "node-2",
     "CONDITIONS",
     "SUMMARY",
-    "RELATIONS · 2",
+    "RELATIONS",
+    " · 2",
     "owned by",
     "worker-5d6b",
     "2/3 ready",
@@ -159,7 +160,7 @@ fn a_pod_read_asks_its_events_owners_services_usage_and_release_and_draws_them()
 }
 
 #[test]
-fn a_container_not_ready_stands_unfolded_and_its_usage_tells_request_and_limit_under_the_pointer() {
+fn a_container_not_ready_stands_unfolded_with_its_usage_and_a_click_folds_it() {
     let (mut app, mut ui) = opened();
     let key = link("api-0", pods()).key();
     lands(&mut app, &key, vec![crashing()]);
@@ -170,13 +171,11 @@ fn a_container_not_ready_stands_unfolded_and_its_usage_tells_request_and_limit_u
     for one in ["NAME", "MEMORY", "ports", "http 8080/TCP", "mounts"] {
         assert!(texts.iter().any(|text| text == one), "{one}: {texts:?}");
     }
-    assert!(!texts.iter().any(|text| text == "512Mi"), "no tip at rest");
-    ui.hover = Some(Target::ContainerUsage("worker".into(), true));
-    let texts = shown(&app, &ui);
-    for one in ["used", "request", "512Mi", "limit", "1Gi"] {
-        assert!(texts.iter().any(|text| text == one), "{one}: {texts:?}");
-    }
-    ui.hover = None;
+    let memory = texts.iter().find(|text| text.ends_with("1Gi limit"));
+    assert!(
+        memory.is_some_and(|one| one.contains("512Mi request")),
+        "{texts:?}"
+    );
     let metrics = crate::tests::metrics(1960, 1440, 1.0);
     let (_, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
     let row = hits.rect_of(&Target::ResourceFold("container/worker".into(), false));
@@ -243,7 +242,7 @@ fn the_wheel_scrolls_the_one_described_column() {
         ui.session
             .resources
             .tab()
-            .is_some_and(|one| one.scroll > 0.0),
+            .is_some_and(|one| one.place.scroll > 0.0),
         "the wheel moved the panel"
     );
     assert!(at(&ui, "label-00") < label, "the labels went up with it");
@@ -391,21 +390,11 @@ fn an_object_s_views_show_their_whole_names_at_every_text_size() {
 }
 
 #[test]
-fn a_section_stands_on_a_sunk_card_headed_by_its_band_and_its_conditions_a_line_each() {
-    use crate::views::session::resources::Section;
+fn a_condition_stands_on_one_row_with_why_it_is_not_met() {
     let (mut app, ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     let metrics = crate::tests::metrics(1960, 1440, 1.0);
-    let (frame, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
-    let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), metrics.tokens());
-    let heading = hits
-        .rect_of(&Target::ResourceSection(Section::Conditions))
-        .expect("its heading");
-    let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
-    let band = quads.clone().any(|q| {
-        q.color == styles.panel_head() && (q.rect.y - heading.y).abs() <= 1.0 && q.rect.w > 100.0
-    });
-    assert!(band, "the heading on its band");
+    let (frame, _) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
     let texts = frame.layers().iter().flat_map(|one| one.texts.iter());
     let ready = texts
         .clone()

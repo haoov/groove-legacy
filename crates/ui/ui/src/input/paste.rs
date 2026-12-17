@@ -134,7 +134,7 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
         Typed::ArgoSearch => {
             if let Some(tab) = session.resources.tab_mut() {
                 tab.argo.search.paste(text);
-                tab.scroll = 0.0;
+                tab.place = Default::default();
             }
         }
     }

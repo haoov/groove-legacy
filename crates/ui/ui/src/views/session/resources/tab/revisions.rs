@@ -1,55 +1,28 @@
-//! An Application's sync as a table: each source under its band, then the revision it targets
-//! and the one it last synced, with the commit's author, age and message.
-
-use std::collections::BTreeMap;
+//! An Application's sync: each source on a row that folds, then its target and synced commits.
 
 use groove_controllers::cluster_service::Revised;
 use groove_controllers::{AppState, Command, cluster};
-use groove_gfx::Rect;
 use groove_types::{AppPart, AppSource, RevisionMeta, Timestamp};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::{Cell, Column, Shown, Table, Width};
 
 use super::super::opened::{Link, Opened, Opens, Section};
-use super::describe::{Block, Tally};
-use super::grouped::{self, Columned};
-use super::{copy, source_band};
-use crate::ctx::Ctx;
+use super::describe::Part;
+use super::sections::age;
 use crate::hit::Target;
+use crate::views::grid::{Face, Fold, Ground, Row, Span, tabled};
 
-type Parted<'a> = (Section, Tally, Vec<Block<'a>>);
-
-/// A line of the table: a source on its band, which folds, or one of its revisions.
-pub(super) enum Line {
-    Source(Box<source_band::Source>),
-    Revision(Box<Revision>),
-}
-
-/// A revision a source stands at and what Argo CD said of it; `behind` once the target moved on.
-pub(super) struct Revision {
-    tag: &'static str,
-    role: Role,
-    behind: bool,
-    revision: String,
-    opens: Option<Opens>,
-    read: Read,
-}
-
-enum Read {
-    /// A chart version, or a commit not read yet.
-    None,
-    Meta(RevisionMeta),
-    Failed(String),
-}
-
-/// What the section's heading says in place of its name: `out of sync · 3 resources · target moved`.
-fn said(part: &AppPart) -> Tally {
-    let state = match part.sync.as_str() {
-        "OutOfSync" => "out of sync".to_string(),
-        "" => "sync unknown".to_string(),
-        other => other.to_lowercase(),
+/// The section, titled by the sync: `OUT OF SYNC · 3 resources · target moved` on the warning.
+pub(super) fn part(
+    app: &AppState,
+    tab: &Opened,
+    (part, now): (&AppPart, Timestamp),
+) -> Part<'static> {
+    let (state, role) = match part.sync.as_str() {
+        "OutOfSync" => ("OUT OF SYNC".to_string(), Role::Warn),
+        "" => ("SYNC UNKNOWN".to_string(), Role::Faint),
+        other => (other.to_uppercase(), Role::Faint),
     };
-    let mut said = vec![state];
+    let mut said = Vec::new();
     let differ = part
         .resources
         .iter()
@@ -63,25 +36,52 @@ fn said(part: &AppPart) -> Tally {
     if part.sources.iter().any(moved) {
         said.push("target moved".into());
     }
-    let said = said.join(" · ");
-    match part.sync.as_str() {
-        "OutOfSync" => Tally::Warned(said),
-        _ => Tally::Note(said),
+    let mut out = Part::new(Section::Sync, rows(app, tab, (part, now)));
+    out.said = vec![Span::named(state, role)];
+    if !said.is_empty() {
+        out.said
+            .push(Span::thin(format!(" · {}", said.join(" · ")), role));
     }
+    if role == Role::Warn {
+        out.ground = Ground::Tint(Role::Warn);
+    }
+    out
 }
 
-/// The section: its lines as blocks, the first under the table's header.
-pub(super) fn section<'a>(app: &AppState, tab: &Opened, part: &AppPart) -> Parted<'a> {
-    let lines = lines(app, tab, part).into_iter().enumerate();
-    let blocks = lines.map(|(at, line)| Block::Revision(line, at == 0));
-    (Section::Sync, said(part), blocks.collect())
+/// The header, then each source and its revisions, the revisions' cells set in columns.
+fn rows(app: &AppState, tab: &Opened, (part, now): (&AppPart, Timestamp)) -> Vec<Row<'static>> {
+    let mut lines = lines(app, tab, (part, now));
+    let header = ["", "REVISION", "AUTHOR", "WHEN", "MESSAGE"];
+    let mut cells = vec![header.map(|one| Span::sign(one, Role::Faint)).to_vec()];
+    let revisions = lines.iter_mut().filter(|(revision, _)| *revision);
+    let mut rows: Vec<&mut Row<'static>> = revisions.map(|(_, row)| row).collect();
+    cells.extend(rows.iter_mut().map(|row| std::mem::take(&mut row.spans)));
+    let mut set = tabled(cells)
+        .into_iter()
+        .map(|cells| [vec![Span::gap(4)], cells].concat());
+    let header = Row::of(set.next().unwrap_or_default());
+    for (row, cells) in rows.into_iter().zip(set) {
+        row.spans = cells;
+    }
+    let mut out = vec![header];
+    out.extend(lines.into_iter().map(|(_, row)| row));
+    out
 }
 
-fn lines(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Line> {
+/// Each source's row, then its revisions' unless it is folded; `true` for a revision.
+fn lines(
+    app: &AppState,
+    tab: &Opened,
+    (part, now): (&AppPart, Timestamp),
+) -> Vec<(bool, Row<'static>)> {
     let mut out = Vec::new();
     for (at, one) in part.sources.iter().enumerate() {
         let shut = tab.folded(&key(at), false);
-        out.push(Line::Source(Box::new(source_band::source(one, at, shut))));
+        let fold = Fold {
+            target: Target::ResourceFold(key(at), shut),
+            head: (0, 0),
+        };
+        out.push((false, source(one, at, &fold)));
         if shut {
             continue;
         }
@@ -90,23 +90,97 @@ fn lines(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Line> {
         for (at_row, (tag, role, revision)) in stands.into_iter().enumerate() {
             let revised = revised(&tab.link, part, at, revision);
             let read = match app.cluster.store.revisions.get(&revised) {
-                Some(Ok(meta)) if one.git() => Read::Meta(meta.clone()),
-                Some(Err(why)) if one.git() => Read::Failed(why.clone()),
+                Some(Ok(meta)) if one.git() => Read::Meta(meta),
+                Some(Err(why)) if one.git() => Read::Failed(why),
                 _ => Read::None,
             };
             let opens = opens(one, revision);
-            let revision = revision.to_string();
-            out.push(Line::Revision(Box::new(Revision {
-                tag,
-                role,
-                behind: behind && at_row > 0,
-                revision,
-                opens,
-                read,
-            })));
+            let mut row = Row::blank();
+            row.enter = opens
+                .clone()
+                .map(|one| Target::ResourceFollow(Box::new(one)));
+            let behind = behind && at_row > 0;
+            row.spans = cells((tag, role, revision), opens, (&read, behind), now);
+            row.fold = Some(fold.clone());
+            out.push((true, row));
         }
     }
     out
+}
+
+enum Read<'a> {
+    /// A chart version, or a commit not read yet.
+    None,
+    Meta(&'a RevisionMeta),
+    Failed(&'a String),
+}
+
+/// A revision's cells: its tag, its short sha that links to its diff, and what Argo CD said of it.
+fn cells(
+    (tag, role, revision): (&'static str, Role, &str),
+    opens: Option<Opens>,
+    (read, behind): (&Read, bool),
+    now: Timestamp,
+) -> Vec<Span<'static>> {
+    let shown = groove_types::short_sha(revision);
+    let sha = match (opens.is_some(), behind) {
+        (true, _) => Span::thin(shown, Role::Accent).face(Face::Link),
+        (false, true) => Span::thin(shown, Role::Muted),
+        (false, false) => Span::thin(shown, Role::Text),
+    };
+    let copy = Target::ResourceCopy(revision.to_string(), opens.map(Box::new));
+    let mut out = vec![Span::sign(tag, role).face(Face::Named), sha.on(copy).lit()];
+    let words = match read {
+        Read::None => return out,
+        Read::Failed(why) => return [out, vec![Span::sign((*why).clone(), Role::Bad)]].concat(),
+        Read::Meta(meta) => meta,
+    };
+    let when = words.date.map(|at| format!("{} ago", age(at, now)));
+    let said = if behind { Role::Muted } else { Role::Text };
+    out.extend([
+        Span::sign(words.author.clone(), Role::Muted),
+        Span::sign(when.unwrap_or_default(), Role::Ghost),
+        Span::sign(words.message.clone(), said),
+    ]);
+    out
+}
+
+/// `▾ SOURCE 1  git  gitlab.com/deploy  main · envs/acc`; a click on its name folds it.
+fn source(one: &AppSource, at: usize, fold: &Fold) -> Row<'static> {
+    let kind = match &one.chart {
+        Some(chart) => format!("chart {chart}"),
+        None => "git".into(),
+    };
+    let opens = one.git().then(|| Opens::Repo {
+        repo: one.repo.clone(),
+        target: one.target.clone(),
+    });
+    let mut details = vec![one.target.clone()];
+    details.extend(one.path.clone());
+    if !one.values.is_empty() {
+        details.push(format!("values {}", one.values.join(", ")));
+    }
+    let address = match opens.is_some() {
+        true => Span::thin(bare(&one.repo), Role::Accent).face(Face::Link),
+        false => Span::thin(bare(&one.repo), Role::Text),
+    };
+    let copy = Target::ResourceCopy(bare(&one.repo), opens.map(Box::new));
+    let folds = fold.target.clone();
+    let shut = matches!(&folds, Target::ResourceFold(_, true));
+    let mut row = Row::of(vec![
+        Span::gap(2),
+        Span::folded(!shut, Role::Faint).on(folds.clone()),
+        Span::gap(1),
+        Span::named(format!("SOURCE {}", at + 1), Role::Text).on(folds),
+        Span::gap(2),
+        Span::sign(kind, Role::Faint),
+        Span::gap(2),
+        address.on(copy).lit(),
+        Span::gap(2),
+        Span::sign(details.join(" · "), Role::Faint),
+    ]);
+    row.fold = Some(fold.clone());
+    row
 }
 
 /// The commits the sources stand at, each read once from Argo CD.
@@ -145,85 +219,8 @@ fn revised(link: &Link, part: &AppPart, at: usize, revision: &str) -> Revised {
     (app, source, revision.to_string())
 }
 
-pub(super) fn key(at: usize) -> String {
+fn key(at: usize) -> String {
     format!("sync/source-{at}")
-}
-
-/// The columns a revision fills: its tag and sha, who and when, then the message across the rest.
-const COLUMNS: [Columned; 4] = [
-    ("REVISION", "a1b2c3d4"),
-    ("AUTHOR", "Jean-Baptiste Doe"),
-    ("WHEN", "23h ago"),
-    ("MESSAGE", ""),
-];
-
-/// One line, under the table's header when `header`; the columns as the user dragged them.
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    rect: Rect,
-    (line, header): (&Line, bool),
-    (last, dragged): (Option<&str>, &BTreeMap<String, f32>),
-) {
-    let caret = Cell::fold(true, Role::Ghost);
-    let mut columns = vec![
-        Column::plain("", Width::FitCell(&caret)),
-        Column::plain("", Width::Fit("TARGET · NEVER SYNCED")),
-    ];
-    let end = COLUMNS.len() - 1;
-    let dragging = COLUMNS.iter().enumerate();
-    columns.extend(dragging.map(|(at, one)| grouped::column(one, at == end, dragged)));
-    let table = grouped::single(ctx, &columns, header);
-    match line {
-        Line::Source(one) => source_band::draw(ctx, (table, rect), one, last),
-        Line::Revision(one) => revision(ctx, (table, rect), one, last),
-    }
-}
-
-/// A revision's row: its tag, its short sha that links to its diff, and what Argo CD said of it.
-fn revision(
-    ctx: &mut Ctx,
-    (table, rect): (Table<'_, Target>, Rect),
-    one: &Revision,
-    last: Option<&str>,
-) {
-    let (author, when, message) = read(ctx.now, &one.read, one.behind);
-    let cells = vec![
-        Cell::small("", Role::Ghost),
-        Cell::small(one.tag, one.role).badge(),
-        Cell::small("", Role::Text),
-        Cell::body(author, Role::Muted),
-        Cell::small(when, Role::Ghost),
-        message,
-    ];
-    let laid = table.one(ctx, rect, Shown::row(cells));
-    let shown = groove_types::short_sha(&one.revision);
-    let role = match one.behind {
-        true => Role::Muted,
-        false => one.role,
-    };
-    let copied = copy::Copied::new(&shown, role, last).copies(&one.revision);
-    copied.opens(one.opens.clone()).draw(ctx, laid.cell(0, 2));
-}
-
-/// The author, the age and the message cell of what Argo CD said.
-fn read(now: Timestamp, read: &Read, behind: bool) -> (String, String, Cell<'_>) {
-    match read {
-        Read::None => (String::new(), String::new(), Cell::body("", Role::Text)),
-        Read::Failed(why) => (
-            String::new(),
-            String::new(),
-            Cell::small(why.as_str(), Role::Bad),
-        ),
-        Read::Meta(meta) => {
-            let ago = meta.date.map(|at| {
-                let age = groove_types::human_age(at.age_at(now).as_secs());
-                format!("{age} ago")
-            });
-            let role = if behind { Role::Muted } else { Role::Text };
-            let message = Cell::body(meta.message.as_str(), role);
-            (meta.author.clone(), ago.unwrap_or_default(), message)
-        }
-    }
 }
 
 /// A git commit opens its diff in the session; a chart version opens nothing.
@@ -234,4 +231,15 @@ fn opens(one: &AppSource, revision: &str) -> Option<Opens> {
         target: one.target.clone(),
         sha: revision.to_string(),
     })
+}
+
+/// A repository's address without its scheme, its credentials and `.git`.
+fn bare(repo: &str) -> String {
+    let path = repo.split_once("://").map_or(repo, |(_, rest)| rest);
+    let host = path.find('/').unwrap_or(path.len());
+    let path = match path[..host].rfind('@') {
+        Some(at) => &path[at + 1..],
+        None => path,
+    };
+    path.trim_end_matches(".git").to_string()
 }

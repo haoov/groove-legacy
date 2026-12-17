@@ -64,6 +64,9 @@ pub enum Mark {
     Sent,
     /// How a thing stands, in its colour.
     State,
+    /// A condition met, or not.
+    Met,
+    Unmet,
 }
 
 impl Mark {
@@ -85,13 +88,13 @@ impl Mark {
             Mark::Staged => Icon::Plus,
             Mark::Modified | Mark::Context | Mark::Warnings | Mark::State => Icon::Dot,
             Mark::Cluster => Icon::Kubernetes,
-            Mark::Read | Mark::Copied => Icon::Check,
+            Mark::Read | Mark::Copied | Mark::Met => Icon::Check,
             Mark::Copy => Icon::Copy,
             Mark::Search => Icon::Glass,
             Mark::Down => Icon::CaretDown,
             Mark::Sidebar => Icon::Sidebar,
             Mark::Note => Icon::Chat,
-            Mark::Close | Mark::Errors => Icon::Cross,
+            Mark::Close | Mark::Errors | Mark::Unmet => Icon::Cross,
             Mark::Edit => Icon::Pencil,
             Mark::Outward => Icon::Outward,
             Mark::Unticked => Icon::Box,

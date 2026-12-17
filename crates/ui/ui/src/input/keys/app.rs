@@ -230,7 +230,7 @@ fn object_view(forward: bool, ui: &mut Ui, app: &AppState, pinned: bool) -> Vec<
     let next = stepped(shown, forward, object_views(app, tab));
     match pinned {
         true => ui.session.view = View::Kubernetes(Some(next)),
-        false => (tab.view, tab.scroll) = (next, 0.0),
+        false => tab.show(next),
     }
     Vec::new()
 }

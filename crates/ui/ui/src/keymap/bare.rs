@@ -2,7 +2,7 @@
 
 use crate::input::Key;
 use crate::keymode::Region::{
-    self, Chat, Code, Forge, Overview, Rail, Reading, Sidebar, Table, Terminal,
+    self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
 use crate::views::session::agent_pane::proposed::ProposedAct;
 
@@ -49,11 +49,13 @@ pub struct Bare {
 }
 
 const ALL: &[Region] = &[
-    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading, Terminal,
+    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
 const LISTS: &[Region] = &[Rail, Sidebar];
-const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading];
-const ROWS: &[Region] = &[Chat, Forge, Overview];
+const PAGES: &[Region] = &[
+    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading,
+];
+const ROWS: &[Region] = &[Chat, Forge, Overview, Object];
 
 mod made;
 
@@ -61,7 +63,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, planned};
 
-pub const BARE: [Bare; 52] = [
+pub const BARE: [Bare; 53] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -161,6 +163,12 @@ pub const BARE: [Bare; 52] = [
         N::Open,
     ),
     bare(
+        (Key::Enter, false, "enter"),
+        ("open the link, or fold", "Open"),
+        &[Object],
+        N::Open,
+    ),
+    bare(
         (C('l'), false, "l"),
         ("its logs, on pods", "Open"),
         &[Table],
@@ -211,7 +219,7 @@ pub const BARE: [Bare; 52] = [
     bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        &[Chat, Forge, Overview, Table],
+        &[Chat, Forge, Overview, Table, Object],
         N::Copy,
     ),
     bare(

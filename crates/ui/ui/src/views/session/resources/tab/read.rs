@@ -1,26 +1,11 @@
-//! What the described view reads before it lays out: the events about the object, the pod's
-//! usage, and how wide the key column of its labels and annotations stands.
+//! What the described view reads before it lays out: the events about the object, the pod's usage.
 
 use std::sync::Arc;
 
 use groove_controllers::AppState;
 use groove_types::{Described, Usage};
-use groove_ui_kit::base::style::Role;
 
 use super::super::opened::Opened;
-use crate::ctx::Ctx;
-
-/// The key column of labels and annotations: as wide as the widest key, half of `room` at most.
-pub(super) fn key_width(ctx: &mut Ctx, object: &Described, room: f32) -> f32 {
-    let style = ctx.styles.small(Role::Ghost);
-    let keys = object
-        .labels
-        .iter()
-        .chain(&object.annotations)
-        .map(|(key, _)| key);
-    let widest = keys.map(|key| ctx.measure(key, &style)).fold(0.0, f32::max);
-    (widest + ctx.tokens.lg).min(room / 2.0)
-}
 
 /// The events about the object, warnings first, then the latest.
 pub(super) fn events(app: &AppState, tab: &Opened, object: &Described) -> Vec<Arc<Described>> {

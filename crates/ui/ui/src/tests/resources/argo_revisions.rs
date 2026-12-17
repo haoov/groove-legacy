@@ -50,9 +50,9 @@ fn an_out_of_sync_source_asks_argo_cd_for_both_commits_and_shows_their_messages(
     for shown in shown.into_iter().chain(["add the export job"]) {
         assert!(texts.iter().any(|one| one == shown), "{shown}: {texts:?}");
     }
-    let heading = texts.iter().find(|one| one.starts_with("OUT OF SYNC"));
-    let heading = heading.unwrap_or_else(|| panic!("the state as heading: {texts:?}"));
-    assert!(heading.ends_with("TARGET MOVED"), "{heading}");
+    let at = texts.iter().position(|one| one == "OUT OF SYNC");
+    let at = at.unwrap_or_else(|| panic!("the state as heading: {texts:?}"));
+    assert!(texts[at + 1].ends_with("target moved"), "{texts:?}");
     let asked = crate::frame_commands(&app, &ui, window());
     let again = asked
         .iter()

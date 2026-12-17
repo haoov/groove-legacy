@@ -1,54 +1,26 @@
 //! A value of an object's tab, copied by a click.
 
+use groove_controllers::Command;
 use groove_controllers::cluster::Command as Cluster;
-use groove_controllers::{AppState, Command};
-use groove_gfx::Icon;
-use groove_ui_kit::base::style::{Role, Styles};
 
 use super::fixture::{crashing, lands, link, opened};
 use super::{kind, pods};
-use crate::Ui;
 use crate::hit::Target;
 use crate::tests::drawn;
 use crate::tests::{click, window};
 use crate::views::session::resources::Link;
 
-/// The icons drawn, each with its colour.
-fn icons(app: &AppState, ui: &Ui) -> Vec<(Icon, groove_gfx::Color)> {
-    let (frame, _) = crate::view(app, ui, window(), &mut groove_gfx::Fonts::embedded());
-    let layers = frame.layers();
-    let all = layers.iter().flat_map(|one| one.icons.iter());
-    all.map(|one| (one.icon, one.color)).collect()
-}
-
 #[test]
-fn a_hovered_value_shows_the_copy_mark_and_a_click_copies_it_and_ticks() {
+fn a_click_on_a_value_copies_it() {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
-    let styles = Styles::new(app.config.theme(), window().tokens());
-    let copies = |icon, role| {
-        move |all: &[(Icon, groove_gfx::Color)]| all.contains(&(icon, styles.color(role)))
-    };
-    let (faint, ok) = (
-        copies(Icon::Copy, Role::Faint),
-        copies(Icon::Check, Role::Ok),
-    );
-    assert!(
-        !faint(&icons(&app, &ui)),
-        "no mark before the pointer comes"
-    );
     let (_, hits) = drawn(&app, &ui);
     let ip = Target::ResourceCopy("10.2.4.118".into(), None);
-    let at = hits.rect_of(&ip).expect("the pod ip copies");
-    crate::input::hover(&mut ui, &hits, at.x + 1.0, at.y + at.h / 2.0);
-    assert!(faint(&icons(&app, &ui)), "the mark shows on hover");
-    let (_, hits) = drawn(&app, &ui);
     let asked = click(hits.rect_of(&ip).expect("the pod ip"), &mut ui, &app, &hits);
     let copy = Cluster::CopyValue {
         text: "10.2.4.118".into(),
     };
     assert_eq!(asked, [Command::Cluster(copy)]);
-    assert!(ok(&icons(&app, &ui)), "the mark ticks green once copied");
 }
 
 #[test]

@@ -43,7 +43,7 @@ pub(super) fn draw<'a>(
             bare: true,
         },
         count,
-        offset: tab.scroll,
+        offset: tab.place.scroll,
         selected: None,
         sorted: Some(sorted.unwrap_or(Sorted::NONE)),
     };
@@ -87,26 +87,4 @@ pub(super) fn order<R>(rows: &mut [R], tab: &Opened, key: impl Fn(&R, &str) -> S
         let order = key(a, label).cmp(&key(b, label));
         if *descending { order.reverse() } else { order }
     });
-}
-
-/// The table a row stands alone in, its header above it when `header`.
-pub(super) fn single<'a>(
-    ctx: &Ctx,
-    columns: &'a [Column<'a, Target>],
-    header: bool,
-) -> Table<'a, Target> {
-    Table {
-        columns,
-        rows: Rows {
-            first: ctx.tokens.row,
-            under: 0.0,
-            ruled: false,
-            gridded: true,
-            bare: true,
-        },
-        count: 1,
-        offset: 0.0,
-        selected: None,
-        sorted: header.then_some(Sorted::NONE),
-    }
 }

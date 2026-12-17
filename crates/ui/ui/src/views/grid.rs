@@ -13,12 +13,12 @@ mod said;
 mod sight;
 mod walk;
 
-pub(crate) use column::here;
+pub(crate) use column::{here, tabled};
 pub(crate) use counted::{Counted, Counts, Starts};
 pub(crate) use out::Out;
 pub(crate) use paint::paint;
 pub(crate) use pane::{Pane, Place, drawn, kept, scrolled};
-pub(crate) use row::{Fold, Ground, Row, RowKey, Span};
+pub(crate) use row::{Face, Fold, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
 pub(crate) use sight::Sight;
 pub(crate) use walk::walked;

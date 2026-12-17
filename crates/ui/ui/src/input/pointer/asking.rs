@@ -65,7 +65,7 @@ fn written_now(ui: &mut Ui, written: Written) -> Vec<Command> {
     let synced = matches!(written.write, Write::Sync { .. });
     let tab = ui.session.resources.tab_mut();
     if let Some(tab) = tab.filter(|one| synced && one.link == written.link) {
-        (tab.view, tab.scroll) = (ObjectView::Resources, 0.0);
+        tab.show(ObjectView::Resources);
     }
     vec![written.command()]
 }

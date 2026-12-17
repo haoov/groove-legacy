@@ -17,6 +17,7 @@ use super::grouped::{self, Columned};
 use super::stages::{Stage, State, Step, stages};
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::grid::{Row, paint};
 
 const COLUMNS: [Columned; 4] = [
     ("STATE", "✓"),
@@ -80,7 +81,9 @@ fn progress(
 ) {
     let line = line.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
     if let Some(role) = argo::tint(part) {
-        argo::ground(ctx, line, role);
+        Panel::default()
+            .ground(ctx.styles.tint(role))
+            .draw(ctx, line);
     }
     let steps = stages.iter().flat_map(|stage| &stage.steps);
     let total = steps.clone().count().max(1);
@@ -99,7 +102,7 @@ fn progress(
     let [filled, _] = row_in(track, [part, Spec::fill()]);
     let working = ctx.styles.color(Role::Working);
     Panel::default().ground(working).draw(ctx, filled);
-    argo::operation(ctx, room, operation, ctx.now);
+    paint(ctx, room, &Row::of(argo::stated(operation, ctx.now)));
 }
 
 /// `⟳ wave 0 38 16 applied · 2 applying · 20 waiting`, after the fold caret.

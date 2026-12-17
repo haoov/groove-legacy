@@ -1,38 +1,29 @@
 //! An Argo CD Application's sections: its last sync on its outcome's colour, its conditions, its summary.
 
-use groove_gfx::Rect;
-use groove_types::{
-    AppCondition, AppPart, Operation, Retry, SyncWindows, SyncedResource, Timestamp,
-};
+use groove_types::{AppCondition, AppPart, Operation, Retry, SyncWindows, Timestamp};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, row_in};
-use groove_ui_kit::shape::Panel;
-use groove_ui_kit::text::Label;
 
 use super::super::opened::Section;
-use super::describe::{Block, Tally};
-use super::sections::Fact;
-use crate::ctx::Ctx;
+use super::describe::Part;
+use super::sections::{self, Fact, age};
+use crate::views::grid::{Ground, Row, Span, tabled};
 
-/// The operation, then the conditions where there are some.
-pub(super) fn parts(app: &AppPart) -> Vec<(Section, Tally, Vec<Block<'_>>)> {
+/// The operation on its colour, then the conditions where there are some.
+pub(super) fn parts(app: &AppPart, now: Timestamp) -> Vec<Part<'static>> {
     let mut out = Vec::new();
     if let Some(operation) = &app.operation {
-        let mut held = vec![Block::Operation(operation)];
-        if !operation.message.is_empty() {
-            held.push(Block::Said(&operation.message));
-        }
-        held.extend(operation.failed.iter().map(Block::Broke));
-        let said = match operation.running() {
+        let note = match operation.running() {
             true => "running",
             false => "last sync",
         };
-        out.push((Section::Operation, Tally::Note(said.to_string()), held));
+        let mut part = Part::new(Section::Operation, operated(operation, now));
+        (part.ground, part.whole) = (tint(app).map_or(Ground::Plain, Ground::Tint), true);
+        out.push(part.note(note.into(), Role::Faint));
     }
     if !app.conditions.is_empty() {
-        let count = Tally::Count(app.conditions.len());
-        let held = app.conditions.iter().map(Block::AppCondition).collect();
-        out.push((Section::Conditions, count, held));
+        let rows = conditions(&app.conditions, now);
+        out.push(Part::new(Section::Conditions, rows).count(app.conditions.len()));
     }
     out
 }
@@ -47,37 +38,44 @@ pub(super) fn tint(app: &AppPart) -> Option<Role> {
     }
 }
 
-/// A row of the operation.
-pub(super) fn operated(ctx: &mut Ctx, rect: Rect, block: &Block) {
-    match block {
-        Block::Operation(one) => operation(ctx, rect, one, ctx.now),
-        Block::Said(message) => said(ctx, rect, message),
-        Block::Broke(one) => broke(ctx, rect, one),
-        _ => {}
+/// The operation's row, what it says, then each resource it could not apply.
+fn operated(operation: &Operation, now: Timestamp) -> Vec<Row<'static>> {
+    let mut first = Row::of(vec![Span::gap(2)]);
+    first.spans.extend(stated(operation, now));
+    let mut out = vec![first];
+    if !operation.message.is_empty() {
+        let said = Span::thin(operation.message.clone(), Role::Text);
+        out.push(Row::of(vec![Span::gap(4), said]));
     }
+    let broke = operation.failed.iter().map(|one| {
+        let tag = match one.hook {
+            true => format!("{} · hook", one.kind),
+            false => one.kind.clone(),
+        };
+        vec![
+            Span::icon(Mark::Unmet, Role::Bad),
+            Span::sign(tag, Role::Ghost),
+            Span::named(one.name.clone(), Role::Text),
+            Span::thin(one.message.clone(), Role::Bad),
+        ]
+    });
+    for cells in tabled(broke.collect()) {
+        let mut row = Row::of(vec![Span::gap(4)]);
+        row.spans.extend(cells);
+        out.push(row);
+    }
+    out
 }
 
-/// A row of the operation, on its colour.
-pub(super) fn ground(ctx: &mut Ctx, line: Rect, role: Role) {
-    Panel::default()
-        .ground(ctx.styles.tint(role))
-        .draw(ctx, line);
-}
-
-/// `✗ Sync failed to a1b2c3d · started 4m ago by auto-sync · 38s · retry 2`.
-pub(super) fn operation(ctx: &mut Ctx, rect: Rect, operation: &Operation, now: Timestamp) {
-    let (said, role) = match operation.phase.as_str() {
-        "Failed" => ("✗ Sync failed", Role::Bad),
-        "Error" => ("✗ Sync error", Role::Bad),
-        "Running" => ("Syncing", Role::Working),
-        "Terminating" => ("Stopping", Role::Working),
-        _ => ("✓ Synced", Role::Ok),
+/// `✗ Sync failed  to a1b2c3d · started 4m ago by auto-sync · 38s · retry 2`.
+pub(super) fn stated(operation: &Operation, now: Timestamp) -> Vec<Span<'static>> {
+    let (mark, said, role) = match operation.phase.as_str() {
+        "Failed" => (Mark::Unmet, "Sync failed", Role::Bad),
+        "Error" => (Mark::Unmet, "Sync error", Role::Bad),
+        "Running" => (Mark::Busy, "Syncing", Role::Working),
+        "Terminating" => (Mark::Busy, "Stopping", Role::Working),
+        _ => (Mark::Met, "Synced", Role::Ok),
     };
-    let mut room = rect;
-    if operation.running() {
-        room = turning(ctx, room, role);
-    }
-    Label::new(said, ctx.styles.body(role)).left(ctx, &mut room, ctx.tokens.sm);
     let mut about = Vec::new();
     if let Some(revision) = &operation.revision {
         about.push(format!("to {}", groove_types::short_sha(revision)));
@@ -87,66 +85,40 @@ pub(super) fn operation(ctx: &mut Ctx, rect: Rect, operation: &Operation, now: T
             true => String::new(),
             false => format!(" by {}", operation.by),
         };
-        about.push(format!(
-            "started {} ago{by}",
-            groove_types::human_age(started.age_at(now).as_secs())
-        ));
+        about.push(format!("started {} ago{by}", age(started, now)));
     }
     let ended = operation.finished.or(operation.running().then_some(now));
     if let (Some(started), Some(ended)) = (operation.started, ended) {
-        about.push(groove_types::human_age(started.age_at(ended).as_secs()));
+        about.push(age(started, ended));
     }
     if operation.retries > 0 {
         about.push(format!("retry {}", operation.retries));
     }
-    Label::new(&about.join(" · "), ctx.styles.small(Role::Faint)).draw(ctx, room);
+    vec![
+        Span::icon(mark, role),
+        Span::gap(1),
+        Span::named(said, role),
+        Span::gap(2),
+        Span::thin(about.join(" · "), Role::Faint),
+    ]
 }
 
-/// The busy mark turning at the left of `room`; returns the room after it.
-pub(super) fn turning(ctx: &mut Ctx, room: Rect, role: Role) -> Rect {
-    let size = Spec::default().width(ctx.tokens.small);
-    let gap = Spec::default().width(ctx.tokens.xs);
-    let [mark, _, rest] = row_in(room, [size, gap, Spec::fill()]);
-    let tall = Spec::default().height(ctx.tokens.small);
-    let [_, mark, _] = column_in(mark, [Spec::fill(), tall, Spec::fill()]);
-    groove_ui_kit::widgets::busy(ctx, mark, role);
-    rest
-}
-
-pub(super) fn said(ctx: &mut Ctx, rect: Rect, message: &str) {
-    Label::new(message, ctx.styles.body(Role::Text)).draw(ctx, rect);
-}
-
-/// A resource the sync could not apply: its kind and name, then why.
-pub(super) fn broke(ctx: &mut Ctx, rect: Rect, one: &SyncedResource) {
-    let mark = Spec::default().width(ctx.tokens.lg);
-    let kind = Spec::default().width(ctx.tokens.aside_near);
-    let name = ctx.tokens.aside_mid * ctx.tokens.text / ctx.tokens.small;
-    let name = Spec::default().width(name);
-    let [at, of, named, why] = row_in(rect, [mark, kind, name, Spec::fill()]);
-    Label::new("✗", ctx.styles.small(Role::Bad)).draw(ctx, at);
-    let tag = match one.hook {
-        true => format!("{} · hook", one.kind.to_lowercase()),
-        false => one.kind.to_lowercase(),
-    };
-    Label::new(&tag, ctx.styles.small(Role::Ghost)).draw(ctx, of);
-    Label::new(&one.name, ctx.styles.body(Role::Text)).draw(ctx, named);
-    Label::new(&one.message, ctx.styles.body(Role::Bad)).draw(ctx, why);
-}
-
-/// A condition: a warning in yellow, an error in red, then what it says and since when.
-pub(super) fn condition(ctx: &mut Ctx, rect: Rect, one: &AppCondition, now: Timestamp) {
-    let role = match one.kind.ends_with("Warning") {
-        true => Role::Warn,
-        false => Role::Bad,
-    };
-    let mut room = rect;
-    Label::new(&one.kind, ctx.styles.body(role)).left(ctx, &mut room, ctx.tokens.md);
-    if let Some(at) = one.at {
-        let since = format!("{} ago", groove_types::human_age(at.age_at(now).as_secs()));
-        Label::new(&since, ctx.styles.small(Role::Ghost)).right(ctx, &mut room, ctx.tokens.md);
-    }
-    Label::new(&one.message, ctx.styles.body(Role::Text)).draw(ctx, room);
+/// A condition: a warning in yellow, an error in red, what it says, and since when.
+fn conditions(all: &[AppCondition], now: Timestamp) -> Vec<Row<'static>> {
+    let cells = all.iter().map(|one| {
+        let role = match one.kind.ends_with("Warning") {
+            true => Role::Warn,
+            false => Role::Bad,
+        };
+        vec![
+            Span::named(one.kind.clone(), role),
+            Span::thin(one.message.clone(), Role::Text),
+        ]
+    });
+    let since = all.iter().map(|one| one.at.map(|at| age(at, now)));
+    let rows = tabled(cells.collect()).into_iter().zip(since);
+    rows.map(|(cells, since)| sections::ended(cells, since))
+        .collect()
 }
 
 /// Where it syncs to and on which context, once the kubeconfig is `read`, and how.
@@ -176,10 +148,10 @@ pub(super) fn facts(app: &AppPart, context: Option<String>, read: bool) -> Vec<F
 }
 
 /// How it syncs: by itself or by hand, the options every sync applies, and how a failure retries.
-pub(super) fn policy<'a>(
-    app: &'a AppPart,
+pub(super) fn policy(
+    app: &AppPart,
     windows: Option<&Result<SyncWindows, String>>,
-) -> (Section, Tally, Vec<Block<'a>>) {
+) -> Part<'static> {
     let on = |set: bool| if set { "on" } else { "off" };
     let automated = match app.automated {
         Some((prune, heal)) => {
@@ -197,11 +169,7 @@ pub(super) fn policy<'a>(
         None => Fact::new("retry", "none".into(), Role::Muted),
     };
     let facts = vec![automated, options, retry, windowed(windows)];
-    (
-        Section::Policy,
-        Tally::Count(0),
-        vec![Block::Summary(facts)],
-    )
+    Part::new(Section::Policy, sections::facts(facts))
 }
 
 /// `shut · deny 0 22 * * * for 8h Europe/Paris, by hand passes, active`.

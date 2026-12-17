@@ -4,6 +4,7 @@ use std::borrow::Cow;
 
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
+use groove_ui_kit::widgets::Bar;
 
 use crate::hit::Target;
 
@@ -21,6 +22,8 @@ pub(crate) enum Face {
     Strong,
     Em,
     Code,
+    /// What enter or ctrl+click opens, underlined.
+    Link,
 }
 
 /// Characters on consecutive cells, in one face and role, a click where it has a target.
@@ -36,6 +39,8 @@ pub(crate) struct Span<'a> {
     pub kept: bool,
     /// Whether the pointer lights it, with its neighbours of the same target.
     pub lit: bool,
+    /// A bar across its cells, in place of its text.
+    pub bar: Option<Bar>,
 }
 
 impl<'a> Span<'a> {
@@ -48,6 +53,7 @@ impl<'a> Span<'a> {
             mark: None,
             kept: true,
             lit: false,
+            bar: None,
         }
     }
 
@@ -88,6 +94,14 @@ impl<'a> Span<'a> {
         }
     }
 
+    /// A bar `width` cells wide.
+    pub(crate) fn bar(width: usize, bar: Bar) -> Self {
+        Self {
+            bar: Some(bar),
+            ..Self::sign(" ".repeat(width), bar.role)
+        }
+    }
+
     pub(crate) fn on(mut self, target: Target) -> Self {
         self.target = Some(target);
         self
@@ -109,7 +123,7 @@ impl<'a> Span<'a> {
 }
 
 /// What `space` opens or closes, and the row it leaves held.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Fold {
     pub target: Target,
     pub head: RowKey,

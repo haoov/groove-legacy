@@ -16,11 +16,12 @@ pub(crate) fn walked(
     let down = matches!(act, Normal::Down | Normal::HalfDown | Normal::TurnOn);
     Some(match act {
         Normal::Down | Normal::Up => {
-            let to = stepped(now, sight.seen(scroll), last, down);
+            let to = stepped(now, (sight.seen(scroll), sight.foot), last, down);
             (to, sight.showing(to, scroll))
         }
         Normal::HalfDown | Normal::HalfUp => {
-            let from = now.unwrap_or_else(|| stepped(None, sight.seen(scroll), last, true));
+            let seen = (sight.seen(scroll), sight.foot);
+            let from = now.unwrap_or_else(|| stepped(None, seen, last, true));
             halved(sight, (from, scroll), last, down)
         }
         Normal::Top => (0, sight.extent()),
@@ -36,10 +37,16 @@ pub(crate) fn walked(
     })
 }
 
-/// The row under or over the one held; the last in sight when none is.
-fn stepped(now: Option<usize>, seen: Range<usize>, last: usize, down: bool) -> usize {
+/// The row under or over the one held; when none is, the last in sight, or the first unless `foot`.
+fn stepped(
+    now: Option<usize>,
+    (seen, foot): (Range<usize>, bool),
+    last: usize,
+    down: bool,
+) -> usize {
     match now {
-        None => seen.end.saturating_sub(1).min(last),
+        None if foot => seen.end.saturating_sub(1).min(last),
+        None => seen.start.min(last),
         Some(at) if down => (at + 1).min(last),
         Some(at) => at.saturating_sub(1),
     }

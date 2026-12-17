@@ -148,6 +148,7 @@ pub struct Hits {
     forge: chat::Laid,
     overview: chat::Laid,
     listed: chat::Laid,
+    object: chat::Laid,
     /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
     grids: Vec<(u64, (f32, f32), Lifted)>,
 }

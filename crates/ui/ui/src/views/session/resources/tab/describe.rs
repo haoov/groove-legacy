@@ -1,297 +1,206 @@
-//! The described view: one column of sections, each under a heading that folds it.
+//! The described view: a block each section, under a rule that folds it.
 
-use std::sync::Arc;
+use std::rc::Rc;
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
-use groove_types::{
-    AppCondition, Condition, Container, Described, Operation, PodPart, SyncedResource, Usage,
-};
+use groove_gfx::Rect;
+use groove_types::{Described, Timestamp};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::{rounded_slice, scrolled};
 
+use super::super::ObjectView;
 use super::super::opened::{Opened, Section};
-use super::argo;
-use super::containers;
-use super::destined;
-use super::read::{events, key_width, usage};
-use super::relations::{self, Line};
-use super::revisions;
-use super::sections::{self, Fact};
+use super::read::{events, usage};
+use super::{argo, containers, destined, relations, revisions, sections};
+use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::Scroller;
+use crate::hit::Target;
+use crate::views::grid::{self, Blocks, Fold, Grid, Ground, Row, Span, drawn, key_of};
 
-/// The widths the user dragged the tab's columns to.
-type Dragged = std::collections::BTreeMap<String, f32>;
-
-/// One block of the column, stacked from the top.
-pub(super) enum Block<'a> {
-    Heading(Section, Tally),
-    Operation(&'a Operation),
-    Said(&'a str),
-    Broke(&'a SyncedResource),
-    AppCondition(&'a AppCondition),
-    /// A line of the sync's table, under its header when it is the first.
-    Revision(revisions::Line, bool),
-    Condition(&'a Condition),
-    Summary(Vec<Fact>),
-    /// A line of a table, under its header when it is the first.
-    Relation(Line, bool),
-    Container(&'a Container, bool),
-    /// A line of an unfolded container.
-    Detail((&'static str, String)),
-    Pair(&'a (String, String)),
-    Event(&'a groove_types::EventRow),
-    /// The room between two cards.
-    Gap,
+/// A section: what its rule says after the fold, the ground it stands on, its rows.
+pub(super) struct Part<'a> {
+    pub section: Section,
+    pub said: Vec<Span<'a>>,
+    pub ground: Ground,
+    /// Whether its rows stand on its ground, as its rule does.
+    pub whole: bool,
+    pub rows: Vec<Row<'a>>,
 }
 
-/// What a section's heading says after its name.
-pub(super) enum Tally {
-    Count(usize),
-    Note(String),
-    /// A note in the warning colour, its heading on the warning's ground.
-    Warned(String),
+impl<'a> Part<'a> {
+    pub(super) fn new(section: Section, rows: Vec<Row<'a>>) -> Self {
+        let title = match section {
+            Section::Policy => "SYNC POLICY".to_string(),
+            other => format!("{other:?}").to_uppercase(),
+        };
+        Self {
+            section,
+            said: vec![Span::named(title, Role::Text)],
+            ground: Ground::Plain,
+            whole: false,
+            rows,
+        }
+    }
+
+    pub(super) fn count(mut self, count: usize) -> Self {
+        self.said
+            .push(Span::thin(format!(" · {count}"), Role::Faint));
+        self
+    }
+
+    pub(super) fn note(mut self, note: String, role: Role) -> Self {
+        self.said.extend([Span::gap(2), Span::thin(note, role)]);
+        self
+    }
 }
 
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    body: Rect,
+/// The sections' rows, a block each, under the section's key.
+pub(crate) struct Sheet<'a> {
+    parts: Vec<(u64, Vec<Row<'a>>)>,
+}
+
+impl<'a> Blocks for Sheet<'a> {
+    type Line = Row<'a>;
+
+    fn count(&self) -> usize {
+        self.parts.len()
+    }
+
+    fn lines(&self, at: usize) -> Vec<Row<'a>> {
+        self.parts[at].1.clone()
+    }
+
+    fn size(&self, at: usize) -> usize {
+        self.parts[at].1.len()
+    }
+
+    fn key(&self, at: usize) -> u64 {
+        self.parts[at].0
+    }
+}
+
+/// Whether `view` shows the object described: Describe, or Resources on anything but an Application.
+pub(crate) fn describes(view: ObjectView, object: &Described) -> bool {
+    match view {
+        ObjectView::Describe => true,
+        ObjectView::Resources => object.app.is_none(),
+        _ => false,
+    }
+}
+
+/// The open object described at `cols` characters, while its tab shows it so.
+pub(crate) fn grid_of<'a>(
+    app: &'a AppState,
+    ui: &'a Ui,
+    (cols, now): (usize, Timestamp),
+) -> Option<Grid<Sheet<'a>>> {
+    let tab = ui.session.resources.tab()?;
+    let object = tab.link.read(app)?;
+    if !describes(ui.session.object_view().unwrap_or(tab.view), object) {
+        return None;
+    }
+    let parts = parts(app, (tab, object), (cols, now));
+    let parts = parts.into_iter().map(|part| laid(part, tab, cols));
+    let sheet = Sheet {
+        parts: parts.collect(),
+    };
+    let starts = Rc::new(grid::count(&sheet));
+    Some(Grid::new(sheet, starts))
+}
+
+pub(super) fn draw(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
+    drawn::<super::ObjectPane>(ctx, app, ui, body);
+}
+
+/// The section's rule, then its rows unless it is folded, then a blank; each row folds back to
+/// the first row of its fold.
+fn laid<'a>(part: Part<'a>, tab: &Opened, cols: usize) -> (u64, Vec<Row<'a>>) {
+    let key = key_of(part.section);
+    let open = !tab.shut.contains(&part.section);
+    let target = Target::ResourceSection(part.section);
+    let mut rule = Row::of(vec![Span::folded(open, Role::Faint), Span::gap(1)]);
+    rule.spans.extend(part.said);
+    let dashes = cols.saturating_sub(rule.width() + 2);
+    rule.push(Span::gap(1));
+    rule.push(Span::sign("─".repeat(dashes), Role::Ghost));
+    let folds = Fold {
+        target: target.clone(),
+        head: (key, 0),
+    };
+    (rule.target, rule.fold, rule.ground) = (Some(target), Some(folds.clone()), part.ground);
+    let mut rows = vec![rule];
+    for mut row in part.rows.into_iter().filter(|_| open) {
+        if part.whole {
+            row.ground = part.ground;
+        }
+        let own = row.fold.take().map(|fold| {
+            let first = rows.iter().position(|one| one.fold.as_ref() == Some(&fold));
+            let at = first.unwrap_or(rows.len());
+            Fold {
+                head: (key, at),
+                ..fold
+            }
+        });
+        row.fold = own.or_else(|| Some(folds.clone()));
+        rows.push(row);
+    }
+    rows.push(Row::blank());
+    (key, rows)
+}
+
+/// Each section the object has, in order.
+fn parts(
     app: &AppState,
     (tab, object): (&Opened, &Described),
-    dragged: &Dragged,
-) {
-    let events = events(app, tab, object);
-    let blocks = blocks(app, (tab, object), &events, ctx.now);
-    let md = ctx.tokens.md;
-    let usage = usage(app, tab);
-    let keys = key_width(ctx, object, body.w - (md + md) * 2.0);
-    let heights: Vec<f32> = blocks.iter().map(|one| height(ctx, one)).collect();
-    let indexed: Vec<(usize, &Block)> = blocks.iter().enumerate().collect();
-    let tint = tinted(object, &blocks);
-    let mut tip = None;
-    let extent = scrolled(
-        ctx,
-        body,
-        tab.scroll,
-        &indexed,
-        |(at, _)| heights[*at],
-        |ctx, line, (at, block)| {
-            if matches!(block, Block::Gap) {
-                return;
-            }
-            let card = line.pad(Edges::across(md, md));
-            let tinted = tint.filter(|(_, until)| at < until).map(|(role, _)| role);
-            let gap = |one: Option<&Block>| matches!(one, None | Some(Block::Gap));
-            let ends = (gap(blocks.get(at.wrapping_sub(1))), gap(blocks.get(at + 1)));
-            carded(ctx, card, (block, ends), tinted);
-            let rect = inset(ctx, card, block);
-            let drawn = one(ctx, rect, block, (tab, keys, usage.as_ref()), dragged);
-            tip = drawn.or(tip.take());
-        },
-    );
-    let whole: f32 = heights.iter().sum::<f32>();
-    let extent = extent.max(whole - body.h);
-    ctx.app.hits.scrolls(Scroller::Resources, extent);
-    if let Some(tip) = &tip {
-        containers::tip(ctx, tip);
-    }
-}
-
-/// Where a block's own content stands inside its card.
-fn inset(ctx: &Ctx, card: Rect, block: &Block) -> Rect {
-    match block {
-        Block::Heading(..) => card,
-        Block::Container(..) | Block::Relation(..) | Block::Revision(..) | Block::Detail(_) => {
-            card.pad(Edges::across(ctx.tokens.hairline, ctx.tokens.hairline))
-        }
-        _ => card.pad(Edges::across(ctx.tokens.md, ctx.tokens.md)),
-    }
-}
-
-/// A slice of its section's card: the sunk ground inside the panel's edge, the heading on its
-/// band, ruled off under it unless the section is folded to it alone. The operation's colour
-/// tints its card whole, its heading included; a heading that warns is washed in yellow alone.
-fn carded(ctx: &mut Ctx, card: Rect, (block, ends): (&Block, (bool, bool)), tint: Option<Role>) {
-    let ground = match tint {
-        Some(role) => ctx.styles.tint(role),
-        None => ctx.styles.band(),
-    };
-    rounded_slice(ctx, card, ends, (ground, Some(ctx.styles.panel_edge())));
-    if !matches!(block, Block::Heading(..)) {
-        return;
-    }
-    let alone = ends.1;
-    match tint {
-        None => groove_ui_kit::widgets::panel_head(ctx, card, alone),
-        Some(_) if !alone => groove_ui_kit::shape::hairline(ctx, card, ctx.styles.line()),
-        Some(_) => {}
-    }
-    if tint.is_none() && matches!(block, Block::Heading(_, Tally::Warned(_))) {
-        let wash = ctx.styles.row_tint(Role::Warn);
-        rounded_slice(ctx, card, ends, (wash, Some(ctx.styles.panel_edge())));
-        if !alone {
-            groove_ui_kit::shape::hairline(ctx, card, ctx.styles.line());
-        }
-    }
-}
-
-/// One block in `rect`; a container's row returns the tip under the pointer.
-fn one(
-    ctx: &mut Ctx,
-    rect: Rect,
-    block: &Block,
-    (tab, keys, usage): (&Opened, f32, Option<&Usage>),
-    dragged: &Dragged,
-) -> Option<containers::Tip> {
-    let last = tab.copied.as_deref();
-    match block {
-        Block::Heading(section, tally) => {
-            sections::heading(ctx, rect, (*section, tab.shut.contains(section)), tally)
-        }
-        Block::Operation(_) | Block::Said(_) | Block::Broke(_) => argo::operated(ctx, rect, block),
-        Block::AppCondition(one) => argo::condition(ctx, rect, one, ctx.now),
-        Block::Revision(line, header) => {
-            revisions::draw(ctx, rect, (line, *header), (last, dragged));
-        }
-        Block::Condition(one) => sections::condition(ctx, rect, one),
-        Block::Summary(facts) => sections::grid(ctx, rect, facts, last),
-        Block::Relation(line, header) => relations::draw(ctx, rect, (line, *header), last),
-        Block::Container(one, header) => {
-            return containers::row(ctx, rect, (tab, *one, *header), usage);
-        }
-        Block::Detail(line) => containers::detail(ctx, rect, line, last),
-        Block::Pair(pair) => sections::pair(ctx, rect, pair, (keys, last)),
-        Block::Event(row) => sections::event(ctx, rect, row, last),
-        Block::Gap => {}
-    }
-    None
-}
-
-/// The operation's colour, and the blocks of the first card it tints.
-fn tinted(object: &Described, blocks: &[Block]) -> Option<(Role, usize)> {
-    let role = object.app.as_deref().and_then(argo::tint)?;
-    let until = blocks
-        .iter()
-        .skip(1)
-        .position(|one| matches!(one, Block::Gap));
-    Some((role, until.map_or(blocks.len(), |at| at + 1)))
-}
-
-fn height(ctx: &Ctx, block: &Block) -> f32 {
-    let row = ctx.tokens.row;
-    match block {
-        Block::Summary(facts) => row * facts.len() as f32,
-        Block::Relation(_, true) | Block::Revision(_, true) | Block::Container(_, true) => {
-            row * 2.0
-        }
-        Block::Heading(..) => row + ctx.tokens.xs,
-        Block::Gap => ctx.tokens.md,
-        _ => row,
-    }
-}
-
-/// Each section the object has, in order, its heading then what it holds unless folded.
-fn blocks<'a>(
-    app: &AppState,
-    (tab, object): (&Opened, &'a Described),
-    events: &'a [Arc<Described>],
-    now: groove_types::Timestamp,
-) -> Vec<Block<'a>> {
-    let parts = parts(app, (tab, object), events, now);
-    let mut out = vec![Block::Gap];
-    for (section, count, held) in parts {
-        if out.len() > 1 {
-            out.push(Block::Gap);
-        }
-        out.push(Block::Heading(section, count));
-        if !tab.shut.contains(&section) {
-            out.extend(held);
-        }
-    }
-    out.push(Block::Gap);
-    out
-}
-
-/// Each section with what it says of itself and what it holds.
-fn parts<'a>(
-    state: &AppState,
-    (tab, object): (&Opened, &'a Described),
-    events: &'a [Arc<Described>],
-    now: groove_types::Timestamp,
-) -> Vec<(Section, Tally, Vec<Block<'a>>)> {
+    (cols, now): (usize, Timestamp),
+) -> Vec<Part<'static>> {
     let pod = object.pod.as_deref();
-    let app = object.app.as_deref();
-    let mut parts: Vec<(Section, Tally, Vec<Block<'a>>)> = Vec::new();
-    parts.extend(app.map(argo::parts).unwrap_or_default());
+    let argo = object.app.as_deref();
+    let mut parts = argo.map(|one| argo::parts(one, now)).unwrap_or_default();
     if let Some(pod) = pod {
-        let lines = pod.conditions.iter().map(Block::Condition).collect();
-        parts.push((Section::Conditions, Tally::Count(0), lines));
+        let rows = sections::conditions(&pod.conditions, now);
+        parts.push(Part::new(Section::Conditions, rows).count(pod.conditions.len()));
     }
-    parts.extend(app.map(|one| revisions::section(state, tab, one)));
-    let windows = state.cluster.store.windows.get(&tab.link.pod());
-    parts.extend(app.map(|one| argo::policy(one, windows.map(|(read, _)| read))));
-    let facts = match app {
+    parts.extend(argo.map(|one| revisions::part(app, tab, (one, now))));
+    let windows = app.cluster.store.windows.get(&tab.link.pod());
+    parts.extend(argo.map(|one| argo::policy(one, windows.map(|(read, _)| read))));
+    let facts = match argo {
         Some(one) => {
-            let context = destined::context(state, &tab.link.context, &one.destination);
-            argo::facts(one, context, state.cluster.found.is_some())
+            let context = destined::context(app, &tab.link.context, &one.destination);
+            argo::facts(one, context, app.cluster.found.is_some())
         }
-        None => sections::facts(state, tab, object, now),
+        None => sections::summary(app, tab, object, now),
     };
-    parts.push((
-        Section::Summary,
-        Tally::Count(0),
-        vec![Block::Summary(facts)],
-    ));
+    parts.push(Part::new(Section::Summary, sections::facts(facts)));
     if let Some(pod) = pod {
-        let count = Tally::Count(pod.containers.len());
-        parts.push((Section::Containers, count, contained(tab, pod)));
+        let rows = containers::rows(tab, pod, usage(app, tab).as_ref(), now);
+        parts.push(Part::new(Section::Containers, rows).count(pod.containers.len()));
     }
-    let [labels, annotations, events] = around(object, events);
-    parts.extend([labels, annotations]);
-    if app.is_none() {
-        let lines = relations::lines(state, tab, object);
-        let count = Tally::Count(relations::total(&lines));
-        let blocks = lines.into_iter().enumerate();
-        let blocks = blocks.map(|(at, line)| Block::Relation(line, at == 0));
-        parts.push((Section::Relations, count, blocks.collect()));
+    for (section, pairs) in [
+        (Section::Labels, &object.labels),
+        (Section::Annotations, &object.annotations),
+    ] {
+        parts.push(Part::new(section, sections::pairs(pairs, cols)).count(pairs.len()));
     }
-    parts.push(events);
+    if argo.is_none() {
+        let related = relations::related(app, tab, object);
+        let part = Part::new(Section::Relations, related.rows).count(related.total);
+        parts.push(match related.owner {
+            Some(owner) => part.note(owner, Role::Faint),
+            None => part,
+        });
+    }
+    parts.push(happened(app, (tab, object), now));
     parts
 }
 
-/// A row each container, the unfolded ones followed by their lines.
-fn contained<'a>(tab: &Opened, pod: &'a PodPart) -> Vec<Block<'a>> {
-    let mut out = Vec::new();
-    for (at, one) in pod.containers.iter().enumerate() {
-        out.push(Block::Container(one, at == 0));
-        if !containers::folded(tab, one) {
-            out.extend(containers::details(one).into_iter().map(Block::Detail));
-        }
+/// The events about the object, warnings first, and how many warn.
+fn happened(app: &AppState, (tab, object): (&Opened, &Described), now: Timestamp) -> Part<'static> {
+    let events = events(app, tab, object);
+    let rows: Vec<_> = events.iter().filter_map(|one| one.event.as_ref()).collect();
+    let warned = rows.iter().filter(|one| one.warning).count();
+    let part = Part::new(Section::Events, sections::events(&rows, now)).count(rows.len());
+    match warned {
+        0 => part,
+        _ => part.note(format!("{warned} warning"), Role::Warn),
     }
-    out
-}
-
-/// What every object has: its labels, its annotations, the events about it.
-fn around<'a>(
-    object: &'a Described,
-    events: &'a [Arc<Described>],
-) -> [(Section, Tally, Vec<Block<'a>>); 3] {
-    let rows = events.iter().filter_map(|one| one.event.as_ref());
-    let warned = rows.clone().filter(|one| one.warning).count();
-    let pairs = |all: &'a [(String, String)]| all.iter().map(Block::Pair).collect::<Vec<_>>();
-    let said = Tally::Note(format!("{} · {warned} warning", events.len()));
-    [
-        (
-            Section::Labels,
-            Tally::Count(object.labels.len()),
-            pairs(&object.labels),
-        ),
-        (
-            Section::Annotations,
-            Tally::Count(object.annotations.len()),
-            pairs(&object.annotations),
-        ),
-        (Section::Events, said, rows.map(Block::Event).collect()),
-    ]
 }

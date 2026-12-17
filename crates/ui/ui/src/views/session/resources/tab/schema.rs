@@ -43,9 +43,14 @@ pub(super) fn draw(ctx: &mut Ctx, rest: Rect, app: &AppState, tab: &Opened) {
     }
     let (row, line, gap) = (ctx.tokens.row, ctx.tokens.line, ctx.tokens.sm);
     let tall = |one: &Shown| row + line * one.said.len() as f32 + gap;
-    let extent = scrolled(ctx, body, tab.scroll, &lines, tall, |ctx, rect, one| {
-        drawn(ctx, rect, one, tab)
-    });
+    let extent = scrolled(
+        ctx,
+        body,
+        tab.place.scroll,
+        &lines,
+        tall,
+        |ctx, rect, one| drawn(ctx, rect, one, tab),
+    );
     let whole: f32 = lines.iter().map(tall).sum::<f32>();
     ctx.app
         .hits

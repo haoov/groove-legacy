@@ -50,7 +50,7 @@ pub(super) fn in_argo((key, mods): (Key, Modifiers), ui: &mut Ui) -> Vec<Command
         }
         key => {
             super::bar::typing(key, mods, &mut argo.search);
-            tab.scroll = 0.0;
+            tab.place = Default::default();
         }
     }
     Vec::new()

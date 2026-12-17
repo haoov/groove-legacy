@@ -192,12 +192,13 @@ fn applications_list_their_own_columns_and_one_opens_on_its_failed_sync() {
     for shown in [
         "OutOfSync",
         "Degraded",
-        "OPERATION · last sync",
-        "✗ Sync failed",
+        "OPERATION",
+        "last sync",
+        "Sync failed",
         "billing-migrate",
         "on · prune on · self-heal on",
         "SOURCE 1",
-        "· main · envs/acc",
+        "main · envs/acc",
         "gitlab.example.com/billing-eu-deploy",
         "e9f8a7b",
     ] {
@@ -211,7 +212,7 @@ fn applications_list_their_own_columns_and_one_opens_on_its_failed_sync() {
     let tab = ui.session.resources.tab().expect("its tab");
     assert!(tab.shut.contains(&events), "events fold until opened");
     let (frame, _) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
-    let red = styles.tint(groove_ui_kit::base::style::Role::Bad);
+    let red = styles.band_tint(groove_ui_kit::base::style::Role::Bad);
     let quads = frame.layers().iter().flat_map(|one| one.quads.iter());
     assert!(
         quads.into_iter().any(|one| one.color == red),

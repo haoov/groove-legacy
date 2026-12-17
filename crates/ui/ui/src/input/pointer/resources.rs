@@ -80,7 +80,7 @@ fn argo(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     if write.immediate() {
         return Some(vec![written.command()]);
     }
-    (tab.view, tab.scroll) = (resources::ObjectView::Diff, 0.0);
+    tab.show(resources::ObjectView::Diff);
     ui.ask(crate::Asking::Row(Box::new(written)));
     Some(Vec::new())
 }
@@ -103,16 +103,14 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
             };
             *sort = groove_ui_kit::widgets::sort_clicked(sort.take(), label.clone());
         }
+        Target::ResourceFollow(opens) => return Some(followed(ui, (**opens).clone())),
         Target::ResourceCopy(text, _) => {
-            if let Some(tab) = held.tab_mut() {
-                tab.copied = Some(text.clone());
-            }
             let copy = groove_controllers::cluster::Command::CopyValue { text: text.clone() };
             return Some(vec![Command::Cluster(copy)]);
         }
         Target::ResourceDrift(path, _) => {
             let tab = held.tab_mut()?;
-            (tab.view, tab.scroll) = (resources::ObjectView::Diff, 0.0);
+            tab.show(resources::ObjectView::Diff);
             tab.argo.landing = Some(path.clone());
         }
         Target::ResourceRow(uid) => {
@@ -124,7 +122,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
             let open = app.session.selected()?;
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;
             ui.session.resources.open(link);
-            ui.session.resources.tab_mut()?.view = *view;
+            ui.session.resources.tab_mut()?.show(*view);
         }
         _ if tabbed(target, held) => {}
         _ => return None,
@@ -190,7 +188,7 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
                 return false;
             };
             match target {
-                Target::ResourceView(view) => (tab.view, tab.scroll) = (*view, 0.0),
+                Target::ResourceView(view) => tab.show(*view),
                 Target::SchemaField(path) => {
                     let key = crate::views::session::resources::schema_key(path);
                     let open = tab.toggled.get(&key).copied().unwrap_or(false);
@@ -201,7 +199,7 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
                 Target::LogFollow => tab.logs.following = true,
                 Target::ArgoSearch => tab.argo.typing = true,
                 Target::ArgoFilter(filter) => {
-                    (tab.argo.filter, tab.scroll) = (Some(*filter), 0.0);
+                    (tab.argo.filter, tab.place) = (Some(*filter), Default::default());
                     tab.toggled.clear();
                 }
                 Target::ResourceFold(key, shut) => tab.fold(key, *shut),

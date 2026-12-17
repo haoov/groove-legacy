@@ -57,6 +57,7 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::ResourceOpen(_)
             | Target::ResourceDrift(..)
             | Target::ResourceCopy(..)
+            | Target::ResourceFollow(_)
             | Target::LogSource(_)
             | Target::LogPrevious(_)
             | Target::LogRange
