@@ -2,13 +2,16 @@
 
 use groove_controllers::{Command, agent};
 use groove_gfx::Fonts;
-use groove_types::SessionId;
+use groove_types::chat::Heard;
+use groove_types::{SessionId, Timestamp};
 
 use super::{chat_ui, talking};
 use crate::Focus;
 use crate::hit::Target;
-use crate::input::{Key, Modifiers};
+use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{ALT, click, press, typed, window};
+use crate::views::grid::{Pane, Place};
+use crate::views::session::agent_pane::chat::ChatPane;
 
 #[test]
 fn alt_a_gives_the_line_the_keys_and_alt_a_again_gives_them_back_to_the_middle() {
@@ -48,6 +51,31 @@ fn enter_sends_the_message_and_the_line_stays() {
     assert_eq!(sent, [Command::Agent(say)]);
     assert!(ui.on_line());
     assert!(ui.agent.prompt.is_empty());
+}
+
+#[test]
+fn sending_shows_the_end_and_j_back_in_the_conversation_holds_its_last_row() {
+    let app = talking(vec![Heard::You("one".into()), Heard::Said("two".into())]);
+    let mut ui = chat_ui();
+    ui.agent.place = Place {
+        held: Some((7, 0)),
+        scroll: 120.0,
+    };
+    press(Key::Char('a'), ALT, &mut ui, &app);
+    typed("go on", &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.agent.place, Place::default());
+    press(Key::Char('a'), ALT, &mut ui, &app);
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let j = Input::Key {
+        key: Key::Char('j'),
+        mods: Modifiers::default(),
+    };
+    handle(j, &mut ui, &app, &hits, window());
+    let at = (hits.chat().cols, Timestamp::default());
+    let grid = ChatPane::grid(&app, &ui, at).expect("the conversation");
+    assert_eq!(ui.agent.place.held, grid.key_at(grid.len() - 1));
+    assert_eq!(ui.agent.place.scroll, 0.0);
 }
 
 #[test]

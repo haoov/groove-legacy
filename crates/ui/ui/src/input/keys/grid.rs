@@ -46,6 +46,7 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         rows: grid.len(),
         line: seen.1.tokens().line,
         room: laid.room.h,
+        foot: P::ENDED,
     };
     let place = P::place(ui);
     let scroll = scrolled::<P>(sight, place.scroll);

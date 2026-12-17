@@ -6,6 +6,8 @@ pub(crate) struct Sight {
     pub rows: usize,
     pub line: f32,
     pub room: f32,
+    /// Whether a column shorter than the room rests on its foot, not its top.
+    pub foot: bool,
 }
 
 impl Sight {
@@ -22,9 +24,13 @@ impl Sight {
         (self.extent() - top).clamp(0.0, self.extent())
     }
 
-    /// Where `row`'s top stands under the room's top at `scroll`; the column rests on its foot.
+    /// Where `row`'s top stands under the room's top at `scroll`.
     pub(crate) fn y(self, row: usize, scroll: f32) -> f32 {
-        self.room + scroll - self.total() + row as f32 * self.line
+        let first = match self.foot {
+            true => self.room - self.total(),
+            false => -self.extent(),
+        };
+        first + scroll + row as f32 * self.line
     }
 
     /// The scroll that stands `row` at the room's top, or as near as the column lets it.

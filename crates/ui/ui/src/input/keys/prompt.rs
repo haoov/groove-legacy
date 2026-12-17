@@ -170,6 +170,6 @@ fn said(ui: &mut Ui, app: &AppState) -> Vec<Command> {
         return Vec::new();
     }
     ui.agent.prompt = Default::default();
-    ui.agent.place.scroll = 0.0;
+    ui.agent.place = Default::default();
     vec![Command::Agent(agent::Command::Say { session, text })]
 }

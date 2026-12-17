@@ -333,3 +333,14 @@ fn the_list_search_puts_the_best_name_first_until_a_column_is_picked() {
     let (web, worker) = lit(&app, &ui);
     assert!(worker < web, "a picked column wins");
 }
+
+#[test]
+fn a_list_shorter_than_its_room_starts_at_its_top() {
+    let (app, ui) = listing();
+    let (_, hits) = drawn(&app, &ui);
+    let first = crate::views::session::resources::row_uids(&app, &ui)[0].clone();
+    let row = hits
+        .rect_of(&Target::ResourceRow(first))
+        .expect("the first row");
+    assert_eq!(row.y, hits.listed().room.y);
+}

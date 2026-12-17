@@ -36,6 +36,7 @@ pub(crate) fn toggled(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metr
         rows,
         line: metrics.tokens().line,
         room: hits.chat().room.h,
+        foot: true,
     };
     let before = rows(ui);
     let scroll = ui.agent.place.scroll.min(sight(before).extent());

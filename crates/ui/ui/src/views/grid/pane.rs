@@ -64,6 +64,7 @@ pub(crate) fn drawn<'a, P: Pane>(
         rows: grid.len(),
         line: ctx.tokens.line,
         room: body.h,
+        foot: P::ENDED,
     };
     ctx.app.hits.scrolls(P::SCROLLER, sight.extent());
     let place = P::place(ui);
