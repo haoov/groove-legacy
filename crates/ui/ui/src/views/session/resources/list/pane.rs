@@ -1,0 +1,46 @@
+//! The Kubernetes list as a pane of the grid.
+
+use groove_controllers::AppState;
+use groove_gfx::Rect;
+use groove_types::Timestamp;
+
+use super::grid::Listed;
+use crate::Ui;
+use crate::ctx::Ctx;
+use crate::hit::{Hits, Scroller, chat::Laid};
+use crate::views::grid::{Grid, Pane, Place};
+
+pub(crate) struct ListPane;
+
+impl Pane for ListPane {
+    type Blocks<'a> = Listed<'a>;
+    const SCROLLER: Scroller = Scroller::Resources;
+
+    fn grid<'a>(
+        app: &'a AppState,
+        ui: &'a Ui,
+        (cols, _): (usize, Timestamp),
+    ) -> Option<Grid<Listed<'a>>> {
+        super::grid_of(app, ui, cols)
+    }
+
+    fn place(ui: &Ui) -> &Place {
+        &ui.session.resources.place
+    }
+
+    fn place_mut(ui: &mut Ui) -> &mut Place {
+        &mut ui.session.resources.place
+    }
+
+    fn laid(hits: &Hits) -> &Laid {
+        hits.listed()
+    }
+
+    fn laid_mut(hits: &mut Hits) -> &mut Laid {
+        hits.listed_mut()
+    }
+
+    fn room(_ctx: &mut Ctx, area: Rect) -> Rect {
+        area
+    }
+}

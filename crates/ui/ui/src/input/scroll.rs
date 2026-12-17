@@ -112,7 +112,7 @@ fn in_tab(ui: &mut Ui, hits: &Hits, delta: Delta, tokens: &Tokens) {
     let pixels = |height: f32| delta.down(height);
     let listed = ui.session.face() != crate::views::session::Face::File;
     match ui.session.view {
-        View::Kubernetes(_) if listed => ui.wheeled(Scroller::Resources, pixels(tokens.row), hits),
+        View::Kubernetes(_) if listed => ui.wheeled(Scroller::Resources, pixels(tokens.line), hits),
         _ => coded(ui, hits, (pixels(tokens.line), delta.across(tokens.line))),
     }
 }

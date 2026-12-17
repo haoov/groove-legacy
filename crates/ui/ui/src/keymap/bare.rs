@@ -51,7 +51,7 @@ pub struct Bare {
 const ALL: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading, Terminal,
 ];
-const LISTS: &[Region] = &[Rail, Sidebar, Table];
+const LISTS: &[Region] = &[Rail, Sidebar];
 const PAGES: &[Region] = &[Rail, Sidebar, Code, Table, Chat, Forge, Overview, Reading];
 const ROWS: &[Region] = &[Chat, Forge, Overview];
 
@@ -154,12 +154,17 @@ pub const BARE: [Bare; 52] = [
         &[Terminal],
         N::Line,
     ),
-    bare((C('y'), false, "y"), ("its YAML", "Open"), &[Table], N::Own),
+    bare(
+        (Key::Enter, false, "enter"),
+        ("open the object on Describe", "Open"),
+        &[Table],
+        N::Open,
+    ),
     bare(
         (C('l'), false, "l"),
         ("its logs, on pods", "Open"),
         &[Table],
-        N::Own,
+        N::Act('l'),
     ),
     bare(
         (C('['), false, "[ ]"),
@@ -206,7 +211,7 @@ pub const BARE: [Bare; 52] = [
     bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        ROWS,
+        &[Chat, Forge, Overview, Table],
         N::Copy,
     ),
     bare(

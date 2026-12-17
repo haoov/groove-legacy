@@ -16,6 +16,7 @@ mod walk;
 pub(crate) use column::here;
 pub(crate) use counted::{Counted, Counts, Starts};
 pub(crate) use out::Out;
+pub(crate) use paint::paint;
 pub(crate) use pane::{Pane, Place, drawn, kept, scrolled};
 pub(crate) use row::{Fold, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
@@ -39,6 +40,10 @@ pub(crate) trait Blocks {
     fn count(&self) -> usize;
     /// Block `at`'s rows, the blank that closes it included.
     fn lines(&self, at: usize) -> Vec<Self::Line>;
+    /// How many rows block `at` lays out.
+    fn size(&self, at: usize) -> usize {
+        self.lines(at).len()
+    }
     /// Whether `{` `}` stop on block `at`.
     fn heads(&self, _at: usize) -> bool {
         true
@@ -63,7 +68,7 @@ pub(crate) fn count<B: Blocks>(blocks: &B) -> Counts {
     for block in 0..blocks.count() {
         starts.push(at);
         keys.push(blocks.key(block));
-        at += blocks.lines(block).len();
+        at += blocks.size(block);
     }
     starts.push(at);
     Counts { starts, keys }

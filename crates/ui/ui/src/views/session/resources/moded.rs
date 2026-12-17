@@ -7,10 +7,8 @@ use groove_controllers::session_service::Open;
 use groove_gfx::{Edges, Rect};
 use groove_types::Attached;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, row_in};
-use groove_ui_kit::shape::hairline;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Search, Side, Tab, cap, tab_group};
+use groove_ui_kit::layout::{Spec, column_in};
+use groove_ui_kit::widgets::Search;
 
 use super::ObjectView;
 use super::opened::Opened;
@@ -18,6 +16,8 @@ use super::{list, pins, scope, tab};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::grid::rule::tabbed;
+use crate::views::grid::{Row, Span, paint};
 
 /// The middle in `area`, a gutter as the conversation's at its sides.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
@@ -28,14 +28,13 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     }
 }
 
-/// The band, a thin rule under it, and the room left under both.
+/// The band one grid row tall, and the room left under it.
 fn banded(ctx: &mut Ctx, column: Rect) -> (Rect, Rect) {
     let tall = |height: f32| Spec::default().height(height);
     let [band, _, body] = column_in(
         column,
-        [tall(ctx.tokens.row), tall(ctx.tokens.sm), Spec::fill()],
+        [tall(ctx.tokens.line), tall(ctx.tokens.sm), Spec::fill()],
     );
-    hairline(ctx, band, ctx.styles.panel_edge());
     (band, body)
 }
 
@@ -54,41 +53,36 @@ fn listed(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
     list::rows(ctx, app, ui, body);
 }
 
-/// `PODS · 6`, each context in its hue with its namespaces, then the pin at the right.
+/// `PODS · 6  staging shop`, each context in its hue with its namespaces, then `[PIN]`.
 fn list_band(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, band: Rect) {
     let held = &ui.session.resources;
-    let mut room = band.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-    let shown = pins::shown(app, open, held);
-    if shown.is_some() {
-        let pinned = shown.as_ref().is_some_and(|one| open.pins.contains(one));
-        let word = if pinned { "pinned" } else { "pin" };
-        Tab::new(word, Target::ResourcePin, pinned).right(ctx, &mut room, 0.0);
-    }
+    let mut row = Row::blank();
     if let (Some(kind), count) = list::counted(app, ui) {
-        let said = format!("{} · {count}", list::plural(&kind));
-        cap(ctx, &mut room, &said, Role::Text);
+        let said = format!("{} · {count}", kind.plural.to_uppercase());
+        row.push(Span::named(said, Role::Text));
     }
     let pairs = scope::held(open, held);
     for context in scope::shown_contexts(open, held) {
-        chip(ctx, app, &mut room, context, &pairs);
+        chip(&mut row, app, context, &pairs);
     }
+    if let Some(shown) = pins::shown(app, open, held) {
+        let pinned = open.pins.contains(&shown);
+        tabbed(&mut row.end, "PIN".into(), (pinned, Target::ResourcePin));
+    }
+    paint(ctx, band, &row);
 }
 
-/// A context in the hue Settings gives it, then its namespaces, from the left of `room`.
-fn chip(ctx: &mut Ctx, app: &AppState, room: &mut Rect, context: &str, pairs: &[Attached]) {
-    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
+/// A context in the hue Settings gives it, then its namespaces.
+fn chip(row: &mut Row, app: &AppState, context: &str, pairs: &[Attached]) {
     let hue = app.config.cluster(context).map(|one| one.hue);
-    let role = hue.map_or(Role::Faint, Role::Hue);
-    *room = row_in(*room, [Spec::wide(sm), Spec::fill()])[1];
-    Label::new(context, ctx.styles.label(role)).left(ctx, room, sm);
+    let named = Span::named(context.to_string(), hue.map_or(Role::Faint, Role::Hue));
+    row.push(Span::gap(2)).push(named);
     for one in pairs.iter().filter(|one| one.context == context) {
-        let label = match one.namespace.as_deref() {
-            Some(name) => Label::new(name, ctx.styles.code(Role::Muted)),
-            None => Label::new(super::WHOLE_NAME, ctx.styles.body(Role::Faint)),
-        };
-        label.left(ctx, room, sm);
+        row.push(Span::gap(1)).push(match one.namespace.as_deref() {
+            Some(name) => Span::thin(name.to_string(), Role::Muted),
+            None => Span::thin(super::WHOLE_NAME, Role::Faint),
+        });
     }
-    *room = row_in(*room, [Spec::wide(md), Spec::fill()])[1];
 }
 
 /// The object's band over its view; the editor's search over the band while it shows.
@@ -102,24 +96,25 @@ fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened
     tab::shown(ctx, body, app, (ui, one));
 }
 
-/// `api-0  pod · staging · shop`, its badges, then its views at the right.
+/// `api-0  pod · staging · shop  Running`, then `SYNC  REFRESH` and its views at the right.
 fn object_band(ctx: &mut Ctx, app: &AppState, band: Rect, (one, shown): (&Opened, ObjectView)) {
     let object = one.link.read(app).map(|one| &**one);
-    let mut room = band.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-    let views: Vec<_> = tab::views(object)
-        .iter()
-        .map(|view| Tab::new(view.label(), Target::ResourceView(*view), shown == *view))
-        .collect();
-    tab_group(ctx, &mut room, views, (Side::Right, ctx.tokens.md));
-    if object.is_some_and(|one| one.app.is_some()) {
-        tab::acts(ctx, &mut room);
-    }
     let link = &one.link;
-    let name = Label::new(&link.name, ctx.styles.file_head(Role::Text));
-    name.left(ctx, &mut room, ctx.tokens.md);
     let mut where_ = vec![link.kind.kind.to_lowercase(), link.context.clone()];
     where_.extend(link.namespace.clone());
-    let said = where_.join(" · ");
-    Label::new(&said, ctx.styles.body(Role::Faint)).left(ctx, &mut room, ctx.tokens.md);
-    tab::badges(ctx, room, object);
+    let mut row = Row::of(vec![
+        Span::named(link.name.as_str(), Role::Text),
+        Span::gap(2),
+        Span::thin(where_.join(" · "), Role::Faint),
+    ]);
+    tab::said(&mut row, object);
+    if object.is_some_and(|one| one.app.is_some()) {
+        tab::acts(&mut row.end);
+    }
+    for view in tab::views(object) {
+        let label = view.label().to_uppercase();
+        let chosen = (shown == *view, Target::ResourceView(*view));
+        tabbed(&mut row.end, label, chosen);
+    }
+    paint(ctx, band, &row);
 }

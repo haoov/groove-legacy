@@ -47,7 +47,7 @@ pub fn restore(held: &mut ResourcesUi, app: &AppState, open: &Open, pin: &Pin) {
         .iter()
         .find_map(|one| store.served(one, &pin.kind.group, &pin.kind.kind));
     held.kind = Some(served.unwrap_or_else(|| pin.kind.clone()));
-    (held.scroll, held.showing, held.typing) = (0.0, None, false);
+    (held.place.scroll, held.showing, held.typing) = (0.0, None, false);
 }
 
 /// `prod · staging / shop`: the contexts, then the namespaces, `*` for a whole cluster.

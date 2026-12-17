@@ -6,7 +6,7 @@ use groove_types::chat::Heard;
 use super::mr::acts::{on_mr, owned};
 use super::overview::overview;
 use super::plan::{planned, two_steps};
-use crate::hit::Hits;
+use crate::hit::{Hits, Target};
 use crate::tests::chat::{chat_ui, ran, talking};
 use crate::tests::window;
 
@@ -20,6 +20,19 @@ fn drawn(frame: &Frame, room: Rect) -> String {
     inside
         .flat_map(|run| run.text.chars().filter(|one| !one.is_ascii()))
         .collect()
+}
+
+/// The Kubernetes list's rows, its header and its band over them.
+fn listed(hits: &Hits) -> Rect {
+    let rows = hits.listed().room;
+    let top = hits
+        .rect_of(&Target::ResourcePin)
+        .map_or(rows.y, |one| one.y);
+    Rect {
+        y: top,
+        h: rows.bottom() - top,
+        ..rows
+    }
 }
 
 /// A conversation with every kind of row, its steps and its sent agent open.
@@ -57,10 +70,12 @@ fn a_grid_row_draws_only_characters_the_mono_faces_carry() {
     let mut planned_app = talking(Vec::new());
     planned(&mut planned_app, two_steps());
     let (chat_app, chat) = talked();
-    let panes: [(_, _, Room); 3] = [
+    let (list_app, list) = crate::tests::resources::listing();
+    let panes: [(_, _, Room); 4] = [
         (chat_app, chat, |hits| hits.chat().room),
         (planned_app, overview(), |hits| hits.overview().room),
         (owned(), on_mr(), |hits| hits.forge().room),
+        (list_app, list, listed),
     ];
     let mut seen = String::new();
     for (app, ui, room) in panes {

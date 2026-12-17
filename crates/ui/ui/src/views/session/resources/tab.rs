@@ -26,7 +26,6 @@ use groove_types::Described;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Badge, Button};
 
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
@@ -36,6 +35,7 @@ use super::health::{colour, status_colour};
 use super::opened::Opened;
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::grid::{Row, Span};
 
 /// The view shown under the heading, or why the object holds nothing yet.
 pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
@@ -61,18 +61,12 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
     }
 }
 
-/// The object's status badges from the left of `room`, as many as fit.
-pub(super) fn badges(ctx: &mut Ctx, room: Rect, object: Option<&Described>) {
-    let gap = ctx.tokens.sm;
-    let mut at = room.x;
+/// What the object says of itself, each word in its colour, two cells apart.
+pub(super) fn said(row: &mut Row, object: Option<&Described>) {
     let mut said = object.map(stands).unwrap_or_default();
     said.extend(object.and_then(|one| one.app.as_deref()).and_then(revision));
-    for (said, role) in said {
-        let badge = Badge::new(&said, role);
-        if at + badge.width(ctx) > room.right() {
-            break;
-        }
-        at = badge.at(ctx, room, at).right() + gap;
+    for (word, role) in said {
+        row.push(Span::gap(2)).push(Span::named(word, role));
     }
 }
 
@@ -101,14 +95,16 @@ pub(super) fn views(object: Option<&Described>) -> &'static [ObjectView] {
     }
 }
 
-/// An Application's SYNC, asked over its diff, and its REFRESH, left of its views.
-pub(super) fn acts(ctx: &mut Ctx, room: &mut Rect) {
-    let (gap, ground) = (ctx.tokens.sm, ctx.styles.panel_head());
-    let edge = ctx.styles.color(Role::Accent);
-    let sync = Button::new("SYNC", Target::ArgoSync, Role::Accent, ground).edged(edge);
-    sync.right(ctx, room, gap);
-    let refresh = Button::new("REFRESH", Target::ArgoRefresh, Role::Muted, ground);
-    refresh.right(ctx, room, gap);
+/// An Application's `SYNC`, asked over its diff, and its `REFRESH`, left of its views.
+pub(super) fn acts(end: &mut Vec<Span>) {
+    end.push(Span::named("SYNC", Role::Accent).on(Target::ArgoSync).lit());
+    end.push(Span::gap(2));
+    end.push(
+        Span::named("REFRESH", Role::Muted)
+            .on(Target::ArgoRefresh)
+            .lit(),
+    );
+    end.push(Span::gap(2));
 }
 
 /// What the object says of itself: a pod's status, a workload's ready replicas, an Application's sync and health.

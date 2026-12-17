@@ -16,6 +16,7 @@ mod written;
 
 pub use argo::{ArgoUi, Filter};
 pub use around::row_link;
+pub(crate) use list::ListPane;
 pub use list::uids as row_uids;
 pub use logs::{LogsUi, ObjectView, RANGES, first as first_container, log_key};
 pub use opened::{Link, Opens, Section};

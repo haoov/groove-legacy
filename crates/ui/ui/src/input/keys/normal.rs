@@ -10,6 +10,7 @@ use crate::hit::{Hits, Target};
 use crate::keymap::{Keymap, Normal, normal};
 use crate::layout::Layout;
 use crate::views::session::agent_pane::Band;
+use crate::views::session::resources::ListPane;
 use crate::{KeyMode, Overlay, Region, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -51,9 +52,12 @@ pub(super) fn keyed(
 /// Whether the region's own handler takes the move as an arrow.
 fn moves_by_keys(act: Normal, region: Region) -> bool {
     match region {
-        Region::Chat | Region::Forge | Region::Overview | Region::Reading | Region::Terminal => {
-            false
-        }
+        Region::Chat
+        | Region::Forge
+        | Region::Overview
+        | Region::Table
+        | Region::Reading
+        | Region::Terminal => false,
         Region::Code => !matches!(
             act,
             Normal::Top | Normal::Bottom | Normal::HalfDown | Normal::HalfUp
@@ -75,6 +79,7 @@ fn acted(
         Region::Chat => super::chat::acted(act, ui, app, seen),
         Region::Forge => super::forge::acted(act, ui, app, seen),
         Region::Overview => super::overview::acted(act, ui, app, seen),
+        Region::Table => super::grid::keyed::<ListPane>(act, ui, app, seen),
         _ => None,
     };
     if let Some(commands) = own {

@@ -126,7 +126,7 @@ fn a_header_orders_the_rows_by_its_column_and_again_the_other_way() {
 }
 
 #[test]
-fn a_column_s_edge_drags_its_width_kept_for_the_kind_and_drawn_wider() {
+fn a_column_s_edge_drags_its_width_in_whole_cells_kept_for_the_kind_and_drawn_wider() {
     let (app, mut ui) = listing();
     let (_, hits) = drawn(&app, &ui);
     let edge = hits
@@ -162,11 +162,8 @@ fn a_column_s_edge_drags_its_width_kept_for_the_kind_and_drawn_wider() {
         .get("pods")
         .and_then(|one| one.get("READY"))
         .copied();
-    let moved = header.w + 40.0;
-    assert!(
-        wide.is_some_and(|wide| (wide - moved).abs() < 0.01),
-        "{wide:?} {moved}"
-    );
+    let moved = ((header.w + 40.0) / window().advance).round();
+    assert_eq!(wide, Some(moved), "kept in whole cells");
     let (_, hits) = drawn(&app, &ui);
     let after = hits
         .rect_of(&Target::ResourceSort("READY".into()))
@@ -295,9 +292,9 @@ fn the_kept_order_gives_way_to_a_row_that_lands_and_to_a_sort_picked() {
 #[test]
 fn a_sideways_offset_with_the_list_shown_leaves_its_scroll_down() {
     let (_, mut ui) = listing();
-    ui.session.resources.scroll = 40.0;
+    ui.session.resources.place.scroll = 40.0;
     *ui.session.resources.across_mut() = 120.0;
-    assert_eq!(ui.session.resources.scroll, 40.0);
+    assert_eq!(ui.session.resources.place.scroll, 40.0);
 }
 
 #[test]
@@ -322,8 +319,8 @@ fn the_list_search_puts_the_best_name_first_until_a_column_is_picked() {
         let (texts, _) = drawn(app, ui);
         let table = texts
             .iter()
-            .position(|one| one == "STATUS")
-            .expect("the table");
+            .position(|one| one.starts_with("PODS ·"))
+            .expect("the band");
         let at = |piece: &str| texts[table..].iter().position(|one| one == piece);
         (
             at("web").expect("web lit whole"),

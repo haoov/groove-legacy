@@ -43,7 +43,7 @@ fn picking(ui: &mut Ui, app: &AppState, picked: Picked) -> Vec<Command> {
             let open = app.session.selected();
             let kind = open.and_then(|open| crate::palette::kind_chosen(app, open, &value));
             let held = &mut ui.session.resources;
-            (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
+            (held.kind, held.place.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
             ui.session.bring(View::KUBERNETES);
             ui.focus = Focus::Middle;
             Vec::new()

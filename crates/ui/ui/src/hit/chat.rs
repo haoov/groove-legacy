@@ -1,4 +1,4 @@
-//! Where the conversation's, the MR's and the Overview's grids stood in the last frame, for the keys to walk them.
+//! Where the conversation's, the MR's, the Overview's and the Kubernetes list's grids stood in the last frame, for the keys to walk them.
 
 use groove_gfx::Rect;
 
@@ -33,5 +33,13 @@ impl super::Hits {
 
     pub fn overview(&self) -> &Laid {
         &self.overview
+    }
+
+    pub fn listed_mut(&mut self) -> &mut Laid {
+        &mut self.listed
+    }
+
+    pub fn listed(&self) -> &Laid {
+        &self.listed
     }
 }

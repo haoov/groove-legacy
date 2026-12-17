@@ -90,7 +90,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
     let held = &mut ui.session.resources;
     match target {
         Target::ResourceKind(kind) => {
-            (held.kind, held.scroll, held.showing) = (Some(kind.clone()), 0.0, None);
+            (held.kind, held.place.scroll, held.showing) = (Some(kind.clone()), 0.0, None);
         }
         Target::ResourceSearch => held.typing = true,
         Target::ResourceGroup(group) => {
@@ -119,6 +119,12 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
             let open = app.session.selected()?;
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;
             ui.session.resources.open(link);
+        }
+        Target::ResourceShow(uid, view) => {
+            let open = app.session.selected()?;
+            let link = resources::row_link(app, open, &ui.session.resources, uid)?;
+            ui.session.resources.open(link);
+            ui.session.resources.tab_mut()?.view = *view;
         }
         _ if tabbed(target, held) => {}
         _ => return None,

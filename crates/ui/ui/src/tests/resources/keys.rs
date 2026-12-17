@@ -3,6 +3,7 @@
 use super::*;
 use crate::Focus;
 use crate::input::{Key, Modifiers};
+use crate::views::grid::key_of;
 use crate::views::session::resources::ObjectView;
 
 fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {
@@ -10,16 +11,15 @@ fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {
 }
 
 #[test]
-fn the_list_s_rows_walk_and_open_on_describe_yaml_or_logs() {
+fn the_list_s_rows_walk_and_open_on_describe_or_logs() {
     let (app, mut ui) = listing();
     ui.focus = Focus::Middle;
     let rows = crate::views::session::resources::row_uids(&app, &ui);
-    key(Key::Down, Modifiers::default(), &mut ui, &app);
-    key(Key::Down, Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::ResourceRow(rows[1].clone())));
+    key(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    key(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.session.resources.place.held, Some((key_of(&rows[1]), 0)));
     for (pressed, view) in [
         (Key::Enter, ObjectView::Describe),
-        (Key::Char('y'), ObjectView::Yaml),
         (Key::Char('l'), ObjectView::Logs),
     ] {
         ui.session.resources.showing = None;
@@ -37,7 +37,8 @@ fn enter_in_the_list_s_search_stands_on_its_first_row() {
     crate::tests::typed("worker", &mut ui, &app);
     key(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert!(!ui.session.resources.typing);
-    assert_eq!(ui.hover, Some(Target::ResourceRow("shop/worker-0".into())));
+    let first = key_of("shop/worker-0".to_string());
+    assert_eq!(ui.session.resources.place.held, Some((first, 0)));
 }
 
 #[test]
@@ -46,7 +47,7 @@ fn ctrl_tab_walks_the_open_objects_and_ctrl_w_closes_one() {
     ui.focus = Focus::Middle;
     for _ in 0..2 {
         ui.session.resources.showing = None;
-        key(Key::Down, Modifiers::default(), &mut ui, &app);
+        key(Key::Char('j'), Modifiers::default(), &mut ui, &app);
         key(Key::Enter, Modifiers::default(), &mut ui, &app);
     }
     assert_eq!(ui.session.resources.opened.len(), 2);
@@ -63,4 +64,25 @@ fn ctrl_tab_walks_the_open_objects_and_ctrl_w_closes_one() {
     assert_eq!(ui.session.resources.showing, Some(0));
     key(Key::Char('w'), ctrl, &mut ui, &app);
     assert_eq!(ui.session.resources.opened.len(), 1);
+}
+
+#[test]
+fn y_copies_the_list_s_held_row() {
+    let (app, mut ui) = listing();
+    ui.focus = Focus::Middle;
+    let (_, hits) = drawn(&app, &ui);
+    let first = crate::views::session::resources::row_uids(&app, &ui)[0].clone();
+    ui.session.resources.place.held = Some((key_of(&first), 0));
+    let y = crate::input::Input::Key {
+        key: Key::Char('y'),
+        mods: Modifiers::default(),
+    };
+    let copied = handle(y, &mut ui, &app, &hits, window());
+    let [Command::Workspace(groove_controllers::workspace::Command::CopyText { text })] =
+        &copied[..]
+    else {
+        panic!("{copied:?}");
+    };
+    let name = first.rsplit('/').next().unwrap_or_default();
+    assert!(text.contains(name) && text.contains("Running"), "{text}");
 }

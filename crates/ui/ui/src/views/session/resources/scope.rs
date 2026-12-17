@@ -44,7 +44,9 @@ pub struct ResourcesUi {
     /// The objects open in tabs beside the list, and the one shown; none is the list.
     pub opened: Vec<super::opened::Opened>,
     pub showing: Option<usize>,
-    pub scroll: f32,
+    /// Where the list stands, and its rows counted.
+    pub place: crate::views::grid::Place,
+    pub counted: crate::views::grid::Counted<u64>,
     /// How far the list is scrolled sideways.
     pub across: f32,
     /// How far the kinds sidebar is scrolled.
@@ -112,7 +114,7 @@ pub fn focus(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
         .collect();
     held.picked.retain(|one| one.context != pair.context);
     held.picked.insert(pair.clone());
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
 }
 
 /// `pair` shown or left out; a namespace picked under a whole cluster shown narrows it.
@@ -133,7 +135,7 @@ pub fn toggle(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
         held.hidden_contexts.insert(context);
     }
     held.picked.extend(now);
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
 }
 
 /// The kind picked, or the pods of the first context whose kinds are known.

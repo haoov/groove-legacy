@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn a_kind_in_the_sidebar_is_listed_from_the_top() {
     let (app, mut ui) = listing();
-    ui.session.resources.scroll = 40.0;
+    ui.session.resources.place.scroll = 40.0;
     let (_, hits) = drawn(&app, &ui);
     let deployments = kind("apps", "Deployment", "deployments", true);
     let at = hits
@@ -13,7 +13,7 @@ fn a_kind_in_the_sidebar_is_listed_from_the_top() {
         .expect("the deployments row");
     click(at, &mut ui, &app, &hits);
     assert_eq!(ui.session.resources.kind, Some(deployments));
-    assert_eq!(ui.session.resources.scroll, 0.0);
+    assert_eq!(ui.session.resources.place.scroll, 0.0);
 }
 
 #[test]

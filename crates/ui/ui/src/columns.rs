@@ -22,7 +22,7 @@ pub struct Dragged {
 /// The table whose column widths a drag writes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Columns {
-    /// The Kubernetes list of one kind.
+    /// The Kubernetes list of one kind, its widths in cells.
     Kind(String),
     /// An object's own tab.
     Tab,
@@ -48,10 +48,13 @@ pub(crate) fn dragged(ui: &mut Ui, x: f32, metrics: Metrics) {
     let least = metrics.tokens().icon * 2.0;
     let width = (drag.width + x - drag.from).max(least);
     let held = &mut ui.session.resources;
-    let widths = match drag.table {
-        Columns::Kind(kind) => held.widths.entry(kind).or_default(),
-        Columns::Tab => &mut held.tab_widths,
-        Columns::Board(list) => ui.board.widths.entry(list).or_default(),
+    let (widths, width) = match drag.table {
+        Columns::Kind(kind) => {
+            let cells = (width / metrics.advance).round().max(1.0);
+            (held.widths.entry(kind).or_default(), cells)
+        }
+        Columns::Tab => (&mut held.tab_widths, width),
+        Columns::Board(list) => (ui.board.widths.entry(list).or_default(), width),
     };
     widths.insert(drag.label, width);
 }

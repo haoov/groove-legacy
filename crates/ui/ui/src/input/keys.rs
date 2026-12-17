@@ -137,9 +137,6 @@ fn in_pane(
         if let Some(commands) = opened::chord((key, mods), ui, app, (keymap, seen)) {
             return commands;
         }
-        if let Some(commands) = resources::in_table((key, mods), ui, app, seen) {
-            return commands;
-        }
         if let Some(commands) = offered::in_list((key, mods), ui, app) {
             return commands;
         }

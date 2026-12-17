@@ -177,18 +177,14 @@ fn the_arrows_walk_lists_open_and_kinds_as_drawn_and_left_folds_a_heading() {
 }
 
 #[test]
-fn alt_o_on_kubernetes_gives_the_middle_the_keys_and_the_arrows_walk_its_rows() {
+fn alt_o_on_kubernetes_gives_the_middle_the_keys_and_j_walks_its_rows() {
     let (app, mut ui) = kubed();
     ui.focus = crate::Focus::Rail;
     press(Key::Char('o'), ALT, &mut ui, &app);
     assert_eq!(ui.focus, crate::Focus::Middle);
     texts(&app, &ui);
-    press(Key::Down, Modifiers::default(), &mut ui, &app);
-    assert!(
-        matches!(ui.hover, Some(Target::ResourceRow(_))),
-        "{:?}",
-        ui.hover
-    );
+    press(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    assert!(ui.session.resources.place.held.is_some());
 }
 
 #[test]

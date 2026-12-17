@@ -171,7 +171,7 @@ impl super::ResourcesUi {
                 tab.logs.following &= tab.view != super::ObjectView::Logs;
                 &mut tab.scroll
             }
-            None => &mut self.scroll,
+            None => &mut self.place.scroll,
         }
     }
 
@@ -180,7 +180,7 @@ impl super::ResourcesUi {
         match self.tab() {
             Some(one) if one.view == super::ObjectView::Logs && one.logs.following => f32::MAX,
             Some(one) => one.scroll,
-            None => self.scroll,
+            None => self.place.scroll,
         }
     }
 

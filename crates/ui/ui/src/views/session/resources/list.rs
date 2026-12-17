@@ -1,39 +1,48 @@
 //! The Kubernetes list: titled by its kind and count, over the rows.
 
+use std::rc::Rc;
+
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::{KubeKind, ObjectRow, WatchKey};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Column, Rows, Sorted, Table, Width};
 
 mod cells;
+mod grid;
 mod order;
+mod pane;
 
 pub use order::Kept;
+pub(crate) use pane::ListPane;
 pub(super) mod plan;
 
-use self::cells::{column, one};
-use self::plan::plan;
-use super::Written;
+use self::grid::Listed;
 use super::scope::{self, ResourcesUi};
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
+use crate::views::grid::{self as shared, Grid, Row, Span, drawn, paint};
 
-/// The rows' uids, in the order the list draws them.
-pub fn uids(app: &AppState, ui: &Ui) -> Vec<String> {
-    let Some(open) = app.session.selected() else {
-        return Vec::new();
-    };
+/// The keys listed, the order of their rows, and the order's build.
+type Ordered = (Vec<WatchKey>, Rc<Vec<(usize, usize)>>, u64);
+
+fn ordered(app: &AppState, ui: &Ui) -> Option<Ordered> {
+    let open = app.session.selected()?;
     let held = &ui.session.resources;
     let keys = scope::keys(app, open, held);
     let picked = (keys.as_slice(), held.search.text(), held.sort.as_ref());
-    let order = held
+    let (order, built) = held
         .kept
         .of(app, picked, || order::ordered(app, &keys, held));
+    Some((keys, order, built))
+}
+
+/// The rows' uids, in the order the list draws them.
+pub fn uids(app: &AppState, ui: &Ui) -> Vec<String> {
+    let Some((keys, order, _)) = ordered(app, ui) else {
+        return Vec::new();
+    };
     let rows = resolved(app, &keys, &order);
     rows.into_iter().map(|(_, row)| row.uid.clone()).collect()
 }
@@ -43,46 +52,80 @@ pub(super) fn counted(app: &AppState, ui: &Ui) -> (Option<KubeKind>, usize) {
     let Some(open) = app.session.selected() else {
         return (None, 0);
     };
-    let held = &ui.session.resources;
-    (scope::kind(app, open, held), uids(app, ui).len())
+    let count = ordered(app, ui).map_or(0, |(_, order, _)| order.len());
+    (scope::kind(app, open, &ui.session.resources), count)
 }
 
-/// The rows under their header, or why none shows yet.
-pub(super) fn rows(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut body: Rect) {
+/// The list at `cols` characters, its row count kept while its order stands.
+fn grid_of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed<'a>>> {
+    let (keys, order, built) = ordered(app, ui)?;
+    let held = &ui.session.resources;
+    let kind = scope::kind(app, app.session.selected()?, held)?;
+    let plan = plan::plan(app, &keys, &resolved(app, &keys, &order));
+    let wide = grid::widths(&plan, held.widths.get(&kind.plural), cols);
+    let store = &app.cluster.store;
+    let shelf = |key| {
+        store
+            .watched(key)
+            .map_or(&[][..], |one| one.rows.as_slice())
+    };
+    let listed = Listed {
+        shelves: keys.iter().map(shelf).collect(),
+        keys,
+        order,
+        plan,
+        wide,
+        names: scope::search(held).1,
+        asked: match ui.asking() {
+            Some(crate::Asking::Row(written)) => Some(written.uid.as_str()),
+            _ => None,
+        },
+        logs: kind.kind == "Pod",
+        app,
+    };
+    let starts = held.counted.of(built, || shared::count(&listed));
+    Some(Grid::new(listed, starts))
+}
+
+/// Why no row shows, or the rows under their header.
+pub(super) fn rows(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
     let Some(open) = app.session.selected() else {
         return;
     };
     let held = &ui.session.resources;
     let keys = scope::keys(app, open, held);
-    let picked = (keys.as_slice(), held.search.text(), held.sort.as_ref());
-    let order = held
-        .kept
-        .of(app, picked, || order::ordered(app, &keys, held));
-    let rows = resolved(app, &keys, &order);
+    let [line, rest] = column_in(
+        body,
+        [Spec::default().height(ctx.tokens.line), Spec::fill()],
+    );
     if let Some((said, role)) = standing(app, open, held, &keys) {
-        let line = body.pad(Edges::all(ctx.tokens.md));
-        let [line, _] = column_in(line, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
-        Label::new(&said, ctx.styles.body(role)).draw(ctx, line);
-        return;
+        return paint(ctx, line, &Row::of(vec![Span::thin(said, role)]));
     }
     let failing = keys
         .iter()
         .filter_map(|key| app.cluster.store.watched(key))
         .find_map(|one| one.failed.as_deref());
-    if let Some(why) = failing {
-        let [line, rest] = column_in(body, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
-        let said = format!("not live: {why} · trying again");
-        Label::new(&said, ctx.styles.small(Role::Warn))
-            .draw(ctx, line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md)));
-        body = rest;
+    match failing {
+        Some(why) => {
+            let said = format!("not live: {why} · trying again");
+            paint(ctx, line, &Row::of(vec![Span::thin(said, Role::Warn)]));
+            rows_under(ctx, app, ui, rest);
+        }
+        None => rows_under(ctx, app, ui, body),
     }
-    let kind = scope::kind(app, open, held).map(|one| one.plural);
-    let asked = match ui.asking() {
-        Some(crate::Asking::Row(written)) => Some(&**written),
-        _ => None,
-    };
-    let kind = kind.unwrap_or_default();
-    listed(ctx, body, app, (&keys, rows), (held, &kind, asked));
+}
+
+/// The header on the first line of `body`, the rows under it.
+fn rows_under(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
+    let [head, rest] = column_in(
+        body,
+        [Spec::default().height(ctx.tokens.line), Spec::fill()],
+    );
+    if let Some((grid, _)) = drawn::<ListPane>(ctx, app, ui, rest) {
+        let listed = &grid.blocks;
+        let sorted = order::mark(&listed.plan, ui.session.resources.sort.as_ref());
+        paint(ctx, head, &grid::header(&listed.plan, &listed.wide, sorted));
+    }
 }
 
 /// `Pods`, from the kind's plural.
@@ -143,55 +186,4 @@ fn resolved<'a>(
         Some((&keys[*place], row))
     };
     order.iter().filter_map(at).collect()
-}
-
-/// The rows in the order picked, under their columns: each as wide as dragged, else fitted.
-fn listed(
-    ctx: &mut Ctx,
-    body: Rect,
-    app: &AppState,
-    (keys, rows): (&[WatchKey], Vec<(&WatchKey, &ObjectRow)>),
-    (held, kind, asked): (&ResourcesUi, &str, Option<&Written>),
-) {
-    let plan = plan(app, keys, &rows);
-    let sorted = order::mark(&plan, held.sort.as_ref());
-    let columns = columns_of(&plan, held.widths.get(kind));
-    let rows = rows.as_slice();
-    let at = asked.and_then(|one| rows.iter().position(|(_, row)| row.uid == one.uid));
-    let table = Table {
-        columns: &columns,
-        rows: Rows {
-            first: ctx.tokens.row,
-            under: 0.0,
-            ruled: false,
-            gridded: true,
-            bare: true,
-        },
-        count: rows.len(),
-        offset: held.scroll,
-        selected: at,
-        sorted: Some(sorted.unwrap_or(Sorted::NONE)),
-    };
-    let (_, names) = scope::search(held);
-    let body = body.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-    let laid = table.draw(ctx, body, |row| one(app, rows[row], (&plan, &names)));
-    ctx.app.hits.scrolls(Scroller::Resources, laid.extent);
-}
-
-/// The list's columns: a width the user dragged, else the name filling, the rest fitted.
-fn columns_of<'a>(
-    plan: &'a plan::Plan,
-    dragged: Option<&std::collections::BTreeMap<String, f32>>,
-) -> Vec<Column<'a, Target>> {
-    let named = usize::from(plan.clusters) + usize::from(plan.namespaces);
-    let each = plan.labels.iter().zip(&plan.samples).enumerate();
-    each.map(|(at, (label, sample))| {
-        let width = match (dragged.and_then(|one| one.get(label)), at == named) {
-            (Some(wide), _) => Width::Fixed(*wide),
-            (None, true) => Width::Fill,
-            (None, false) => Width::FitBody(sample),
-        };
-        column(label, width)
-    })
-    .collect()
 }

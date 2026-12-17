@@ -3,11 +3,10 @@
 use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
-use crate::hit::Hits;
 use crate::keymap::{Action, Keymap};
+use crate::views::grid::key_of;
 use crate::views::session::resources::ObjectView;
 use crate::{Focus, Ui};
-use groove_ui_kit::base::ctx::Metrics;
 
 /// The list's find bar; `None` for any other chord.
 pub(super) fn chord(
@@ -70,7 +69,8 @@ pub(super) fn in_resources(
             let first = crate::views::session::resources::row_uids(app, ui)
                 .into_iter()
                 .next();
-            ui.hover = first.map(crate::hit::Target::ResourceRow);
+            let place = &mut ui.session.resources.place;
+            (place.held, place.scroll) = (first.map(|uid| (key_of(&uid), 0)), 0.0);
         }
         Key::Escape => {
             held.finding &= !held.search.is_empty();
@@ -86,69 +86,5 @@ pub(super) fn in_resources(
 
 /// The list search's text changed: the rows back at the top.
 pub(in crate::input) fn search_changed(ui: &mut Ui) {
-    ui.session.resources.scroll = 0.0;
-}
-
-/// The list has the keys: the arrows walk its rows, Enter describes one, `y` and `l` open its
-/// YAML and its logs; `None` for any other key.
-pub(super) fn in_table(
-    (key, mods): (Key, Modifiers),
-    ui: &mut Ui,
-    app: &AppState,
-    (hits, metrics): (&Hits, Metrics),
-) -> Option<Vec<Command>> {
-    let held = &ui.session.resources;
-    let listed = ui.session.view.kube() && held.showing.is_none() && !held.typing;
-    if !listed || mods.ctrl || mods.alt {
-        return None;
-    }
-    let rows = crate::views::session::resources::row_uids(app, ui);
-    let row = |uid: &String| crate::hit::Target::ResourceRow(uid.clone());
-    let at = rows
-        .iter()
-        .position(|uid| ui.hover.as_ref() == Some(&row(uid)));
-    let view = match key {
-        Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
-            let tall = crate::layout::Layout::of(metrics, ui).agent.h;
-            let half = super::panes::halved(tall, metrics.tokens().row);
-            let next = super::panes::stepped(key, at, (rows.len(), half))?;
-            ui.hover = Some(row(&rows[next]));
-            followed(ui, next, hits, metrics);
-            return Some(Vec::new());
-        }
-        Key::Enter => crate::views::session::resources::ObjectView::Describe,
-        Key::Char('y') => crate::views::session::resources::ObjectView::Yaml,
-        Key::Char('l') if pods(ui) => crate::views::session::resources::ObjectView::Logs,
-        _ => return None,
-    };
-    let uid = rows.get(at?)?;
-    let open = app.session.selected()?;
-    let link = crate::views::session::resources::row_link(app, open, &ui.session.resources, uid)?;
-    ui.session.resources.open(link);
-    if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = view;
-    }
-    Some(Vec::new())
-}
-
-/// Whether the list shows pods, whose rows have logs.
-fn pods(ui: &Ui) -> bool {
-    let kind = ui.session.resources.kind.as_ref();
-    kind.is_none_or(|one| one.kind == "Pod")
-}
-
-/// The list scrolled until the row at `at` stands whole inside it.
-fn followed(ui: &mut Ui, at: usize, hits: &Hits, metrics: Metrics) {
-    let row = metrics.tokens().row;
-    let target = ui.hover.clone();
-    let layout = crate::layout::Layout::of(metrics, ui);
-    let bottom = layout.agent.bottom();
-    let held = &mut ui.session.resources;
-    let top = at as f32 * row;
-    held.scroll = match target.and_then(|one| hits.rect_of(&one)) {
-        Some(rect) if rect.bottom() > bottom => held.scroll + rect.bottom() - bottom,
-        Some(_) => held.scroll,
-        None if top < held.scroll => top,
-        None => held.scroll + row,
-    };
+    ui.session.resources.place.scroll = 0.0;
 }

@@ -73,6 +73,8 @@ pub enum Target {
     ArgoSearch,
     ResourceGroup(groove_types::KindHeading),
     ResourceRow(String),
+    /// A row's object open on one of its views.
+    ResourceShow(String, crate::views::session::resources::ObjectView),
     /// A column of the list, by its label: its header sorts by it, its edge drags its width.
     ResourceSort(String),
     ResourceEdge(String),

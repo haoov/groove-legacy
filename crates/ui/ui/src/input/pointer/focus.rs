@@ -37,6 +37,7 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::Worktree(_)
             | Target::Link(_)
             | Target::ResourceRow(_)
+            | Target::ResourceShow(..)
             | Target::ResourceSearch
             | Target::ArgoSearch
             | Target::ResourceKind(_)

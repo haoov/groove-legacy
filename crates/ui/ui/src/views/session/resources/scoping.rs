@@ -141,7 +141,7 @@ pub fn choose(
     how: How,
     (open, held, scoping): (&Open, &mut ResourcesUi, &mut Scoping),
 ) -> Vec<Command> {
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
     match line {
         ScopeLine::Heading(_) => Vec::new(),
         ScopeLine::Held(context) => kept(context, how, open, held),

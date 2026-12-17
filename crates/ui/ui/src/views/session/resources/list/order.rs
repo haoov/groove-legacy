@@ -22,20 +22,21 @@ struct Stamp {
 /// Each row by its key's place and its own.
 type Order = Rc<Vec<(usize, usize)>>;
 
-/// The last order built.
+/// The last order built, and how many were built before it.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Kept {
     kept: RefCell<Option<(Stamp, Order)>>,
+    built: std::cell::Cell<u64>,
 }
 
 impl Kept {
-    /// The order for this frame, built again only when what it was built for moved.
+    /// The order for this frame, built again only when what it was built for moved; and its build.
     pub(super) fn of(
         &self,
         app: &AppState,
         (keys, search, sort): (&[WatchKey], &str, Option<&(String, bool)>),
         build: impl FnOnce() -> Vec<(usize, usize)>,
-    ) -> Order {
+    ) -> (Order, u64) {
         let revision =
             |key: &WatchKey| app.cluster.store.watched(key).map_or(0, |one| one.revision);
         let stamp = Stamp {
@@ -50,11 +51,12 @@ impl Kept {
         if let Some((at, order)) = kept.as_ref()
             && *at == stamp
         {
-            return order.clone();
+            return (order.clone(), self.built.get());
         }
         let order = Rc::new(build());
         *kept = Some((stamp, order.clone()));
-        order
+        self.built.set(self.built.get() + 1);
+        (order, self.built.get())
     }
 }
 
@@ -127,6 +129,6 @@ pub(super) fn ordered(
     }
     let found: Vec<(usize, usize)> = found.into_iter().map(|(at, _)| at).collect();
     let rows = super::resolved(app, keys, &found);
-    let plan = super::plan(app, keys, &rows);
+    let plan = super::plan::plan(app, keys, &rows);
     sorted(found, &rows, &plan, held.sort.as_ref())
 }

@@ -72,10 +72,11 @@ its row.
 - **The rail and the terminals answer too.** On the rail, Enter hands the keys to the middle.
   `alt+]` and `alt+[` step through the views of the tab shown, or the terminals' tabs while
   they have the keys. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
-- **Kubernetes walks from the keyboard too.** In the list the arrows walk the rows; Enter opens one on Describe, `y` on
-  its YAML, `l` on its logs. `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or
-  terminals, `ctrl+w` closes the one shown.
-  Enforced by `the_list_s_rows_walk_and_open_on_describe_yaml_or_logs` and
+- **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
+  its rows, Enter opens one on Describe, `l` on its logs, `y` copies it.
+  `ctrl+tab` and `ctrl+shift+tab` walk the open files, objects or terminals, `ctrl+w` closes the
+  one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
+  `y_copies_the_list_s_held_row` and
   `in_a_terminal_ctrl_tab_steps_its_tabs_and_ctrl_w_closes_one`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
@@ -127,8 +128,8 @@ walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
 | **Up next** | tasks with no session, in the user's local order — the plan | position, ticket, priority, size, source | the user's order |
 | **Review** | the forge queue: MRs where the user is a requested reviewer, neither approved by them nor open in a session | title, project and number, author, reviewers, updated | updated |
 
-**Each list is a table on the panel's ground**, as the Kubernetes list's: its header in faint
-small capitals, no border and no rule. The selected row and the one under the pointer stand on
+**Each list is a table on the panel's ground**: its header in faint small capitals, no border
+and no rule. The selected row and the one under the pointer stand on
 a square tint. **It sorts and resizes as the Kubernetes list does:** every header sorts the
 list by its column, numbers and ages by value, text by text, and marks it with the sort's
 caret; a second click turns the order round, a third gives the list its own order back. Every
@@ -524,10 +525,11 @@ brings `FILES` up. Enforced by
 `the_arrows_walk_the_open_rows_then_the_tree_as_drawn` and
 `the_wheel_over_the_open_file_scrolls_it`.
 
-**`KUBERNETES` shows the list or the object open on the ground under one band**, a thin rule
-under it. The list's band names the kind and its count, then each context in its hue with its
-namespaces, then the pin at the right. An object's band holds its name, its kind, context and
-namespace, its status badges, then its views at the right; the logs' containers, run and range,
+**`KUBERNETES` shows the list or the object open on the ground under one band**, one row of
+the grid as `DIFF`'s. The list's band names the kind and its count, then each context in its hue
+with its namespaces, then `[PIN]` at the right. An object's band holds its name, its kind,
+context and namespace, its status in words, then `SYNC  REFRESH` on an Application and its
+views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range,
 and an Application's filters, stand on a second row under it. Its sidebar heads on the contexts,
 then holds `LISTS · n`, the pinned lists, `OPEN · n`, a row each open object that a click shows
 and its cross, the middle button or its menu closes, then `KINDS`. The arrows walk the sidebar
@@ -536,7 +538,7 @@ as drawn, and an object opened from elsewhere brings `KUBERNETES` up. Enforced b
 `a_click_on_a_row_opens_the_object_under_open_and_the_middle_shows_it_with_its_views`,
 `an_open_row_shows_its_object_and_its_cross_middle_button_or_menu_close_it`,
 `the_arrows_walk_lists_open_and_kinds_as_drawn_and_left_folds_a_heading`,
-`alt_o_on_kubernetes_gives_the_middle_the_keys_and_the_arrows_walk_its_rows`,
+`alt_o_on_kubernetes_gives_the_middle_the_keys_and_j_walks_its_rows`,
 `the_logs_second_row_holds_the_containers_the_run_and_the_range_under_the_band` and
 `the_wheel_over_the_middle_scrolls_the_list_and_over_the_sidebar_its_rows`.
 
@@ -868,9 +870,11 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   kept for the kind. `ctrl+f` opens a find bar over the rows: fuzzy name words —
   `bil-eu-st` keeps `billing-eu-staging` — and `label=value` words the server filters
   on. `alt+n` opens `? ns` and `alt+k` `? kind`. The table
-  is a grid: its header in capitals on a band, a hairline between the columns and under each
-  row; a row under the pointer or selected is tinted square, edge to edge. Enforced by
-  `a_gridded_table_bands_its_header_and_rules_each_column_and_row`. The find bar is a rounded
+  stands on the character grid: its header in capitals, the sorted one lit with its caret, every
+  column whole cells two apart, a dragged width kept to whole cells, every row one line at one
+  size. The row the keys hold stands on the held band as on `FORGE`; the row a question stands
+  on is tinted in the accent, and the row under the pointer is tinted. Enforced by
+  `the_list_s_header_and_rows_stand_at_one_size_on_the_grid`. The find bar is a rounded
   field.
 - **Object.** A row opens its object under `OPEN` in the sidebar, `describe · yaml · schema`,
   and `logs` for a pod. The object is read, with its events and its owners by name, and a pod's
