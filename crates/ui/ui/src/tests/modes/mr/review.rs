@@ -102,3 +102,40 @@ fn the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post() {
     let says = "The pool change undoes the fix. Keep 64.".to_string();
     assert_eq!(sent, drafted(DraftAct::Says(says)));
 }
+
+#[test]
+fn j_walks_on_past_the_events_of_one_review_posted_at_once() {
+    use groove_types::{Happened, MrEvent, ReviewState};
+    let mut read = snapshot(MrState::Open, None);
+    let event = |what| MrEvent {
+        at: Timestamp::new(20),
+        who: "bob".into(),
+        what,
+    };
+    read.events = vec![
+        event(Happened::Reviewed(ReviewState::Commented)),
+        event(Happened::Said("left a comment".into())),
+    ];
+    let app = showing(MrState::Open, read);
+    let mut ui = super::acts::on_mr();
+    ui.focus = crate::Focus::Middle;
+    let mut held = Vec::new();
+    for _ in 0..80 {
+        let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+        let j = crate::input::Input::Key {
+            key: crate::input::Key::Char('j'),
+            mods: Default::default(),
+        };
+        crate::input::handle(j, &mut ui, &app, &hits, window());
+        held.push(ui.session.forge.place.held);
+    }
+    let end = held[held.len() - 1];
+    let walked: Vec<_> = held.iter().take_while(|one| **one != end).collect();
+    let once: std::collections::HashSet<_> = walked.iter().collect();
+    assert_eq!(once.len(), walked.len(), "each j holds a new row: {held:?}");
+    assert_eq!(
+        held[held.len() - 2],
+        end,
+        "j ends on the last row: {held:?}"
+    );
+}

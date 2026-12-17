@@ -1,5 +1,7 @@
 //! The activity's rows: its rule, then each item kept, in time order, down a `│` gutter.
 
+use std::collections::HashSet;
+
 use groove_controllers::delivery_service::Snapshot;
 use groove_types::{Happened, MrEvent, MrThread};
 use groove_ui_kit::base::style::Role;
@@ -7,7 +9,7 @@ use groove_ui_kit::base::style::Role;
 use super::section::{Section, ruled};
 use super::{Block, INSET, MARK, Out, Owner, WORDS, head, lead};
 use crate::Ui;
-use crate::views::grid::Span;
+use crate::views::grid::{Span, key_of};
 use crate::views::session::mr::activity::{self, Item};
 
 /// Where a reply's words start: past its `└ `.
@@ -30,8 +32,17 @@ pub(super) fn blocks<'a>(out: &mut Vec<Block<'a>>, read: &'a Snapshot, ui: &Ui) 
     };
     out.push(Block::Activity(rule, open && kept.is_empty()));
     let last = kept.len().saturating_sub(1);
-    let items = kept.into_iter().enumerate();
-    out.extend(items.map(|(at, one)| Block::Item(one, at == last)));
+    let mut taken = HashSet::new();
+    for (at, one) in kept.into_iter().enumerate() {
+        let mut key = match one {
+            Item::Thread(thread) => key_of(("thread", &thread.id)),
+            Item::Event(event) => key_of((event.at, &event.who)),
+        };
+        while !taken.insert(key) {
+            key = key_of(key);
+        }
+        out.push(Block::Item(one, at == last, key));
+    }
 }
 
 pub(super) fn rule<'a>(out: &mut Out<'a, '_>, rule: Section<'a>, empty: bool) {

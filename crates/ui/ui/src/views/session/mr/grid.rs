@@ -53,8 +53,8 @@ pub(crate) enum Block<'a> {
     Post(&'a ReviewDraft),
     /// Its rule, and whether it keeps no item.
     Activity(section::Section<'a>, bool),
-    /// An item, and whether it is the last.
-    Item(Item<'a>, bool),
+    /// An item, whether it is the last, and its key.
+    Item(Item<'a>, bool, u64),
 }
 
 /// The MR's blocks, and what lays their rows out.
@@ -157,8 +157,7 @@ impl<'a> Blocks for Forge<'a> {
             }
             Block::Finding(at, _) => key_of((REVIEW, at)),
             Block::Post(_) => key_of((REVIEW, "post")),
-            Block::Item(Item::Thread(one), _) => key_of(("thread", &one.id)),
-            Block::Item(Item::Event(one), _) => key_of((one.at, &one.who)),
+            Block::Item(_, _, key) => key,
         }
     }
 
@@ -179,7 +178,7 @@ impl<'a> Blocks for Forge<'a> {
                 out.blank(false);
             }
             Block::Activity(rule, empty) => activity::rule(&mut out, rule, empty),
-            Block::Item(item, last) => activity::item(&mut out, &item, last),
+            Block::Item(item, last, _) => activity::item(&mut out, &item, last),
         }
         out.rows
     }
