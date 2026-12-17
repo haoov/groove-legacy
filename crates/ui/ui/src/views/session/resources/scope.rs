@@ -46,7 +46,7 @@ pub struct ResourcesUi {
     pub showing: Option<usize>,
     /// Where the list stands, and its rows counted.
     pub place: crate::views::grid::Place,
-    pub counted: crate::views::grid::Counted<u64>,
+    pub counted: crate::views::grid::Counted<(u64, usize)>,
     /// How far the list is scrolled sideways.
     pub across: f32,
     /// How far the kinds sidebar is scrolled.

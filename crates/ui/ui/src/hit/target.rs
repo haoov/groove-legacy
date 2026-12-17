@@ -116,6 +116,8 @@ pub enum Target {
     ResourceCopy(String, Option<Box<crate::views::session::resources::Opens>>),
     /// A list row's Application, its sync asked.
     ResourceSync(String),
+    /// An Application's resource by its drift path, its sync alone asked.
+    ResourceSyncOne(String),
     /// What a link of an object's tab opens: an object, a repo, a commit.
     ResourceFollow(Box<crate::views::session::resources::Opens>),
     /// A context's line, which only lights under the pointer.

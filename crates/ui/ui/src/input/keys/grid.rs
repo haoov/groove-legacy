@@ -47,6 +47,7 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         line: seen.1.tokens().line,
         room: laid.room.h,
         foot: P::ENDED,
+        pinned: grid.pinned,
     };
     let place = P::place(ui);
     let scroll = scrolled::<P>(sight, place.scroll);
@@ -68,7 +69,8 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         }
         Normal::Left | Normal::Right => {
             let [left, right] = held?.sides?;
-            Then::Press(if act == Normal::Left { left } else { right }, None)
+            let side = if act == Normal::Left { left } else { right };
+            Then::Press(side, place.held)
         }
         Normal::Act(key) => {
             let own = held.and_then(|row| found(&row.acts, key));

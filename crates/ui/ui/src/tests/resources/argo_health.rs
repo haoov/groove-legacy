@@ -91,7 +91,7 @@ fn the_view_opens_on_what_is_degraded_out_of_sync_or_not() {
         .into_iter()
         .map(|one| one.text)
         .collect();
-    for shown in ["DEGRADED · 1", "OUT OF SYNC · 2", "billing-web"] {
+    for shown in ["degraded · 1", "out of sync · 2", "billing-web"] {
         assert!(texts.iter().any(|one| one == shown), "{shown}: {texts:?}");
     }
     assert!(!texts.iter().any(|one| one == "billing-api"), "{texts:?}");

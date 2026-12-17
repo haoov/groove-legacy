@@ -66,16 +66,8 @@ fn laid<'a>(part: Part<'a>, tab: &Opened, cols: usize) -> (u64, Vec<Row<'a>>) {
     let key = key_of(part.section);
     let open = !tab.shut.contains(&part.section);
     let target = Target::ResourceSection(part.section);
-    let mut rule = Row::of(vec![Span::folded(open, Role::Faint), Span::gap(1)]);
-    rule.spans.extend(part.said);
-    let dashes = cols.saturating_sub(rule.width() + 2);
-    rule.push(Span::gap(1));
-    rule.push(Span::sign("─".repeat(dashes), Role::Ghost));
-    let folds = Fold {
-        target: target.clone(),
-        head: (key, 0),
-    };
-    (rule.target, rule.fold, rule.ground) = (Some(target), Some(folds.clone()), part.ground);
+    let (mut rule, folds) = ruled((open, part.said), (target, key), cols);
+    rule.ground = part.ground;
     let mut rows = vec![rule];
     for mut row in part.rows.into_iter().filter(|_| open) {
         if part.whole {
@@ -94,6 +86,25 @@ fn laid<'a>(part: Part<'a>, tab: &Opened, cols: usize) -> (u64, Vec<Row<'a>>) {
     }
     rows.push(Row::blank());
     (key, rows)
+}
+
+/// `▾ said ───` across `cols`, which `target` folds, and the fold its rows go back to.
+pub(super) fn ruled<'a>(
+    (open, said): (bool, Vec<Span<'a>>),
+    (target, key): (Target, u64),
+    cols: usize,
+) -> (Row<'a>, Fold) {
+    let mut rule = Row::of(vec![Span::folded(open, Role::Faint), Span::gap(1)]);
+    rule.spans.extend(said);
+    let dashes = cols.saturating_sub(rule.width() + 2);
+    rule.push(Span::gap(1));
+    rule.push(Span::sign("─".repeat(dashes), Role::Ghost));
+    let fold = Fold {
+        target: target.clone(),
+        head: (key, 0),
+    };
+    (rule.target, rule.fold) = (Some(target), Some(fold.clone()));
+    (rule, fold)
 }
 
 /// Each section the object has, in order.

@@ -535,8 +535,11 @@ brings `FILES` up. Enforced by
 the grid as `DIFF`'s. The list's band names the kind and its count, then each context in its hue
 with its namespaces, then `[PIN]` at the right. An object's band holds its name, its kind,
 context and namespace, its status in words, then `SYNC  REFRESH` on an Application and its
-views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range,
-and an Application's filters, stand on a second row under it. Its sidebar heads on the contexts,
+views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range stand on a
+second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: a
+table's header, an Application's filters. They stay at the top while the rest scroll, `k`
+walks up onto them, and `h` and `l` move a row's tabs. Enforced by
+`the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`. Its sidebar heads on the contexts,
 then holds `LISTS · n`, the pinned lists, `OPEN · n`, a row each open object that a click shows
 and its cross, the middle button or its menu closes, then `KINDS`. The arrows walk the sidebar
 as drawn, and an object opened from elsewhere brings `KUBERNETES` up. Enforced by
@@ -876,7 +879,7 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   kept for the kind. `ctrl+f` opens a find bar over the rows: fuzzy name words —
   `bil-eu-st` keeps `billing-eu-staging` — and `label=value` words the server filters
   on. `alt+n` opens `? ns` and `alt+k` `? kind`. The table
-  stands on the character grid: its header in capitals, the sorted one lit with its caret, every
+  stands on the character grid: its header pinned in capitals, the sorted one lit with its caret, every
   column whole cells two apart, a dragged width kept to whole cells, every row one line at one
   size. The row the keys hold stands on the held band as on `FORGE`; the row a question stands
   on is tinted in the accent, and the row under the pointer is tinted. Enforced by
@@ -926,13 +929,13 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   opens the diff it would apply and asks in a popup, a prune toggle off until switched on,
   then opens the resources on the sync; a row's menu offers sync, refresh and hard refresh,
   the prune left to the popup's toggle; a resource out of sync or to prune offers its own
-  sync, asked in the popup. A sync sends no sync options, so the Application's own apply; and
+  sync on its menu and on `s`, asked in the popup. A sync sends no sync options, so the Application's own apply; and
   where it syncs to. The summary names the context the
   destination stands on: the Application's own for the in-cluster address, else the one
   added whose server matches, read once from the kubeconfig without a sign-in check. A
   resource's row opens its object there; under out of sync it opens the diff view on its file
   instead. A row's right-click offers the skills of its kind, as a list row's does. The find key
-  opens a find bar under its filters, as over the list: its words narrow the rows by name, and
+  opens a find bar over the band, as over the list: its words narrow the rows by name, and
   the filters count what they hold, the bar aside. A git source's address, ctrl+clicked, opens the
   files on its repo, selected in the session or added from the pool, cut from the branch
   the source follows when it is one; a commit of it, ctrl+clicked, shows in the diff as
@@ -945,19 +948,20 @@ answers, `ESC` or a click outside keeps. No row turns into a question. Enforced 
   off the main thread; the worktree's change comes back once the view is left. Its `resources` view
   filters by degraded (Argo CD's health, out of sync or not), out of sync, syncing or all,
   each in its colour with its count; it opens on the sync while one runs, else on the
-  first of degraded and out of sync to hold any, else on all. Its filters are glass tabs. Both it and syncing
-  are the list's table, its headers sorting each group's rows and its edges dragging widths
-  kept for both; a group's heading stands on a band, ruled off as each row is. Resources stand by
+  first of degraded and out of sync to hold any, else on all. Its filters are tabs in their
+  colours, the chosen one in brackets, pinned over a pinned header. Both it and syncing stand on
+  the grid in columns of whole cells, the header sorting each group's rows and its gaps dragging widths kept for both; a group
+  is a rule with its counts, which folds it. Resources stand by
   kind, the kinds with something to see first (degraded, out of sync, to prune or failed); under all, a kind with nothing to see stands
   folded. Each resource stands with its health from Argo CD's resource tree, when the
   Application stands on the hub context: Argo CD's API, reached through the hub's API
   server on the token `argocd login --sso` left, which `argocd account get-user-info` refreshes
   once Argo CD refuses it, then asked again once, read once when the view opens, then
-  followed on Argo CD's stream while it shows; a kind's heading counts the degraded and
-  the progressing. When Argo CD refuses the read, a line over the filters' right end says
-  what it answered, and how to sign in again; off the hub, it says so, and the diff view too. Syncing shows the sync's line on its colour, over a square bar that
+  followed on Argo CD's stream while it shows; a kind's rule counts the degraded and
+  the progressing. When Argo CD refuses the read, the filters' row says at its right end
+  what it answered, and how to sign in again; off the hub, it says so, and the diff view too. Syncing shows the sync's line on its colour, a square bar at its end that
   fills resource by resource, then the PreSync hooks, each wave in order with its Sync
-  hooks on a badge, and the hooks after, each step applied, applying, waiting or failed; a
+  hooks named in their kind's column, and the hooks after, each step applied, applying, waiting or failed; a
   stage done stands folded.
 - **Pins.** **A pinned list keeps its kind and its scope, and belongs to the session.** The
   list's pin keeps it under `LISTS` in the sidebar: the kind, and the contexts and

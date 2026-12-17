@@ -1,13 +1,13 @@
-//! The open object's views drawn on rows, Describe and Schema, as a pane of the grid.
+//! The open object's views drawn on rows, as a pane of the grid.
 
 use std::rc::Rc;
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;
-use groove_types::{Described, Timestamp};
+use groove_types::Timestamp;
 
 use super::super::ObjectView;
-use super::{describe, schema};
+use super::{describe, managed, schema};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, chat::Laid};
@@ -40,13 +40,12 @@ impl<'a> Blocks for Sheet<'a> {
     }
 }
 
-/// Whether `view` is drawn on rows: Describe, Schema, or Resources on anything but an Application.
-pub(super) fn gridded(view: ObjectView, object: &Described) -> bool {
-    match view {
-        ObjectView::Describe | ObjectView::Schema => true,
-        ObjectView::Resources => object.app.is_none(),
-        _ => false,
-    }
+/// Whether `view` is drawn on rows.
+pub(super) fn gridded(view: ObjectView) -> bool {
+    matches!(
+        view,
+        ObjectView::Describe | ObjectView::Schema | ObjectView::Resources
+    )
 }
 
 impl Pane for ObjectPane {
@@ -62,12 +61,19 @@ impl Pane for ObjectPane {
         let object = tab.link.read(app)?;
         let blocks = match ui.session.object_view().unwrap_or(tab.view) {
             ObjectView::Schema => schema::blocks(app, tab, cols),
-            view if gridded(view, object) => describe::blocks(app, (tab, object), (cols, now)),
+            ObjectView::Resources if object.app.is_some() => {
+                managed::blocks(app, (ui, tab), (cols, now))
+            }
+            view if gridded(view) => describe::blocks(app, (tab, object), (cols, now)),
             _ => return None,
+        };
+        let pinned = match blocks.first() {
+            Some((managed::HEAD, rows)) => rows.len(),
+            _ => 0,
         };
         let sheet = Sheet { blocks };
         let starts = Rc::new(grid::count(&sheet));
-        Some(Grid::new(sheet, starts))
+        Some(Grid::new(sheet, starts).pinning(pinned))
     }
 
     fn place(ui: &Ui) -> &Place {

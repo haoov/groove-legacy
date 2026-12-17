@@ -96,14 +96,14 @@ pub const BARE: [Bare; 54] = [
     bare((C('h'), false, "h"), ("fold", "Move"), &[Sidebar], N::Left),
     bare(
         (C('h'), false, "h"),
-        ("the rule's tab on the left", "Move"),
-        &[Forge],
+        ("the held row's tab on the left", "Move"),
+        &[Forge, Object],
         N::Left,
     ),
     bare(
         (C('l'), false, "l"),
-        ("the rule's tab on the right", "Move"),
-        &[Forge],
+        ("the held row's tab on the right", "Move"),
+        &[Forge, Object],
         N::Right,
     ),
     bare(
@@ -176,8 +176,8 @@ pub const BARE: [Bare; 54] = [
     ),
     bare(
         (C('s'), false, "s"),
-        ("sync it, on Applications", "Open"),
-        &[Table],
+        ("sync it, on Applications and their resources", "Open"),
+        &[Table, Object],
         N::Act('s'),
     ),
     bare(

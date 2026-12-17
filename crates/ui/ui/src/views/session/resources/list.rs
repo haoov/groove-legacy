@@ -69,7 +69,7 @@ fn grid_of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed
             .watched(key)
             .map_or(&[][..], |one| one.rows.as_slice())
     };
-    let listed = Listed {
+    let mut listed = Listed {
         shelves: keys.iter().map(shelf).collect(),
         keys,
         order,
@@ -82,51 +82,37 @@ fn grid_of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed
         },
         logs: kind.kind == "Pod",
         syncs: kind.application(),
+        sort: held.sort.as_ref(),
+        failing: None,
         app,
     };
-    let starts = held.counted.of(built, || shared::count(&listed));
-    Some(Grid::new(listed, starts))
+    listed.failing = failing(app, &listed.keys);
+    let pinned = shared::Blocks::size(&listed, 0);
+    let starts = held.counted.of((built, pinned), || shared::count(&listed));
+    Some(Grid::new(listed, starts).pinning(pinned))
 }
 
-/// Why no row shows, or the rows under their header.
+/// Why no row shows, or the rows.
 pub(super) fn rows(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
     let Some(open) = app.session.selected() else {
         return;
     };
     let held = &ui.session.resources;
     let keys = scope::keys(app, open, held);
-    let [line, rest] = column_in(
+    let [line, _] = column_in(
         body,
         [Spec::default().height(ctx.tokens.line), Spec::fill()],
     );
     if let Some((said, role)) = standing(app, open, held, &keys) {
         return paint(ctx, line, &Row::of(vec![Span::thin(said, role)]));
     }
-    let failing = keys
-        .iter()
-        .filter_map(|key| app.cluster.store.watched(key))
-        .find_map(|one| one.failed.as_deref());
-    match failing {
-        Some(why) => {
-            let said = format!("not live: {why} · trying again");
-            paint(ctx, line, &Row::of(vec![Span::thin(said, Role::Warn)]));
-            rows_under(ctx, app, ui, rest);
-        }
-        None => rows_under(ctx, app, ui, body),
-    }
+    _ = drawn::<ListPane>(ctx, app, ui, body);
 }
 
-/// The header on the first line of `body`, the rows under it.
-fn rows_under(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
-    let [head, rest] = column_in(
-        body,
-        [Spec::default().height(ctx.tokens.line), Spec::fill()],
-    );
-    if let Some((grid, _)) = drawn::<ListPane>(ctx, app, ui, rest) {
-        let listed = &grid.blocks;
-        let sorted = order::mark(&listed.plan, ui.session.resources.sort.as_ref());
-        paint(ctx, head, &grid::header(&listed.plan, &listed.wide, sorted));
-    }
+/// Why a key's rows are not live, the first that says.
+fn failing<'a>(app: &'a AppState, keys: &[WatchKey]) -> Option<&'a str> {
+    let watched = keys.iter().filter_map(|key| app.cluster.store.watched(key));
+    watched.into_iter().find_map(|one| one.failed.as_deref())
 }
 
 /// `Pods`, from the kind's plural.

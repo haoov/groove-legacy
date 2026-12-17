@@ -61,7 +61,7 @@ impl Kept {
 }
 
 /// Where the header's sort mark stands, for the column `sort` names.
-pub(super) fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<Sorted> {
+fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<Sorted> {
     let (label, descending) = sort?;
     let column = plan.labels.iter().position(|one| one == label)?;
     Some(Sorted {

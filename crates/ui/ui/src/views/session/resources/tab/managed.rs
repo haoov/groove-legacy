@@ -1,33 +1,28 @@
-//! An Application's resources view: the filters, then its resources by kind, what is notable first.
+//! An Application's resources on rows: by kind under counted rules, what is notable first.
 
 use std::collections::BTreeMap;
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
-use groove_types::{AppPart, AppResource, ResourceHealth, SyncedResource, health_of};
+use groove_types::{AppPart, AppResource, SyncedResource, Timestamp, health_of};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Cell, Shown, Tab};
-
-use groove_controllers::cluster_service::Treed;
 
 use super::super::health::status_colour;
 use super::super::opened::{Link, Opened};
-use super::super::{ArgoUi, Filter};
-use super::grouped::{self, Columned};
-use super::{destined, stages, syncing};
-use crate::ctx::Ctx;
+use super::super::{ArgoUi, Filter, Write};
+use super::filters::{self, Held};
+use super::stages::Step;
+use super::{describe, destined, syncing};
+use crate::columns::Widths;
 use crate::hit::Target;
+use crate::views::grid::columned;
+use crate::views::grid::{Ground, Row, Span, key_of};
+use crate::{Asking, Ui};
 
-const COLUMNS: [Columned; 6] = [
-    ("SYNC", "✓"),
-    ("NAME", "billing-eu-config-manager"),
-    ("NAMESPACE", "billing-eu-staging"),
-    ("HEALTH", "Progressing"),
-    ("WAVE", "-10"),
-    ("STATUS", ""),
-];
+/// The pinned block's key.
+pub(super) const HEAD: u64 = 0x4845_4144;
+
+const LABELS: [&str; 6] = ["SYNC", "NAME", "NAMESPACE", "HEALTH", "WAVE", "STATUS"];
 
 /// The resources of one kind that the filter keeps.
 struct Mode<'a> {
@@ -35,58 +30,140 @@ struct Mode<'a> {
     rows: Vec<&'a AppResource>,
 }
 
-enum Line<'a> {
-    Heading(&'a Mode<'a>, bool),
-    Row(&'a AppResource),
+/// What lays a kind's rows out: the filter, the columns, the row asked about.
+struct Laying<'a> {
+    app: &'a AppState,
+    held: Held<'a>,
+    tab: &'a Opened,
+    filter: Filter,
+    wide: Vec<usize>,
+    cols: usize,
+    context: Option<String>,
+    asked: Option<String>,
 }
 
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    body: Rect,
-    (app, tab, part): (&AppState, &Opened, &AppPart),
-    dragged: &BTreeMap<String, f32>,
-) {
-    let tall = Spec::default().height(ctx.tokens.row + ctx.tokens.sm * 2.0);
-    let [strip, rest] = column_in(body, [tall, Spec::fill()]);
-    let read = app.cluster.store.trees.get(&tab.link.pod());
-    let health = match read {
-        Some(Ok(all)) => all.as_slice(),
-        _ => &[],
+/// The pinned block, its filters then its header; then the resources or the sync under it.
+pub(super) fn blocks<'a>(
+    app: &'a AppState,
+    (ui, tab): (&'a Ui, &'a Opened),
+    (cols, now): (usize, Timestamp),
+) -> Vec<(u64, Vec<Row<'a>>)> {
+    let Some((held, _)) = filters::read(app, tab) else {
+        return Vec::new();
     };
-    let filter = tab.argo.filter(part, health);
-    let off = super::off_hub(app, &tab.link.context);
-    filters(ctx, strip, ((part, health), (read, off.as_deref())), filter);
-    if filter == Filter::Syncing {
-        return syncing::draw(ctx, rest, (tab, part), dragged);
+    let filter = tab.argo.filter(held.0, held.1);
+    let dragged = Some(&ui.session.resources.tab_widths);
+    let context = destined::context(app, &tab.link.context, &held.0.destination);
+    let mut out = match filter {
+        Filter::Syncing => {
+            let opens = |step: &Step| stepped(app, (held.0, context.as_deref()), step);
+            syncing::blocks((tab, held.0), (cols, now), (dragged, &opens))
+        }
+        _ => {
+            let laying = Laying {
+                asked: asked(ui),
+                wide: Vec::new(),
+                app,
+                held,
+                tab,
+                filter,
+                cols,
+                context,
+            };
+            kinds(laying, dragged)
+        }
+    };
+    if let (Some(strip), Some(head)) = (filters::strip(app, tab), out.first_mut()) {
+        head.1.insert(0, strip);
     }
-    let rest = super::found::bar(ctx, rest, tab);
-    let mut groups = groups((part, health), (filter, &tab.argo));
+    out
+}
+
+/// The header, then a block a kind: its rule, its rows unless folded, a blank.
+fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Vec<Row<'a>>)> {
+    let (held, tab) = (laying.held, laying.tab);
+    let mut groups = groups(held, (laying.filter, &tab.argo));
     for group in &mut groups {
-        grouped::order(&mut group.rows, tab, |one, column| {
-            key((part, health), one, column)
-        });
+        order(&mut group.rows, tab, |one, column| key(held, one, column));
     }
-    let lines = lines((tab, (part, health)), &groups, filter);
-    let count = lines.len();
-    let context = destined::context(app, &tab.link.context, &part.destination);
-    let link = |one: &AppResource| destined::link(app, context.as_deref(), one);
-    grouped::draw(
-        ctx,
-        rest,
-        (tab, dragged),
-        (&COLUMNS, count),
-        |at| match &lines[at] {
-            Line::Row(one) => resource((part, health), one).target(opens(filter, one, link(one))),
-            line => shown((part, health), line),
-        },
-    );
-    if count == 0 {
-        let row = Spec::default().height(ctx.tokens.row);
-        let [_, line, _] = column_in(rest, [row, row, Spec::fill()]);
-        let line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-        let said = format!("no resource {}", filter.label());
-        Label::new(&said, ctx.styles.small(Role::Faint)).draw(ctx, line);
+    let all = groups.iter().flat_map(|group| &group.rows);
+    let cells: Vec<Vec<Span>> = all.map(|one| resource(held, one)).collect();
+    let cols = laying.cols.saturating_sub(2);
+    let (labels, wide) = columned::fitted(&LABELS, &cells, (dragged, cols));
+    let head = Row::of(vec![Span::gap(2)]);
+    let head = columned::header(head, (&labels, &wide), tab.sort.as_ref());
+    let mut out = vec![(HEAD, vec![head])];
+    if groups.is_empty() {
+        let said = format!("no resource {}", laying.filter.label());
+        let said = Row::of(vec![Span::gap(2), Span::thin(said, Role::Faint)]);
+        out.push((0, vec![said]));
     }
+    laying.wide = wide;
+    let mut cells = cells.into_iter();
+    for group in &groups {
+        let said = cells.by_ref().take(group.rows.len()).collect();
+        out.push(kind(&laying, group, said));
+    }
+    out
+}
+
+/// A kind's counted rule, then its rows unless it is folded, then a blank.
+fn kind<'a>(
+    laying: &Laying<'a>,
+    group: &Mode<'a>,
+    cells: Vec<Vec<Span<'a>>>,
+) -> (u64, Vec<Row<'a>>) {
+    let quiet = laying.filter == Filter::All && quiet(laying.held, group);
+    let open = !laying.tab.folded(group.kind, quiet);
+    let key = key_of(group.kind);
+    let target = Target::ResourceFold(group.kind.to_string(), !open);
+    let said = said(laying.held, group);
+    let (rule, fold) = describe::ruled((open, said), (target, key), laying.cols);
+    let mut rows = vec![rule];
+    for (one, said) in group.rows.iter().zip(cells).filter(|_| open) {
+        let mut row = Row::of(vec![Span::gap(2)]);
+        columned::set(&mut row, said, &laying.wide);
+        let link = destined::link(laying.app, laying.context.as_deref(), one);
+        row.target = opens(laying.filter, one, link);
+        row.enter = row.target.clone();
+        let path = drifted(one);
+        if laying.asked.as_ref() == Some(&path) {
+            row.ground = Ground::Tint(Role::Accent);
+        }
+        if one.out_of_sync() || one.prune {
+            row.acts.push(('s', Target::ResourceSyncOne(path)));
+        }
+        row.fold = Some(fold.clone());
+        rows.push(row);
+    }
+    rows.push(Row::blank());
+    (key, rows)
+}
+
+/// The object a step of the sync opens, when the Application lists it.
+fn stepped(
+    app: &AppState,
+    (part, context): (&AppPart, Option<&str>),
+    step: &Step,
+) -> Option<Target> {
+    let mut all = part.resources.iter();
+    let one = all.find(|one| one.kind == step.kind && one.name == step.name)?;
+    let link = destined::link(app, context, one)?;
+    Some(Target::ResourceOpen(Box::new(link)))
+}
+
+/// The drift path of the resource a sync alone is asked for.
+fn asked(ui: &Ui) -> Option<String> {
+    let Some(Asking::Row(written)) = ui.asking() else {
+        return None;
+    };
+    let one = written.resources.first()?;
+    let synced = matches!(written.write, Write::Sync { .. });
+    synced.then(|| groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name))
+}
+
+fn drifted(one: &AppResource) -> String {
+    groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name)
 }
 
 /// Out of sync, a row opens its drift in the diff; else its object, when its context is known.
@@ -95,60 +172,7 @@ fn opens(filter: Filter, one: &AppResource, link: Option<Link>) -> Option<Target
     if filter != Filter::OutOfSync {
         return link.map(Target::ResourceOpen);
     }
-    let path = groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name);
-    Some(Target::ResourceDrift(path, link))
-}
-
-/// A tab a filter, each in its colour and with its count; at the right, a refused health read.
-fn filters(
-    ctx: &mut Ctx,
-    strip: Rect,
-    (held, read): (Held, (Option<&Treed>, Option<&str>)),
-    on: Filter,
-) {
-    let (part, health) = held;
-    let mut room = strip.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-    if let Some((said, role)) = health_read(read) {
-        Label::new(&said, ctx.styles.small(role)).right(ctx, &mut room, ctx.tokens.sm);
-    }
-    let said = Filter::OFFERED.map(|filter| {
-        let count = match filter {
-            Filter::Syncing => stages::remaining(part),
-            _ => part
-                .resources
-                .iter()
-                .filter(|one| filter.holds(health, one))
-                .count(),
-        };
-        let role = match filter {
-            Filter::Degraded => Role::Bad,
-            Filter::OutOfSync => Role::Warn,
-            Filter::Syncing => Role::Working,
-            Filter::All => Role::Muted,
-        };
-        (format!("{} · {count}", filter.label()), role)
-    });
-    let tabs: Vec<_> = Filter::OFFERED
-        .iter()
-        .zip(&said)
-        .map(|(filter, (label, role))| {
-            Tab::new(label, Target::ArgoFilter(*filter), *filter == on).quiet(*role)
-        })
-        .collect();
-    let side = groove_ui_kit::widgets::Side::Left;
-    groove_ui_kit::widgets::tab_group(ctx, &mut room, tabs, (side, ctx.tokens.xs));
-}
-
-/// Why no health shows: the Application is off the hub, or the first line Argo CD refused it with.
-fn health_read((read, off): (Option<&Treed>, Option<&str>)) -> Option<(String, Role)> {
-    if let Some(off) = off {
-        return Some((format!("no health: {off}"), Role::Warn));
-    }
-    let Err(why) = read? else {
-        return None;
-    };
-    let first = why.lines().next().unwrap_or_default();
-    Some((format!("no health: {first}"), Role::Warn))
+    Some(Target::ResourceDrift(drifted(one), link))
 }
 
 fn groups<'a>((part, health): Held<'a>, (filter, argo): (Filter, &ArgoUi)) -> Vec<Mode<'a>> {
@@ -165,76 +189,47 @@ fn groups<'a>((part, health): Held<'a>, (filter, argo): (Filter, &ArgoUi)) -> Ve
             Mode { kind, rows }
         })
         .collect();
-    out.sort_by_key(|group| !group.rows.iter().any(|one| part.notable(one, health)));
+    out.sort_by_key(|group| quiet((part, health), group));
     out
 }
 
-/// Each group's heading, then its rows unless folded; under all, a group with nothing to see starts folded.
-fn lines<'a>(
-    (tab, (part, health)): (&Opened, Held),
-    groups: &'a [Mode<'a>],
-    filter: Filter,
-) -> Vec<Line<'a>> {
-    let mut out = Vec::new();
-    for group in groups {
-        let quiet = !group.rows.iter().any(|one| part.notable(one, health));
-        let shut = tab.folded(group.kind, filter == Filter::All && quiet);
-        out.push(Line::Heading(group, shut));
-        if !shut {
-            out.extend(group.rows.iter().map(|one| Line::Row(one)));
-        }
-    }
-    out
+fn quiet((part, health): Held, group: &Mode) -> bool {
+    !group.rows.iter().any(|one| part.notable(one, health))
 }
 
-fn shown<'a>(held: Held<'a>, line: &Line<'a>) -> Shown<'a, Target> {
-    match line {
-        Line::Heading(group, shut) => heading(held, group, *shut),
-        Line::Row(one) => resource(held, one),
-    }
-}
-
-/// `Deployments 4 1 out of sync · 1 failed · 1 degraded`, after the fold caret.
-fn heading<'a>(held: Held<'a>, group: &Mode<'a>, shut: bool) -> Shown<'a, Target> {
-    let (said, role) = note(held, &group.rows);
-    let cells = vec![
-        Cell::small(group.kind, Role::Text),
-        Cell::small(group.rows.len().to_string(), Role::Ghost),
-        Cell::small(said, role),
-    ];
-    grouped::heading((group.kind, shut), cells)
-}
-
-/// How many are out of sync, wait to be pruned, failed in the last sync, are degraded or progress.
-fn note((part, health): Held, rows: &[&AppResource]) -> (String, Role) {
+/// `DEPLOYMENT · 2  1 out of sync · 1 degraded`, each count in its colour.
+fn said<'a>((part, health): Held, group: &Mode<'a>) -> Vec<Span<'a>> {
+    let rows = &group.rows;
     let count = |test: &dyn Fn(&AppResource) -> bool| rows.iter().filter(|one| test(one)).count();
-    let failed = count(&|one| part.result(one).is_some_and(SyncedResource::broke));
     let health = |word: &'static str| move |one: &AppResource| health_of(health, one) == word;
-    let degraded = count(&health("Degraded"));
     let counted = [
-        (count(&AppResource::out_of_sync), "out of sync"),
-        (count(&|one| one.prune), "to prune"),
-        (failed, "failed"),
-        (degraded, "degraded"),
-        (count(&health("Progressing")), "progressing"),
+        (count(&AppResource::out_of_sync), "out of sync", Role::Warn),
+        (count(&|one| one.prune), "to prune", Role::Warn),
+        (
+            count(&|one| part.result(one).is_some_and(SyncedResource::broke)),
+            "failed",
+            Role::Bad,
+        ),
+        (count(&health("Degraded")), "degraded", Role::Bad),
+        (count(&health("Progressing")), "progressing", Role::Working),
     ];
-    let said: Vec<String> = counted
-        .iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, word)| format!("{count} {word}"))
-        .collect();
-    let role = match () {
-        _ if failed + degraded > 0 => Role::Bad,
-        _ if !said.is_empty() => Role::Warn,
-        _ => Role::Ghost,
-    };
-    (said.join(" · "), role)
+    let mut out = vec![
+        Span::named(group.kind.to_uppercase(), Role::Text),
+        Span::thin(format!(" · {}", rows.len()), Role::Faint),
+    ];
+    for (at, (count, word, role)) in counted.into_iter().filter(|one| one.0 > 0).enumerate() {
+        out.push(match at {
+            0 => Span::gap(2),
+            _ => Span::sign(" · ", Role::Ghost),
+        });
+        out.push(Span::thin(format!("{count} {word}"), role));
+    }
+    out
 }
 
 /// What the resource says: waiting to be pruned, else its last sync's message.
 fn status<'a>(part: &'a AppPart, one: &AppResource) -> (&'a str, Role) {
-    let result = part.result(one);
-    match result {
+    match part.result(one) {
         _ if one.prune => ("to prune", Role::Warn),
         Some(done) if done.broke() => (done.message.as_str(), Role::Bad),
         Some(done) => (done.message.as_str(), Role::Muted),
@@ -242,25 +237,21 @@ fn status<'a>(part: &'a AppPart, one: &AppResource) -> (&'a str, Role) {
     }
 }
 
-/// The Application, and each of its resources' health as last read.
-type Held<'a> = (&'a AppPart, &'a [ResourceHealth]);
-
-fn resource<'a>((part, health): Held<'a>, one: &'a AppResource) -> Shown<'a, Target> {
-    let (sync, synced_role) = synced(one);
+fn resource<'a>((part, health): Held<'a>, one: &'a AppResource) -> Vec<Span<'a>> {
     let (message, role) = status(part, one);
     let said = health_of(health, one);
     let health = match said.is_empty() {
-        true => Cell::small("–", Role::Ghost),
-        false => Cell::small(said, status_colour(said)),
+        true => Span::thin("–", Role::Ghost),
+        false => Span::thin(said, status_colour(said)),
     };
-    Shown::row(vec![
-        Cell::small(sync, synced_role),
-        Cell::body(one.name.as_str(), Role::Text),
-        Cell::small(one.namespace.as_deref().unwrap_or_default(), Role::Faint),
+    vec![
+        synced(one),
+        Span::named(one.name.as_str(), Role::Text),
+        Span::thin(one.namespace.as_deref().unwrap_or_default(), Role::Faint),
         health,
-        Cell::small(one.wave.to_string(), Role::Ghost),
-        Cell::body(message, role),
-    ])
+        Span::thin(one.wave.to_string(), Role::Faint),
+        Span::thin(message, role),
+    ]
 }
 
 /// What a column sorts a resource by; a wave by its number.
@@ -275,15 +266,22 @@ fn key((part, health): Held, one: &AppResource, column: &str) -> String {
     }
 }
 
-fn synced(one: &AppResource) -> (&'static str, Role) {
-    if one.hook {
-        return ("hook", Role::Ghost);
+fn synced(one: &AppResource) -> Span<'static> {
+    match () {
+        _ if one.hook => Span::thin("hook", Role::Faint),
+        _ if !one.out_of_sync() => Span::icon(Mark::Met, Role::Ok),
+        _ if one.sync == "OutOfSync" => Span::icon(Mark::Modified, Role::Warn),
+        _ => Span::thin("?", Role::Ghost),
     }
-    if !one.out_of_sync() {
-        return ("✓", Role::Ok);
-    }
-    match one.sync.as_str() {
-        "OutOfSync" => ("◐", Role::Warn),
-        _ => ("?", Role::Ghost),
-    }
+}
+
+/// The order a column picks, rows of one group compared by `key`.
+pub(super) fn order<R>(rows: &mut [R], tab: &Opened, key: impl Fn(&R, &str) -> String) {
+    let Some((label, descending)) = &tab.sort else {
+        return;
+    };
+    rows.sort_by(|a, b| {
+        let order = key(a, label).cmp(&key(b, label));
+        if *descending { order.reverse() } else { order }
+    });
 }

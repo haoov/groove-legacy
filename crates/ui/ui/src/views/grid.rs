@@ -2,6 +2,7 @@
 //! character one cell wide. A view builds its rows; the pane draws, walks and copies them.
 
 mod column;
+pub(crate) mod columned;
 mod counted;
 mod out;
 mod paint;
@@ -58,6 +59,8 @@ pub(crate) trait Blocks {
 pub(crate) struct Grid<B> {
     pub blocks: B,
     starts: Starts,
+    /// The first rows, which stay at the top while the rest scroll.
+    pub pinned: usize,
 }
 
 /// Where each block's rows start, then the row past the last; and each block's key.
@@ -76,7 +79,15 @@ pub(crate) fn count<B: Blocks>(blocks: &B) -> Counts {
 
 impl<B: Blocks> Grid<B> {
     pub(crate) fn new(blocks: B, starts: Starts) -> Self {
-        Self { blocks, starts }
+        Self {
+            blocks,
+            starts,
+            pinned: 0,
+        }
+    }
+
+    pub(crate) fn pinning(self, pinned: usize) -> Self {
+        Self { pinned, ..self }
     }
 
     pub(crate) fn len(&self) -> usize {

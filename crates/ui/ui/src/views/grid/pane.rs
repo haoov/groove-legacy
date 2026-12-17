@@ -3,6 +3,7 @@
 use groove_controllers::AppState;
 use groove_gfx::Rect;
 use groove_types::Timestamp;
+use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::band;
 
 use super::paint::paint;
@@ -65,20 +66,26 @@ pub(crate) fn drawn<'a, P: Pane>(
         line: ctx.tokens.line,
         room: body.h,
         foot: P::ENDED,
+        pinned: grid.pinned,
     };
     ctx.app.hits.scrolls(P::SCROLLER, sight.extent());
     let place = P::place(ui);
     let scroll = scrolled::<P>(sight, place.scroll);
     let held = place.held.and_then(|one| grid.find(one));
+    let [_, under] = column_in(area, [Spec::default().height(sight.head()), Spec::fill()]);
+    let laid = |ctx: &mut Ctx, rows: &[(usize, Row)]| {
+        for (at, one) in rows {
+            let line = band(body, sight.y(*at, scroll), sight.line);
+            if held == Some(*at) {
+                here(ctx, line);
+            }
+            paint(ctx, line, one);
+        }
+    };
     let rows = grid.rows(sight.seen(scroll));
-    ctx.clipped(area, |ctx| {
-        if let Some(at) = held {
-            here(ctx, band(body, sight.y(at, scroll), sight.line));
-        }
-        for (at, one) in &rows {
-            paint(ctx, band(body, sight.y(*at, scroll), sight.line), one);
-        }
-    });
+    ctx.clipped(under, |ctx| laid(ctx, &rows));
+    let pinned = grid.rows(0..grid.pinned);
+    ctx.clipped(area, |ctx| laid(ctx, &pinned));
     Some((grid, sight))
 }
 

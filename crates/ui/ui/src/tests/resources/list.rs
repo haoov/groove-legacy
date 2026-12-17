@@ -342,5 +342,6 @@ fn a_list_shorter_than_its_room_starts_at_its_top() {
     let row = hits
         .rect_of(&Target::ResourceRow(first))
         .expect("the first row");
-    assert_eq!(row.y, hits.listed().room.y);
+    let room = hits.listed().room;
+    assert_eq!(row.y, room.y + row.h, "right under the pinned header");
 }

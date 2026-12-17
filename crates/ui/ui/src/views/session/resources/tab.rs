@@ -4,8 +4,7 @@ mod argo;
 mod containers;
 mod describe;
 mod destined;
-mod found;
-mod grouped;
+mod filters;
 mod logs;
 mod managed;
 mod pane;
@@ -39,22 +38,20 @@ use crate::views::grid::{Row, Span, drawn};
 
 /// The view shown under the heading, or why the object holds nothing yet.
 pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
-    let Some(object) = tab.link.read(app) else {
+    if tab.link.read(app).is_none() {
         return standing(ctx, rest, app, tab);
-    };
-    let dragged = &ui.session.resources.tab_widths;
+    }
     let view = ui.session.object_view().unwrap_or(tab.view);
-    match (view, object.app.as_deref()) {
-        (ObjectView::Resources, Some(part)) => managed::draw(ctx, rest, (app, tab, part), dragged),
-        (ObjectView::Yaml, _) => {
+    match view {
+        ObjectView::Yaml => {
             let bar = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
             let [bar, yaml] = column_in(rest, [bar, Spec::fill()]);
             written::draw(ctx, bar, app, &tab.link.key());
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
-        (ObjectView::Logs, _) => logs::draw(ctx, rest, app, (ui, tab)),
-        (ObjectView::Diff, _) => drifted(ctx, rest, (app, ui), tab),
-        (ObjectView::Schema | ObjectView::Describe | ObjectView::Resources, _) => {
+        ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
+        ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
+        ObjectView::Schema | ObjectView::Describe | ObjectView::Resources => {
             _ = drawn::<ObjectPane>(ctx, app, ui, rest);
         }
     }
@@ -66,8 +63,7 @@ pub fn gridded(app: &AppState, ui: &crate::Ui) -> bool {
         return false;
     };
     let view = ui.session.object_view().unwrap_or(tab.view);
-    let read = tab.link.read(app);
-    ui.session.view.kube() && read.is_some_and(|one| pane::gridded(view, one))
+    ui.session.view.kube() && tab.link.read(app).is_some() && pane::gridded(view)
 }
 
 /// What the object says of itself, each word in its colour, two cells apart.

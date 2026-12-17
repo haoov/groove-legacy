@@ -100,6 +100,15 @@ fn synced(ui: &mut Ui, app: &AppState, uid: &str) -> Option<()> {
     Some(())
 }
 
+/// The sync of an Application's resource alone, by its drift path, asked in the popup.
+fn alone(ui: &mut Ui, app: &AppState, path: &str) -> Option<()> {
+    let session = app.session.selected()?.session.id.clone();
+    let target = Target::ResourceDrift(path.to_string(), None);
+    let written = super::synced::one(ui, app, &session, &target).pop()?;
+    ui.ask(crate::Asking::Row(Box::new(written)));
+    Some(())
+}
+
 /// A click on the sidebar, the list, or an object's tab.
 fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     let held = &mut ui.session.resources;
@@ -134,6 +143,7 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
             ui.session.resources.open(link);
         }
         Target::ResourceSync(uid) => synced(ui, app, uid)?,
+        Target::ResourceSyncOne(path) => alone(ui, app, path)?,
         Target::ResourceShow(uid, view) => {
             let open = app.session.selected()?;
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;

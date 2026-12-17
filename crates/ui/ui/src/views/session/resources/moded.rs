@@ -91,6 +91,11 @@ fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened
     if view.edits() {
         crate::views::session::diff::finder::above(ctx, &mut column, ui);
     }
+    let argo = &one.argo;
+    if view == ObjectView::Resources && (argo.finding || !argo.search.is_empty()) {
+        let search = Search::new(&argo.search, Target::ArgoSearch, argo.typing).hint("name");
+        crate::views::session::diff::finder::row_over(ctx, &mut column, search, None);
+    }
     let (band, body) = banded(ctx, column);
     object_band(ctx, app, band, (one, view));
     tab::shown(ctx, body, app, (ui, one));

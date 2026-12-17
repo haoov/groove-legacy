@@ -90,3 +90,32 @@ fn an_out_of_sync_row_syncs_its_resource_alone_asked_in_a_popup() {
     });
     assert_eq!(sent, [sync]);
 }
+
+#[test]
+fn s_on_an_out_of_sync_resource_row_asks_its_sync_alone() {
+    let mut object = failing();
+    let part = object.app.as_mut().expect("its part");
+    part.operation = None;
+    part.resources = vec![super::argo_sync::managed(
+        "Deployment",
+        "billing-api",
+        "OutOfSync",
+        0,
+    )];
+    let (app, mut ui) = opened_application(object);
+    ui.focus = crate::Focus::Middle;
+    let tab = ui.session.resources.tab_mut().expect("its tab");
+    tab.place.held = Some((crate::views::grid::key_of("Deployment"), 1));
+    let none = crate::input::Modifiers::default();
+    crate::tests::press(crate::input::Key::Char('s'), none, &mut ui, &app);
+    let Some(Asking::Row(written)) = ui.asking() else {
+        panic!("the sync asked: {:?}", ui.overlay);
+    };
+    let names: Vec<&str> = written
+        .resources
+        .iter()
+        .map(|one| one.name.as_str())
+        .collect();
+    let sync = Write::Sync { prune: false };
+    assert_eq!((written.write, names), (sync, vec!["billing-api"]));
+}

@@ -30,7 +30,7 @@ fn the_find_key_opens_the_bar_and_its_words_narrow_the_rows_by_name() {
     assert!(shown.iter().any(|one| one == "billing-web"), "{shown:?}");
     assert!(!shown.iter().any(|one| one == "billing-api"), "{shown:?}");
     assert!(
-        shown.iter().any(|one| one == "OUT OF SYNC · 2"),
+        shown.iter().any(|one| one == "out of sync · 2"),
         "a filter counts what it holds, the bar aside: {shown:?}"
     );
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
