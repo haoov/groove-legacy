@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 
 use super::row::{Side, blank, kind, open, source};
 use super::shown::Shown;
-use super::wrapping::{Starts, UNWRAPPED};
+use super::wrapping::{Starts, UNWRAPPED, line_of};
 use crate::components::cells::{rows_of, width};
 use crate::grid::{Blocks, Ink, Item, Row, Span, key_of};
 use crate::views::session::stream::led;
@@ -79,7 +79,7 @@ impl<'a> DiffRows<'a> {
         })
     }
 
-    fn item_of(&self, at: usize) -> Item {
+    fn stamped(&self, at: usize) -> Item {
         let Some(row) = self.file.row(at) else {
             return Item::new(key_of(("none", at)), 0);
         };
@@ -91,7 +91,10 @@ impl<'a> DiffRows<'a> {
             return Item::new(empty_id(&row, at), key_of((lines, self.item_size(0, at))));
         };
         let id = key_of((side == Side::Old, line));
-        let read = line.and_then(|one| self.doc(side)?.line_id(one as usize));
+        let read = line.and_then(|one| {
+            let doc = self.doc(side)?;
+            Some((doc.line_id(one as usize)?, doc.line_stamp(one as usize)?))
+        });
         let stamp = read.map_or_else(|| key_of(self.app.workspace.stamp), key_of);
         Item::new(id, key_of((stamp, changed, self.item_size(0, at))))
     }
@@ -108,7 +111,7 @@ impl<'a> DiffRows<'a> {
             return Vec::new();
         };
         let kept = match (self.doc(side), line) {
-            (Some(doc), Some(line)) => self.shown.rows(doc, line as usize, self.cols()).to_vec(),
+            (Some(doc), Some(line)) => self.shown.rows(doc, line as usize, self.cols()),
             _ => self.plain(&self.file.text(at)),
         };
         match changed {
@@ -186,28 +189,48 @@ impl Blocks for DiffRows<'_> {
         false
     }
 
-    fn lines(&self, _at: usize) -> Vec<Row<'_>> {
-        Vec::new()
+    fn items(&self, _at: usize) -> Option<usize> {
+        Some(self.rows())
     }
 
-    fn items(&self, _at: usize) -> Option<Vec<Item>> {
-        Some((0..self.rows()).map(|at| self.item_of(at)).collect())
+    fn item(&self, _at: usize, n: usize) -> Item {
+        self.stamped(n)
     }
 
-    fn item(&self, _at: usize, item: usize) -> Vec<Row<'_>> {
+    fn item_rows(&self, _at: usize, n: usize) -> Vec<Row<'_>> {
         #[cfg(test)]
-        LAID.with(|one| one.set(one.get() + 1));
-        let size = self.item_size(0, item).unwrap_or(1);
-        let mut rows = self.laid(item);
+        if !crate::grid::sound::checking() {
+            LAID.with(|one| one.set(one.get() + 1));
+        }
+        let size = self.item_size(0, n).unwrap_or(1);
+        let mut rows = self.laid(n);
         rows.resize_with(size, Row::blank);
         rows
     }
 
-    fn item_size(&self, _at: usize, item: usize) -> Option<usize> {
+    fn item_size(&self, _at: usize, n: usize) -> Option<usize> {
         let Some((starts, _)) = &self.wrap else {
             return Some(1);
         };
-        Some(starts.get(item + 1)? - starts.get(item)?)
+        Some(starts.get(n + 1)? - starts.get(n)?)
+    }
+
+    fn keeps_starts(&self, _at: usize) -> bool {
+        true
+    }
+
+    fn item_at(&self, _at: usize, row: usize) -> Option<(usize, usize)> {
+        Some(match &self.wrap {
+            Some((starts, _)) => line_of(starts, row),
+            None => (row, 0),
+        })
+    }
+
+    fn item_start(&self, _at: usize, n: usize) -> Option<usize> {
+        match &self.wrap {
+            Some((starts, _)) => starts.get(n).copied(),
+            None => (n < self.rows()).then_some(n),
+        }
     }
 }
 

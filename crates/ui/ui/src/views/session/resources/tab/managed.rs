@@ -12,6 +12,7 @@ use super::super::opened::{Link, Opened};
 use super::super::{ArgoUi, Filter, Write};
 use super::filters::{self, Held};
 use super::stages::Step;
+use super::stamped::{Built, drifted};
 use super::{destined, syncing};
 use crate::columns::Widths;
 use crate::grid::table::by_label;
@@ -51,9 +52,9 @@ pub(super) fn blocks<'a>(
     app: &'a AppState,
     (ui, tab): (&'a Ui, &'a Opened),
     cols: usize,
-) -> Vec<(u64, Itemed<'a>)> {
+) -> Built<'a> {
     let Some((held, _)) = filters::read(app, tab) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let filter = tab.argo.filter(held.0, held.1);
     let dragged = Some(&*ui.session.resources.tab_widths);
@@ -61,7 +62,10 @@ pub(super) fn blocks<'a>(
     let mut out = match filter {
         Filter::Syncing => {
             let opens = |step: &Step| stepped(app, (held.0, context.as_deref()), step);
-            syncing::blocks((tab, held.0), cols, (dragged, &opens))
+            (
+                syncing::blocks((tab, held.0), cols, (dragged, &opens)),
+                Vec::new(),
+            )
         }
         _ => {
             let laying = Laying {
@@ -76,14 +80,14 @@ pub(super) fn blocks<'a>(
             kinds(laying, dragged)
         }
     };
-    if let (Some(strip), Some(head)) = (filters::strip(app, tab), out.first_mut()) {
+    if let (Some(strip), Some(head)) = (filters::strip(app, tab), out.0.first_mut()) {
         head.1.insert(0, (STRIP, vec![strip]));
     }
     out
 }
 
 /// The header, then a block a kind: its rule, its rows unless folded, a blank.
-fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Itemed<'a>)> {
+fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Built<'a> {
     let (held, tab) = (laying.held, laying.tab);
     let mut groups = groups(held, (laying.filter, &tab.argo));
     for group in &mut groups {
@@ -98,13 +102,14 @@ fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Item
         let said = Row::of(vec![Span::gap(2), Span::thin(said, Role::Faint)]);
         out.push((0, whole(vec![said])));
     }
+    let wide = table.wide.clone();
     laying.table = table;
     let mut cells = cells.into_iter();
     for group in &groups {
         let said = cells.by_ref().take(group.rows.len()).collect();
         out.push(kind(&laying, group, said));
     }
-    out
+    (out, wide)
 }
 
 /// A kind's counted rule, then its rows unless it is folded, then a blank.
@@ -162,10 +167,6 @@ pub(super) fn asked(ui: &Ui) -> Option<Target> {
     let synced = matches!(written.write, Write::Sync { .. });
     let path = groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name);
     synced.then_some(Target::ResourceSyncOne(path))
-}
-
-fn drifted(one: &AppResource) -> String {
-    groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name)
 }
 
 /// Out of sync, a row opens its drift in the diff; else its object, when its context is known.

@@ -1,5 +1,7 @@
 //! The open object's views drawn on rows, as a pane of the grid.
 
+use std::rc::Rc;
+
 use groove_controllers::AppState;
 use groove_gfx::Rect;
 
@@ -9,21 +11,23 @@ use super::{describe, managed, schema};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::grid::overlay::Marks;
+use crate::grid::sheet::Stamps;
 use crate::grid::{Cached, Field, Grid, Itemed, Pane, Place, Row, Sheet, key_of, whole};
 use crate::hit::{Hits, Scroller, chat::Laid};
 
 pub(crate) struct ObjectPane;
 
-/// The blocks a tab laid last, under the stamp they stand for.
-pub(crate) type Kept = Cached<Vec<(u64, Itemed<'static>)>>;
+/// The blocks a tab laid last and the items stamped apart, under the stamp they stand for.
+pub(crate) type Kept = Cached<(Rc<Vec<(u64, Itemed<'static>)>>, Rc<Stamps>)>;
 
-/// The stamps of what the view's rows read.
-fn revision(app: &AppState, ui: &Ui, (tab, view): (&Opened, ObjectView)) -> u64 {
+/// The stamps of what the view's rows read: all but the health, then with it.
+fn revision(app: &AppState, ui: &Ui, (tab, view): (&Opened, ObjectView)) -> (u64, u64) {
     let cluster = &app.cluster;
+    let (object, release) = (tab.link.pod(), super::stamped::release(app, &tab.link));
     let read = (
         cluster
             .store
-            .stamps(super::wants::READER, &tab.link.context),
+            .stamps(super::wants::READER, (&object, release.as_ref())),
         (cluster.found.stamp(), cluster.scanned),
         app.config.revision,
         app.workspace.stamp(),
@@ -34,7 +38,9 @@ fn revision(app: &AppState, ui: &Ui, (tab, view): (&Opened, ObjectView)) -> u64 
         tab.toggled.stamp(),
         tab.shut.stamp(),
     );
-    key_of((view, read, held, ui.session.resources.tab_widths.stamp()))
+    let base = key_of((view, read, held, ui.session.resources.tab_widths.stamp()));
+    let trees = cluster.store.trees(super::wants::READER);
+    (base, key_of((base, trees)))
 }
 
 /// Whether `view` is drawn on rows: a view of the grid, or why none shows.
@@ -50,13 +56,14 @@ pub(super) fn gridded(app: &AppState, tab: &Opened, view: ObjectView) -> bool {
 fn laid(
     app: &AppState,
     (ui, tab): (&Ui, &Opened),
-    (view, cols): (ObjectView, usize),
-) -> Vec<(u64, Itemed<'static>)> {
+    (view, cols, base): (ObjectView, usize, u64),
+) -> (Rc<Vec<(u64, Itemed<'static>)>>, Rc<Stamps>) {
     #[cfg(test)]
     LAID.with(|one| one.set(one.get() + 1));
     let band = super::super::moded::object_band(app, (tab, view));
     let mut blocks = vec![(BAND, whole(vec![band]))];
     let object = tab.link.read(app);
+    let mut stamps = Stamps::new();
     blocks.extend(match (super::standing(app, tab, view), object) {
         (Some((said, role)), _) => {
             vec![(STANDING, whole(vec![Field::state(said, role).row()]))]
@@ -64,7 +71,8 @@ fn laid(
         (None, None) => Vec::new(),
         (None, Some(_)) if view == ObjectView::Schema => wholes(schema::blocks(app, tab, cols)),
         (None, Some(object)) if view == ObjectView::Resources && object.app.is_some() => {
-            let blocks = managed::blocks(app, (ui, tab), cols);
+            let (blocks, wide) = managed::blocks(app, (ui, tab), cols);
+            stamps = super::stamped::resources(app, tab, (base, &wide));
             let owned =
                 |(id, rows): (u64, Vec<Row>)| (id, rows.into_iter().map(Row::owned).collect());
             let items = |(key, items): (u64, Itemed)| (key, items.into_iter().map(owned).collect());
@@ -72,7 +80,7 @@ fn laid(
         }
         (None, Some(object)) => describe::blocks(app, (tab, object), cols),
     });
-    blocks
+    (Rc::new(blocks), Rc::new(stamps))
 }
 
 #[cfg(test)]
@@ -108,10 +116,11 @@ impl Pane for ObjectPane {
         if !gridded(app, tab, view) {
             return None;
         }
-        let stamp = revision(app, ui, (tab, view));
-        let blocks = tab
+        let (base, stamp) = revision(app, ui, (tab, view));
+        let built = tab
             .sheet
-            .of((stamp, cols), || laid(app, (ui, tab), (view, cols)));
+            .of((stamp, cols), || laid(app, (ui, tab), (view, cols, base)));
+        let (blocks, stamps) = (built.0.clone(), built.1.clone());
         let pinned = match blocks.get(1) {
             Some((managed::HEAD, items)) => 1 + crate::grid::sheet::rows(items),
             _ => 1,
@@ -119,6 +128,7 @@ impl Pane for ObjectPane {
         let sheet = Sheet {
             blocks,
             revision: stamp,
+            stamps,
         };
         Some(Grid::kept(sheet, &tab.counted, cols).pinning(pinned))
     }

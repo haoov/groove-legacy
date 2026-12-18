@@ -120,10 +120,7 @@ impl Pane for AsidePane {
         }
         let stamp = revision(app, ui, side);
         let blocks = held.sheet.of((stamp, cols), || laid(app, ui, (side, cols)));
-        let sheet = Sheet {
-            blocks,
-            revision: stamp,
-        };
+        let sheet = Sheet::new(blocks, stamp);
         Some(Grid::kept(sheet, &held.counted, cols))
     }
 

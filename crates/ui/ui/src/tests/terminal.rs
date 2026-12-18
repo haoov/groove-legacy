@@ -82,6 +82,31 @@ fn normal_walks_the_lines_kept_above_the_screen_and_y_copies_one() {
 }
 
 #[test]
+fn the_row_held_in_normal_stays_on_its_line_as_the_scrollback_sheds_its_head() {
+    let script = "seq 1 10030; read x; seq 10031 10090; sleep 30";
+    let terminal = spawned(script, |one| one.shape().shed > 0);
+    let (app, mut ui, session, _) = shelled(terminal);
+    let none = Modifiers::default();
+    key(Key::Escape, ALT, &mut ui, &app);
+    for one in ['G', 'k', 'k'] {
+        key(Key::Char(one), none, &mut ui, &app);
+    }
+    assert_eq!(key(Key::Char('y'), none, &mut ui, &app), copied("10029"));
+    let shell = app.shell.shell(&session).expect("the shell");
+    let terminal = shell.terminal.as_ref().expect("the terminal");
+    let shed = terminal.shape().shed;
+    terminal.write(b"\n").expect("written");
+    for _ in 0..250 {
+        if terminal.shape().shed >= shed + 60 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(terminal.shape().shed >= shed + 60, "the head was shed");
+    assert_eq!(key(Key::Char('y'), none, &mut ui, &app), copied("10029"));
+}
+
+#[test]
 fn insert_types_at_the_terminal_again_after_normal() {
     let terminal = spawned("printf ready; sleep 30", |one| one.shape().used > 0);
     let (app, mut ui, session, id) = shelled(terminal);

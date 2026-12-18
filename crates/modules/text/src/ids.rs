@@ -1,55 +1,85 @@
-//! Each line's id: a new one whenever its text or its colours change, unique in the process.
+//! Each line's id, kept while the line stands, and its stamp, moved when its text or colours change.
 
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-/// `count` ids never given before.
+/// `count` numbers never given before.
 fn fresh(count: usize) -> Range<u64> {
     let first = NEXT.fetch_add(count as u64, Ordering::Relaxed);
     first..first + count as u64
 }
 
-/// One id per line of the rope, a trailing empty line included.
+/// One id and one stamp per line of the rope, a trailing empty line included.
 #[derive(Debug, Clone)]
-pub(crate) struct Ids(Vec<u64>);
+pub(crate) struct Ids {
+    ids: Vec<u64>,
+    stamps: Vec<u64>,
+}
 
 impl Ids {
     pub(crate) fn new(lines: usize) -> Self {
-        Self(fresh(lines).collect())
+        Self {
+            ids: fresh(lines).collect(),
+            stamps: fresh(lines).collect(),
+        }
     }
 
     /// Line `line`'s id; none past the last.
     pub(crate) fn of(&self, line: usize) -> Option<u64> {
-        self.0.get(line).copied()
+        self.ids.get(line).copied()
     }
 
-    /// Lines `line..line + gone` became `came` new ones.
+    pub(crate) fn stamp(&self, line: usize) -> Option<u64> {
+        self.stamps.get(line).copied()
+    }
+
+    /// The line whose id is `id`.
+    pub(crate) fn find(&self, id: u64) -> Option<usize> {
+        self.ids.iter().position(|one| *one == id)
+    }
+
+    /// Lines `line..line + gone` became `came` lines: those both hold keep their ids.
     pub(crate) fn replace(&mut self, line: usize, gone: usize, came: usize) {
-        let end = line.saturating_add(gone).min(self.0.len());
-        self.0.splice(line.min(end)..end, fresh(came));
+        let end = line.saturating_add(gone).min(self.ids.len());
+        let start = line.min(end);
+        let held = (end - start).min(came);
+        self.renew(start..start + held);
+        let added = came - held;
+        self.ids.splice(start + held..end, fresh(added));
+        self.stamps.splice(start + held..end, fresh(added));
     }
 
-    /// The lines in `lines` take new ids.
+    /// The lines in `lines` take new stamps.
     pub(crate) fn renew(&mut self, lines: Range<usize>) {
-        let end = lines.end.min(self.0.len());
+        let end = lines.end.min(self.stamps.len());
         let start = lines.start.min(end);
-        let ids = fresh(end - start);
-        self.0[start..end]
+        let stamps = fresh(end - start);
+        self.stamps[start..end]
             .iter_mut()
-            .zip(ids)
-            .for_each(|(one, id)| *one = id);
+            .zip(stamps)
+            .for_each(|(one, stamp)| *one = stamp);
     }
 }
 
 impl crate::Document {
-    /// Line `at`'s id: a new one each time its text or its colours change.
+    /// Line `at`'s id, kept while the line stands.
     pub fn line_id(&self, at: usize) -> Option<u64> {
         self.ids.of(at)
     }
 
-    /// New ids for the lines whose colours `old`'s tree no longer gives.
+    /// Line `at`'s stamp: a new one each time its text or its colours change.
+    pub fn line_stamp(&self, at: usize) -> Option<u64> {
+        self.ids.stamp(at)
+    }
+
+    /// The line whose id is `id`.
+    pub fn line_of(&self, id: u64) -> Option<usize> {
+        self.ids.find(id)
+    }
+
+    /// New stamps for the lines whose colours `old`'s tree no longer gives.
     pub(crate) fn recolour(&mut self, old: Option<&crate::highlight::Syntax>) {
         let changed = match (old, self.syntax.as_ref()) {
             (Some(old), Some(new)) => old.changed(new),

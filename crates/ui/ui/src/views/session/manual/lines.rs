@@ -8,7 +8,7 @@ use groove_types::ScreenCell;
 use groove_ui_kit::base::style::Role;
 
 use super::told::told;
-use crate::grid::{Blocks, Field, Pen, Row, Span, key_of};
+use crate::grid::{Blocks, Field, Item, Pen, Row, Span, key_of};
 
 pub(super) const OUTPUT: u64 = 0x4f55_5450;
 const TOLD: u64 = 0x544f_4c44;
@@ -130,25 +130,9 @@ impl Blocks for Lines<'_> {
         }
     }
 
-    fn paged(&self, at: usize) -> bool {
-        matches!(self.parts[at], Part::Rows(..))
-    }
-
     fn lines(&self, at: usize) -> Vec<Row<'_>> {
-        let size = self.size(at).unwrap_or_default();
-        self.page(at, 0..size)
-    }
-
-    fn page(&self, at: usize, range: Range<usize>) -> Vec<Row<'_>> {
         match &self.parts[at] {
-            Part::Rows(_, rows) => {
-                let from = rows.start + range.start..rows.start + range.end;
-                let terminal = self.shell.terminal.as_ref();
-                let lines = terminal.map(|one| one.lines(from)).unwrap_or_default();
-                let mut out: Vec<Row> = lines.iter().map(|one| row_of(one)).collect();
-                out.resize_with(range.len(), Row::blank);
-                out
-            }
+            Part::Rows(..) => Vec::new(),
             Part::Told => vec![told(self.shell, self.app)],
             Part::Said(why) => vec![Field::state(why.as_str(), Role::Faint).row()],
             Part::Exited(code) => {
@@ -156,5 +140,51 @@ impl Blocks for Lines<'_> {
                 vec![Field::state(said, Role::Faint).row()]
             }
         }
+    }
+
+    fn items(&self, at: usize) -> Option<usize> {
+        self.size(at)
+    }
+
+    fn item(&self, at: usize, n: usize) -> Item {
+        let (Part::Rows(_, rows), Some(shape)) = (&self.parts[at], &self.shape) else {
+            return Item::new(n as u64, self.revision);
+        };
+        let row = rows.start + n;
+        let stamp = match row < shape.above {
+            true => key_of((shape.kept, self.app.config.stamp())),
+            false => shape.revision,
+        };
+        Item::new(shape.shed + row as u64, stamp)
+    }
+
+    fn item_rows(&self, at: usize, n: usize) -> Vec<Row<'_>> {
+        let Part::Rows(_, rows) = &self.parts[at] else {
+            return self.lines(at);
+        };
+        let row = rows.start + n;
+        let terminal = self.shell.terminal.as_ref();
+        let line = terminal.and_then(|one| one.lines(row..row + 1).pop());
+        vec![line.map_or_else(Row::blank, |one| row_of(&one))]
+    }
+
+    fn keeps_starts(&self, at: usize) -> bool {
+        matches!(self.parts[at], Part::Rows(..))
+    }
+
+    fn item_at(&self, _at: usize, row: usize) -> Option<(usize, usize)> {
+        Some((row, 0))
+    }
+
+    fn item_start(&self, _at: usize, n: usize) -> Option<usize> {
+        Some(n)
+    }
+
+    fn item_of(&self, at: usize, id: u64) -> Option<usize> {
+        let (Part::Rows(_, rows), Some(shape)) = (&self.parts[at], &self.shape) else {
+            return None;
+        };
+        let row = usize::try_from(id.checked_sub(shape.shed)?).ok()?;
+        rows.contains(&row).then(|| row - rows.start)
     }
 }

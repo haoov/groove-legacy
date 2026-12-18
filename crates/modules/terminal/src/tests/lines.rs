@@ -39,3 +39,13 @@ fn the_revision_moves_when_the_lines_do() {
     wait(&rx);
     assert_ne!(term.revision(), before);
 }
+
+#[test]
+fn a_line_keeps_its_number_as_the_scrollback_sheds_the_oldest() {
+    let (term, rx) = run("seq 1 12000", 20, 3);
+    wait(&rx);
+    let shape = term.shape();
+    assert!(shape.shed > 0, "the scrollback shed its head: {shape:?}");
+    let oldest = term.lines(0..1);
+    assert_eq!(text(&oldest[0]), (shape.shed + 1).to_string());
+}

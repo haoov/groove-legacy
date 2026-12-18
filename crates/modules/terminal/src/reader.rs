@@ -12,14 +12,16 @@ use groove_types::Revision;
 use crate::commands::Commands;
 use crate::listener::Listener;
 use crate::marks::Scanner;
+use crate::shed::Shed;
 use crate::{Hooks, Result, lock};
 
 const BUFFER: usize = 16 * 1024;
 
-/// The grid, the commands its marks build, and the revision each chunk moves.
+/// The grid, the commands its marks build, the lines it shed, and the revision each chunk moves.
 type Fed = (
     Arc<Mutex<Term<Listener>>>,
     Arc<Mutex<Commands>>,
+    Arc<Shed>,
     Arc<AtomicU64>,
 );
 
@@ -27,7 +29,7 @@ type Fed = (
 pub(crate) fn start(
     mut reader: Box<dyn Read + Send>,
     child: PtyChild,
-    (term, commands, revision): Fed,
+    (term, commands, shed, revision): Fed,
     hooks: Hooks,
 ) -> Result<()> {
     std::thread::Builder::new()
@@ -41,6 +43,7 @@ pub(crate) fn start(
                     Ok(0) => break,
                     Ok(n) => {
                         let mut grid = lock(&term);
+                        let before = shed.open(&mut grid, &buf[..n]);
                         let mut from = 0;
                         for (at, mark) in scanner.scan(&buf[..n]) {
                             parser.advance(&mut *grid, &buf[from..at]);
@@ -51,6 +54,7 @@ pub(crate) fn start(
                         }
                         parser.advance(&mut *grid, &buf[from..n]);
                         lock(&commands).printed(&buf[from..n]);
+                        shed.close(&mut grid, (&buf[..n], before));
                         drop(grid);
                         revision.store(Revision::next().get(), Ordering::Relaxed);
                         (hooks.on_damage)();

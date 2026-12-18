@@ -66,7 +66,7 @@ impl Pane for TerminalPane {
 
 /// The cursor and the selection, each on the key of the row it stands on.
 fn cells(shape: &Shape, banded: Option<usize>, solid: bool) -> Cells {
-    let key = |row: usize| keyed(row, banded);
+    let key = |row: usize| keyed(shape, row, banded);
     Cells {
         cursor: shape.cursor.map(|(col, row)| (key(row), col, solid)),
         selected: shape
@@ -77,10 +77,11 @@ fn cells(shape: &Shape, banded: Option<usize>, solid: bool) -> Cells {
     }
 }
 
-/// The key of the terminal's row `row`: in its output, or in the prompt under Groove's row.
-pub(crate) fn keyed(row: usize, banded: Option<usize>) -> RowKey {
+/// The key of the terminal's row `row`: its line in the output, or in the prompt under Groove's row.
+pub(crate) fn keyed(shape: &Shape, row: usize, banded: Option<usize>) -> RowKey {
+    let line = shape.shed + row as u64;
     match banded {
-        Some(from) if row >= from => (super::lines::PROMPT, 0, row - from),
-        _ => (super::lines::OUTPUT, 0, row),
+        Some(from) if row >= from => (super::lines::PROMPT, line, 0),
+        _ => (super::lines::OUTPUT, line, 0),
     }
 }

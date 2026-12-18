@@ -11,9 +11,7 @@ use groove_types::{Highlight, spans_within};
 use groove_ui_kit::base::style::Role;
 
 use super::diff::wrapping::{Starts, line_of};
-use crate::grid::counted::Laid;
-use crate::grid::lined::Lined;
-use crate::grid::{Blocks, Row, Span, key_of};
+use crate::grid::{Blocks, Item, Row, Span, key_of};
 
 pub(crate) use pane::{JobPane, LogPane};
 
@@ -82,9 +80,12 @@ impl Log<'_> {
         }
     }
 
-    /// Line `id`'s rows: its text after its tabs, coloured by its level, cut where it wraps.
-    fn laid(&self, id: u64) -> Vec<Row<'static>> {
-        let line = id.saturating_sub(self.first) as usize;
+    /// Line `line`'s rows: its text after its tabs, coloured by its level, cut where it wraps.
+    fn laid(&self, line: usize) -> Vec<Row<'static>> {
+        #[cfg(test)]
+        if !crate::grid::sound::checking() {
+            LAID.with(|one| one.set(one.get() + 1));
+        }
         let text = self.buffer.line(line).unwrap_or_default();
         let width = self.buffer.document().indent().width();
         let (text, spans) = shown(&text, &levels::spans(&text, self.tagged), width);
@@ -172,45 +173,60 @@ impl Blocks for Stream<'_> {
         }
     }
 
-    fn lined(&self, at: usize) -> Option<Lined> {
+    fn items(&self, at: usize) -> Option<usize> {
+        match self.part(at) {
+            Part::Lines(log) => Some(log.buffer.lines()),
+            _ => self.size(at).map(|_| 1),
+        }
+    }
+
+    fn item(&self, at: usize, n: usize) -> Item {
+        match self.part(at) {
+            Part::Lines(log) => {
+                let width = log.buffer.document().indent().width();
+                Item::new(log.first + n as u64, key_of((log.tagged, width)))
+            }
+            _ => Item::new(0, self.revision),
+        }
+    }
+
+    fn item_rows(&self, at: usize, n: usize) -> Vec<Row<'_>> {
+        match self.part(at) {
+            Part::Lines(log) => log.laid(n),
+            _ => self.lines(at),
+        }
+    }
+
+    fn keeps_starts(&self, at: usize) -> bool {
+        matches!(self.part(at), Part::Lines(_))
+    }
+
+    fn item_at(&self, at: usize, row: usize) -> Option<(usize, usize)> {
         let Part::Lines(log) = self.part(at) else {
             return None;
         };
-        Some(Lined {
-            first: log.first,
-            count: log.buffer.lines(),
-            open: None,
-            carry: true,
+        Some(match &log.wrap {
+            Some((starts, _)) => line_of(starts, row),
+            None => (row, 0),
         })
     }
 
-    fn line_at(&self, at: usize, row: usize) -> (u64, usize) {
+    fn item_start(&self, at: usize, n: usize) -> Option<usize> {
         let Part::Lines(log) = self.part(at) else {
-            return (0, 0);
+            return None;
         };
-        let (line, part) = match &log.wrap {
-            Some((starts, _)) => line_of(starts, row),
-            None => (row, 0),
-        };
-        (log.first + line as u64, part)
+        match &log.wrap {
+            Some((starts, _)) => starts.get(n).copied(),
+            None => (n < log.buffer.lines()).then_some(n),
+        }
     }
 
-    fn line_row(&self, at: usize, id: u64) -> Option<usize> {
+    fn item_of(&self, at: usize, id: u64) -> Option<usize> {
         let Part::Lines(log) = self.part(at) else {
             return None;
         };
         let line = usize::try_from(id.checked_sub(log.first)?).ok()?;
-        match &log.wrap {
-            Some((starts, _)) => starts.get(line).copied(),
-            None => (line < log.buffer.lines()).then_some(line),
-        }
-    }
-
-    fn line_rows(&self, at: usize, id: u64) -> Laid {
-        match self.part(at) {
-            Part::Lines(log) => log.laid(id).into(),
-            _ => Laid::from([]),
-        }
+        (line < log.buffer.lines()).then_some(line)
     }
 }
 
@@ -225,4 +241,15 @@ pub(crate) fn revision(head: u64, log: Option<&Log>) -> u64 {
         )
     });
     key_of((head, read))
+}
+
+#[cfg(test)]
+thread_local! {
+    static LAID: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many log lines were laid on this thread so far.
+#[cfg(test)]
+pub(crate) fn laid_lines() -> usize {
+    LAID.with(std::cell::Cell::get)
 }

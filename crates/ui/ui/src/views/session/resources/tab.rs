@@ -13,6 +13,7 @@ mod revisions;
 mod schema;
 mod sections;
 mod stages;
+mod stamped;
 mod syncing;
 mod wants;
 mod written;

@@ -166,10 +166,7 @@ impl Pane for SettingsPane {
         let built = settings
             .built
             .of((revision, cols), || built(app, settings, cols));
-        let sheet = Sheet {
-            blocks: built.blocks.clone(),
-            revision,
-        };
+        let sheet = Sheet::new(built.blocks.clone(), revision);
         Some(Grid::kept(sheet, &settings.counted, cols).pinning(1))
     }
 

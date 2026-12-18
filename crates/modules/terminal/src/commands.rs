@@ -15,7 +15,7 @@ use crate::marks::Mark;
 pub const KEPT: usize = 2000;
 
 /// The lines a grid holds above the screen before it drops the oldest.
-const HISTORY: usize = 10_000;
+pub(crate) const HISTORY: usize = 10_000;
 
 /// A command sent to the agent, once it ended.
 #[derive(Debug, Clone, PartialEq)]

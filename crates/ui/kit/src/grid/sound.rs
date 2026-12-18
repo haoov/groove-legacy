@@ -6,6 +6,12 @@ use super::{Blocks, Grid, counted};
 
 thread_local! {
     static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CHECKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a check lays the rows asked for now, not a frame.
+pub fn checking() -> bool {
+    CHECKING.with(std::cell::Cell::get)
 }
 
 /// `run` with no grid checked, so a timing counts only what a frame does.
@@ -21,6 +27,12 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
     if OFF.with(std::cell::Cell::get) {
         return;
     }
+    CHECKING.with(|one| one.set(true));
+    checked(grid);
+    CHECKING.with(|one| one.set(false));
+}
+
+fn checked<B: Blocks>(grid: &Grid<B>) {
     let fresh = counted::count(&grid.blocks, 0, None);
     assert_eq!(grid.counts.keys, fresh.keys, "the kept keys are stale");
     assert_eq!(
@@ -28,36 +40,7 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
         "the kept counts are stale"
     );
     for at in 0..fresh.keys.len() {
-        if let Some(lines) = grid.counts.lined(at) {
-            lined(grid, at, lines);
-            continue;
-        }
-        if let Some(items) = grid.counts.items(at) {
-            itemed(grid, at, items);
-            continue;
-        }
-        let size = fresh.starts[at + 1] - fresh.starts[at];
-        let laid: Vec<_> = match fresh.paged(at) {
-            true => grid.blocks.page(at, 0..size),
-            false => grid.blocks.lines(at),
-        };
-        let laid: Vec<_> = laid.into_iter().map(super::Row::owned).collect();
-        assert_eq!(laid.len(), size, "block {at} sizes itself wrong");
-        for page in 0..size.div_ceil(counted::PAGE).max(1) {
-            let Some(kept) = grid.counts.kept_rows(at, page) else {
-                continue;
-            };
-            let from = if fresh.paged(at) {
-                page * counted::PAGE
-            } else {
-                0
-            };
-            assert_eq!(
-                kept,
-                &laid[from..from + kept.len()],
-                "block {at} kept rows its stamp no longer stands for"
-            );
-        }
+        itemed(grid, at);
     }
     keyed(grid);
 }
@@ -74,35 +57,38 @@ fn keyed<B: Blocks>(grid: &Grid<B>) {
     }
 }
 
-/// Each item of block `at` has its own id, and every item kept is the item it lays now.
-fn itemed<B: Blocks>(grid: &Grid<B>, at: usize, items: &super::items::Items<B::Target>) {
+/// Each item of block `at` has its own id, and every item laid is the item it lays now.
+fn itemed<B: Blocks>(grid: &Grid<B>, at: usize) {
+    let (items, source) = (&grid.counts.items[at], (&grid.blocks, at));
     let mut ids = HashSet::new();
-    for id in items.ids() {
+    for n in 0..items.len {
+        let id = items.item(source, n).id;
         assert!(ids.insert(id), "two items of block {at} are {id}");
     }
-    for (no, kept) in items.laid() {
-        let laid: Vec<_> = grid
-            .blocks
-            .item(at, no)
-            .into_iter()
-            .map(super::Row::owned)
-            .collect();
+    let laid: std::collections::HashMap<_, _> = items.laid().collect();
+    let fresh = |n: usize| -> Vec<_> {
+        let rows = match grid.blocks.items(at) {
+            Some(_) => grid.blocks.item_rows(at, n),
+            None => grid.blocks.itemed(at).swap_remove(n).1,
+        };
+        rows.into_iter().map(super::Row::owned).collect()
+    };
+    let every = !grid.blocks.keeps_starts(at);
+    let checked = (0..items.len).filter(|n| every || laid.contains_key(n));
+    for n in checked {
+        let rows = fresh(n);
+        if let Some(kept) = laid.get(&n) {
+            assert_eq!(
+                *kept,
+                &rows[..],
+                "item {n} of block {at} kept rows its stamp no longer stands for"
+            );
+        }
+        let size = items.start(source, n + 1) - items.start(source, n);
         assert_eq!(
-            kept,
-            &laid[..],
-            "item {no} of block {at} kept rows its stamp no longer stands for"
-        );
-    }
-}
-
-/// Every line lined block `at` kept is the line it lays now.
-fn lined<B: Blocks>(grid: &Grid<B>, at: usize, lines: &super::lined::Lines<B::Target>) {
-    for (id, kept) in lines.laid() {
-        let laid = grid.blocks.line_rows(at, id);
-        assert_eq!(
-            kept,
-            &laid[..],
-            "line {id} kept rows its stamp no longer stands for"
+            rows.len(),
+            size,
+            "item {n} of block {at} sizes itself wrong"
         );
     }
 }

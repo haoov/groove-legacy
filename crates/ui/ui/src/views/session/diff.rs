@@ -8,7 +8,7 @@ pub(crate) mod faults;
 pub(crate) mod finder;
 mod header;
 mod held;
-mod lined;
+pub(crate) mod lined;
 mod map;
 pub(crate) mod moded;
 mod offers;

@@ -29,8 +29,8 @@ pub struct Follows {
     asking: BTreeSet<Named>,
     /// The pods whose last usage read failed.
     failing: BTreeSet<Named>,
-    /// The usage and Helm reads, by context.
-    once: super::Stamps<String>,
+    /// The usage and Helm reads, by the pod or release read.
+    once: super::Stamps<Named>,
 }
 
 impl Follows {
@@ -117,9 +117,9 @@ impl Follows {
         }
     }
 
-    /// The revision of the usage and Helm reads in `context`.
-    pub fn once(&self, context: &str) -> u64 {
-        self.once.get(context)
+    /// The revision of the usage or Helm read of `named`.
+    pub fn once(&self, named: &Named) -> u64 {
+        self.once.get(named)
     }
 
     pub fn usage(&self, pod: &Named) -> Option<&(Option<Usage>, Timestamp)> {
@@ -142,21 +142,21 @@ impl Follows {
     pub fn set_usage(&mut self, pod: Named, usage: Option<Usage>, at: Timestamp) {
         self.asking.remove(&pod);
         self.failing.remove(&pod);
-        self.once.touch(pod.0.clone());
+        self.once.touch(pod.clone());
         self.usage.insert(pod, (usage, at));
     }
 
     /// A usage read failed: none held; true unless the last one failed too.
     pub fn fail_usage(&mut self, pod: Named, at: Timestamp) -> bool {
         self.asking.remove(&pod);
-        self.once.touch(pod.0.clone());
+        self.once.touch(pod.clone());
         self.usage.insert(pod.clone(), (None, at));
         self.failing.insert(pod)
     }
 
     pub fn set_helm(&mut self, release: Named, revision: Option<u32>) {
         self.asking.remove(&release);
-        self.once.touch(release.0.clone());
+        self.once.touch(release.clone());
         self.helm.insert(release, revision);
     }
 

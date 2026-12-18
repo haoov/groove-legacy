@@ -123,3 +123,49 @@ fn the_heading_shows_the_commit_its_first_git_source_synced_to() {
         .collect();
     assert!(texts.iter().any(|one| one == "e9f8a7b"), "{texts:?}");
 }
+
+/// The ids of the sheet items one frame laid.
+fn laid(app_state: &groove_controllers::AppState, ui: &crate::Ui) -> Vec<u64> {
+    let before = crate::grid::sheet::laid_ids().len();
+    _ = crate::view(app_state, ui, window(), &mut groove_gfx::Fonts::embedded());
+    crate::grid::sheet::laid_ids()[before..].to_vec()
+}
+
+#[test]
+fn a_health_poll_lays_only_the_resources_whose_health_changed() {
+    let mut object = failing();
+    let part = object.app.as_mut().expect("its part");
+    let names = ["billing-web", "billing-worker", "billing-cron"];
+    part.resources = names
+        .iter()
+        .map(|one| managed("Deployment", one, "Synced", 0))
+        .collect();
+    let (mut app_state, mut ui) = opened_application(object);
+    ui.session.resources.tab_mut().expect("its tab").argo.filter =
+        Some(crate::views::session::resources::Filter::All);
+    let read = |worker: &str| {
+        let states = [("billing-web", "Degraded"), ("billing-worker", worker)];
+        let states = states.into_iter().chain([("billing-cron", "Healthy")]);
+        Ok(states.map(|(name, status)| health(name, status)).collect())
+    };
+    treed(&mut app_state, read("Healthy"));
+    laid(&app_state, &ui);
+    let id = |name: &str| {
+        let path = groove_types::drift_path("Deployment", Some("billing-acc"), name);
+        crate::grid::key_of(path)
+    };
+    let resources: Vec<u64> = names.iter().map(|one| id(one)).collect();
+    let of = |ids: Vec<u64>| -> Vec<u64> {
+        ids.into_iter()
+            .filter(|one| resources.contains(one))
+            .collect()
+    };
+    treed(&mut app_state, read("Healthy"));
+    assert_eq!(
+        of(laid(&app_state, &ui)),
+        [0u64; 0],
+        "the same health lays none"
+    );
+    treed(&mut app_state, read("Degraded"));
+    assert_eq!(of(laid(&app_state, &ui)), [id("billing-worker")]);
+}

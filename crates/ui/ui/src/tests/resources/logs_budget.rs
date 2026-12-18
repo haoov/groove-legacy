@@ -6,7 +6,7 @@ use groove_types::{LogKey, LogRange, LogSource};
 
 use super::perf_logs::{lines, logged};
 use crate::Ui;
-use crate::grid::lined::laid_lines;
+use crate::views::session::stream::laid_lines;
 
 fn key() -> LogKey {
     LogKey {

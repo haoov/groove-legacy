@@ -12,7 +12,7 @@ use crate::hit::Target;
 pub(crate) use kit::sound;
 pub(crate) use kit::{
     AGED, Aim, Blocks, Cached, Face, Grid, Ground, Ink, Item, PAST, Pen, RowKey, Said, Sight,
-    Since, Table, here, key_of, lined, paint, prose, sheet, table, whole, width,
+    Since, Table, here, key_of, paint, prose, sheet, table, whole, width,
 };
 pub(crate) use out::Out;
 pub(crate) use pane::{Drew, Pane, Place, drawn, kept, scrolled};
@@ -29,10 +29,6 @@ pub(crate) type Typed = kit::Typed<Target>;
 pub(crate) type Itemed<'a> = kit::Itemed<'a, Target>;
 pub(crate) type Counted = kit::Counted<Target>;
 pub(crate) type Sheet = kit::Sheet<Target>;
-
-pub(crate) mod counted {
-    pub(crate) type Laid = groove_ui_kit::grid::counted::Laid<crate::hit::Target>;
-}
 
 pub(crate) mod overlay {
     pub(crate) use groove_ui_kit::grid::overlay::*;

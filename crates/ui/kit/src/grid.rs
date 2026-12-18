@@ -10,7 +10,6 @@ pub mod fold;
 pub mod ink;
 pub mod items;
 mod keyed;
-pub mod lined;
 pub mod overlay;
 pub mod paint;
 pub mod prose;
@@ -67,8 +66,10 @@ pub trait Blocks {
     /// What a click on one of its rows names.
     type Target: Clone + PartialEq + std::fmt::Debug;
     fn count(&self) -> usize;
-    /// Block `at`'s rows, the blank that closes it included.
-    fn lines(&self, at: usize) -> Vec<Row<'_, Self::Target>>;
+    /// Block `at`'s rows when it is one item, the blank that closes it included.
+    fn lines(&self, _at: usize) -> Vec<Row<'_, Self::Target>> {
+        Vec::new()
+    }
     /// How many rows block `at` lays out, when it knows without laying them.
     fn size(&self, _at: usize) -> Option<usize> {
         None
@@ -87,43 +88,40 @@ pub trait Blocks {
     fn stamp(&self, _at: usize) -> Option<u64> {
         None
     }
-    /// Whether block `at` lays a page of rows at a time; it then tells its size.
-    fn paged(&self, _at: usize) -> bool {
+    /// How many items block `at` holds, when it counts them without laying them; else `itemed`.
+    fn items(&self, at: usize) -> Option<usize> {
+        self.size(at).map(|_| 1)
+    }
+    /// Item `n` of block `at`: its id, unique in the block, and the revision of what it reads.
+    fn item(&self, at: usize, n: usize) -> Item {
+        let stamp = self.stamp(at).unwrap_or_else(|| self.revision());
+        Item::new(n as u64, stamp)
+    }
+    /// The rows of item `n` of block `at`.
+    fn item_rows(&self, at: usize, n: usize) -> Vec<Row<'_, Self::Target>> {
+        let mut items = self.itemed(at).into_iter();
+        items.nth(n).map(|(_, rows)| rows).unwrap_or_default()
+    }
+    /// How many rows item `n` of block `at` lays, when it knows without laying them.
+    fn item_size(&self, at: usize, n: usize) -> Option<usize> {
+        self.size(at)
+            .filter(|_| n == 0 && self.items(at) == Some(1))
+    }
+    /// Whether block `at` answers `size`, `item_at`, `item_start` and `item_of` itself.
+    fn keeps_starts(&self, _at: usize) -> bool {
         false
     }
-    /// Block `at`'s rows in `range`.
-    fn page(&self, at: usize, range: std::ops::Range<usize>) -> Vec<Row<'_, Self::Target>> {
-        let rows = self.lines(at).into_iter().skip(range.start);
-        rows.take(range.len()).collect()
-    }
-    /// The source lines block `at` lays one at a time, when it lays them so; it then tells its size.
-    fn lined(&self, _at: usize) -> Option<lined::Lined> {
+    /// The item row `row` of block `at` stands in, and its row in the item.
+    fn item_at(&self, _at: usize, _row: usize) -> Option<(usize, usize)> {
         None
     }
-    /// The line row `row` of lined block `at` shows, and the line's row it is.
-    fn line_at(&self, _at: usize, row: usize) -> (u64, usize) {
-        (row as u64, 0)
-    }
-    /// Every row of line `id` of lined block `at`.
-    fn line_rows(&self, _at: usize, _id: u64) -> counted::Laid<Self::Target> {
-        counted::Laid::from([])
-    }
-    /// The first row of line `id` of lined block `at`, while the block holds it.
-    fn line_row(&self, _at: usize, id: u64) -> Option<usize> {
-        usize::try_from(id).ok()
-    }
-    /// Block `at`'s items, when it lays them one at a time; else the block is one item.
-    fn items(&self, _at: usize) -> Option<Vec<Item>> {
+    /// The first row of item `n` of block `at`.
+    fn item_start(&self, _at: usize, _n: usize) -> Option<usize> {
         None
     }
-    /// The rows of item `item` of block `at`.
-    fn item(&self, at: usize, item: usize) -> Vec<Row<'_, Self::Target>> {
-        let mut items = self.itemed(at).into_iter();
-        items.nth(item).map(|(_, rows)| rows).unwrap_or_default()
-    }
-    /// How many rows item `item` of block `at` lays, when it knows without laying them.
-    fn item_size(&self, _at: usize, _item: usize) -> Option<usize> {
-        None
+    /// The item of block `at` whose id is `id`.
+    fn item_of(&self, at: usize, id: u64) -> Option<usize> {
+        (0..self.items(at)?).find(|n| self.item(at, *n).id == id)
     }
     /// Block `at`'s rows split into items by what each stands for, when it lays them together.
     fn itemed(&self, at: usize) -> Itemed<'_, Self::Target> {
@@ -194,26 +192,15 @@ impl<B: Blocks> Grid<B> {
         (row < self.len()).then(|| starts.partition_point(|one| *one <= row) - 1)
     }
 
-    fn block(&self, at: usize) -> &[Row<'static, B::Target>] {
-        self.counts.laid(at, || self.blocks.lines(at))
-    }
-
     /// Row `row` of block `at`.
     fn row_in(&self, at: usize, row: usize) -> Option<&Row<'static, B::Target>> {
-        if let Some(items) = self.counts.items(at) {
-            let (no, inside) = items.at(row);
-            return items.rows(no, || self.blocks.item(at, no)).get(inside);
-        }
-        if let Some(lines) = self.counts.lined(at) {
-            let (id, part) = self.blocks.line_at(at, row);
-            return lines.line(id, || self.blocks.line_rows(at, id)).get(part);
-        }
-        match self.counts.paged(at) {
-            true => self
-                .counts
-                .paged_row((at, row), |range| self.blocks.page(at, range)),
-            false => self.block(at).get(row),
-        }
+        let items = &self.counts.items[at];
+        let source = (&self.blocks, at);
+        let (n, inside) = items.at(source, row);
+        let item = items.item(source, n);
+        items
+            .rows(n, item, || self.blocks.item_rows(at, n))
+            .get(inside)
     }
 
     /// The first row of every block `{` `}` stop on.
@@ -271,7 +258,7 @@ impl<B: Blocks> Grid<B> {
         };
         let mut block = self.block_of(row)?;
         loop {
-            if self.counts.paged(block) || self.counts.lined(block).is_some() {
+            if self.blocks.keeps_starts(block) {
                 block = block.checked_sub(1)?;
                 continue;
             }

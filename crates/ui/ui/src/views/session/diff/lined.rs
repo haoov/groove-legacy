@@ -1,12 +1,10 @@
-//! The file view's text on rows of the grid: each line laid once under its id.
+//! The file view's text on rows of the grid: each line an item, laid once under its id and stamp.
 
 use groove_controllers::workspace_service::Buffer;
 
 use super::shown::Shown;
 use super::wrapping::{Starts, UNWRAPPED, line_of};
-use crate::grid::counted::Laid;
-use crate::grid::lined::Lined;
-use crate::grid::{Blocks, Row, key_of};
+use crate::grid::{Blocks, Item, Row, key_of};
 
 /// The open buffer's lines, each laid once under its id and cut where it wraps.
 pub(crate) struct FileLines<'a> {
@@ -74,37 +72,55 @@ impl Blocks for FileLines<'_> {
         false
     }
 
-    fn lines(&self, _at: usize) -> Vec<Row<'_>> {
-        Vec::new()
+    fn items(&self, _at: usize) -> Option<usize> {
+        Some(self.buffer.lines())
     }
 
-    fn lined(&self, _at: usize) -> Option<Lined> {
-        Some(Lined {
-            first: 0,
-            count: self.buffer.lines(),
-            open: None,
-            carry: false,
+    fn item(&self, _at: usize, n: usize) -> Item {
+        let doc = self.buffer.document();
+        let id = doc.line_id(n).unwrap_or(u64::MAX - n as u64);
+        let width = doc.indent().width();
+        Item::new(id, key_of((doc.line_stamp(n), width)))
+    }
+
+    fn item_rows(&self, _at: usize, n: usize) -> Vec<Row<'_>> {
+        #[cfg(test)]
+        if !crate::grid::sound::checking() {
+            BUILT.with(|one| one.set(one.get() + 1));
+        }
+        self.shown.rows(self.buffer.document(), n, self.cols())
+    }
+
+    fn keeps_starts(&self, _at: usize) -> bool {
+        true
+    }
+
+    fn item_at(&self, _at: usize, row: usize) -> Option<(usize, usize)> {
+        Some(match &self.wrap {
+            Some((starts, _)) => line_of(starts, row),
+            None => (row, 0),
         })
     }
 
-    fn line_at(&self, _at: usize, row: usize) -> (u64, usize) {
-        let (line, part) = match &self.wrap {
-            Some((starts, _)) => line_of(starts, row),
-            None => (row, 0),
-        };
-        (line as u64, part)
-    }
-
-    fn line_row(&self, _at: usize, line: u64) -> Option<usize> {
-        let line = usize::try_from(line).ok()?;
+    fn item_start(&self, _at: usize, n: usize) -> Option<usize> {
         match &self.wrap {
-            Some((starts, _)) => starts.get(line).copied(),
-            None => (line < self.buffer.lines()).then_some(line),
+            Some((starts, _)) => starts.get(n).copied(),
+            None => (n < self.buffer.lines()).then_some(n),
         }
     }
 
-    fn line_rows(&self, _at: usize, line: u64) -> Laid {
-        let doc = self.buffer.document();
-        self.shown.rows(doc, line as usize, self.cols())
+    fn item_of(&self, _at: usize, id: u64) -> Option<usize> {
+        self.buffer.document().line_of(id)
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many lines were built as rows of the grid on this thread so far.
+#[cfg(test)]
+pub(crate) fn built_rows() -> usize {
+    BUILT.with(std::cell::Cell::get)
 }

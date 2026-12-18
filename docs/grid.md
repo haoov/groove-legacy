@@ -38,7 +38,9 @@ and the rows aimed at the app's `Target`.
 - **An item gives its height unlaid.** An item tells its row count at a width; a wrapped item
   counts it from cell widths. An item that cannot is laid once to count it.
 - **A stamp is a revision counter, never a content hash.** The source of a block counts its
-  changes; the block lays out again when the count moves.
+  changes; the block lays out again when the count moves. A store compares a read with the one
+  it holds and moves only the counters of what changed: a resource's health, an object's
+  one-time reads. Enforced by `a_health_poll_lays_only_the_resources_whose_health_changed`.
 - **Time is resolved at paint.** A row holds the instant; the painter writes `3m` or `now`, so
   the clock never lays a block out again. The painter keeps the earliest instant an age it
   wrote turns, and the window redraws once then. A store keeps the instant, never the age it
@@ -48,22 +50,28 @@ and the rows aimed at the app's `Target`.
   VISUAL and the asked tint come from the place each frame. A row never carries them.
 - **Only what shows is built.** A block lays out the rows in sight; a fold builds its body
   only while open.
-- **A log lays a line once.** A long text is one lined block, its lines its items: each line
-  is laid alone under its id, counted from the stream's first line, and kept while its stamp and the width hold.
-  A line that lands lays only itself; a scroll lays only the lines new to the sight. Enforced
-  by `a_still_frame_of_a_long_log_lays_no_line`,
+- **A block is an indexed source of items.** It tells its item count, each item's id and
+  stamp, and each item's row count at a width. The engine lays only the items in sight and
+  keeps each one under its block, id, stamp and width. A view's items, a text's lines and the
+  terminal's lines are all such sources; a block built whole is one item. A source that keeps
+  where its items start, as a wrapped text does, answers those starts itself; else the engine
+  counts them and counts again only what follows a change.
+- **A log lays a line once.** A log's lines are its items, each under its number counted
+  from the stream's first line. A line that lands lays only itself; a scroll lays only the
+  lines new to the sight. Enforced by `a_still_frame_of_a_long_log_lays_no_line`,
   `a_line_landing_while_the_view_follows_lays_that_line_alone` and
   `a_scroll_lays_only_the_lines_new_to_the_sight`.
-- **An edited line takes a new id.** Every line of a buffer has an id. An edit gives new ids
-  to the lines it touched, and a parse to the lines whose syntax it changed. A line is laid
-  once for its id, so a keystroke lays its own line and a still frame lays none. Enforced by
+- **A line keeps its id while it stands; an edit moves its stamp.** Every line of a buffer has
+  an id and a stamp. An edit moves the stamps of the lines it touched and gives a new id only
+  to a line it adds; a parse moves the stamps of the lines whose colours it changed. A
+  keystroke lays its own line and a still frame lays none. Enforced by
   `a_keystroke_lays_its_line_alone_and_a_parse_that_changes_no_colour_lays_none` and
   `a_new_line_lays_the_two_lines_it_made_and_none_after`.
-- **The code's text is rows of the grid.** `FILES` and an object's YAML lay each line's rows
-  once under its id, by line, never by page. `DIFF` lays the focused file as one block, each of
-  its rows an item named by its side and line, kept while that line's id holds. Split lays the
-  two sides as two grids under one scroll. The grounds, the gutter, the bands and the marks
-  are painted around those rows each frame, on whole cells: no line is copied for a frame.
+- **The code's text is rows of the grid.** `FILES` and an object's YAML lay each line as an
+  item under its id and stamp. `DIFF` lays the focused file as one block, each of its rows an
+  item named by its side and line, kept while that line's stamp holds. Split lays the two
+  sides as two grids under one scroll. The grounds, the gutter, the bands and the marks are
+  painted around those rows each frame, on whole cells: no line is copied for a frame.
   Enforced by
   `a_still_frame_of_a_long_diff_lays_no_row` and
   `a_keystroke_in_a_diffed_line_lays_that_line_s_rows_alone`.
@@ -86,9 +94,12 @@ A tab strip is a choice field. A menu is a popup pane whose held row is the pick
 
 ## The terminal
 
-The drawer holds one terminal. It is a pane: the lines it keeps and its screen are one block
-of rows, laid a page at a time, each span in the pen the terminal printed it in. The block's
-stamp is the terminal's revision, which moves with each chunk the shell prints. The kit paints
+The drawer holds one terminal. It is a pane: the lines it keeps and its screen are one block,
+each line an item laid in the pen the terminal printed it in. A line's id is its number since
+the terminal started, so a line keeps it when the scrollback sheds the lines over it. A line
+above the screen keeps its stamp until a clear, a resize or new colours; a line on the screen
+takes the terminal's revision, which moves with each chunk the shell prints. Enforced by
+`the_row_held_in_normal_stays_on_its_line_as_the_scrollback_sheds_its_head`. The kit paints
 these rows as terminal cells. NORMAL walks the rows. INSERT passes each key to the shell, and
 its cursor stands solid on the shell's cursor. The status line and the agent's line stay frame.
 

@@ -10,6 +10,7 @@ mod mouse;
 mod reader;
 mod screen;
 mod select;
+mod shed;
 mod size;
 mod writer;
 
@@ -56,6 +57,7 @@ pub struct Terminal {
     palette: Arc<Mutex<AnsiPalette>>,
     held: Mutex<Option<Selection>>,
     commands: Arc<Mutex<Commands>>,
+    shed: Arc<shed::Shed>,
     revision: Arc<AtomicU64>,
 }
 
@@ -78,7 +80,13 @@ impl Terminal {
         let term = Arc::new(Mutex::new(term));
         let commands = Arc::new(Mutex::new(Commands::default()));
         let revision = Arc::new(AtomicU64::new(Revision::next().get()));
-        let fed = (term.clone(), commands.clone(), revision.clone());
+        let shed = Arc::new(shed::Shed::default());
+        let fed = (
+            term.clone(),
+            commands.clone(),
+            shed.clone(),
+            revision.clone(),
+        );
         reader::start(spawned.reader, spawned.child, fed, hooks)?;
         Ok(Self {
             term,
@@ -88,6 +96,7 @@ impl Terminal {
             palette,
             held: Mutex::new(None),
             commands,
+            shed,
             revision,
         })
     }
@@ -104,6 +113,7 @@ impl Terminal {
         }
         self.size.set(cols, rows);
         lock(&self.term).resize(self.size.dims());
+        self.shed.moved();
         self.moved();
         self.send(Op::Resize { cols, rows })
     }
@@ -157,6 +167,7 @@ impl Terminal {
     /// The colours the next screen and the next colour query read.
     pub fn recolor(&self, palette: AnsiPalette) {
         *lock(&self.palette) = palette;
+        self.shed.moved();
         self.moved();
     }
 

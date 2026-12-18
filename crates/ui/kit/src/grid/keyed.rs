@@ -6,17 +6,11 @@ impl<B: Blocks> Grid<B> {
     /// The row `key` names, or its item's last when the item grew shorter, its block's first when it went.
     pub fn find(&self, (block, item, row): RowKey) -> Option<usize> {
         let at = self.counts.find(block)?;
-        let inside = if let Some(items) = self.counts.items(at) {
-            items.find(item).map_or(0, |no| {
-                items.starts[no] + row.min(items.size(no).saturating_sub(1))
-            })
-        } else if self.counts.lined(at).is_some() {
-            self.blocks
-                .line_row(at, item)
-                .map_or(0, |first| first + row)
-        } else {
-            row
-        };
+        let (items, source) = (&self.counts.items[at], (&self.blocks, at));
+        let inside = items.find(source, item).map_or(0, |n| {
+            let (start, end) = (items.start(source, n), items.start(source, n + 1));
+            start + row.min(end.saturating_sub(start + 1))
+        });
         self.row_of((at, inside))
     }
 
@@ -24,14 +18,8 @@ impl<B: Blocks> Grid<B> {
     pub fn key_at(&self, row: usize) -> Option<RowKey> {
         let (at, inside) = self.held(row)?;
         let block = *self.counts.keys.get(at)?;
-        if let Some(items) = self.counts.items(at) {
-            let (no, row) = items.at(inside);
-            return Some((block, items.id(no), row));
-        }
-        if self.counts.lined(at).is_some() {
-            let (id, part) = self.blocks.line_at(at, inside);
-            return Some((block, id, part));
-        }
-        Some((block, 0, inside))
+        let (items, source) = (&self.counts.items[at], (&self.blocks, at));
+        let (n, row) = items.at(source, inside);
+        Some((block, items.item(source, n).id, row))
     }
 }

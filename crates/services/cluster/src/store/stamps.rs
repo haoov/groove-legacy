@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::Store;
+use super::follows::Named;
 
 /// A revision no change in the process took before.
 pub(super) fn tick() -> u64 {
@@ -37,17 +38,23 @@ impl<K: Ord> Stamps<K> {
 }
 
 impl Store {
-    /// The revisions of what `reader` follows, then of the reads made once in `context`.
-    pub fn stamps(&self, reader: &str, context: &str) -> Vec<u64> {
+    /// The revisions of what `reader` follows, then of the reads made once of `object` and `release`.
+    pub fn stamps(&self, reader: &str, (object, release): (&Named, Option<&Named>)) -> Vec<u64> {
         let follows = self.follows.read_by(reader);
         let followed = follows.map(|key| self.follows.get(key).map_or(0, |one| one.stamp));
-        let trees = self.trees.read_by(reader).map(|app| self.trees.stamp(app));
         let once = [
-            self.follows.once(context),
-            self.windows.stamp(context),
-            self.revisions.stamp(context),
+            self.follows.once(object),
+            release.map_or(0, |one| self.follows.once(one)),
+            self.windows.stamp(object),
+            self.revisions.stamp(object),
             self.discovered,
         ];
-        followed.chain(trees).chain(once).collect()
+        followed.chain(once).collect()
+    }
+
+    /// The revisions of the health reads of the Applications `reader` follows.
+    pub fn trees(&self, reader: &str) -> Vec<u64> {
+        let trees = self.trees.read_by(reader);
+        trees.map(|app| self.trees.stamp(app)).collect()
     }
 }

@@ -27,6 +27,10 @@ pub struct Shape {
     pub alternate: bool,
     /// Moves each time anything it reads or its lines change.
     pub revision: u64,
+    /// How many lines left the top of the scrollback: row `r` is line `shed + r` since the start.
+    pub shed: u64,
+    /// Moves when a line kept above the screen changes in place.
+    pub kept: u64,
 }
 
 impl Shape {
@@ -70,6 +74,8 @@ impl Terminal {
             prompt: lock(&self.commands).prompt_line(&term),
             alternate,
             revision: self.revision(),
+            shed: self.shed.lines(),
+            kept: self.shed.kept(),
         }
     }
 

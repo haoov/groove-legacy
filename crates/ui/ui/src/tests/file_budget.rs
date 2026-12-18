@@ -4,7 +4,8 @@ use groove_controllers::AppState;
 use groove_types::{Caret, Edit, Motion};
 
 use crate::tests::{full_app, on_file, shows, window};
-use crate::views::session::diff::shown::{built_rows, laid_lines};
+use crate::views::session::diff::lined::built_rows;
+use crate::views::session::diff::shown::laid_lines;
 use crate::{Ui, view};
 
 /// A python file of `classes` classes, six lines each, the caret in sight.
