@@ -47,6 +47,7 @@ fn a_commit_opened_shows_what_it_changed() {
     assert!(state.workspace.readonly(), "a commit is never written");
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|file| file.path.as_str())
@@ -155,6 +156,7 @@ fn a_shown_commit_leaves_the_open_files_as_the_disk_holds_them() {
     assert_eq!(buffer(&state), "working\n", "the open file is the disk's");
     let rows = state
         .workspace
+        .own
         .changes
         .get("a.txt")
         .expect("the commit's change");

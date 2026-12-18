@@ -195,7 +195,10 @@ fn acted(
         Some(Target::Against(mode)) => one(workspace::Command::SetMode { mode }),
         Some(Target::Code) => selecting(point, ui, app, hits, metrics),
         Some(Target::Read(path)) => one(workspace::Command::MarkRead { path }),
-        Some(Target::Gap { row, way }) => one(workspace::Command::OpenGap { row, way }),
+        Some(Target::Gap { row, way }) => {
+            let slot = ui.session.slot(app);
+            one(workspace::Command::OpenGap { slot, row, way })
+        }
         Some(Target::Finding) => finding(ui),
         Some(Target::Map) => mapping(point.1, ui, app, hits, metrics),
         Some(Target::Thumb(which)) => {
@@ -246,7 +249,7 @@ fn one_task(command: task::Command) -> Vec<Command> {
 fn opened(ui: &mut Ui, app: &AppState, path: String) -> Vec<Command> {
     use crate::views::session::files::moded::{diffing, drifting};
     if diffing(ui) || drifting(app, ui) {
-        return sidebar::shown(ui, path);
+        return sidebar::shown(ui, ui.session.slot(app), path);
     }
     in_files(ui, app, path)
 }

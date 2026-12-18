@@ -20,7 +20,7 @@ pub(super) fn stream<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<S
     let found = of(read, &job.id);
     let mut head = vec![band(job, read, found)];
     head.extend(sections(job));
-    ui.session.kept.wrapping.measured(cols);
+    ui.session.coded().wrapping.measured(cols);
     let log = log(app, ui);
     let said = log.is_none().then(|| waiting(job));
     let state = found.map(|(_, one)| one.state.label());

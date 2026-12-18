@@ -28,7 +28,7 @@ pub(super) fn draw(ctx: &mut Ctx, (rect, body): (Rect, Rect), app: &AppState, ui
     let wrapped = Wrapped(starts.as_deref().map(Vec::as_slice));
     match ui.session.face() {
         Face::File => whole(ctx, (rect, per), app, wrapped),
-        _ => change(ctx, (rect, per), app, wrapped),
+        _ => change(ctx, (rect, per), (app, ui), wrapped),
     }
     lens(ctx, rect, per, body, ui);
     ctx.hit(rect, Target::Map);
@@ -55,8 +55,8 @@ impl Wrapped<'_> {
 }
 
 /// The focused file of the change.
-fn change(ctx: &mut Ctx, (rect, per): (Rect, f32), app: &AppState, wrapped: Wrapped) {
-    let changes = &app.workspace.changes;
+fn change(ctx: &mut Ctx, (rect, per): (Rect, f32), (app, ui): (&AppState, &Ui), wrapped: Wrapped) {
+    let changes = &super::diffed(app, ui).changes;
     let Some(file) = changes.focused().and_then(|path| changes.get(path)) else {
         return;
     };

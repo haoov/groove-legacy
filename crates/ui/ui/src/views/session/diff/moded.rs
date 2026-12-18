@@ -64,8 +64,8 @@ pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
         [tall(ctx.tokens.line), tall(ctx.tokens.sm), Spec::fill()],
     );
     super::header::changed(ctx, band, app, ui);
-    if app.workspace.changes.is_empty() {
-        return super::hint(ctx, app, body);
+    if super::diffed(app, ui).changes.is_empty() {
+        return super::hint(ctx, (app, ui), body);
     }
     mapped(ctx, app, ui, body);
 }

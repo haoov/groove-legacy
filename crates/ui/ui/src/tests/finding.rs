@@ -86,7 +86,7 @@ fn a_match_on_a_line_that_went_takes_no_caret() {
     let mut app = app();
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
-    app.workspace.changes.focus(Some(FILES[1].0.into()));
+    app.workspace.own.changes.focus(Some(FILES[1].0.into()));
     let mut ui = on_code();
     press(Key::Char('f'), ctrl(), &mut ui, &app);
     typed("two", &mut ui, &app);
@@ -174,7 +174,7 @@ fn the_match_it_stands_on_reads_as_a_selection_even_on_a_line_that_went() {
     let mut app = app();
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
-    app.workspace.changes.focus(Some(FILES[1].0.into()));
+    app.workspace.own.changes.focus(Some(FILES[1].0.into()));
     let mut ui = on_code();
     press(Key::Char('f'), ctrl(), &mut ui, &app);
     typed("two", &mut ui, &app);

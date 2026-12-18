@@ -1,6 +1,7 @@
 //! The row above the rows, on the grid: the file, what it counts, then the views and the read box.
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_controllers::workspace_service::Up;
 use groove_gfx::Rect;
 use groove_types::{CommitEntry, Config, DiffMode, DiffView, LanguageServer};
@@ -14,7 +15,7 @@ use crate::hit::Target;
 
 /// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then `[INLINE] SPLIT  [LOCAL] BASE  [x]` at the right.
 pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
-    let path = app.workspace.changes.focused().map(str::to_string);
+    let path = super::diffed(app, ui).changes.focused().map(str::to_string);
     let mut end = switches(app, ui);
     let Some(path) = path else {
         return ends(ctx, line, (Vec::new(), end));
@@ -33,7 +34,7 @@ pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
     if !folder.is_empty() {
         start.push((format!("  {folder}"), Role::Faint, None));
     }
-    start.extend(counts(app, &path));
+    start.extend(counts((app, ui.session.slot(app)), &path));
     ends(ctx, line, (start, end));
 }
 
@@ -47,7 +48,7 @@ pub(super) fn written(ctx: &mut Ctx, line: Rect, app: &AppState, path: &str) {
     if dirty {
         after.push((" ●".into(), Role::Warn, None));
     }
-    after.extend(counts(app, path));
+    after.extend(counts((app, Slot::Worktree), path));
     for (name, up) in servers_of(app, path) {
         let role = match up {
             Up::Ready => Role::Ok,
@@ -88,7 +89,7 @@ fn switches(app: &AppState, ui: &Ui) -> Vec<Piece> {
         let label = one.label().to_uppercase();
         tab(&mut end, &label, (one == view, Target::Layout(one)));
     }
-    if !app.workspace.readonly() {
+    if !super::readonly(app, ui) {
         end.push((" ".into(), Role::Faint, None));
         let mode = app.workspace.mode;
         for one in DiffMode::ALL {
@@ -100,8 +101,8 @@ fn switches(app: &AppState, ui: &Ui) -> Vec<Piece> {
 }
 
 /// ` +2 -1 ✗1 ⚠2`, each only where it counts something.
-fn counts(app: &AppState, path: &str) -> Vec<Piece> {
-    let (added, deleted) = super::row::counted(app, path).unwrap_or_default();
+fn counts((app, slot): (&AppState, Slot), path: &str) -> Vec<Piece> {
+    let (added, deleted) = super::row::counted((app, slot), path).unwrap_or_default();
     let (errors, warnings) = super::faults::tally(app, path).unwrap_or_default();
     let shown = [
         (" +", added, Role::Ok),

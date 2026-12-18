@@ -9,6 +9,7 @@ pub(crate) mod walked;
 pub(crate) use tree::reads_as;
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_types::FileDiff;
 
 use crate::Ui;
@@ -36,8 +37,11 @@ fn empty(app: &AppState) -> &'static str {
     }
 }
 
-/// The files of the worktree the session points at, never another's.
-pub(crate) fn changed(app: &AppState) -> &[FileDiff] {
+/// The files of `slot`'s change: the worktree's the session points at, never another's.
+pub(crate) fn changed(app: &AppState, slot: Slot) -> &[FileDiff] {
+    if slot != Slot::Worktree {
+        return &app.workspace.diff(slot).files;
+    }
     let selected = app.session.selected_worktree().map(|worktree| &worktree.id);
     app.workspace.files_of(selected)
 }

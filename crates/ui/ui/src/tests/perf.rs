@@ -166,7 +166,7 @@ fn several(count: usize) -> AppState {
         .collect();
     crate::tests::changed_files(&mut app, &named);
     for (path, before, after) in &sides {
-        app.workspace.coloured.insert(
+        app.workspace.own.coloured.insert(
             path.clone(),
             Painted {
                 old: Document::new(path, before),
@@ -277,6 +277,7 @@ fn time_a_frame_with_many_files_open() {
 /// Each changed file's path and both of its sides, as the fixture wrote them.
 fn sides_of(app: &AppState) -> Vec<(String, String, String)> {
     app.workspace
+        .own
         .coloured
         .iter()
         .map(|(path, painted)| (path.clone(), painted.old.text(), painted.new.text()))
@@ -354,7 +355,10 @@ fn time_the_file_lists_parts() {
         }
         println!("{label}: {:?}", started.elapsed() / runs);
     };
-    let files: Vec<&groove_types::FileDiff> = changed(&app).iter().collect();
+    let files: Vec<&groove_types::FileDiff> =
+        changed(&app, groove_controllers::workspace::Slot::Worktree)
+            .iter()
+            .collect();
     time("explorer rows", &|| {
         drop(explorer::rows(
             (app.workspace.paths(), app.workspace.paths_stamp()),

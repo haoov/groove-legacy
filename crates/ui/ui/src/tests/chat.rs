@@ -187,6 +187,7 @@ fn a_click_on_an_edit_s_file_opens_its_hunk_in_the_diff() {
     crate::input::reveal(&mut ui, &app, window());
     let row = app
         .workspace
+        .own
         .changes
         .row_of("src/lib.rs", 30)
         .expect("the hunk's row");
@@ -308,13 +309,13 @@ fn an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk() {
         &[("src/a.rs", "x\n", "y\n"), ("src/lib.rs", &before, &after)],
     );
     let (files, changes) = (
-        std::mem::take(&mut app.workspace.files),
-        std::mem::take(&mut app.workspace.changes),
+        std::mem::take(&mut app.workspace.own.files),
+        std::mem::take(&mut app.workspace.own.changes),
     );
     app.workspace
         .loaded(WorktreeId::new("wt-1"), files, changes);
     let mut ui = chat_ui();
-    app.workspace.changes.focus(Some("src/a.rs".into()));
+    app.workspace.own.changes.focus(Some("src/a.rs".into()));
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let link = Target::Edited {
         path: format!("{WORKTREE}/src/lib.rs"),
@@ -322,12 +323,16 @@ fn an_edit_s_file_opens_on_diff_shown_alone_at_its_hunk() {
     };
     click(hits.rect_of(&link).expect("the link"), &mut ui, &app, &hits);
     assert_eq!(ui.session.view, crate::views::session::View::Diff);
-    let asked = crate::views::session::files::moded::focused(&app, &ui);
-    let Some(Command::Workspace(workspace::Command::Focus { path })) = asked else {
+    let asked = crate::views::session::files::moded::focused(
+        &app,
+        &ui,
+        groove_controllers::workspace::Slot::Worktree,
+    );
+    let Some(Command::Workspace(workspace::Command::Focus { path, .. })) = asked else {
         panic!("the edited file is shown: {asked:?}");
     };
     assert_eq!(path.as_deref(), Some("src/lib.rs"));
-    app.workspace.changes.focus(path);
+    app.workspace.own.changes.focus(path);
     crate::input::reveal(&mut ui, &app, window());
     assert!(ui.session.diff > 0.0, "scrolled to the hunk");
     assert!(ui.session.revealing.is_none());

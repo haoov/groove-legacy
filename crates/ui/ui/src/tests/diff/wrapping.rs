@@ -25,7 +25,7 @@ fn to(app: &mut AppState, caret: Caret) {
 fn a_long_line_wraps_into_rows_as_wide_as_the_view() {
     let (app, ui) = wrapping();
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
-    let cols = ui.session.kept.wrapping.cols();
+    let cols = ui.session.coded().wrapping.cols();
     assert!(cols > 20, "the frame measured the width: {cols}");
     let (starts, _) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
     let line = 199;
@@ -46,7 +46,7 @@ fn a_long_line_wraps_into_rows_as_wide_as_the_view() {
 fn down_steps_along_a_wrapped_line_before_the_next_one() {
     let (mut app, mut ui) = wrapping();
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
-    let cols = ui.session.kept.wrapping.cols();
+    let cols = ui.session.coded().wrapping.cols();
     to(&mut app, Caret::new(199, 3));
     let moved = crate::tests::press(Key::Down, Modifiers::default(), &mut ui, &app);
     let wanted = Edit::Move(Motion::To(Caret::new(199, cols + 3)));
@@ -182,6 +182,7 @@ fn a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it() {
     let (starts, cols) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
     let row = app
         .workspace
+        .own
         .changes
         .row_of("src/lib.rs", 1)
         .expect("the row");
@@ -230,7 +231,7 @@ fn a_wrapped_line_of_wide_characters_never_splits_one_across_two_rows() {
     let wide = "中".repeat(100);
     shows(&mut app, "src/lib.rs", "x\n", &format!("{wide}\n"));
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let cols = ui.session.kept.wrapping.cols();
+    let cols = ui.session.coded().wrapping.cols();
     let (starts, _) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
     assert_eq!(
         starts[1] - starts[0],
@@ -256,7 +257,7 @@ fn down_on_a_wrapped_line_of_wide_characters_keeps_to_its_cell() {
     let wide = "中".repeat(100);
     shows(&mut app, "src/lib.rs", "x\n", &format!("{wide}\n"));
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
-    let half = ui.session.kept.wrapping.cols() / 2;
+    let half = ui.session.coded().wrapping.cols() / 2;
     to(&mut app, Caret::new(0, 1));
     let moved = crate::tests::press(Key::Down, Modifiers::default(), &mut ui, &app);
     let wanted = Edit::Move(Motion::To(Caret::new(0, half + 1)));

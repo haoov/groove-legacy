@@ -208,10 +208,10 @@ fn changed_files(app: &mut AppState, files: &[(&str, &str, &str)]) {
         .iter()
         .map(|(path, before, after)| aligned(path, before, after))
         .collect();
-    app.workspace.changes = Changes::new(read);
+    app.workspace.own.changes = Changes::new(read);
     let first = files.first().map(|(path, ..)| path.to_string());
-    app.workspace.changes.focus(first);
-    app.workspace.files = files
+    app.workspace.own.changes.focus(first);
+    app.workspace.own.files = files
         .iter()
         .map(|(path, _, _)| FileDiff {
             path: (*path).to_string(),

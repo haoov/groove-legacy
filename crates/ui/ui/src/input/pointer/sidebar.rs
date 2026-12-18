@@ -1,6 +1,7 @@
 //! What a click on the sidebar's own rows does: its scope, its twisties, its bars.
 
 use groove_controllers::Command;
+use groove_controllers::workspace::Slot;
 
 use crate::Ui;
 
@@ -9,13 +10,16 @@ pub(super) fn revealed(ui: &mut Ui, anchor: groove_types::Anchor) -> Vec<Command
     ui.focus = crate::Focus::Middle;
     ui.session.pick(crate::views::session::View::Diff);
     ui.session.revealing = Some((anchor.path.clone(), anchor.start_line));
-    shown(ui, anchor.path)
+    shown(ui, Slot::Worktree, anchor.path)
 }
 
-/// The Diff on one file, from its top.
-pub(super) fn shown(ui: &mut Ui, path: String) -> Vec<Command> {
-    (ui.session.diff, ui.session.diff_across) = (0.0, 0.0);
-    let focus = groove_controllers::workspace::Command::Focus { path: Some(path) };
+/// The change of `slot` on one file, from its top.
+pub(super) fn shown(ui: &mut Ui, slot: Slot, path: String) -> Vec<Command> {
+    (*ui.session.scroll_mut(), *ui.session.across_mut()) = (0.0, 0.0);
+    let focus = groove_controllers::workspace::Command::Focus {
+        slot,
+        path: Some(path),
+    };
     vec![Command::Workspace(focus)]
 }
 

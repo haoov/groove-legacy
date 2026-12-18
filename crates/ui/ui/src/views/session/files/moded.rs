@@ -1,6 +1,7 @@
 //! The Diff's sidebar: the whole change's totals on its head; its files are `changed`'s rows.
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_gfx::{Edges, Rect};
 use groove_types::FileDiff;
 use groove_ui_kit::widgets::{Heading, changes};
@@ -13,8 +14,8 @@ pub(crate) mod changed;
 pub(crate) mod tree;
 
 /// The head's words: `DIFF · 3 files`, the change's counts at the right.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
-    let files = super::changed(app);
+pub fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), row: Rect) {
+    let files = super::changed(app, ui.session.slot(app));
     let added: u32 = files.iter().map(|one| one.added).sum();
     let deleted: u32 = files.iter().map(|one| one.deleted).sum();
     let mut inner = row.pad(Edges::across(ctx.tokens.md, 0.0));
@@ -33,10 +34,10 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
 
 /// The focus the change needs: the file revealed, the chosen, the first; a change no worktree
 /// lists, as a cluster write's, by its own order.
-pub(crate) fn focused(app: &AppState, ui: &Ui) -> Option<groove_controllers::Command> {
-    let changes = &app.workspace.changes;
+pub(crate) fn focused(app: &AppState, ui: &Ui, slot: Slot) -> Option<groove_controllers::Command> {
+    let changes = &app.workspace.diff(slot).changes;
     let now = changes.focused();
-    let files: Vec<&FileDiff> = super::changed(app).iter().collect();
+    let files: Vec<&FileDiff> = super::changed(app, slot).iter().collect();
     let listed: Vec<&str> = match files.is_empty() {
         true => changes
             .files()
@@ -57,7 +58,7 @@ pub(crate) fn focused(app: &AppState, ui: &Ui) -> Option<groove_controllers::Com
         return None;
     }
     let path = path.map(str::to_string);
-    let focus = groove_controllers::workspace::Command::Focus { path };
+    let focus = groove_controllers::workspace::Command::Focus { slot, path };
     Some(groove_controllers::Command::Workspace(focus))
 }
 
@@ -66,7 +67,8 @@ pub(crate) fn keyed(app: &AppState, ui: &Ui) -> Option<groove_controllers::Comma
     use groove_controllers::workspace::Command;
     use groove_types::{Caret, RowKind, Selection};
     let keys = ui.focus == crate::Focus::Middle && diffing(ui);
-    let path = app.workspace.changes.focused().filter(|_| keys)?;
+    let keys = keys && ui.session.slot(app) == Slot::Worktree;
+    let path = app.workspace.own.changes.focused().filter(|_| keys)?;
     let open = app.workspace.active().is_some_and(|one| one.path == path);
     let opening = format!("opening {path}");
     if open || app.pending.iter().any(|one| one.label == opening) {
@@ -77,7 +79,8 @@ pub(crate) fn keyed(app: &AppState, ui: &Ui) -> Option<groove_controllers::Comma
         (Some((_, line)), _) => Some(Selection::at(Caret::new(*line as usize, 0))),
         (None, Some(_)) => None,
         (None, None) => {
-            let rows: Vec<groove_types::Row> = app.workspace.changes.get(path)?.rows().collect();
+            let rows: Vec<groove_types::Row> =
+                app.workspace.own.changes.get(path)?.rows().collect();
             let changed = rows
                 .iter()
                 .position(|row| matches!(row.kind, RowKind::Added | RowKind::Removed));

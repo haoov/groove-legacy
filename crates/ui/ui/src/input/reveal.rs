@@ -40,7 +40,7 @@ pub fn reveal(ui: &mut Ui, app: &AppState, metrics: Metrics) {
         ui.session.revealing = None;
         return;
     }
-    let changes = &app.workspace.changes;
+    let changes = &app.workspace.own.changes;
     let Some(row) = changes
         .row_of(path, *line)
         .or_else(|| (changes.focused() == Some(path.as_str())).then_some(0))

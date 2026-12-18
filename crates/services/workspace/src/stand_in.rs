@@ -1,11 +1,11 @@
-//! A change shown in place of the worktree's: an Argo CD Application's drift, or a cluster write under review.
+//! A change apart from the worktree's: an Argo CD Application's drift, or a cluster write under review.
 
 use std::collections::BTreeMap;
 
 use groove_diff::{Changes, Document};
 use groove_types::ApprovalId;
 
-use crate::{DriftKey, Painted, State};
+use crate::{Diffed, DriftKey, Painted, State};
 
 /// What the change standing in comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,16 +27,17 @@ impl Source {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A drift or a write's change, in its own slot.
+#[derive(Debug)]
 pub struct StandIn {
     pub source: Source,
-    empty: bool,
+    pub diffed: Diffed,
 }
 
 impl StandIn {
     /// Nothing differs: an Application in sync.
     pub fn empty(&self) -> bool {
-        self.empty
+        self.diffed.files.is_empty()
     }
 }
 
@@ -74,39 +75,25 @@ pub async fn prepared(pairs: Vec<(String, String, String)>) -> groove_types::Res
 }
 
 impl State {
-    /// `prepared` shown in place of the worktree's change, its focus and scroll kept for the same
-    /// source, else its first file focused.
-    pub fn show_instead(&mut self, source: Source, prepared: Prepared) {
-        let held = self.stand_in.as_ref();
-        let same = held.is_some_and(|one| one.source.same(&source));
-        let kept = same
-            .then(|| self.changes.focused().map(str::to_string))
-            .flatten();
+    /// `prepared` held in its source's slot, its focus kept for the same source, else its first file focused.
+    pub(crate) fn stand(&mut self, source: Source, prepared: Prepared) {
         self.moved();
-        self.commit = None;
-        self.files = prepared.files;
-        self.changes = prepared.changes;
-        let held = kept.filter(|one| self.changes.get(one).is_some());
-        let first = || self.changes.files().first().map(|one| one.path.clone());
-        self.changes.focus(held.or_else(first));
-        self.coloured = prepared.coloured;
-        if !same {
-            self.showing = 0..0;
-        }
-        let empty = self.files.is_empty();
-        self.stand_in = Some(StandIn { source, empty });
-    }
-
-    /// The worktree's change shown again; false when nothing stood in for it.
-    pub fn show_worktree(&mut self) -> bool {
-        if self.stand_in.take().is_none() {
-            return false;
-        }
-        self.moved();
-        self.files.clear();
-        self.changes = Changes::default();
-        self.coloured.clear();
-        self.showing = 0..0;
-        true
+        let held = match source {
+            Source::Drift { .. } => &mut self.drift,
+            Source::Write(_) => &mut self.write,
+        };
+        let same = held.as_ref().filter(|one| one.source.same(&source));
+        let kept = same.and_then(|one| one.diffed.changes.focused().map(str::to_string));
+        let showing = same.map_or(0..0, |one| one.diffed.showing.clone());
+        let mut diffed = Diffed {
+            files: prepared.files,
+            changes: prepared.changes,
+            coloured: prepared.coloured,
+            showing,
+        };
+        let kept = kept.filter(|one| diffed.changes.get(one).is_some());
+        let first = diffed.changes.files().first().map(|one| one.path.clone());
+        diffed.changes.focus(kept.or(first));
+        *held = Some(StandIn { source, diffed });
     }
 }

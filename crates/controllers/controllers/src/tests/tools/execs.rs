@@ -46,7 +46,7 @@ fn a_command_waits_with_what_it_runs() {
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    let file = &state.workspace.files[0];
+    let file = &state.workspace.diff(crate::workspace::Slot::Write).files[0];
     assert_eq!(file.path, "kind/paxone/db-0/postgres.sh");
 }
 

@@ -57,8 +57,11 @@ impl Editing {
                     | ObjectView::Diff => None,
                 }
             }
+            View::Diff if ui.session.slot(app) != groove_controllers::workspace::Slot::Worktree => {
+                None
+            }
             View::Diff => {
-                let shown = app.workspace.changes.focused();
+                let shown = app.workspace.own.changes.focused();
                 let active = app
                     .workspace
                     .active()

@@ -28,7 +28,7 @@ pub struct Said {
 pub(crate) fn spot(ui: &Ui, app: &AppState) -> Option<Spot> {
     let here = ui.focus == Focus::Middle && !ui.session.typing();
     let code = matches!(ui.session.view, View::Diff | View::Files);
-    if !here || !code || app.workspace.readonly() {
+    if !here || !code || super::readonly(app, ui) {
         return None;
     }
     let file = app.workspace.active()?;

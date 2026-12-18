@@ -123,12 +123,12 @@ impl App {
         }
     }
 
-    /// The rows the frame drew, so their files can take their colours.
+    /// The rows of the worktree's change the frame drew, so their files can take their colours.
     fn showing(&mut self) {
-        let rows = self.hits.shown(self.ui.session.surface());
-        if rows == self.state.workspace.showing {
+        let drew = groove_ui::drew_change(&self.state, &self.ui, &self.hits);
+        let Some(rows) = drew.filter(|one| *one != self.state.workspace.own.showing) else {
             return;
-        }
+        };
         let command = Command::Workspace(workspace::Command::Show { rows });
         dispatch(command, &mut self.state, &self.services, &self.spawner);
     }

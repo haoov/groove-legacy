@@ -25,7 +25,7 @@ fn the_worktrees_own_files_are_listed_and_one_that_never_changed_opens() {
         .collect();
     assert!(paths.contains(&"a.txt"), "the committed file: {paths:?}");
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "and nothing in it has changed"
     );
 

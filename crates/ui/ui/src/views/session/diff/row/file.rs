@@ -29,7 +29,7 @@ pub(in crate::views::session::diff) fn filed(
     let buffer = editor.buffer;
     let caret = caret(ui, buffer);
     let doc = buffer.document();
-    let shown = ui.session.kept.shown.of(doc, lines.clone());
+    let shown = ui.session.coded().shown.of(doc, lines.clone());
     let width = doc.indent().width();
     let hunked = editor.file.map(|file| &file.hunked);
     let (blocks, folded) = (blocks::of(app, ui), blocks::folded(app, ui));

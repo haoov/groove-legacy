@@ -43,7 +43,7 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
         return;
     }
     if ui.session.view == View::Diff {
-        let changes = &app.workspace.changes;
+        let changes = &app.workspace.own.changes;
         if changes.get(path).is_none() {
             ui.session.pick(View::Files);
         } else if changes.focused() != Some(path.as_str()) {
@@ -66,8 +66,12 @@ pub(super) fn row_of(ui: &Ui, app: &AppState, caret: Caret) -> Option<f32> {
     let face = ui.session.face();
     let line = match face {
         Face::File => Some(caret.line),
-        Face::Stream(_) => crate::views::session::diff::edited(app, ui)
-            .and_then(|one| app.workspace.changes.row_of(&one.path, caret.line as u32)),
+        Face::Stream(_) => crate::views::session::diff::edited(app, ui).and_then(|one| {
+            app.workspace
+                .own
+                .changes
+                .row_of(&one.path, caret.line as u32)
+        }),
     };
     let code = match crate::views::session::diff::wrapping::wrap_of(app, ui) {
         Some((starts, cols)) => {

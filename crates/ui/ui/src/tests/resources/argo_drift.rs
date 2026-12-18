@@ -134,11 +134,13 @@ fn a_row_out_of_sync_opens_its_drift_and_lands_on_its_file() {
         .drifted((key(), "1".into()), prepare(pairs.to_vec()));
     let web = pairs[1].0.clone();
     let focus = Command::Workspace(Workspace::Focus {
+        slot: groove_controllers::workspace::Slot::Drift,
         path: Some(web.clone()),
     });
     let asked = crate::frame_commands(&app, &ui, window());
     assert!(asked.contains(&focus), "the row's file focused: {asked:?}");
-    app.workspace.changes.focus(Some(web));
+    app.workspace
+        .focus_in(groove_controllers::workspace::Slot::Drift, Some(web));
     let hits = crate::hit::Hits::default();
     crate::input::land(&mut ui, &app, &hits, window());
     let tab = ui.session.resources.tab().expect("its tab");
@@ -195,7 +197,7 @@ fn off_the_hub_the_views_say_so_and_read_nothing() {
 }
 
 #[test]
-fn a_cluster_write_waiting_keeps_the_diff_from_the_drift() {
+fn a_cluster_write_waiting_leaves_the_application_s_diff_its_drift() {
     let (mut app, mut ui) = opened_application(failing());
     let pair = (
         "kind/billing-acc/Deployment/billing-api.yaml".to_string(),
@@ -205,21 +207,29 @@ fn a_cluster_write_waiting_keeps_the_diff_from_the_drift() {
     let write = groove_types::ApprovalId::new("ap-1");
     app.workspace.review(&write, prepare(vec![pair]));
     hit(&app, &mut ui, Target::ResourceView(ObjectView::Diff));
-    let said = "a cluster write waits on review in the Diff tab";
-    assert!(texts(&app, &ui).iter().any(|one| one == said));
-    let drift = |one: &Command| {
-        matches!(
-            one,
-            Command::Workspace(Workspace::ShowDrift { .. } | Workspace::LeaveDrift)
-        )
-    };
+    let show = Command::Workspace(Workspace::ShowDrift {
+        app: key(),
+        at: "1".into(),
+    });
     let asked = crate::frame_commands(&app, &ui, window());
-    assert!(!asked.iter().any(drift), "{asked:?}");
-    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
-    let asked = crate::frame_commands(&app, &ui, window());
+    assert!(asked.contains(&show), "{asked:?}");
+    let path = "argo/billing-acc/Deployment/billing-web.yaml".to_string();
+    let drifted = (path, "replicas: 2\n".into(), "replicas: 3\n".into());
+    app.workspace
+        .drifted((key(), "1".into()), prepare(vec![drifted]));
+    let shown = texts(&app, &ui);
     assert!(
-        !asked.iter().any(drift),
-        "leaving keeps the write: {asked:?}"
+        shown.iter().any(|one| one == "billing-web.yaml"),
+        "{shown:?}"
+    );
+    assert!(
+        !shown.iter().any(|one| one == "billing-api.yaml"),
+        "{shown:?}"
+    );
+    assert_eq!(
+        app.workspace.reviewed(),
+        Some("ap-1"),
+        "the write still waits"
     );
 }
 
@@ -248,6 +258,7 @@ fn the_sidebar_lists_the_drifted_resources_and_a_click_shows_one() {
         .expect("the second resource in the sidebar");
     let asked = crate::tests::click(row, &mut ui, &app, &hits);
     let focus = Workspace::Focus {
+        slot: groove_controllers::workspace::Slot::Drift,
         path: Some(path("billing-web")),
     };
     assert!(asked.contains(&Command::Workspace(focus)), "{asked:?}");

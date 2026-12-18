@@ -21,10 +21,10 @@ fn far_apart() -> AppState {
 }
 
 fn gap_row(app: &AppState) -> usize {
-    (0..app.workspace.changes.rows())
+    (0..app.workspace.own.changes.rows())
         .find(|row| {
             matches!(
-                app.workspace.changes.at(*row),
+                app.workspace.own.changes.at(*row),
                 Some((file, at))
                     if file.row(at).is_some_and(|one| matches!(one.kind, groove_types::RowKind::Gap(_)))
             )
@@ -58,7 +58,11 @@ fn a_gap_offers_both_its_ends_and_the_whole_of_it() {
         );
         assert_eq!(
             asked,
-            [Command::Workspace(Workspace::OpenGap { row, way })],
+            [Command::Workspace(Workspace::OpenGap {
+                slot: groove_controllers::workspace::Slot::Worktree,
+                row,
+                way
+            })],
             "{way:?}"
         );
     }
@@ -104,12 +108,12 @@ fn j_stops_on_a_gap_then_steps_onto_the_line_under_it() {
     crate::tests::shows(&mut app, "src/lib.rs", &before, &after);
     let gap = gap_row(&app);
     let new_at = |row: usize| {
-        let (file, at) = app.workspace.changes.at(row).expect("a row");
+        let (file, at) = app.workspace.own.changes.at(row).expect("a row");
         file.row(at).and_then(|one| one.new).expect("a new line") as usize
     };
     let (above, below) = (new_at(gap - 1), new_at(gap + 1));
     let gapless = |row: &usize| {
-        let (file, at) = app.workspace.changes.at(*row).expect("a row");
+        let (file, at) = app.workspace.own.changes.at(*row).expect("a row");
         file.row(at)
             .is_some_and(|one| !matches!(one.kind, groove_types::RowKind::Gap(_)))
     };

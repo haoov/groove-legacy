@@ -23,8 +23,8 @@ pub(crate) fn stamp(app: &AppState, ui: &Ui) -> u64 {
 }
 
 /// The file the Diff shows.
-pub(crate) fn chosen(app: &AppState) -> Vec<Target> {
-    let focused = app.workspace.changes.focused();
+pub(crate) fn chosen(app: &AppState, ui: &Ui) -> Vec<Target> {
+    let focused = app.workspace.diff(ui.session.slot(app)).changes.focused();
     focused
         .map(|one| Target::File(one.to_string()))
         .into_iter()
@@ -33,7 +33,8 @@ pub(crate) fn chosen(app: &AppState) -> Vec<Target> {
 
 /// The files, each an item under its path, every row folding back to its directory.
 pub(crate) fn blocks<'a>(app: &'a AppState, ui: &Ui, cols: usize) -> Vec<(u64, Itemed<'a>)> {
-    let files: Vec<&FileDiff> = super::super::changed(app).iter().collect();
+    let slot = ui.session.slot(app);
+    let files: Vec<&FileDiff> = super::super::changed(app, slot).iter().collect();
     if files.is_empty() {
         return vec![(FILES, whole(vec![said("nothing changed", Role::Faint)]))];
     }

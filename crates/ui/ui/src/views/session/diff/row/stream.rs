@@ -23,11 +23,11 @@ pub(in crate::views::session::diff) struct Streamed {
 
 /// How many rows each row of the change takes at `cols` characters a row: its longer side's.
 pub(in crate::views::session::diff) fn tall(
-    app: &AppState,
+    (app, ui): (&AppState, &Ui),
     view: DiffView,
     cols: usize,
 ) -> Vec<usize> {
-    let changes = &app.workspace.changes;
+    let changes = &super::super::diffed(app, ui).changes;
     let parts = super::super::wrapping::parts;
     (0..changes.rows())
         .map(|row| {
@@ -60,7 +60,7 @@ pub(in crate::views::session::diff) fn marked(
     (view, side): (DiffView, Side),
     rows: Range<usize>,
 ) -> Vec<Streamed> {
-    let changes = &app.workspace.changes;
+    let changes = &super::super::diffed(app, ui).changes;
     rows.map(|row| match changes.at(row) {
         Some((file, at)) => {
             let side = file.row(at).map_or(side, |one| source(&one, view, side));

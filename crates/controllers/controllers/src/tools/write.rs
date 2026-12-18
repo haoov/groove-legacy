@@ -117,11 +117,9 @@ pub fn refuse(state: &mut AppState, spawner: &dyn Spawner, id: &ApprovalId) {
     reply.failed(format!("the user refused {}", approval.op));
 }
 
-/// The next cluster write the session waits on, shown; the worktree's change read again when none.
+/// The next cluster write the session waits on, shown.
 fn next(state: &mut AppState, spawner: &dyn Spawner) {
-    if !crate::workspace::review::show(state, spawner) {
-        crate::workspace::diff::reread(state, spawner);
-    }
+    crate::workspace::review::show(state, spawner);
 }
 
 /// Every write of a session that ends, refused.

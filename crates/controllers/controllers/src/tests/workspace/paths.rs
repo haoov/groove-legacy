@@ -27,6 +27,7 @@ fn a_file_made_in_the_worktree_shows_up_as_a_change() {
     assert!(std::path::Path::new(&dir).join("src/two.rs").exists());
     until(&spawner, &services, &mut state, |s| {
         s.workspace
+            .own
             .files
             .iter()
             .any(|file| file.path == "src/two.rs")

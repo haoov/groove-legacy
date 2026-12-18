@@ -22,7 +22,7 @@ pub(super) fn stream<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<S
     let key = log_key(app, tab)?;
     let read = app.cluster.store.logs.get(&key);
     let view = ui.session.object_view().unwrap_or(ObjectView::Logs);
-    ui.session.kept.wrapping.measured(cols);
+    ui.session.coded().wrapping.measured(cols);
     let log = log(app, ui);
     let below = log
         .as_ref()

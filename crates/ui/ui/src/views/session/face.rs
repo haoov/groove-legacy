@@ -1,5 +1,6 @@
 //! What the surface shows, and how far it is scrolled each way.
 
+use groove_controllers::workspace::Slot;
 use groove_types::DiffView;
 
 use super::resources::ObjectView;
@@ -100,6 +101,24 @@ impl SessionUi {
             View::Kubernetes(Some(_)) => Surface::Pinned,
             View::Job => Surface::Job,
             _ => Surface::Diff,
+        }
+    }
+
+    /// The change the pane drawn, or the one with the keys, shows: the drift on an object's Diff,
+    /// the cluster write waiting on DIFF, else the worktree's.
+    pub fn slot(&self, app: &groove_controllers::AppState) -> Slot {
+        self.slot_of(self.code_view(), app)
+    }
+
+    /// The change `view` shows.
+    pub fn slot_of(&self, view: View, app: &groove_controllers::AppState) -> Slot {
+        let tab = self.resources.tab().map(|one| one.view);
+        match view {
+            View::Kubernetes(pinned) if tab.and(pinned.or(tab)) == Some(ObjectView::Diff) => {
+                Slot::Drift
+            }
+            View::Diff if app.workspace.reviewed().is_some() => Slot::Write,
+            _ => Slot::Worktree,
         }
     }
 

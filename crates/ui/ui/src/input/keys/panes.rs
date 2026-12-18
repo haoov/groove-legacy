@@ -101,7 +101,7 @@ fn away(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Motion> {
     let lines: Vec<usize> = match ui.session.face() {
         Face::File => (0..editor.buffer.lines().max(1)).collect(),
         Face::Stream(_) => {
-            let file = app.workspace.changes.get(&editor.path)?;
+            let file = app.workspace.own.changes.get(&editor.path)?;
             let gap = |row: &groove_types::Row| matches!(row.kind, groove_types::RowKind::Gap(_));
             let shown = file.rows().filter(|row| !gap(row));
             shown

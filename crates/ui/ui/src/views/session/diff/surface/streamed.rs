@@ -66,7 +66,7 @@ pub(super) fn surface(
     }
     super::super::held::banded(ctx, (app, ui), rect, (window.clone(), scroll, clickable));
     let said = super::super::blame::shown(ctx, app, ui, side != Side::Old);
-    let changes = &app.workspace.changes;
+    let changes = &super::super::diffed(app, ui).changes;
     let indent = changes.focused().and_then(|path| changes.get(path));
     let shown = Window {
         rows: &rows,
@@ -157,7 +157,8 @@ fn grid_of<'a>(
 ) -> Option<Grid<DiffRows<'a>>> {
     let wide = (rect.w / ctx.cell.width.max(1.0)) as usize;
     let at = (wrap_of(app, ui), wide);
-    let rows = DiffRows::new(app, &ui.session.kept.shown, (view, side), at)?;
-    let counted = &ui.session.kept.diff_counted[usize::from(side == Side::New)];
+    let slot = ui.session.slot(app);
+    let rows = DiffRows::new((app, slot), &ui.session.coded().shown, (view, side), at)?;
+    let counted = &ui.session.coded().diff_counted[usize::from(side == Side::New)];
     Some(Grid::kept(rows, counted, wide))
 }

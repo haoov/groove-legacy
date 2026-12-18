@@ -12,16 +12,16 @@ fn a_commit_takes_the_index() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     sh(std::path::Path::new(&dir), &["add", "a.txt"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(true))
+        s.workspace.own.files.iter().any(|f| f.staged == Some(true))
     });
 
     crate::tests::fixture::commit(&mut state, &spawner, "fix(a): change it");
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
     assert!(state.errors.is_empty(), "{:?}", state.errors);
 }
@@ -65,13 +65,13 @@ fn a_git_add_from_outside_the_window_reaches_the_list() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     assert_eq!(changed(&state), [("a.txt".to_string(), Some(false))]);
 
     sh(std::path::Path::new(&dir), &["add", "a.txt"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(true))
+        s.workspace.own.files.iter().any(|f| f.staged == Some(true))
     });
     assert_eq!(
         changed(&state),
@@ -88,16 +88,16 @@ fn a_commit_from_outside_the_window_reaches_the_diff() {
     let at = std::path::Path::new(&dir);
     std::fs::write(at.join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
 
     sh(at, &["add", "a.txt"]);
     sh(at, &["commit", "-m", "fix(a): change it"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "nothing is changed any more, since HEAD has it"
     );
 }
@@ -110,12 +110,12 @@ fn a_commit_is_pushed_and_the_branch_stops_being_ahead() {
     let at = std::path::Path::new(&dir);
     std::fs::write(at.join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     sh(at, &["add", "a.txt"]);
     sh(at, &["commit", "-m", "fix(a): change it"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
 
     remote(&mut state, &services, &spawner, Remote::Push);

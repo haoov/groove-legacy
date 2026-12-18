@@ -39,6 +39,7 @@ fn a_commit_pushed_after_the_worktree_was_cut_is_fetched_and_shown() {
     assert_eq!(shown.map(|one| one.message.as_str()), Some("deployed"));
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|one| one.path.as_str())

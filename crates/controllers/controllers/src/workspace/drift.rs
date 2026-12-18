@@ -1,11 +1,11 @@
-//! An Argo CD Application's drift, read from Argo CD on the hub and shown as the diff's change.
+//! An Argo CD Application's drift, read from Argo CD on the hub and held in its own slot.
 
 use groove_cluster_service::ArgoApp;
 use groove_workspace_service::DriftKey;
 
 use crate::{AppState, Continuation, Services, Spawner};
 
-/// One read at a time; a version shown or failed is not read again, none while a write waits.
+/// One read at a time; a version shown or failed is not read again.
 pub(super) fn show(state: &mut AppState, spawner: &dyn Spawner, (app, at): (DriftKey, String)) {
     let workspace = &mut state.workspace;
     let shown = workspace.drift() == Some((&app, at.as_str()));
@@ -14,7 +14,7 @@ pub(super) fn show(state: &mut AppState, spawner: &dyn Spawner, (app, at): (Drif
     let failed = failed.is_some_and(|(one, version, _)| *one == app && *version == at);
     let asking = workspace.drift_read.asking.as_ref();
     let asking = asking.is_some_and(|(one, _)| *one == app);
-    if shown || failed || asking || workspace.reviewed().is_some() {
+    if shown || failed || asking {
         return;
     }
     if state.config.argo_hub() != Some(app.0.as_str()) {
@@ -58,10 +58,8 @@ async fn read(
     })
 }
 
-/// The worktree's change read again in place of the drift.
-pub(super) fn leave(state: &mut AppState, spawner: &dyn Spawner) {
+/// The drift let go.
+pub(super) fn leave(state: &mut AppState) {
     state.workspace.drift_read = Default::default();
-    if state.workspace.undrift() {
-        super::diff::reread(state, spawner);
-    }
+    state.workspace.undrift();
 }

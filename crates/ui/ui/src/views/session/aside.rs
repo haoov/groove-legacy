@@ -30,7 +30,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, rect: Rect) {
 /// The head's words for the mode shown.
 fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, row: Rect) {
     match side(app, ui) {
-        Side::Changed => files::moded::head(ctx, app, row),
+        Side::Changed => files::moded::head(ctx, (app, ui), row),
         Side::Browsed => files::moded::browsed::head(ctx, app, row),
         Side::Kinds => resources::moded::aside::head(ctx, app, row),
         Side::Agent => Heading::new("agent").fold(true).draw(ctx, row),

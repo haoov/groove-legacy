@@ -13,7 +13,6 @@ pub use groove_text::{
     Block, Buffer, Colours, Language, Touched, whole_words, word_around, word_start,
 };
 use std::collections::BTreeMap;
-use std::ops::Range;
 
 use groove_types::{CommitEntry, DiffMode, FileDiff, Result, WorktreeId, WorktreeStatus};
 use groove_watch::{QUIET, Watch};
@@ -21,6 +20,7 @@ use groove_watch::{QUIET, Watch};
 mod blame;
 mod buffer;
 mod buffers;
+mod diffed;
 mod drift;
 mod filing;
 mod git;
@@ -37,6 +37,7 @@ mod tests;
 
 pub use blame::{Blames, Read, blame};
 pub use buffers::Buffers;
+pub use diffed::{Diffed, Slot};
 pub use drift::{DriftKey, DriftRead};
 pub use git::{commit, pull, push};
 pub use paths::{PathOp, path_op};
@@ -59,9 +60,14 @@ pub struct State {
     pub worktree: Option<WorktreeId>,
     pub mode: DiffMode,
     pub status: Option<WorktreeStatus>,
-    pub files: Vec<FileDiff>,
-    /// Every changed file's rows, the whole change as one surface.
-    pub changes: Changes,
+    /// The worktree's change, or the commit's it shows.
+    pub own: Diffed,
+    /// An Application's drift, apart from the worktree's change.
+    pub drift: Option<StandIn>,
+    /// The cluster write waiting on the user, apart from both.
+    pub write: Option<StandIn>,
+    /// What a slot holding nothing reads as.
+    none: Diffed,
     /// How many summary reads were asked for; only the last one lands.
     pub reads: u64,
     /// The worktree and mode a summary read is out for, and whether another is owed after it.
@@ -69,10 +75,6 @@ pub struct State {
     pub again: bool,
     /// Each worktree's open files, kept while another worktree is selected.
     buffers: BTreeMap<WorktreeId, Buffers>,
-    /// Both sides parsed, for the files whose rows are on screen.
-    pub coloured: BTreeMap<String, Painted>,
-    /// The rows the surface last drew.
-    pub showing: Range<usize>,
     /// Every file of the worktree, for the path term to narrow by, and a count that moves with it.
     paths: Vec<FileDiff>,
     paths_stamp: u64,
@@ -88,8 +90,6 @@ pub struct State {
     pub stamp: u64,
     /// The commit the surface shows instead of the working tree.
     pub commit: Option<CommitEntry>,
-    /// The change the surface shows instead of the working tree's: a drift or a cluster write.
-    pub stand_in: Option<StandIn>,
     pub drift_read: DriftRead,
     /// A repo's slug to select a worktree of in a session, and a commit of it to show once read.
     pub revision: Option<Revision>,
@@ -141,17 +141,18 @@ impl State {
             self.clear_paths();
         }
         self.worktree = Some(worktree);
-        self.files = files;
-        let focus = self.changes.focused().map(str::to_string);
-        self.changes = changes;
-        self.changes.focus(focus);
-        self.coloured.clear();
-        self.showing = 0..0;
+        let own = &mut self.own;
+        own.files = files;
+        let focus = own.changes.focused().map(str::to_string);
+        own.changes = changes;
+        own.changes.focus(focus);
+        own.coloured.clear();
+        own.showing = 0..0;
     }
 
-    /// Whether what it shows is a commit or a change standing in, which nothing may write.
+    /// Whether the worktree's slot shows a commit, which nothing may write.
     pub fn readonly(&self) -> bool {
-        self.commit.is_some() || self.stand_in.is_some()
+        self.commit.is_some()
     }
 
     /// Shuts every open file the path that is gone is, or holds.
@@ -183,8 +184,7 @@ impl State {
     /// The changed files, and nothing at all when they are another worktree's.
     pub fn files_of(&self, worktree: Option<&WorktreeId>) -> &[FileDiff] {
         match worktree {
-            _ if self.stand_in.is_some() => &self.files,
-            Some(id) if self.holds(id) => &self.files,
+            Some(id) if self.holds(id) => &self.own.files,
             _ => &[],
         }
     }
@@ -200,10 +200,7 @@ impl State {
         self.walking = false;
         self.commit = None;
         self.worktree = None;
-        self.files.clear();
-        self.changes = Changes::default();
-        self.coloured.clear();
-        self.showing = 0..0;
+        self.own = Diffed::default();
         self.status = None;
         self.watching = None;
         self.deriving.clear();

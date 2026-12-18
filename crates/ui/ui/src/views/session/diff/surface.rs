@@ -94,7 +94,7 @@ pub(super) fn numbers(app: &AppState, ui: &Ui, view: Face) -> Gutters {
             Some(editor) => editor.buffer.lines().to_string().len(),
             None => 1,
         },
-        _ => app.workspace.changes.digits(),
+        _ => super::diffed(app, ui).changes.digits(),
     };
     Gutters {
         cells: match view {
@@ -102,7 +102,7 @@ pub(super) fn numbers(app: &AppState, ui: &Ui, view: Face) -> Gutters {
             _ => 1,
         },
         digits,
-        marks: !app.workspace.readonly(),
+        marks: !super::readonly(app, ui),
         folds: view == Face::File,
     }
 }

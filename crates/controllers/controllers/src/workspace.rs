@@ -27,7 +27,7 @@ use self::search::list_paths;
 use crate::{AppState, Services, Spawner};
 
 pub use diff::{follow, load};
-pub use groove_workspace_service::Way;
+pub use groove_workspace_service::{Slot, Way};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -47,10 +47,10 @@ pub enum Command {
     CloseFile { path: String },
     /// `workspace.mark_read`: one file read, or the mark taken off it.
     MarkRead { path: String },
-    /// `workspace.focus`: only this file takes rows, or none with none.
-    Focus { path: Option<String> },
-    /// `workspace.open_gap`: a gap gives up the lines it hides, from one end or whole.
-    OpenGap { row: usize, way: Way },
+    /// `workspace.focus`: only this file of the slot's change takes rows, or none with none.
+    Focus { slot: Slot, path: Option<String> },
+    /// `workspace.open_gap`: a gap of the slot's change gives up the lines it hides, from one end or whole.
+    OpenGap { slot: Slot, row: usize, way: Way },
     /// `workspace.show`: which rows of the whole change are on screen.
     Show { rows: std::ops::Range<usize> },
     /// `workspace.edit`: one keystroke on the open buffer.
@@ -174,8 +174,8 @@ pub fn dispatch(
         Command::KeepFile { path } => state.workspace.keep(&path),
         Command::CloseFile { path } => close_file(state, &path),
         Command::MarkRead { path } => mark_read(state, services, spawner, path),
-        Command::Focus { path } => state.workspace.changes.focus(path),
-        Command::OpenGap { row, way } => state.workspace.open_gap_at(row, way),
+        Command::Focus { slot, path } => state.workspace.focus_in(slot, path),
+        Command::OpenGap { slot, row, way } => state.workspace.open_gap_at(slot, row, way),
         Command::Show { rows } => show(state, spawner, rows),
         Command::Edit(edit) => edit_file(state, spawner, edit),
         Command::SaveFile => save_file(state, spawner),
@@ -191,7 +191,7 @@ pub fn dispatch(
         Command::OpenCommit { sha } => commits::open(state, spawner, sha),
         Command::LeaveCommit => commits::leave(state, spawner),
         Command::ShowDrift { app, at } => drift::show(state, spawner, (app, at)),
-        Command::LeaveDrift => drift::leave(state, spawner),
+        Command::LeaveDrift => drift::leave(state),
         Command::ShowRepo { repo, target, sha } => {
             commits::revision(state, services, spawner, (repo, target), sha)
         }

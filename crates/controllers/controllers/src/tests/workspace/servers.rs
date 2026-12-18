@@ -75,7 +75,9 @@ fn fake_server(home: &Path) -> String {
 fn python_open(state: &mut AppState, services: &Services, spawner: &SyncSpawner) -> WorktreeId {
     let dir = worktree(state, services, spawner);
     std::fs::write(Path::new(&dir).join("a.py"), "x = None\n\ny = x\n").unwrap();
-    until(spawner, services, state, |s| !s.workspace.files.is_empty());
+    until(spawner, services, state, |s| {
+        !s.workspace.own.files.is_empty()
+    });
     let open = workspace::Command::OpenFile {
         at: None,
         path: "a.py".into(),

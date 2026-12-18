@@ -36,7 +36,7 @@ fn time_a_save_reaching_the_state() {
     let source: String = (0..300).map(|at| format!("line {at}\n")).collect();
     std::fs::write(&file, &source).unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     dispatch(
         Cmd::Workspace(workspace::Command::OpenFile {
@@ -83,7 +83,7 @@ fn time_a_reload_over_unsaved_files() {
             std::fs::write(Path::new(&dir).join(format!("f{at}.txt")), &source).unwrap();
         }
         until(&spawner, &services, &mut state, |s| {
-            s.workspace.files.len() == open
+            s.workspace.own.files.len() == open
         });
         for at in 0..open {
             let path = format!("f{at}.txt");

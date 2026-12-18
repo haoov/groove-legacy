@@ -1,6 +1,7 @@
 //! The diff's text on rows of the grid: the focused file one block, each of its rows an item.
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_controllers::workspace_service::{Aligned, Document, shown};
 use groove_types::{Capture, DiffView, Row as Paired, RowKind};
 use groove_ui_kit::base::style::Role;
@@ -15,6 +16,7 @@ use crate::views::session::stream::led;
 /// One side of the focused file's rows, each laid once while its line's id holds.
 pub(super) struct DiffRows<'a> {
     app: &'a AppState,
+    slot: Slot,
     file: &'a Aligned,
     shown: &'a Shown,
     view: DiffView,
@@ -26,15 +28,16 @@ pub(super) struct DiffRows<'a> {
 
 impl<'a> DiffRows<'a> {
     pub(super) fn new(
-        app: &'a AppState,
+        (app, slot): (&'a AppState, Slot),
         shown: &'a Shown,
         (view, side): (DiffView, Side),
         (wrap, wide): (Option<(Starts, usize)>, usize),
     ) -> Option<Self> {
-        let changes = &app.workspace.changes;
+        let changes = &app.workspace.diff(slot).changes;
         let file = changes.get(changes.focused()?)?;
         Some(Self {
             app,
+            slot,
             file,
             shown,
             view,
@@ -45,7 +48,7 @@ impl<'a> DiffRows<'a> {
     }
 
     fn rows(&self) -> usize {
-        self.app.workspace.changes.rows()
+        self.app.workspace.diff(self.slot).changes.rows()
     }
 
     fn cols(&self) -> usize {
@@ -53,7 +56,7 @@ impl<'a> DiffRows<'a> {
     }
 
     fn sides(&self) -> Option<(&Document, &Document)> {
-        self.app.workspace.sides(&self.file.path)
+        self.app.workspace.sides(self.slot, &self.file.path)
     }
 
     /// The side row `at` reads, its line there, and whether it changed; none for a gap or a blank.

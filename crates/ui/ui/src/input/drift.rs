@@ -1,6 +1,7 @@
 //! An Application's diff view landing on the file of the resource it was opened on.
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 
 use crate::Ui;
 use crate::views::session::resources::ObjectView;
@@ -17,7 +18,7 @@ pub(super) fn landed(ui: &mut Ui, app: &AppState, _: Metrics) {
     let Some(path) = tab.argo.landing.as_ref() else {
         return;
     };
-    let focused = app.workspace.changes.focused() == Some(path.as_str());
+    let focused = app.workspace.diff(Slot::Drift).changes.focused() == Some(path.as_str());
     if !shown || tab.view != ObjectView::Diff || focused {
         tab.argo.landing = None;
     }

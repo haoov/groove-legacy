@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 
 use super::row::{edited, text_of};
 use crate::Ui;
@@ -54,23 +55,25 @@ pub(crate) fn wrap_of(app: &AppState, ui: &Ui) -> Option<(Starts, usize)> {
 
 /// The change's rows wrapped: always for a cluster write under review, else as the setting says.
 fn streamed(app: &AppState, ui: &Ui, view: DiffView) -> Option<(Starts, usize)> {
-    let cols = ui.session.kept.wrapping.cols();
-    let wraps = app.config.wrap_code() || app.workspace.reviewed().is_some();
-    let path = app.workspace.changes.focused()?;
+    let cols = ui.session.coded().wrapping.cols();
+    let slot = ui.session.slot(app);
+    let diffed = app.workspace.diff(slot);
+    let wraps = app.config.wrap_code() || slot == Slot::Write;
+    let path = diffed.changes.focused()?;
     if !wraps || cols == 0 {
         return None;
     }
     let revision = super::row::open(app).map_or(0, |open| open.new.revision());
-    let rows = app.workspace.changes.rows();
+    let rows = diffed.changes.rows();
     let key = (
         (app.workspace.stamp, revision),
         rows,
         cols,
-        format!("{view:?} {path}"),
+        format!("{view:?} {slot:?} {path}"),
         Rc::default(),
     );
     let starts = kept(ui, key, || {
-        let tall = super::row::tall(app, view, cols);
+        let tall = super::row::tall((app, ui), view, cols);
         let mut starts = Vec::with_capacity(rows + 1);
         let mut row = 0;
         for one in tall {
@@ -85,7 +88,7 @@ fn streamed(app: &AppState, ui: &Ui, view: DiffView) -> Option<(Starts, usize)> 
 
 /// The starts kept for `key`, built again by `build` once it changed.
 fn kept(ui: &Ui, key: Key, build: impl FnOnce() -> Vec<usize>) -> Starts {
-    let mut kept = ui.session.kept.wrapping.kept.borrow_mut();
+    let mut kept = ui.session.coded().wrapping.kept.borrow_mut();
     if let Some((at, starts)) = kept.as_ref()
         && *at == key
     {
@@ -98,7 +101,7 @@ fn kept(ui: &Ui, key: Key, build: impl FnOnce() -> Vec<usize>) -> Starts {
 
 /// The file view's rows, while its lines wrap or a block is folded.
 fn filed(app: &AppState, ui: &Ui) -> Option<(Starts, usize)> {
-    let measured = ui.session.kept.wrapping.cols();
+    let measured = ui.session.coded().wrapping.cols();
     let wraps = app.config.wrap_code() && measured > 0;
     let folded = super::blocks::folded(app, ui);
     if !wraps && folded.is_empty() {

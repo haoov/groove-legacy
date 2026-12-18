@@ -59,7 +59,7 @@ pub fn gridded(app: &AppState, ui: &crate::Ui) -> bool {
         return false;
     };
     let view = ui.session.object_view().unwrap_or(tab.view);
-    ui.session.view.kube() && pane::gridded(app, tab, view)
+    ui.session.code_view().kube() && pane::gridded(app, tab, view)
 }
 
 /// What the object says of itself, each word in its colour, two cells apart.
@@ -142,8 +142,6 @@ pub(super) fn off_hub(app: &AppState, context: &str) -> Option<String> {
     }
 }
 
-const WAITS: &str = "a cluster write waits on review in the Diff tab";
-
 /// Why the tab shows no view: the object unread, or its drift not drawn.
 pub(super) fn standing(app: &AppState, tab: &Opened, view: ObjectView) -> Option<(String, Role)> {
     if tab.link.read(app).is_none() {
@@ -155,12 +153,11 @@ pub(super) fn standing(app: &AppState, tab: &Opened, view: ObjectView) -> Option
     let workspace = &app.workspace;
     let key = tab.link.pod();
     let failed = workspace.drift_read.failed.as_ref();
-    let empty = workspace.stand_in.as_ref().is_some_and(|one| one.empty());
+    let empty = workspace.drift.as_ref().is_some_and(|one| one.empty());
     if let Some(off) = off_hub(app, &tab.link.context) {
         return Some((off, Role::Warn));
     }
     Some(match workspace.drift().filter(|(one, _)| **one == key) {
-        _ if workspace.reviewed().is_some() => (WAITS.to_string(), Role::Attention),
         Some(_) if !empty => return None,
         Some(_) => ("in sync: nothing differs".to_string(), Role::Ok),
         None => match failed.filter(|(one, _, _)| *one == key) {

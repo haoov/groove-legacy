@@ -162,7 +162,7 @@ fn a_patch_waits_with_its_diff_and_lands_once_approved() {
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    let file = &state.workspace.files[0];
+    let file = &state.workspace.diff(crate::workspace::Slot::Write).files[0];
     assert_eq!(file.path, "kind/paxone/Deployment/api.yaml");
     assert_eq!((file.added, file.deleted), (1, 1));
 
@@ -275,7 +275,11 @@ fn a_delete_waits_with_the_object_going_and_lands_on_the_version_shown() {
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    assert_eq!(state.workspace.files[0].added, 0, "the whole object goes");
+    assert_eq!(
+        state.workspace.diff(crate::workspace::Slot::Write).files[0].added,
+        0,
+        "the whole object goes"
+    );
     crate::tools::allow(&mut state, &services, &spawner, &ask.id);
     let answer = settled(&spawner, &services, &mut state, &mut answered);
     assert!(!answer.failed, "{}", answer.text);

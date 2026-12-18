@@ -99,7 +99,7 @@ fn laid(app: &AppState, ui: &Ui, (side, cols): (Side, usize)) -> Blocks {
 /// What the middle shows, on the chosen ground among the body's rows.
 fn chosen(app: &AppState, ui: &Ui, side: Side) -> Vec<Target> {
     match side {
-        Side::Changed => files::moded::changed::chosen(app),
+        Side::Changed => files::moded::changed::chosen(app, ui),
         Side::Browsed => files::moded::browsed::chosen(app),
         Side::Kinds => resources::moded::aside::chosen(app, ui),
         Side::Forge => mr::aside::chosen(app, ui),
@@ -169,6 +169,7 @@ pub(crate) fn chosen_row(app: &AppState, ui: &Ui, cols: usize) -> Option<RowKey>
     let grid = AsidePane::grid(app, ui, cols)?;
     let path = app
         .workspace
+        .diff(ui.session.slot(app))
         .changes
         .focused()
         .filter(|_| side(app, ui) == Side::Changed);

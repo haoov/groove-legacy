@@ -65,7 +65,8 @@ pub(crate) fn blocks<'a>(app: &'a AppState, ui: &Ui, cols: usize) -> Vec<(u64, I
 
 /// The worktree's rows under `WORKTREE` when files are open, each folding back to its directory.
 fn tree<'a>(app: &AppState, ui: &Ui, (cols, headed): (usize, bool)) -> Itemed<'a> {
-    let changed: Vec<&FileDiff> = super::super::changed(app).iter().collect();
+    let worktree = groove_controllers::workspace::Slot::Worktree;
+    let changed: Vec<&FileDiff> = super::super::changed(app, worktree).iter().collect();
     let paths = (app.workspace.paths(), app.workspace.paths_stamp());
     let rows = explorer::rows(paths, &changed, ui);
     let mut out = Out::new(&());

@@ -48,9 +48,10 @@ fn landing(app: &AppState, tab: &Opened) -> Option<Command> {
         .landing
         .as_ref()
         .filter(|_| tab.view == ObjectView::Diff)?;
-    let changes = &app.workspace.changes;
+    let changes = &app.workspace.diff(workspace::Slot::Drift).changes;
     let held = changes.get(path).is_some() && changes.focused() != Some(path.as_str());
     let focus = workspace::Command::Focus {
+        slot: workspace::Slot::Drift,
         path: Some(path.clone()),
     };
     held.then_some(Command::Workspace(focus))
@@ -71,12 +72,13 @@ fn schema_asked(app: &AppState, tab: &Opened) -> Option<Command> {
     (tab.view == ObjectView::Schema && missing).then_some(Command::Cluster(read))
 }
 
-/// The drift read while an Application's diff shows and no cluster write waits; let go once it does not show.
+/// The drift read while an Application's diff shows; let go once it does not show.
 fn drift(app: &AppState, tab: Option<&Opened>) -> Option<Command> {
     let read = &app.workspace.drift_read;
     if let Some(tab) = tab.filter(|one| one.view == ObjectView::Diff) {
-        let free = super::off_hub(app, &tab.link.context).is_none();
-        (free && app.workspace.reviewed().is_none()).then_some(())?;
+        super::off_hub(app, &tab.link.context)
+            .is_none()
+            .then_some(())?;
         let (key, at) = (
             tab.link.pod(),
             tab.link.read(app)?.app.as_ref()?.compared.clone(),

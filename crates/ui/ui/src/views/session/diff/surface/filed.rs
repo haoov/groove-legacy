@@ -148,9 +148,14 @@ fn grid_of<'a>(
 ) -> Option<Grid<FileLines<'a>>> {
     let editor = edited(app, ui)?;
     let key = key_of(editor.path.as_ref());
-    let blocks = FileLines::new(editor.buffer, &ui.session.kept.shown, key, wrap_of(app, ui));
+    let blocks = FileLines::new(
+        editor.buffer,
+        &ui.session.coded().shown,
+        key,
+        wrap_of(app, ui),
+    );
     let cols = (rect.w / ctx.cell.width.max(1.0)) as usize;
-    Some(Grid::kept(blocks, &ui.session.kept.file_counted, cols))
+    Some(Grid::kept(blocks, &ui.session.coded().file_counted, cols))
 }
 
 /// The cells `cols` of `text`, on whole characters.

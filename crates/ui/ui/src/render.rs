@@ -65,7 +65,7 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     out.extend(shells_fitted(app, ui, metrics));
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
-    out.extend(session::files::moded::focused(app, ui));
+    out.extend(focuses(app, ui));
     out.extend(session::files::moded::keyed(app, ui));
     let up = ui
         .session
@@ -187,6 +187,27 @@ fn login_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Option<Command> {
 }
 
 /// The walk the explorer needs before it can draw a tree.
+/// The rows of the worktree's change the frame drew; none while no pane draws it.
+pub fn drew_change(app: &AppState, ui: &Ui, hits: &Hits) -> Option<std::ops::Range<usize>> {
+    let worktree = groove_controllers::workspace::Slot::Worktree;
+    let diff = |one: &View| *one == View::Diff && ui.session.slot_of(*one, app) == worktree;
+    let drawn = ui.session.shown().iter().any(diff);
+    drawn.then(|| hits.shown(session::Surface::Diff))
+}
+
+/// The focus each change a pane shows needs.
+fn focuses(app: &AppState, ui: &Ui) -> Vec<Command> {
+    let mut slots: Vec<_> = ui
+        .session
+        .shown()
+        .into_iter()
+        .map(|one| ui.session.slot_of(one, app))
+        .collect();
+    slots.dedup();
+    let focus = |slot| session::files::moded::focused(app, ui, slot);
+    slots.into_iter().filter_map(focus).collect()
+}
+
 fn walks(app: &AppState, ui: &Ui) -> Vec<Command> {
     match crate::views::session::files::needs_walk(app, ui) {
         true => vec![Command::Workspace(

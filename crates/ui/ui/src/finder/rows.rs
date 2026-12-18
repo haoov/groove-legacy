@@ -121,7 +121,7 @@ fn sectioned(sections: Vec<(&'static str, Vec<Hit>)>) -> Vec<Line> {
 fn files(app: &AppState) -> (Vec<Line>, Vec<Hit>) {
     let workspace = &app.workspace;
     let status = |path: &str| {
-        let changed = workspace.files.iter().find(|one| one.path == path);
+        let changed = workspace.own.files.iter().find(|one| one.path == path);
         changed.map(|one| one.status)
     };
     let file = |path: &str| Hit {

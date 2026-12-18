@@ -214,7 +214,7 @@ fn a_match_on_a_wrapped_log_line_lands_in_sight() {
         let input = crate::input::Input::Key { key, mods };
         crate::input::handle(input, &mut ui, &app, &hits, window());
     }
-    let cols = ui.session.kept.wrapping.cols();
+    let cols = ui.session.coded().wrapping.cols();
     assert!(cols > 0 && cols < 400, "the lines wrap at {cols}");
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let rows = hits.rect_of(&Target::Code).expect("the rows");

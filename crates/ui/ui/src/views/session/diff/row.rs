@@ -8,6 +8,7 @@ mod stream;
 use std::ops::Range;
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_controllers::workspace_service::{Buffer, Opened, display_of};
 use groove_types::{Caret, LineMark};
 
@@ -68,7 +69,7 @@ pub(super) fn count(app: &AppState, ui: &Ui, view: Face) -> usize {
     }
     match view {
         Face::File => edited(app, ui).map_or(0, |one| one.buffer.lines().max(1)),
-        _ => app.workspace.changes.rows(),
+        _ => super::diffed(app, ui).changes.rows(),
     }
 }
 
@@ -163,7 +164,7 @@ pub(crate) fn line_at(
             (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, start))
         }
         _ => {
-            let (file, at) = app.workspace.changes.at(row)?;
+            let (file, at) = super::diffed(app, ui).changes.at(row)?;
             let line = file.row(at)?.new?;
             let start = from(&file.text(at), file.indent);
             Some((file.path.clone(), line as usize, start))
@@ -176,8 +177,7 @@ pub(crate) fn gap_at(app: &AppState, ui: &Ui, at: usize) -> bool {
     if ui.session.face() == Face::File {
         return false;
     }
-    let row = app
-        .workspace
+    let row = super::diffed(app, ui)
         .changes
         .at(at)
         .and_then(|(file, at)| file.row(at));
@@ -194,7 +194,7 @@ pub(crate) fn text_at(
         let width = editor.buffer.document().indent().width();
         return Some((text_of(editor.buffer, line), width));
     }
-    let file = app.workspace.changes.get(path)?;
+    let file = super::diffed(app, ui).changes.get(path)?;
     let at = file.hunked.layout.position(line as u32)?;
     Some((file.text(at), file.indent))
 }
@@ -232,8 +232,8 @@ pub(super) fn text_of(buffer: &Buffer, line: usize) -> String {
 }
 
 /// What the summary says a file added and removed.
-pub(super) fn counted(app: &AppState, path: &str) -> Option<(u32, u32)> {
-    crate::views::session::files::changed(app)
+pub(super) fn counted((app, slot): (&AppState, Slot), path: &str) -> Option<(u32, u32)> {
+    crate::views::session::files::changed(app, slot)
         .iter()
         .find(|file| file.path == path)
         .map(|file| (file.added, file.deleted))

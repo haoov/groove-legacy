@@ -44,9 +44,13 @@ fn diffing(app: &mut AppState) -> crate::Ui {
 }
 
 fn settled(app: &mut AppState, ui: &crate::Ui) {
-    let asked = crate::views::session::files::moded::focused(app, ui);
-    if let Some(Command::Workspace(workspace::Command::Focus { path })) = asked {
-        app.workspace.changes.focus(path);
+    let asked = crate::views::session::files::moded::focused(
+        app,
+        ui,
+        groove_controllers::workspace::Slot::Worktree,
+    );
+    if let Some(Command::Workspace(workspace::Command::Focus { path, .. })) = asked {
+        app.workspace.own.changes.focus(path);
     }
 }
 
@@ -66,7 +70,7 @@ fn two() -> AppState {
 fn the_middle_shows_the_first_file_alone_when_none_is_chosen() {
     let mut app = two();
     let ui = diffing(&mut app);
-    assert_eq!(app.workspace.changes.focused(), Some("src/a/alpha.rs"));
+    assert_eq!(app.workspace.own.changes.focused(), Some("src/a/alpha.rs"));
     let (said, _) = texts(&app, &ui);
     assert!(said.iter().any(|one| one.contains("alphanew")), "{said:?}");
     assert!(!said.iter().any(|one| one.contains("betanew")), "{said:?}");
@@ -85,10 +89,11 @@ fn a_click_on_a_file_in_the_sidebar_shows_it_in_the_middle() {
     let path = Some("src/b/beta.rs".to_string());
     assert!(
         asked.contains(&Command::Workspace(workspace::Command::Focus {
+            slot: groove_controllers::workspace::Slot::Worktree,
             path: path.clone()
         }))
     );
-    app.workspace.changes.focus(path);
+    app.workspace.own.changes.focus(path);
     settled(&mut app, &ui);
     let (said, _) = texts(&app, &ui);
     assert!(said.iter().any(|one| one.contains("betanew")), "{said:?}");

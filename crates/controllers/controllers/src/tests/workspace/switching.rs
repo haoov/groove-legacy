@@ -72,6 +72,7 @@ fn a_commit_shown_goes_when_another_worktree_is_selected_and_stays_through_a_rel
     assert!(
         !state
             .workspace
+            .own
             .files
             .iter()
             .any(|one| one.path == "new.txt"),
@@ -87,6 +88,7 @@ fn a_commit_shown_goes_when_another_worktree_is_selected_and_stays_through_a_rel
     );
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|one| one.path.as_str())

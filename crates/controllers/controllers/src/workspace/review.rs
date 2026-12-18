@@ -1,4 +1,4 @@
-//! The cluster write the selected session waits on: its change shown in place of the worktree's until it is answered.
+//! The cluster write the selected session waits on: its change held apart until it is answered.
 
 use groove_types::{ApprovalId, Error, SessionId};
 use serde_json::Value;
@@ -42,7 +42,7 @@ pub(crate) fn reshow(state: &mut AppState, spawner: &dyn Spawner) {
     let waiting = selected.and_then(|one| state.agent.reviewed(one));
     let mine = waiting.map(|one| one.id.as_str().to_string());
     if state.workspace.reviewed().is_some() && state.workspace.reviewed() != mine.as_deref() {
-        state.workspace.show_worktree();
+        state.workspace.write = None;
     }
     show(state, spawner);
 }

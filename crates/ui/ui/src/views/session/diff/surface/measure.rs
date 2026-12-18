@@ -14,7 +14,7 @@ pub(super) fn code_cols(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), rect: Rect) 
     let chars = chars_of(ctx, numbers(app, ui, view), rect, (0.0, 0.0));
     let room = rect.right() - chars.left - ctx.tokens.md;
     ui.session
-        .kept
+        .coded()
         .wrapping
         .measured((room / chars.advance).floor().max(0.0) as usize);
     view

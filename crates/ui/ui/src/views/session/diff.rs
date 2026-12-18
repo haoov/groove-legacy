@@ -21,6 +21,8 @@ pub(crate) mod wrap;
 pub(crate) mod wrapping;
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
+use groove_controllers::workspace_service::Diffed;
 use groove_gfx::{Edges, Rect};
 
 use crate::Ui;
@@ -38,6 +40,16 @@ pub use popup::Pointed;
 pub(crate) use row::gap_at;
 pub(crate) use row::{edited, is_read, line_at, text_at};
 pub(crate) use scroll::scrolled;
+
+/// The change the pane drawn, or the one with the keys, shows.
+pub(crate) fn diffed<'a>(app: &'a AppState, ui: &Ui) -> &'a Diffed {
+    app.workspace.diff(ui.session.slot(app))
+}
+
+/// Whether nothing writes to what the pane shows: a commit, a drift or a cluster write's change.
+pub(crate) fn readonly(app: &AppState, ui: &Ui) -> bool {
+    ui.session.slot(app) != Slot::Worktree || app.workspace.readonly()
+}
 
 /// The surface's rows with their numbers, and the find bar.
 fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
@@ -73,8 +85,8 @@ fn said(ctx: &mut Ctx, area: Rect, text: &str) {
 }
 
 /// What the middle says with nothing to show.
-fn hint(ctx: &mut Ctx, app: &AppState, area: Rect) {
-    let files = super::files::changed(app).len();
+fn hint(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), area: Rect) {
+    let files = super::files::changed(app, ui.session.slot(app)).len();
     let text = match files {
         0 => "No change in this worktree.".to_string(),
         _ => "Reading the change\u{2026}".to_string(),

@@ -1041,10 +1041,10 @@ Enforced by `the_graphs_tab_draws_each_chart_under_the_range_they_share`,
 tint holds what the write asks, in capitals, then the object, with **Refuse** and
 **Approve** at its right once the change is shown, bordered words in capitals, Approve
 edged in peach. Under it, the
-diff itself, read-only, over the object's YAML before → after: the change stands in place
-of the worktree's, or of an Application's drift, until the write is decided, then the
-worktree's is read again. Meanwhile an Application's diff view says a write waits and reads
-no drift. The object stands as `<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted
+diff itself, read-only, over the object's YAML before → after. The write's change holds a
+slot of its own until it is decided, apart from the worktree's change and from an
+Application's drift: each pane draws the change of the view it shows, whichever pane has
+the keys. The object stands as `<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted
 resource stands as `argo/<namespace>/<Kind>/<name>.yaml`, both its YAML without status or
 server fields. Esc, Enter, the `a` key and the `:` line decide nothing, and closing,
 deleting or reloading the session is refused until it is answered. Another session can be
@@ -1058,9 +1058,11 @@ the session goes back to the mode it stood on. Enforced by
 `a_write_is_answered_only_once_its_change_is_shown`,
 `once_one_write_is_answered_the_next_one_s_change_is_shown`,
 `a_session_waiting_on_a_cluster_write_is_not_closed_before_it_is_answered`,
-`a_review_takes_the_change_s_place_until_its_own_write_is_decided`,
-`a_cluster_write_waiting_keeps_its_place_from_a_drift` and
-`a_cluster_write_waiting_keeps_the_diff_from_the_drift`.
+`a_review_holds_its_change_apart_until_its_own_write_is_decided`,
+`a_drift_and_a_cluster_write_each_keep_their_own_slot`,
+`a_cluster_write_waiting_leaves_the_application_s_diff_its_drift`,
+`the_application_s_diff_and_the_worktree_s_change_each_show_their_own_side_by_side` and
+`the_application_s_band_stands_once_when_the_other_pane_takes_the_keys`.
 
 **An object scales, restarts and goes from its row.** A list row's right-click offers
 **scale** on a Deployment or a StatefulSet, **restart** on those and a DaemonSet, and

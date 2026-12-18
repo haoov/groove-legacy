@@ -14,7 +14,7 @@ fn load_lists_what_changed_in_the_selected_worktree() {
         "adding the repo loaded its worktree"
     );
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "a fresh worktree is clean"
     );
     assert!(!workspace::stale(&state));
@@ -28,10 +28,11 @@ fn load_lists_what_changed_in_the_selected_worktree() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     let files: Vec<(&str, FileStatus)> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|f| (f.path.as_str(), f.status))
@@ -73,7 +74,7 @@ fn switching_to_a_session_with_no_worktree_forgets_the_last_one() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
 
     dispatch(
@@ -96,7 +97,7 @@ fn switching_to_a_session_with_no_worktree_forgets_the_last_one() {
         state.workspace.worktree.as_ref().is_none(),
         "a session with no worktree has no changed files"
     );
-    assert!(state.workspace.files.is_empty());
+    assert!(state.workspace.own.files.is_empty());
 
     dispatch(
         Cmd::Session(session::Command::Select { session: first }),
@@ -105,9 +106,9 @@ fn switching_to_a_session_with_no_worktree_forgets_the_last_one() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
-    assert_eq!(state.workspace.files[0].path, "a.txt", "and back again");
+    assert_eq!(state.workspace.own.files[0].path, "a.txt", "and back again");
 }
 
 #[test]
@@ -122,9 +123,9 @@ fn a_file_changing_on_disk_reads_the_worktree_again() {
 
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
-    assert_eq!(state.workspace.files[0].path, "a.txt");
+    assert_eq!(state.workspace.own.files[0].path, "a.txt");
 
     let second = state.session.selected.clone().expect("a session");
     dispatch(
@@ -145,7 +146,7 @@ fn a_new_session_shows_nothing_of_the_one_before_it() {
     pooled_clone(home.path());
     editing(&mut state, &services, &spawner);
     assert!(state.workspace.active().is_some(), "a file is open");
-    assert!(!state.workspace.files.is_empty());
+    assert!(!state.workspace.own.files.is_empty());
 
     dispatch(
         Cmd::Session(session::Command::OpenExplorer { title: None }),
@@ -176,20 +177,23 @@ fn the_focused_file_alone_takes_rows_and_takes_its_colours_on_screen() {
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "two\n").unwrap();
     std::fs::write(std::path::Path::new(&dir).join("b.rs"), "fn b() {}\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().len() == 2
+        s.workspace.own.changes.files().len() == 2
     });
     let path = Some("b.rs".to_string());
     act(
         &mut state,
         &services,
         &spawner,
-        workspace::Command::Focus { path },
+        workspace::Command::Focus {
+            slot: crate::workspace::Slot::Worktree,
+            path,
+        },
     );
-    let changes = &state.workspace.changes;
+    let changes = &state.workspace.own.changes;
     let b = changes.get("b.rs").expect("the rust file").len();
     assert_eq!(changes.rows(), b);
     assert!(
-        state.workspace.coloured.is_empty(),
+        state.workspace.own.coloured.is_empty(),
         "nothing is on screen yet"
     );
 
@@ -202,12 +206,17 @@ fn the_focused_file_alone_takes_rows_and_takes_its_colours_on_screen() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("b.rs")
+        s.workspace.own.coloured.contains_key("b.rs")
     });
-    let painted = state.workspace.coloured.get("b.rs").expect("the rust file");
+    let painted = state
+        .workspace
+        .own
+        .coloured
+        .get("b.rs")
+        .expect("the rust file");
     assert!(painted.new.is_highlighted(), "its grammar was read");
     assert_eq!(
-        state.workspace.coloured.keys().collect::<Vec<_>>(),
+        state.workspace.own.coloured.keys().collect::<Vec<_>>(),
         ["b.rs"],
         "a file not focused takes no colours"
     );
@@ -231,14 +240,17 @@ fn a_file_is_read_before_its_rows_are_on_screen() {
     )
     .unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().len() == 2
+        s.workspace.own.changes.files().len() == 2
     });
     let path = Some("b.rs".to_string());
     act(
         &mut state,
         &services,
         &spawner,
-        workspace::Command::Focus { path },
+        workspace::Command::Focus {
+            slot: crate::workspace::Slot::Worktree,
+            path,
+        },
     );
 
     dispatch(
@@ -248,10 +260,13 @@ fn a_file_is_read_before_its_rows_are_on_screen() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("b.rs")
+        s.workspace.own.coloured.contains_key("b.rs")
     });
     assert!(
-        state.workspace.sides("b.rs").is_some(),
+        state
+            .workspace
+            .sides(crate::workspace::Slot::Worktree, "b.rs")
+            .is_some(),
         "the file has its colours before a row of it is drawn"
     );
 }
@@ -269,6 +284,7 @@ fn a_keystroke_reaches_the_rows_the_whole_change_shows() {
     );
     until(&spawner, &services, &mut state, |s| {
         s.workspace
+            .own
             .changes
             .get("a.txt")
             .is_some_and(|file| file.texts().any(|line| line.starts_with('X')))
@@ -282,7 +298,7 @@ fn a_file_marked_read_is_remembered_by_the_session() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "two\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     let id = state.session.selected.clone().expect("a session");
     let picked = state
@@ -356,7 +372,7 @@ fn an_answer_read_for_another_selection_is_dropped() {
     state.workspace.mode = groove_types::DiffMode::Base;
     spawner.drain(&mut state, &services);
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "read in the working mode, landed in the base one"
     );
 }
