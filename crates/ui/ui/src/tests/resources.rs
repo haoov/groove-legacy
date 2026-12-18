@@ -26,6 +26,8 @@ mod kinds;
 mod list;
 mod load;
 mod logs;
+mod logs_budget;
+mod perf_logs;
 mod sessions;
 mod skilled;
 mod tab;

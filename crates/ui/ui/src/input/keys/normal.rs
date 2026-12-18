@@ -34,6 +34,11 @@ pub(super) fn keyed(
         return (!mods.ctrl && region.holds_back(key)).then(Vec::new);
     };
     if region == Region::Code
+        && let Some(done) = super::stream::acted(act, ui, app, seen)
+    {
+        return Some(done);
+    }
+    if region == Region::Code
         && let Some(done) = super::code::acted(act, ui, app, seen)
     {
         return Some(done);

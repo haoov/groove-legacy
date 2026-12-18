@@ -91,7 +91,7 @@ pub fn job_pane(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     };
     let job = app.delivery.job.as_ref();
     match job.is_some_and(|one| job::holds(read, &one.id)) {
-        true => job::draw(ctx, (app, ui), read, area),
+        true => job::draw(ctx, (app, ui), area),
         false => draw(ctx, app, ui, area),
     }
 }

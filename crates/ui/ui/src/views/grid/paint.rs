@@ -117,6 +117,10 @@ fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
             Face::Code => ctx.styles.prose_code(span.ink.role()),
             Face::Link => ctx.styles.thin(span.ink.role()),
         };
+        let style = match span.ink {
+            super::ink::Ink::Capture(capture) => ctx.styles.captured(capture),
+            _ => style,
+        };
         if span.face == Face::Link {
             underline(ctx, rect, style.size, ctx.styles.color(span.ink.role()));
         }

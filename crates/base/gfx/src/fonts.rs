@@ -102,6 +102,8 @@ pub struct Fonts {
     /// What a face already measured, by the text it measured.
     widths: HashMap<Face, Kept<f32>>,
     mono: Family,
+    /// Whether the mono family draws a character itself, by character.
+    covered: HashMap<char, bool>,
     /// How many rows a text took, by its face, then the width it was wrapped to.
     rows: HashMap<Face, HashMap<u32, Kept<usize>>>,
     /// How many strings were shaped to be measured.
@@ -134,6 +136,7 @@ impl Fonts {
             swash: SwashCache::new(),
             widths: HashMap::new(),
             mono: Family::Plex,
+            covered: HashMap::new(),
             rows: HashMap::new(),
             measured: 0,
         }
@@ -147,6 +150,7 @@ impl Fonts {
         self.mono = mono;
         self.widths.clear();
         self.rows.clear();
+        self.covered.clear();
         true
     }
 
@@ -236,6 +240,20 @@ impl Fonts {
             let face = self.system.db().face(id);
             face.is_some_and(|face| face.families.iter().any(|(name, _)| name == family))
         })
+    }
+
+    /// Whether the mono family draws `ch` itself, asked once a character.
+    pub fn covers_char(&mut self, ch: char) -> bool {
+        if ch.is_ascii_graphic() {
+            return true;
+        }
+        if let Some(kept) = self.covered.get(&ch) {
+            return *kept;
+        }
+        let mut text = [0u8; 4];
+        let kept = self.covers(ch.encode_utf8(&mut text), Weight::Regular);
+        self.covered.insert(ch, kept);
+        kept
     }
 
     /// One character's width of the mono font at `size`, as the text is drawn.

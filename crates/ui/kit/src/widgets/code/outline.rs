@@ -49,8 +49,7 @@ pub(super) fn hidden<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, code: &Code<'_, A
     let Some((true, lines, _)) = code.outline.fold.as_ref() else {
         return;
     };
-    let style = ctx.styles.source(Role::Text);
-    let end = rect.x + upto(ctx, code.text, code.text.chars().count(), &style);
+    let end = rect.x + super::paint::end(ctx, code);
     let said = match lines {
         1 => "⋯ 1 line".to_string(),
         many => format!("⋯ {many} lines"),

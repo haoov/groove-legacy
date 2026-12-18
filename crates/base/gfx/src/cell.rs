@@ -75,11 +75,4 @@ impl CellGrid {
             self.set(col, row, Cell { ch, fg, bg, bold });
         }
     }
-
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
-        self.cells
-            .iter()
-            .enumerate()
-            .map(|(i, c)| (i % self.cols, i / self.cols, c))
-    }
 }

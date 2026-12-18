@@ -9,13 +9,18 @@ use crate::Focus;
 
 /// A terminal running `script` on 80 by 24 cells, once `ready` holds.
 fn spawned(script: &str, ready: impl Fn(&Terminal) -> bool) -> Terminal {
+    sized(script, (80, 24), ready)
+}
+
+/// A terminal running `script` on `cols` by `rows` cells, once `ready` holds.
+fn sized(script: &str, (cols, rows): (u16, u16), ready: impl Fn(&Terminal) -> bool) -> Terminal {
     let spec = PtySpec {
         program: "sh".into(),
         args: vec!["-c".into(), script.into()],
         cwd: "/".into(),
         env: Vec::new(),
-        rows: 24,
-        cols: 80,
+        rows,
+        cols,
     };
     let hooks = Hooks {
         on_damage: Box::new(|| {}),
@@ -94,24 +99,27 @@ fn insert_types_at_the_terminal_again_after_normal() {
 #[test]
 #[ignore]
 fn time_a_full_screen_of_coloured_output() {
-    let script = "for i in $(seq 1 24); do for c in $(seq 1 8); do \
-        printf '\\033[3%dm#########\\033[0m ' $((c % 8)); done; echo; done; sleep 30";
-    let terminal = spawned(script, |one| one.shape().len() >= 24);
-    let (app, ui, ..) = shelled(terminal);
-    let mut fonts = groove_gfx::Fonts::embedded();
-    let _ = crate::view(&app, &ui, window(), &mut fonts);
-    let runs = 50;
-    let started = std::time::Instant::now();
-    for _ in 0..runs {
-        let _ = crate::view(&app, &ui, window(), &mut fonts);
+    for (cols, rows, window) in [(80, 24, window()), (200, 60, metrics(2400, 1600, 1.0))] {
+        let script = format!(
+            "for i in $(seq 1 {rows}); do for c in $(seq 1 {runs}); do \
+            printf '\\033[3%dm#########\\033[0m ' $((c % 8)); done; echo; done; sleep 30",
+            runs = cols / 10
+        );
+        let ready = |one: &Terminal| one.shape().len() >= usize::from(rows);
+        let (app, ui, ..) = shelled(sized(&script, (cols, rows), ready));
+        let mut fonts = groove_gfx::Fonts::embedded();
+        let _ = crate::view(&app, &ui, window, &mut fonts);
+        let runs = 50;
+        let started = std::time::Instant::now();
+        for _ in 0..runs {
+            let _ = crate::view(&app, &ui, window, &mut fonts);
+        }
+        let still = started.elapsed() / runs;
+        let started = std::time::Instant::now();
+        for _ in 0..runs {
+            let _ = crate::view(&app, &ui.clone(), window, &mut fonts);
+        }
+        let laid = started.elapsed() / runs;
+        println!("{cols}x{rows} coloured: {still:?} a frame, {laid:?} its rows laid again");
     }
-    println!(
-        "a frame over a full coloured terminal: {:?}",
-        started.elapsed() / runs
-    );
-    let started = std::time::Instant::now();
-    for _ in 0..runs {
-        let _ = crate::view(&app, &ui.clone(), window(), &mut fonts);
-    }
-    println!("its rows laid again: {:?}", started.elapsed() / runs);
 }

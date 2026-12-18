@@ -1,6 +1,22 @@
-//! Tabs as the surface counts them: run out to the next stop for drawing, clicks and the caret.
+//! Tabs and wide characters as the surface counts them: in cells, for drawing, clicks and the caret.
+
+use std::ops::Range;
 
 use groove_types::Highlight;
+use unicode_width::UnicodeWidthChar;
+
+/// The cells `ch` takes at cell `at`: a tab runs out to the next stop, a wide character takes two.
+fn cells(ch: char, at: usize, width: usize) -> usize {
+    match ch {
+        '\t' => stop(at, width),
+        _ => ch.width().unwrap_or(0),
+    }
+}
+
+/// Whether every character of the line takes one cell.
+fn narrow(line: &str) -> bool {
+    line.bytes().all(|byte| byte.is_ascii() && byte != b'\t')
+}
 
 /// The line with every tab run out to the next stop.
 pub fn expand(line: &str, width: usize) -> String {
@@ -8,33 +24,36 @@ pub fn expand(line: &str, width: usize) -> String {
         return line.to_string();
     }
     let mut out = String::with_capacity(line.len() + width);
+    let mut at = 0;
     for ch in line.chars() {
+        let wide = cells(ch, at, width);
         match ch {
-            '\t' => out.push_str(&" ".repeat(stop(out.chars().count(), width))),
+            '\t' => out.push_str(&" ".repeat(wide)),
             _ => out.push(ch),
         }
+        at += wide;
     }
     out
 }
 
-/// The column a character of the line is drawn at.
+/// The cell a character of the line is drawn at.
 pub fn display_of(line: &str, column: usize, width: usize) -> usize {
-    if !line.contains('\t') {
+    if narrow(line) {
         return column;
     }
     let mut at = 0;
     for ch in line.chars().take(column) {
-        at += match ch {
-            '\t' => stop(at, width),
-            _ => 1,
-        };
+        at += cells(ch, at, width);
     }
-    at
+    match line.contains('\t') {
+        true => at,
+        false => at + column.saturating_sub(line.chars().count()),
+    }
 }
 
-/// The character a drawn column belongs to: the tab it lands inside counts as one.
+/// The character a drawn cell belongs to: the tab or wide character it lands inside counts as one.
 pub fn column_of(line: &str, display: usize, width: usize) -> usize {
-    if !line.contains('\t') {
+    if narrow(line) {
         return display;
     }
     let mut at = 0;
@@ -42,12 +61,62 @@ pub fn column_of(line: &str, display: usize, width: usize) -> usize {
         if at >= display {
             return column;
         }
-        at += match ch {
-            '\t' => stop(at, width),
-            _ => 1,
-        };
+        at += cells(ch, at, width);
     }
     line.chars().count()
+}
+
+/// The rows the line takes at `cols` cells, each later row's first cell told to `each`.
+pub fn breaks(line: &str, width: usize, cols: usize, mut each: impl FnMut(usize)) -> usize {
+    let cols = cols.max(1);
+    if narrow(line) {
+        let rows = line.len().div_ceil(cols).max(1);
+        (1..rows).for_each(|row| each(row * cols));
+        return rows;
+    }
+    let (mut at, mut start, mut rows) = (0, 0, 1);
+    for ch in line.chars() {
+        let wide = cells(ch, at, width);
+        while at >= start + cols {
+            start += cols;
+            each(start);
+            rows += 1;
+        }
+        if wide == 2 && cols > 1 && at + wide > start + cols {
+            start = at;
+            each(start);
+            rows += 1;
+        }
+        at += wide;
+    }
+    while at > start + cols {
+        start += cols;
+        each(start);
+        rows += 1;
+    }
+    rows
+}
+
+/// The bytes of a line with no tab whose characters start on cells `on`, and the cells before the
+/// first of them: one where a wide character from before `on` runs into it.
+pub fn bytes_of(line: &str, on: Range<usize>) -> (Range<usize>, usize) {
+    if line.is_ascii() {
+        let from = on.start.min(line.len());
+        return (from..on.end.min(line.len()).max(from), 0);
+    }
+    let (mut at, mut from, mut to) = (0, None, line.len());
+    for (byte, ch) in line.char_indices() {
+        if from.is_none() && at >= on.start {
+            from = Some((byte, at - on.start));
+        }
+        if at >= on.end {
+            to = byte;
+            break;
+        }
+        at += cells(ch, at, 1);
+    }
+    let (from, lead) = from.unwrap_or((line.len(), 0));
+    (from..to.max(from), lead)
 }
 
 /// The spans over the expanded line, for colouring what is drawn.
@@ -77,10 +146,7 @@ fn byte_of(line: &str, byte: usize, width: usize) -> usize {
             _ => ch.len_utf8(),
         };
         at += step;
-        column += match ch {
-            '\t' => stop(column, width),
-            _ => 1,
-        };
+        column += cells(ch, column, width);
     }
     at + byte.saturating_sub(line.len())
 }

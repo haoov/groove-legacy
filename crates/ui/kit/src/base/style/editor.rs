@@ -1,10 +1,17 @@
 //! The grounds under the editor's text: a selection, the word at the caret, a match.
 
-use groove_gfx::Color;
+use groove_gfx::{Color, TextStyle};
 
 use super::Styles;
 
 impl Styles {
+    /// Code or a log line's words in a syntax colour, in the grid's light face.
+    pub fn captured(&self, capture: groove_types::Capture) -> TextStyle {
+        let mut style = self.thin(super::Role::Text);
+        style.color = self.syntax(capture);
+        style
+    }
+
     /// The band under what a caret holds.
     pub fn held(&self) -> Color {
         self.palette

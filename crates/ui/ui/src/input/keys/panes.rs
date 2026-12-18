@@ -56,7 +56,11 @@ fn along(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
     let caret = editor.buffer.caret();
     let (text, width) = text_at((app, ui), &editor.path, caret.line)?;
     let display = display_of(&text, caret.column, width);
-    let (line, at) = wrapping::stepped(&starts, cols, (caret.line, display), down)?;
+    let wrap = |line| {
+        let (text, width) = text_at((app, ui), &editor.path, line).unwrap_or_default();
+        crate::components::cells::Wrap::of(&text, width, cols)
+    };
+    let (line, at) = wrapping::stepped(&starts, wrap, (caret.line, display), down)?;
     let (text, width) = text_at((app, ui), &editor.path, line)?;
     Some(Motion::To(groove_types::Caret::new(
         line,

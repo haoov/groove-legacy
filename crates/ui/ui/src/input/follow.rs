@@ -4,6 +4,7 @@ use groove_controllers::AppState;
 use groove_controllers::workspace_service::display_of;
 use groove_types::Caret;
 
+use crate::components::cells::Wrap;
 use crate::hit::Hits;
 use crate::views::session::diff::{Inline, text_at};
 use crate::views::session::{Face, View};
@@ -72,9 +73,9 @@ pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Opti
     };
     let code = match crate::views::session::diff::wrapping::wrap_of(app, ui) {
         Some((starts, cols)) => {
-            let display = caret_display(app, ui, caret);
+            let (display, wrap) = caret_display(app, ui, caret, cols);
             line.map(|line| {
-                crate::views::session::diff::wrapping::row_of(&starts, cols, (line, display))
+                crate::views::session::diff::wrapping::row_of(&starts, &wrap, (line, display))
             })
         }
         None => line,
@@ -102,15 +103,15 @@ fn sideways(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), care
     }
 }
 
-/// The caret's display column on its line of the file being edited.
-fn caret_display(app: &AppState, ui: &Ui, caret: Caret) -> usize {
-    let Some(editor) = crate::views::session::diff::edited(app, ui) else {
-        return 0;
-    };
-    match text_at((app, ui), &editor.path, caret.line) {
-        Some((text, width)) => display_of(&text, caret.column, width),
-        None => 0,
-    }
+/// The caret's display column on its line of the file being edited, and that line's rows.
+fn caret_display(app: &AppState, ui: &Ui, caret: Caret, cols: usize) -> (usize, Wrap) {
+    let editor = crate::views::session::diff::edited(app, ui);
+    let read = editor.and_then(|one| text_at((app, ui), &one.path, caret.line));
+    let (text, width) = read.unwrap_or_default();
+    (
+        display_of(&text, caret.column, width),
+        Wrap::of(&text, width, cols),
+    )
 }
 
 /// The least change to the sideways offset that shows `at` of the file at `path`.

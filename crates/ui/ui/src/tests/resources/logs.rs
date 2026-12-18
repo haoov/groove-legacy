@@ -93,6 +93,13 @@ fn lines_draw_by_level_follow_the_end_pause_under_the_wheel_and_find_through_the
     wheel(&app, &mut ui, (rows.x + 40.0, rows.y + 40.0), (0.0, 120.0));
     let tab = ui.session.resources.tab().expect("the tab");
     assert!(!tab.logs.following, "the wheel up pauses");
+    seen(&app, &ui);
+    let texts = runs(&app, &ui).into_iter().map(|one| one.text);
+    let below: Vec<String> = texts.filter(|one| one.contains("lines below")).collect();
+    assert!(
+        below.len() == 1 && below[0] != "↓ 0 lines below",
+        "the lines under the sight counted: {below:?}"
+    );
     hit(&app, &mut ui, Target::LogFollow);
     assert!(
         ui.session
@@ -119,7 +126,7 @@ fn a_range_picked_opens_the_stream_again_from_there() {
     hit(&app, &mut ui, Target::MenuRow(3));
     assert!(asks(&app, &ui, worker(false, LogRange::Since(21_600))));
     let texts: Vec<String> = runs(&app, &ui).into_iter().map(|one| one.text).collect();
-    assert!(texts.iter().any(|one| one == "LAST 6H ▾"), "{texts:?}");
+    assert!(texts.iter().any(|one| one == "LAST 6H"), "{texts:?}");
 }
 
 #[test]
@@ -161,4 +168,42 @@ fn the_logs_view_s_menu_pins_a_second_pane_of_the_object_to_its_logs() {
         .expect("the pinned pane");
     crate::tests::pressed(yaml.x + 4.0, yaml.y + 4.0, &mut ui, &app, &hits);
     assert_eq!(ui.session.view, pinned);
+}
+
+#[test]
+fn k_from_the_first_line_walks_onto_the_rows_over_the_log_and_j_comes_back() {
+    use crate::input::{Key, Modifiers};
+    use crate::views::session::stream::banded;
+    let (mut app, mut ui) = on_logs();
+    let key = worker(false, LogRange::Since(900));
+    app.cluster.store.logs.lease(&key, "resource");
+    let lines = (0..50).map(|at| LogLine::read(&format!("2026-10-09T14:02:09Z INFO {at}"), None));
+    app.cluster
+        .store
+        .logs
+        .apply(&key, Logged::Lines(lines.collect()));
+    seen(&app, &ui);
+    let held = |ui: &Ui| ui.session.resources.tab().and_then(|one| one.place.held);
+    let k = |ui: &mut Ui| crate::tests::press(Key::Char('k'), Modifiers::default(), ui, &app);
+    k(&mut ui);
+    assert!(
+        banded(held(&ui)),
+        "k from the first line holds the bar over it"
+    );
+    seen(&app, &ui);
+    k(&mut ui);
+    let band = held(&ui).expect("a row held");
+    assert_eq!(band.1, 0, "k again holds the object's band");
+    seen(&app, &ui);
+    crate::tests::press(Key::Char('l'), Modifiers::default(), &mut ui, &app);
+    assert_ne!(
+        ui.session.object_view(),
+        Some(ObjectView::Logs),
+        "l picks the next view"
+    );
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Logs));
+    ui.session.resources.opened[0].place.held = Some((crate::views::session::stream::HEAD, 1));
+    seen(&app, &ui);
+    crate::tests::press(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    assert!(!banded(held(&ui)), "j from the bar goes back to the lines");
 }

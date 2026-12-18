@@ -72,7 +72,7 @@ pub(super) fn shown(ctx: &Ctx, app: &AppState, ui: &Ui, new_side: bool) -> Optio
 
 /// The blame the caret's row carries.
 pub(super) fn on<'a>(row: &Drawn, said: Option<&'a Said>) -> Option<(&'a str, Option<&'a str>)> {
-    let said = said.filter(|_| row.caret.is_some())?;
+    let said = said.filter(|_| row.marks.caret.is_some())?;
     Some((said.text.as_str(), said.sha.as_deref()))
 }
 

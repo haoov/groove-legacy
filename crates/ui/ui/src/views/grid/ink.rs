@@ -13,6 +13,8 @@ use super::row::{Row, RowKey};
 pub(crate) enum Ink {
     Role(Role),
     Pen(Pen),
+    /// A syntax colour of the theme, as code and logs are coloured.
+    Capture(groove_types::Capture),
 }
 
 impl Ink {
@@ -20,7 +22,7 @@ impl Ink {
     pub(crate) fn role(self) -> Role {
         match self {
             Ink::Role(role) => role,
-            Ink::Pen(_) => Role::Text,
+            Ink::Pen(_) | Ink::Capture(_) => Role::Text,
         }
     }
 }

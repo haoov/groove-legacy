@@ -1823,6 +1823,7 @@ dependencies = [
  "tree-sitter-python",
  "tree-sitter-rust",
  "tree-sitter-yaml",
+ "unicode-width",
 ]
 
 [[package]]
@@ -1895,6 +1896,7 @@ dependencies = [
  "groove-types",
  "pulldown-cmark",
  "taffy",
+ "unicode-width",
 ]
 
 [[package]]

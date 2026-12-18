@@ -98,4 +98,20 @@ impl super::Hits {
     pub fn fed(&self) -> &Laid {
         &self.fed
     }
+
+    pub fn stream_mut(&mut self) -> &mut Laid {
+        &mut self.stream
+    }
+
+    pub fn stream(&self) -> &Laid {
+        &self.stream
+    }
+
+    pub fn job_mut(&mut self) -> &mut Laid {
+        &mut self.job
+    }
+
+    pub fn job(&self) -> &Laid {
+        &self.job
+    }
 }

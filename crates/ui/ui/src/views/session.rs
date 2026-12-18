@@ -19,6 +19,7 @@ pub mod resources;
 mod review;
 mod state;
 mod status;
+pub(crate) mod stream;
 
 pub(crate) use manual::{TerminalPane, foot_band, rows_tall, rows_used, told};
 pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};

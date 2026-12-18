@@ -4,9 +4,10 @@ use groove_gfx::Rect;
 use groove_ui_kit::base::ground::Ground as Solid;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, ground};
-use groove_ui_kit::widgets::glass_lit;
+use groove_ui_kit::widgets::{caret_bar, glass_lit, text_band};
 
 use super::row::{Row, RowKey};
+use crate::components::cells::sized;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 
@@ -22,6 +23,8 @@ pub(crate) struct Marks {
     /// The rows faded, left behind by the row carried.
     pub ghost: Option<Target>,
     pub cells: Cells,
+    /// What a search found, each on its row's key, the one it stands on `true`.
+    pub found: Vec<(RowKey, (usize, usize), bool)>,
 }
 
 /// A terminal's cursor, solid while typed into, and its selected columns, each on its row's key.
@@ -66,4 +69,34 @@ pub(crate) fn over(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
         band(line, y - thick / 2.0, thick),
         Solid::Solid(Role::Working),
     );
+}
+
+/// The selection and the search's hits under row `key`'s text.
+pub(crate) fn found(ctx: &mut Ctx, line: Rect, key: Option<RowKey>, marks: &Marks) {
+    let Some(key) = key else {
+        return;
+    };
+    let cell = ctx.cell.width;
+    let x = |(from, to): (usize, usize)| (from as f32 * cell, to as f32 * cell);
+    if let Some((_, cols)) = marks.cells.selected.iter().find(|(at, _)| *at == key) {
+        let color = ctx.styles.held();
+        text_band(ctx, line, x(*cols), color);
+    }
+    for (_, cols, standing) in marks.found.iter().filter(|(at, ..)| *at == key) {
+        let color = match standing {
+            true => ctx.styles.standing(),
+            false => ctx.styles.found(),
+        };
+        text_band(ctx, line, x(*cols), color);
+    }
+}
+
+/// The caret's bar over row `key`'s text, where it stands on it.
+pub(crate) fn caret(ctx: &mut Ctx, line: Rect, key: Option<RowKey>, marks: &Marks) {
+    let Some((_, col, _)) = marks.cells.cursor.filter(|(at, ..)| Some(*at) == key) else {
+        return;
+    };
+    let color = ctx.styles.caret();
+    let x = sized(line, ctx.cell.width, (col, 0)).x;
+    caret_bar(ctx, x, line, color);
 }

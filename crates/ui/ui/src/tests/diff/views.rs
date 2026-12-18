@@ -129,14 +129,27 @@ fn tabbed() -> AppState {
 
 #[test]
 fn a_tab_is_drawn_run_out_to_its_stop() {
-    let drawn = in_view(&tabbed(), crate::views::session::Face::File);
-    let joined = drawn.join("");
+    let mut ui = on_diff();
+    crate::tests::set_face(&mut ui, crate::views::session::Face::File);
+    let (frame, hits) = super::view_of(&tabbed(), &ui);
+    let runs: Vec<_> = frame
+        .layers()
+        .iter()
+        .flat_map(|one| one.texts.iter())
+        .collect();
+    let at = |word: &str| {
+        runs.iter()
+            .find(|run| run.text.starts_with(word))
+            .map(|run| run.x)
+    };
+    let (func, back) = (at("func").expect("drawn"), at("return").expect("drawn"));
+    let cell = hits.chars(hits.laid()).advance;
     assert!(
-        joined.contains("    return"),
-        "the tab reads as four columns: {drawn:?}"
+        (back - func - 4.0 * cell).abs() < 0.5,
+        "the tab reads as four columns: {func} {back} {cell}"
     );
     assert!(
-        !joined.contains('\t'),
+        !runs.iter().any(|run| run.text.contains('\t')),
         "and no tab reaches the glyphs, which would set its own stop"
     );
 }

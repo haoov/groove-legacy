@@ -36,6 +36,26 @@ holds the layers of that engine and the rules each layer follows. The engine liv
   VISUAL and the asked tint come from the place each frame. A row never carries them.
 - **Only what shows is built.** A block lays out the rows in sight; a fold builds its body
   only while open.
+- **A log lays a line once.** A long text is one lined block: each line is laid alone under
+  its id, counted from the stream's first line, and kept while its stamp and the width hold.
+  A line that lands lays only itself; a scroll lays only the lines new to the sight. Enforced
+  by `a_still_frame_of_a_long_log_lays_no_line`,
+  `a_line_landing_while_the_view_follows_lays_that_line_alone` and
+  `a_scroll_lays_only_the_lines_new_to_the_sight`.
+- **An edited line takes a new id.** Every line of a buffer has an id. An edit gives new ids
+  to the lines it touched, and a parse to the lines whose syntax it changed. A line is laid
+  once for its id, so a keystroke lays its own line and a still frame lays none. Enforced by
+  `a_keystroke_lays_its_line_alone_and_a_parse_that_changes_no_colour_lays_none` and
+  `a_new_line_lays_the_two_lines_it_made_and_none_after`.
+- **The file view's text is rows of the grid.** Files and an object's YAML lay each line's
+  rows once under its id, by line, never by page. The gutter, the bands under the text and the
+  marks over it are painted around those rows each frame, on whole cells, from the kept line:
+  no line is copied for a frame. A file with notes on it still draws through the code surface
+  until the diff moves.
+- **A wrapped row never splits a wide character.** A wide character that would start on a row's
+  last cell starts the next row, and the cell it leaves stays blank. Enforced by
+  `a_wrapped_line_of_wide_characters_never_splits_one_across_two_rows` and
+  `down_on_a_wrapped_line_of_wide_characters_keeps_to_its_cell`.
 
 ## The components
 

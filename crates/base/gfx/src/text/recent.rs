@@ -2,20 +2,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{GLYPH_CACHE_CAP, RUN_CACHE_CAP, TextPass};
+use super::{RUN_CACHE_CAP, TextPass};
 
 impl TextPass {
     /// Called before the last frame's runs are let go.
     pub(super) fn keep_recent(&mut self) {
-        if self.glyphs.len() > GLYPH_CACHE_CAP {
-            let drawn: HashSet<_> = self
-                .placements
-                .iter()
-                .flatten()
-                .map(|one| one.key)
-                .collect();
-            self.glyphs.retain(|key, _| drawn.contains(key));
-        }
         if self.lines.len() > RUN_CACHE_CAP {
             self.keep_drawn_lines();
         }

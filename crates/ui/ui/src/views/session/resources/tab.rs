@@ -5,7 +5,6 @@ mod containers;
 mod describe;
 mod destined;
 mod filters;
-mod logs;
 mod managed;
 mod pane;
 mod read;
@@ -47,7 +46,6 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
             written::draw(ctx, bar, app, &tab.link.key());
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
-        ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
         _ => crate::views::session::diff::moded::draw(ctx, app, ui, rest),
     }
 }

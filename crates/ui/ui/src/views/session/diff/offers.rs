@@ -48,7 +48,7 @@ fn marked(
     let Some(row) = rows.get(at - first) else {
         return;
     };
-    if let Some(column) = row.caret {
+    if let Some(column) = row.marks.caret {
         super::popup::anchor(ctx, line, column);
     }
     if let RowKind::Gap(_) = row.kind {

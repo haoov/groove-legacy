@@ -77,12 +77,16 @@ pub(crate) fn folded(app: &AppState, ui: &Ui) -> Rc<Vec<Block>> {
     {
         return folded.clone();
     }
+    let opening = |start: &usize| {
+        let at = blocks.partition_point(|one| one.start < *start);
+        blocks.get(at).filter(|one| one.start == *start).copied()
+    };
     let folded: Rc<Vec<Block>> = Rc::new(
-        blocks
+        folds
+            .starts
             .iter()
-            .filter(|one| folds.starts.contains(&one.start))
+            .filter_map(opening)
             .filter(|one| !(one.start < caret && caret <= one.end))
-            .copied()
             .collect(),
     );
     *picked = Some(((blocks.clone(), caret, folds.clone()), folded.clone()));

@@ -30,10 +30,6 @@ pub struct Editor<'a> {
     pub buffer: &'a Buffer,
     /// The file's change, notes and blame, which only a worktree's file has.
     pub file: Option<&'a Opened>,
-    /// What else the colours depend on, beside the buffer's own text and tree.
-    pub stamp: u64,
-    /// A log's lines, coloured by their level after their clock, and their container where `true`.
-    pub levels: Option<bool>,
 }
 
 impl Editing {
@@ -79,8 +75,6 @@ impl Editing {
                 path: Cow::Borrowed(file.path.as_str()),
                 buffer: &file.new,
                 file: Some(file),
-                stamp: app.workspace.stamp,
-                levels: None,
             }),
             Editing::Object(key) => {
                 let buffer = app.cluster.store.follows.yamls.get(key)?;
@@ -94,8 +88,6 @@ impl Editing {
                     path: Cow::Owned(path),
                     buffer,
                     file: None,
-                    stamp: 0,
-                    levels: None,
                 })
             }
             Editing::Log(key) => {
@@ -105,13 +97,10 @@ impl Editing {
                     LogSource::All => "all",
                 };
                 let path = format!("{}/{}/{}/{source}.log", key.context, key.namespace, key.pod);
-                let tagged = key.source == LogSource::All;
                 Some(Editor {
                     path: Cow::Owned(path),
                     buffer: log.buffer(),
                     file: None,
-                    stamp: 0,
-                    levels: Some(tagged),
                 })
             }
             Editing::Job => job(app),
@@ -180,14 +169,12 @@ impl Editing {
     }
 }
 
-/// A pipeline job's log as the editor reads it: read-only, coloured by its levels.
+/// A pipeline job's log as the editor reads it: read-only.
 fn job(app: &AppState) -> Option<Editor<'_>> {
     let job = app.delivery.job.as_ref()?;
     Some(Editor {
         path: Cow::Owned(format!("jobs/{}.log", job.name)),
         buffer: job.buffer.as_ref()?,
         file: None,
-        stamp: 0,
-        levels: Some(false),
     })
 }

@@ -101,6 +101,11 @@ impl Inline {
         Self { blocks, typed }
     }
 
+    /// Whether no note stands among the rows.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.blocks.is_empty() && self.typed.is_empty()
+    }
+
     /// What one row of a note holds: a comment's header, or a line of its words.
     pub(crate) fn said(&self, at: usize, row: usize) -> Worded {
         self.blocks

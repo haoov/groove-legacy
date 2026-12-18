@@ -1,5 +1,7 @@
 //! A row of the code surface: a line of code, or a banner across the width.
 
+mod blame;
+mod cells;
 mod faults;
 mod gutter;
 mod read;
@@ -87,4 +89,9 @@ pub fn draw<A: App>(
         return paint::banner(ctx, line, code.text);
     }
     paint::coded(ctx, line, code, gutter, across);
+}
+
+/// Where a line's text stands, scrolled `across`, and the room it is clipped to.
+pub fn rooms<A: App>(ctx: &Ctx<'_, A>, line: Rect, gutter: Block, across: f32) -> (Rect, Rect) {
+    paint::rooms(ctx, line, gutter, across)
 }

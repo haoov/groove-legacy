@@ -18,7 +18,7 @@ mod tests;
 pub(crate) use alignment::{align, hunks};
 pub use changes::{Aligned, Changes, aligned, changes, from_pairs, from_sides, unified};
 pub use commit::{at_commit, commits, opened_at};
-pub use groove_text::{Buffer, Document, column_of, display_of};
+pub use groove_text::{Buffer, Document, breaks, bytes_of, column_of, display_of};
 pub use layout::Layout;
 
 /// A line as the surface draws it, and its colours over it.

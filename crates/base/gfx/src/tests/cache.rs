@@ -50,10 +50,9 @@ fn a_frame_drawn_again_shapes_nothing_new() {
     let mut renderer = renderer();
     renderer.render(&frame()).expect("the first frame");
     let first = renderer.cached();
-    assert!(first.lines > 0 && first.glyphs > 0, "{first:?}");
+    assert!(first.lines > 0, "{first:?}");
     assert_eq!(
-        first.shaped,
-        (first.lines + first.glyphs) as u64,
+        first.shaped, first.lines as u64,
         "the first frame shapes what it holds"
     );
     for _ in 0..3 {
@@ -73,7 +72,6 @@ fn text_the_frame_has_not_drawn_before_is_shaped_once() {
     let after = renderer.cached();
     assert_eq!(after.lines, first.lines + 1, "one line more");
     assert_eq!(after.shaped, first.shaped + 1, "shaped once, and only it");
-    assert_eq!(after.glyphs, first.glyphs, "the grid is unchanged");
 }
 
 #[test]

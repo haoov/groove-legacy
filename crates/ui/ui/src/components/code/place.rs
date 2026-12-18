@@ -49,7 +49,7 @@ pub fn across_extent<'a>(
     texts: impl Iterator<Item = &'a str>,
 ) -> f32 {
     let advance = ctx.cell.width;
-    let widest = texts.map(|text| text.chars().count()).max().unwrap_or(0);
+    let widest = texts.map(super::super::cells::width).max().unwrap_or(0);
     let room = rect.right() - Block::of(ctx, gutters).content(ctx, rect) - ctx.tokens.md;
     (widest as f32 * advance - room).max(0.0)
 }

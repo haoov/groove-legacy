@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 pub use groove_clipboard::Clipboard;
 pub use groove_diff::{
-    Aligned, Changes, Derived, Document, Opened, UNSHOWN, aligned, column_of, display_of,
-    from_documents, from_text, shown, unified,
+    Aligned, Changes, Derived, Document, Opened, UNSHOWN, aligned, breaks, bytes_of, column_of,
+    display_of, from_documents, from_text, shown, unified,
 };
 pub use groove_grep::Found;
 pub use groove_sync::lock;

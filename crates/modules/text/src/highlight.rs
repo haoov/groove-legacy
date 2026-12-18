@@ -55,6 +55,17 @@ impl Syntax {
         self.yaml = layered(self.language, text, &self.tree, self.yaml.as_ref());
     }
 
+    /// The bytes whose structure differs in `new`; none when the layers do not match.
+    pub(crate) fn changed(&self, new: &Self) -> Option<Vec<Range<usize>>> {
+        let mut out: Vec<Range<usize>> = changed(&self.tree, &new.tree);
+        match (&self.yaml, &new.yaml) {
+            (Some(old), Some(new)) => out.extend(changed(old, new)),
+            (None, None) => {}
+            _ => return None,
+        }
+        Some(out)
+    }
+
     /// The lines the scopes holding `byte` begin on, outermost first.
     pub(crate) fn scopes(&self, byte: usize) -> Vec<usize> {
         let mut node = self
@@ -82,6 +93,12 @@ impl Syntax {
         }
         flatten(found)
     }
+}
+
+/// The bytes whose structure differs between `old`, moved along the edits, and `new`.
+fn changed(old: &Tree, new: &Tree) -> Vec<Range<usize>> {
+    let ranges = old.changed_ranges(new);
+    ranges.map(|one| one.start_byte..one.end_byte).collect()
 }
 
 /// A template's YAML layer; other languages have one tree.

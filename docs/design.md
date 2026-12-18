@@ -405,9 +405,10 @@ the verdict, its words and the findings as one review, and the draft goes. Enfor
 GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while it failed or runs;
 a failed stage stands open at first. A job opens its log in the tab in place of the MR: a band
 names the job, its stage and its state, `FIX` while it failed on one's own MR, and `← MR` back;
-the lines stand in the editor, read-only, coloured by their levels as a pod's log is, from its
-last line, a scrollbar to drag up; opening it gives the middle the keys, and `ctrl+f` finds in it
-as in a pod's log; its sections, GitLab's or GitHub's step groups, are tabs over it. Enforced by
+the lines stand under it on the grid, read-only, coloured by their levels as a pod's log is, from
+its last line, a scrollbar to drag up; opening it gives the middle the keys, and `ctrl+f` finds in
+it as in a pod's log; its sections, GitLab's or GitHub's step groups, are a pinned row of choices
+under the band. Enforced by
 `a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded`,
 `a_job_opens_its_log_in_the_tab_and_back_brings_the_mr`,
 `a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag`,
@@ -548,8 +549,8 @@ views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range sta
 second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: the
 band, a table's header, an Application's filters. They stay at the top while the rest scroll, `k`
 walks up onto them, and `h` and `l` move a row's tabs. On the band, `s` and `r` sync and refresh
-an Application and `p` pins the list. Where the view is not on the grid yet, YAML and logs, the
-band stands over it alone. Enforced by
+an Application and `p` pins the list. Where the view is not on the grid yet, YAML, the band
+stands over it alone. Enforced by
 `the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`,
 `k_reaches_an_object_s_band_and_h_l_there_change_its_view`,
 `r_and_s_on_an_application_s_band_refresh_it_and_ask_its_sync` and
@@ -925,15 +926,15 @@ picks it, a click picks the row under it. Enforced by
   opens it. Enforced by `a_condition_stands_on_one_row_with_why_it_is_not_met`,
   `a_container_not_ready_stands_unfolded_with_its_usage_and_a_click_folds_it` and
   `a_click_on_a_value_copies_it`.
-- **Logs.** Its logs are the file editor's view too, read-only, on the grid, with a
-  scrollbar whose thumb drags: a
-  tab per container and one for all of them, the current run or the previous one, the last
-  5 minutes to 24 hours or from the start, each line after its clock; a line naming an
-  error is red, a warning yellow. The view follows the last line until the wheel moves it
-  up; the footer then counts the lines below and follows them again on a click. A stream
-  holds 10 MB, its oldest lines going first, and picks up after a break from its last
-  second. Its containers, runs and range are glass tabs over the lines, and no rule
-  stands over or under them.
+- **Logs.** Its logs are rows of the grid, read-only, with a scrollbar whose thumb drags:
+  a choice per container and one for all of them, the current run or the previous one, the
+  last 5 minutes to 24 hours or from the start, each line after its clock; a line naming an
+  error is red, a warning yellow. The file editor's keys walk a caret over the lines, and
+  the view keeps it in sight. The view follows the last line until the wheel moves it up;
+  `FOLLOW` at the end of the second row then follows it again. A stream holds 10 MB, its
+  oldest lines going first, and picks up after a break from its last second. Its
+  containers, runs and range are a pinned row under the band, and how the stream stands
+  ends it.
 - **Argo CD.** Argo CD's Applications list their project, sync, health, auto-sync and
   revision. An Application's heading adds the commit its first git source on a branch
   synced to, short. An Application's describe holds its last sync, red when it failed and blue

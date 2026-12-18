@@ -39,28 +39,30 @@ pub(super) fn big(lines: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_the_frame() {
-    let mut fonts = Fonts::embedded();
-    for lines in [200, 2000, 20000] {
-        let app = big(lines);
-        for view_kind in [
-            crate::views::session::Face::File,
-            crate::views::session::Face::Stream(DiffView::Inline),
-            crate::views::session::Face::Stream(DiffView::Split),
-        ] {
-            let mut ui = Ui::default();
-            crate::tests::set_face(&mut ui, view_kind);
-            let _ = view(&app, &ui, window(), &mut fonts);
-            let started = Instant::now();
-            let runs = 20;
-            let mut texts = 0;
-            for _ in 0..runs {
-                let (frame, _) = view(&app, &ui, window(), &mut fonts);
-                texts = frame.layers().iter().map(|l| l.texts.len()).sum();
+    crate::views::grid::sound::unchecked(|| {
+        let mut fonts = Fonts::embedded();
+        for lines in [200, 2000, 20000] {
+            let app = big(lines);
+            for view_kind in [
+                crate::views::session::Face::File,
+                crate::views::session::Face::Stream(DiffView::Inline),
+                crate::views::session::Face::Stream(DiffView::Split),
+            ] {
+                let mut ui = Ui::default();
+                crate::tests::set_face(&mut ui, view_kind);
+                let _ = view(&app, &ui, window(), &mut fonts);
+                let started = Instant::now();
+                let runs = 20;
+                let mut texts = 0;
+                for _ in 0..runs {
+                    let (frame, _) = view(&app, &ui, window(), &mut fonts);
+                    texts = frame.layers().iter().map(|l| l.texts.len()).sum();
+                }
+                let each = started.elapsed() / runs;
+                println!("{lines:>6} lines {view_kind:?}: {each:?} for {texts} runs");
             }
-            let each = started.elapsed() / runs;
-            println!("{lines:>6} lines {view_kind:?}: {each:?} for {texts} runs");
         }
-    }
+    });
 }
 
 /// `big(lines)` with a long note, answered once, on every tenth line.
@@ -100,69 +102,73 @@ fn resize(app: &AppState, ui: &Ui, width: u32, fonts: &mut Fonts) -> usize {
 #[test]
 #[ignore]
 fn time_a_frame_with_notes() {
-    let mut fonts = Fonts::embedded();
-    let (wide, narrow) = (crate::tests::WINDOW.0 * 3 / 2, crate::tests::WINDOW.0);
-    for lines in [200, 2000] {
-        let app = noted(lines);
-        for face in [
-            crate::views::session::Face::File,
-            crate::views::session::Face::Stream(DiffView::Inline),
-        ] {
-            let mut ui = Ui::default();
-            crate::tests::set_face(&mut ui, face);
-            let cols = resize(&app, &ui, narrow, &mut fonts);
-            let rows = crate::views::session::diff::rows_of;
-            assert!(
-                rows(&app, &ui, cols) > rows(&big(lines), &ui, cols),
-                "{face:?} draws the notes"
-            );
-            let runs = 20;
-            let started = Instant::now();
-            for _ in 0..runs {
-                let _ = view(&app, &ui, window(), &mut fonts);
+    crate::views::grid::sound::unchecked(|| {
+        let mut fonts = Fonts::embedded();
+        let (wide, narrow) = (crate::tests::WINDOW.0 * 3 / 2, crate::tests::WINDOW.0);
+        for lines in [200, 2000] {
+            let app = noted(lines);
+            for face in [
+                crate::views::session::Face::File,
+                crate::views::session::Face::Stream(DiffView::Inline),
+            ] {
+                let mut ui = Ui::default();
+                crate::tests::set_face(&mut ui, face);
+                let cols = resize(&app, &ui, narrow, &mut fonts);
+                let rows = crate::views::session::diff::rows_of;
+                assert!(
+                    rows(&app, &ui, cols) > rows(&big(lines), &ui, cols),
+                    "{face:?} draws the notes"
+                );
+                let runs = 20;
+                let started = Instant::now();
+                for _ in 0..runs {
+                    let _ = view(&app, &ui, window(), &mut fonts);
+                }
+                let still = started.elapsed() / runs;
+                let started = Instant::now();
+                for at in 0..runs {
+                    let width = if at % 2 == 0 { wide } else { narrow };
+                    resize(&app, &ui, width, &mut fonts);
+                }
+                let resized = started.elapsed() / runs;
+                println!("{lines:>5} lines {face:?}: {still:>10?} still, {resized:>10?} a resize");
             }
-            let still = started.elapsed() / runs;
-            let started = Instant::now();
-            for at in 0..runs {
-                let width = if at % 2 == 0 { wide } else { narrow };
-                resize(&app, &ui, width, &mut fonts);
-            }
-            let resized = started.elapsed() / runs;
-            println!("{lines:>5} lines {face:?}: {still:>10?} still, {resized:>10?} a resize");
         }
-    }
+    });
 }
 
 #[test]
 #[ignore]
 fn time_the_draw() {
-    let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
-    let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
-    for lines in [300, 3000] {
-        let app = big(lines);
-        for view_kind in [
-            crate::views::session::Face::File,
-            crate::views::session::Face::Stream(DiffView::Inline),
-        ] {
-            let mut ui = Ui::default();
-            crate::tests::set_face(&mut ui, view_kind);
-            for _ in 0..3 {
-                let (frame, _) = view(&app, &ui, window(), renderer.fonts());
-                renderer.render(&frame).expect("rendered");
+    crate::views::grid::sound::unchecked(|| {
+        let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
+        let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
+        for lines in [300, 3000] {
+            let app = big(lines);
+            for view_kind in [
+                crate::views::session::Face::File,
+                crate::views::session::Face::Stream(DiffView::Inline),
+            ] {
+                let mut ui = Ui::default();
+                crate::tests::set_face(&mut ui, view_kind);
+                for _ in 0..3 {
+                    let (frame, _) = view(&app, &ui, window(), renderer.fonts());
+                    renderer.render(&frame).expect("rendered");
+                }
+                let runs = 20;
+                let started = Instant::now();
+                for at in 0..runs {
+                    ui.session.diff = at as f32;
+                    let (frame, _) = view(&app, &ui, window(), renderer.fonts());
+                    renderer.render(&frame).expect("rendered");
+                }
+                println!(
+                    "{lines:>5} lines {view_kind:?}: {:?} a frame",
+                    started.elapsed() / runs
+                );
             }
-            let runs = 20;
-            let started = Instant::now();
-            for at in 0..runs {
-                ui.session.diff = at as f32;
-                let (frame, _) = view(&app, &ui, window(), renderer.fonts());
-                renderer.render(&frame).expect("rendered");
-            }
-            println!(
-                "{lines:>5} lines {view_kind:?}: {:?} a frame",
-                started.elapsed() / runs
-            );
         }
-    }
+    });
 }
 
 /// A pane of agent output, as the terminal hands it over.
@@ -248,91 +254,96 @@ fn several(count: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_a_frame_over_several_files() {
-    use groove_types::{Caret, Edit, Motion};
-    let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
-    let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
-    for files in [1, 5, 40] {
-        for kind in [DiffView::Inline, DiffView::Split] {
-            let mut app = several(files);
-            let mut ui = Ui::default();
-            ui.session.view = View::Diff;
-            ui.session.layout = kind;
-            ui.focus = crate::Focus::Middle;
-            let (frame, _) = view(&app, &ui, window(), renderer.fonts());
-            renderer.render(&frame).expect("rendered");
-            let runs = 20;
-            let started = Instant::now();
-            for _ in 0..runs {
+    crate::views::grid::sound::unchecked(|| {
+        use groove_types::{Caret, Edit, Motion};
+        let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
+        let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
+        for files in [1, 5, 40] {
+            for kind in [DiffView::Inline, DiffView::Split] {
+                let mut app = several(files);
+                let mut ui = Ui::default();
+                ui.session.view = View::Diff;
+                ui.session.layout = kind;
+                ui.focus = crate::Focus::Middle;
                 let (frame, _) = view(&app, &ui, window(), renderer.fonts());
                 renderer.render(&frame).expect("rendered");
-            }
-            let still = started.elapsed() / runs;
+                let runs = 20;
+                let started = Instant::now();
+                for _ in 0..runs {
+                    let (frame, _) = view(&app, &ui, window(), renderer.fonts());
+                    renderer.render(&frame).expect("rendered");
+                }
+                let still = started.elapsed() / runs;
 
-            let buffer = &mut app.workspace.active_mut().unwrap().new;
-            buffer.edit(&Edit::Move(Motion::To(Caret::new(4, 8))));
-            let started = Instant::now();
-            for _ in 0..runs {
-                app.workspace
-                    .active_mut()
-                    .unwrap()
-                    .new
-                    .edit(&Edit::Insert("x".into()));
-                let (frame, _) = view(&app, &ui, window(), renderer.fonts());
-                renderer.render(&frame).expect("rendered");
+                let buffer = &mut app.workspace.active_mut().unwrap().new;
+                buffer.edit(&Edit::Move(Motion::To(Caret::new(4, 8))));
+                let started = Instant::now();
+                for _ in 0..runs {
+                    app.workspace
+                        .active_mut()
+                        .unwrap()
+                        .new
+                        .edit(&Edit::Insert("x".into()));
+                    let (frame, _) = view(&app, &ui, window(), renderer.fonts());
+                    renderer.render(&frame).expect("rendered");
+                }
+                let typing = started.elapsed() / runs;
+                let started = Instant::now();
+                for at in 0..runs {
+                    ui.session.diff =
+                        at as f32 * groove_ui_kit::base::tokens::Tokens::new(1.0).line;
+                    let (frame, _) = view(&app, &ui, window(), renderer.fonts());
+                    renderer.render(&frame).expect("rendered");
+                }
+                println!(
+                    "{files} files {kind:?}: {still:>10?} still, {typing:>10?} typing, {:>10?} scrolling",
+                    started.elapsed() / runs
+                );
             }
-            let typing = started.elapsed() / runs;
-            let started = Instant::now();
-            for at in 0..runs {
-                ui.session.diff = at as f32 * groove_ui_kit::base::tokens::Tokens::new(1.0).line;
-                let (frame, _) = view(&app, &ui, window(), renderer.fonts());
-                renderer.render(&frame).expect("rendered");
-            }
-            println!(
-                "{files} files {kind:?}: {still:>10?} still, {typing:>10?} typing, {:>10?} scrolling",
-                started.elapsed() / runs
-            );
         }
-    }
+    });
 }
 
 #[test]
 #[ignore]
 fn time_a_frame_with_many_files_open() {
-    use groove_types::{Caret, Edit, Motion};
-    let mut fonts = Fonts::embedded();
-    for open in [1, 10, 50] {
-        let mut app = several(open);
-        for (path, before, after) in sides_of(&app) {
-            let file = groove_controllers::workspace_service::from_text(&path, &before, &after);
-            crate::tests::open_file(&mut app, file);
-            let buffer = &mut app.workspace.active_mut().unwrap().new;
-            buffer.edit(&Edit::Move(Motion::To(Caret::new(4, 8))));
-            buffer.edit(&Edit::Insert("x".into()));
-        }
-        for face in [
-            crate::views::session::Face::Stream(DiffView::Inline),
-            crate::views::session::Face::File,
-        ] {
-            let mut ui = Ui::default();
-            crate::tests::set_face(&mut ui, face);
-            ui.focus = crate::Focus::Middle;
-            let _ = view(&app, &ui, window(), &mut fonts);
-            let runs = 20;
-            let started = Instant::now();
-            for _ in 0..runs {
-                let _ = view(&app, &ui, window(), &mut fonts);
-            }
-            let still = started.elapsed() / runs;
-            let started = Instant::now();
-            for _ in 0..runs {
+    crate::views::grid::sound::unchecked(|| {
+        use groove_types::{Caret, Edit, Motion};
+        let mut fonts = Fonts::embedded();
+        for open in [1, 10, 50] {
+            let mut app = several(open);
+            for (path, before, after) in sides_of(&app) {
+                let file = groove_controllers::workspace_service::from_text(&path, &before, &after);
+                crate::tests::open_file(&mut app, file);
                 let buffer = &mut app.workspace.active_mut().unwrap().new;
+                buffer.edit(&Edit::Move(Motion::To(Caret::new(4, 8))));
                 buffer.edit(&Edit::Insert("x".into()));
-                let _ = view(&app, &ui, window(), &mut fonts);
             }
-            let typing = started.elapsed() / runs;
-            println!("{open:>3} open {face:?}: {still:>10?} still, {typing:>10?} typing");
+            for face in [
+                crate::views::session::Face::Stream(DiffView::Inline),
+                crate::views::session::Face::File,
+            ] {
+                let mut ui = Ui::default();
+                crate::tests::set_face(&mut ui, face);
+                ui.focus = crate::Focus::Middle;
+                let _ = view(&app, &ui, window(), &mut fonts);
+                let runs = 20;
+                let started = Instant::now();
+                for _ in 0..runs {
+                    let _ = view(&app, &ui, window(), &mut fonts);
+                }
+                let still = started.elapsed() / runs;
+                let started = Instant::now();
+                for _ in 0..runs {
+                    let buffer = &mut app.workspace.active_mut().unwrap().new;
+                    buffer.edit(&Edit::Insert("x".into()));
+                    let _ = view(&app, &ui, window(), &mut fonts);
+                }
+                let typing = started.elapsed() / runs;
+                println!("{open:>3} open {face:?}: {still:>10?} still, {typing:>10?} typing");
+            }
         }
-    }
+    });
 }
 
 /// Each changed file's path and both of its sides, as the fixture wrote them.
@@ -383,19 +394,21 @@ fn spread(count: usize, tree: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_a_frame_over_many_changed_files() {
-    let mut fonts = Fonts::embedded();
-    let app = spread(1354, 12_000);
-    for mode in [View::Files, View::Diff] {
-        let mut ui = Ui::default();
-        ui.session.view = mode;
-        let _ = view(&app, &ui, window(), &mut fonts);
-        let runs = 20;
-        let started = Instant::now();
-        for _ in 0..runs {
+    crate::views::grid::sound::unchecked(|| {
+        let mut fonts = Fonts::embedded();
+        let app = spread(1354, 12_000);
+        for mode in [View::Files, View::Diff] {
+            let mut ui = Ui::default();
+            ui.session.view = mode;
             let _ = view(&app, &ui, window(), &mut fonts);
+            let runs = 20;
+            let started = Instant::now();
+            for _ in 0..runs {
+                let _ = view(&app, &ui, window(), &mut fonts);
+            }
+            println!("{mode:?}: {:?} a frame", started.elapsed() / runs);
         }
-        println!("{mode:?}: {:?} a frame", started.elapsed() / runs);
-    }
+    });
 }
 
 #[test]

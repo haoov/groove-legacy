@@ -3,13 +3,14 @@
 
 mod chain;
 mod column;
-mod counted;
+pub(crate) mod counted;
 pub(crate) mod field;
 pub(crate) mod fold;
 mod ink;
+pub(crate) mod lined;
 mod out;
 pub(crate) mod overlay;
-mod paint;
+pub(crate) mod paint;
 mod pane;
 pub(crate) mod prose;
 pub(crate) mod row;
@@ -18,7 +19,7 @@ mod said;
 mod sight;
 mod since;
 #[cfg(test)]
-mod sound;
+pub(crate) mod sound;
 pub(crate) mod table;
 mod walk;
 
@@ -33,7 +34,7 @@ pub(crate) use fold::{Fold, Look};
 pub(crate) use ink::Pen;
 pub(crate) use out::Out;
 pub(crate) use paint::paint;
-pub(crate) use pane::{Pane, Place, drawn, kept, scrolled};
+pub(crate) use pane::{Drew, Pane, Place, drawn, kept, scrolled};
 pub(crate) use row::{Face, Folding, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
 pub(crate) use sight::Sight;
@@ -83,6 +84,18 @@ pub(crate) trait Blocks {
     fn page(&self, at: usize, range: std::ops::Range<usize>) -> Vec<Row<'_>> {
         let rows = self.lines(at).into_iter().skip(range.start);
         rows.take(range.len()).collect()
+    }
+    /// The source lines block `at` lays one at a time, when it lays them so; it then tells its size.
+    fn lined(&self, _at: usize) -> Option<lined::Lined> {
+        None
+    }
+    /// The line row `row` of lined block `at` shows, and the line's row it is.
+    fn line_at(&self, _at: usize, row: usize) -> (u64, usize) {
+        (row as u64, 0)
+    }
+    /// Every row of line `id` of lined block `at`.
+    fn line_rows(&self, _at: usize, _id: u64) -> counted::Laid {
+        counted::Laid::from([])
     }
 }
 
@@ -162,6 +175,10 @@ impl<B: Blocks> Grid<B> {
 
     /// Row `row` of block `at`.
     fn row_in(&self, at: usize, row: usize) -> Option<&Row<'static>> {
+        if let Some(lines) = self.counts.lined(at) {
+            let (id, part) = self.blocks.line_at(at, row);
+            return lines.line(id, || self.blocks.line_rows(at, id)).get(part);
+        }
         match self.counts.paged(at) {
             true => self
                 .counts
@@ -225,7 +242,7 @@ impl<B: Blocks> Grid<B> {
         };
         let mut block = self.block_of(row)?;
         loop {
-            if self.counts.paged(block) {
+            if self.counts.paged(block) || self.counts.lined(block).is_some() {
                 block = block.checked_sub(1)?;
                 continue;
             }

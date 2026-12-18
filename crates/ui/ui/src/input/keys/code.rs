@@ -84,7 +84,7 @@ fn stepped(
     let display = kept.map_or_else(|| column(app, ui, caret), |(_, display, _)| display);
     let (text, width) = text_at((app, ui), &path, line)?;
     let wrapped = diff::wrapping::wrap_of(app, ui).map(|(_, cols)| cols);
-    let inside = wrapped.map_or(display, |cols| display % cols.max(1));
+    let inside = wrapped.map_or(display, |cols| inside(app, ui, (caret, display), cols));
     let end = text.trim_end_matches(['\n', '\r']).chars().count();
     let landed = Caret::new(line, column_of(&text, from + inside, width).min(end));
     ui.session.wanted = Some((surface, display, landed));
@@ -97,6 +97,16 @@ fn column(app: &AppState, ui: &Ui, caret: Caret) -> usize {
     };
     text_at((app, ui), &editor.path, caret.line)
         .map_or(0, |(text, width)| display_of(&text, caret.column, width))
+}
+
+/// The cell `display` of the caret's line stands on inside its wrapped row.
+fn inside(app: &AppState, ui: &Ui, (caret, display): (Caret, usize), cols: usize) -> usize {
+    let editor = edited(app, ui);
+    let read = editor.and_then(|one| text_at((app, ui), &one.path, caret.line));
+    let (text, width) = read.unwrap_or_default();
+    crate::components::cells::Wrap::of(&text, width, cols)
+        .at(display)
+        .1
 }
 
 fn threaded(app: &AppState, inline: &Inline, row: usize) -> Option<String> {

@@ -2,6 +2,7 @@
 
 use groove_gfx::{Align, Color, Edges, Rect, TextStyle};
 
+pub(super) use super::cells::{end, upto};
 use super::gutter::tiled;
 use super::{Block, Code};
 use crate::base::ctx::{App, Ctx};
@@ -19,9 +20,48 @@ pub(super) fn coded<A: App>(
     gutter: Block,
     across: f32,
 ) {
+    let Some((rect, room)) = grounded(ctx, line, code, gutter, across) else {
+        return;
+    };
+    ctx.clipped(room, |ctx| {
+        beneath(ctx, rect, code);
+        text(ctx, rect, code);
+        above(ctx, (rect, room), code);
+    });
+    if code.caret.is_some() {
+        here(ctx, line);
+    }
+}
+
+/// Where a line's text stands, `across` to the left, and the room it is clipped to.
+pub(super) fn rooms<A: App>(
+    ctx: &Ctx<'_, A>,
+    line: Rect,
+    gutter: Block,
+    across: f32,
+) -> (Rect, Rect) {
+    let at = gutter.content(ctx, line);
+    let room = line.pad(Edges::across(at - line.x, 0.0));
+    let rect = Rect {
+        x: room.x - across,
+        w: room.w + across,
+        ..room
+    };
+    (rect, room)
+}
+
+/// A line's grounds, its mark and its gutter; where its text stands, unless it is an empty side.
+fn grounded<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    code: &Code<'_, A::Target>,
+    gutter: Block,
+    across: f32,
+) -> Option<(Rect, Rect)> {
     if code.empty {
         let (color, gap) = (ctx.styles.hatch(), ctx.tokens.hatch);
-        return ctx.hatched(line, color, gap);
+        ctx.hatched(line, color, gap);
+        return None;
     }
     if code.noted {
         crate::shape::ground(ctx, line, Ground::Noted);
@@ -38,21 +78,11 @@ pub(super) fn coded<A: App>(
     }
     numbers(ctx, line, code, gutter);
     super::outline::caret(ctx, line, code, gutter);
-    let at = gutter.content(ctx, line);
-    let room = line.pad(Edges::across(at - line.x, 0.0));
-    let rect = Rect {
-        x: room.x - across,
-        w: room.w + across,
-        ..room
-    };
-    ctx.clipped(room, |ctx| over(ctx, (rect, room), code));
-    if code.caret.is_some() {
-        here(ctx, line);
-    }
+    Some(rooms(ctx, line, gutter, across))
 }
 
-/// What lies over a line's ground, inside its text's room: shades, text, caret, blame.
-fn over<A: App>(ctx: &mut Ctx<'_, A>, (rect, room): (Rect, Rect), code: &Code<'_, A::Target>) {
+/// The bands under a line's text: guides, occurrences, words, hits, the selection.
+fn beneath<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, code: &Code<'_, A::Target>) {
     super::outline::guides(ctx, rect, code);
     super::outline::occurs(ctx, rect, code);
     if let Some(color) = code.word {
@@ -69,45 +99,18 @@ fn over<A: App>(ctx: &mut Ctx<'_, A>, (rect, room): (Rect, Rect), code: &Code<'_
     if let Some(at) = code.standing {
         marked(ctx, rect, code.text, at, true);
     }
-    text(ctx, rect, code);
+}
+
+/// What lies over a line's text: what a fold hides, faults, the caret and the blame.
+fn above<A: App>(ctx: &mut Ctx<'_, A>, (rect, room): (Rect, Rect), code: &Code<'_, A::Target>) {
     super::outline::hidden(ctx, rect, code);
     super::faults::faulted(ctx, rect, code);
     if let Some(column) = code.caret {
         caret(ctx, rect, code.text, column);
     }
     if let Some((said, sha)) = code.blame.as_ref() {
-        blamed(ctx, (rect, room), code.text, (*said, sha.clone()));
-    }
-}
-
-/// Who last changed the line, faint after its end; a click on it opens the commit.
-fn blamed<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    (rect, room): (Rect, Rect),
-    text: &str,
-    (said, sha): (&str, Option<A::Target>),
-) {
-    let mut style = ctx.styles.source(Role::Text);
-    let end = ctx.measure(text, &style);
-    style.color = ctx.styles.syntax(groove_types::Capture::Comment);
-    let x = rect.x + end + ctx.measure("   ", &style);
-    let width = ctx.measure(said, &style);
-    let at = Rect::new(x, rect.y, width, rect.h);
-    row(ctx, at, 0.0, said, style);
-    let Some(sha) = sha else {
-        return;
-    };
-    // The short sha is the last word of what the blame says.
-    let before = said.rfind(' ').map_or(0, |space| space + 1);
-    let from = (x + ctx.measure(&said[..before], &style)).max(room.x);
-    let shown = Rect::new(
-        from,
-        rect.y,
-        (at.right().min(room.right()) - from).max(0.0),
-        rect.h,
-    );
-    if shown.w > 0.0 {
-        ctx.hit(shown, sha);
+        let end = end(ctx, code);
+        super::blame::blamed(ctx, (rect, room), end, (*said, sha.clone()));
     }
 }
 
@@ -170,20 +173,6 @@ fn shade<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, text: &str, at: (usize, usize
     let start = upto(ctx, text, at.0, &style);
     let end = upto(ctx, text, at.1, &style);
     text_band(ctx, rect, (start, end), color);
-}
-
-/// How wide the first `column` characters are; ASCII by the code font's advance, unshaped.
-pub(super) fn upto<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    text: &str,
-    column: usize,
-    style: &TextStyle,
-) -> f32 {
-    let before: String = text.chars().take(column).collect();
-    match before.is_ascii() {
-        true => before.len() as f32 * ctx.cell.width,
-        false => ctx.measure(&before, style),
-    }
 }
 
 /// The caret: a bar at the column, placed through the text before it.

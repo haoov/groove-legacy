@@ -6,7 +6,7 @@ use groove_types::{Capture, Highlight, Level, level};
 const CLOCK: usize = 13;
 
 /// The spans of `text`, which opens with a clock, then a container when `tagged`.
-pub(super) fn spans(text: &str, tagged: bool) -> Vec<Highlight> {
+pub(crate) fn spans(text: &str, tagged: bool) -> Vec<Highlight> {
     let mut out = Vec::new();
     let mut at = 0;
     if clocked(text) {

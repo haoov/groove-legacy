@@ -53,6 +53,10 @@ pub struct LogsUi {
     pub range: LogRange,
     /// The view stays on the last line as lines land.
     pub following: bool,
+    /// The log's rows, kept across frames.
+    pub counted: crate::views::grid::Counted,
+    /// The last frame's row height and rows in sight, to count the lines under them.
+    pub sight: std::cell::Cell<(f32, usize)>,
 }
 
 impl Default for LogsUi {
@@ -62,6 +66,8 @@ impl Default for LogsUi {
             previous: false,
             range: LogRange::Since(900),
             following: true,
+            counted: crate::views::grid::Counted::default(),
+            sight: std::cell::Cell::default(),
         }
     }
 }

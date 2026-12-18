@@ -224,3 +224,45 @@ fn the_diff_wraps_as_the_setting_says_and_a_cluster_write_always() {
         "a cluster write wraps whatever the setting"
     );
 }
+
+#[test]
+fn a_wrapped_line_of_wide_characters_never_splits_one_across_two_rows() {
+    let (mut app, ui) = wrapping();
+    let wide = "中".repeat(100);
+    shows(&mut app, "src/lib.rs", "x\n", &format!("{wide}\n"));
+    let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
+    let cols = ui.session.kept.wrapping.cols();
+    let (starts, _) = crate::views::session::diff::wrapping::wrap_of(&app, &ui).expect("on");
+    assert_eq!(
+        starts[1] - starts[0],
+        100usize.div_ceil(cols / 2),
+        "{cols} cells a row"
+    );
+    let pieces: Vec<String> = crate::tests::texts_of(&frame)
+        .into_iter()
+        .filter(|text| text.contains('中'))
+        .collect();
+    assert_eq!(
+        pieces.concat(),
+        wide,
+        "every character drawn once: {pieces:?}"
+    );
+    let widest = pieces.iter().map(|one| one.chars().count() * 2).max();
+    assert!(widest <= Some(cols), "no row runs past {cols}: {pieces:?}");
+}
+
+#[test]
+fn down_on_a_wrapped_line_of_wide_characters_keeps_to_its_cell() {
+    let (mut app, mut ui) = wrapping();
+    let wide = "中".repeat(100);
+    shows(&mut app, "src/lib.rs", "x\n", &format!("{wide}\n"));
+    let _ = view(&app, &ui, window(), &mut Fonts::embedded());
+    let half = ui.session.kept.wrapping.cols() / 2;
+    to(&mut app, Caret::new(0, 1));
+    let moved = crate::tests::press(Key::Down, Modifiers::default(), &mut ui, &app);
+    let wanted = Edit::Move(Motion::To(Caret::new(0, half + 1)));
+    assert_eq!(
+        moved,
+        [Command::Workspace(workspace::Command::Edit(wanted))]
+    );
+}

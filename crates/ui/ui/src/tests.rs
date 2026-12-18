@@ -16,6 +16,7 @@ mod diff;
 mod editing;
 mod feed;
 mod field;
+mod file_budget;
 mod files;
 mod finder_picks;
 mod finder_sources;

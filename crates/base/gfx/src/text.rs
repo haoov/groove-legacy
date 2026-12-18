@@ -13,26 +13,8 @@ use crate::fonts::{Face, one_paragraph};
 use crate::icons::Icons;
 use crate::{Color, Fonts, Rect, Result, Size, TextRun};
 
-const GLYPH_CACHE_CAP: usize = 4096;
-
 /// Above this many shaped lines the pass keeps only the ones the last frame drew.
 const RUN_CACHE_CAP: usize = 2048;
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct GlyphKey {
-    ch: char,
-    bold: bool,
-    size: u32,
-}
-
-/// One cached glyph, placed.
-struct Placement {
-    key: GlyphKey,
-    x: f32,
-    y: f32,
-    color: Color,
-    clip: Rect,
-}
 
 /// One icon placed, in the shape glyphon takes. The array backs the area's slice.
 struct IconArea {
@@ -59,10 +41,8 @@ struct Shaped {
 /// What shaping a frame left behind, for a test or a debug line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cached {
-    /// Lines of chrome text held, shaped whole.
+    /// Lines of text held, shaped whole: chrome and the grids' runs.
     pub lines: usize,
-    /// Single glyphs held, for the terminal grid.
-    pub glyphs: usize,
     /// Cache misses since the window opened.
     pub shaped: u64,
 }
@@ -72,12 +52,10 @@ pub(crate) struct TextPass {
     atlas: TextAtlas,
     viewport: Viewport,
     renderers: Vec<TextRenderer>,
-    glyphs: HashMap<GlyphKey, Buffer>,
     /// Every line shaped so far, and where each one sits.
     lines: Vec<Buffer>,
     index: HashMap<Shaped, HashMap<Box<str>, usize>>,
     runs: Vec<Vec<Run>>,
-    placements: Vec<Vec<Placement>>,
     icons: Vec<Vec<IconArea>>,
     registry: Icons,
     /// What an icon-only area hangs on: a buffer with no text.
@@ -92,11 +70,9 @@ impl TextPass {
             atlas: TextAtlas::new(device, queue, &cache, format),
             viewport: Viewport::new(device, &cache),
             renderers: Vec::new(),
-            glyphs: HashMap::new(),
             lines: Vec::new(),
             index: HashMap::new(),
             runs: Vec::new(),
-            placements: Vec::new(),
             icons: Vec::new(),
             registry: Icons::new(),
             empty: None,
@@ -115,8 +91,6 @@ impl TextPass {
         self.keep_recent();
         self.runs.clear();
         self.runs.resize_with(layers, Vec::new);
-        self.placements.clear();
-        self.placements.resize_with(layers, Vec::new);
         self.icons.clear();
         self.icons.resize_with(layers, Vec::new);
         while self.renderers.len() < layers {
@@ -131,7 +105,6 @@ impl TextPass {
     }
 
     pub fn forget(&mut self) {
-        self.glyphs.clear();
         self.lines.clear();
         self.index.clear();
     }
@@ -140,9 +113,14 @@ impl TextPass {
     pub fn cached(&self) -> Cached {
         Cached {
             lines: self.lines.len(),
-            glyphs: self.glyphs.len(),
             shaped: self.shaped,
         }
+    }
+
+    /// How many runs the last frame drew.
+    #[cfg(test)]
+    pub(crate) fn drawn(&self) -> usize {
+        self.runs.iter().map(Vec::len).sum()
     }
 
     pub fn push_run(&mut self, layer: usize, fonts: &mut Fonts, run: &TextRun) {
@@ -191,12 +169,10 @@ impl TextPass {
             atlas,
             viewport,
             renderers,
-            glyphs,
             lines: shaped_lines,
             index: _,
             shaped: _,
             runs,
-            placements,
             icons,
             registry,
             empty,
@@ -207,11 +183,6 @@ impl TextPass {
             let lines = runs[layer]
                 .iter()
                 .map(|run| area(&shaped_lines[run.at], run.x, run.y, run.color, run.clip));
-            let placed = placements[layer].iter().filter_map(|p| {
-                glyphs
-                    .get(&p.key)
-                    .map(|b| area(b, p.x, p.y, p.color, p.clip))
-            });
             let marks = icons[layer].iter().map(|icon| mark(icon, empty));
             renderer.prepare_with_depth_and_custom(
                 device,
@@ -219,7 +190,7 @@ impl TextPass {
                 &mut fonts.system,
                 atlas,
                 viewport,
-                lines.chain(placed).chain(marks),
+                lines.chain(marks),
                 &mut fonts.swash,
                 |_| 0.0,
                 |request| rasterize(registry, request),

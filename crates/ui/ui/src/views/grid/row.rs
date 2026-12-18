@@ -71,6 +71,14 @@ impl<'a> Span<'a> {
         }
     }
 
+    /// Characters in a syntax colour of the theme.
+    pub(crate) fn captured(text: impl Into<Cow<'a, str>>, capture: groove_types::Capture) -> Self {
+        Self {
+            ink: Ink::Capture(capture),
+            ..Self::thin(text, Role::Text)
+        }
+    }
+
     /// The age of `since`, written at paint.
     pub(crate) fn since(since: Since, role: Role) -> Self {
         Self {

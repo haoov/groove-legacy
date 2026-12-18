@@ -5,12 +5,14 @@ use groove_types::{DiffView, RowKind};
 
 use groove_controllers::AppState;
 
+mod filed;
+mod marks;
 mod measure;
 
 pub(super) use measure::note_cols;
 
 use super::notes::{Inline, Slot};
-use super::row::{Drawn, Side, count, drawn};
+use super::row::{Drawn, Marks, Side, count, drawn};
 use super::words::{Words, words_of};
 use crate::Ui;
 use crate::components::{
@@ -23,6 +25,7 @@ use crate::views::session::Face;
 pub(super) fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) {
     match ui.session.face() {
         Face::Stream(DiffView::Split) => beside(ctx, body, app, ui, inline),
+        Face::File if inline.is_empty() => filed::surface(ctx, body, app, ui),
         _ => surface(ctx, body, app, ui, inline, (Side::New, true)),
     }
 }
@@ -224,21 +227,27 @@ fn lined<'a>(ctx: &mut Ctx, row: &'a Drawn, gutters: &'a [&'a str]) -> Line<'a> 
     let line = Line::new(&row.text)
         .gutters(gutters)
         .spans(&row.spans)
-        .words(&row.words, ctx.styles.word(row.kind, row.mark))
-        .found(&row.found)
-        .standing(row.standing)
-        .faults(&row.faults)
-        .mark(row.mark.map(|mark| ctx.styles.mark(mark)))
         .gutter(ctx.styles.gutter(row.kind))
-        .empty(row.empty)
-        .caret(row.caret)
-        .held(row.held)
+        .empty(row.empty);
+    marked(ctx, line, &row.marks, row.kind)
+}
+
+/// `line` with what `marks` draws over it, grounded as a row of `kind`.
+pub(super) fn marked<'a>(ctx: &Ctx, line: Line<'a>, marks: &'a Marks, kind: RowKind) -> Line<'a> {
+    let line = line
+        .words(&marks.words, ctx.styles.word(kind, marks.mark))
+        .found(&marks.found)
+        .standing(marks.standing)
+        .faults(&marks.faults)
+        .mark(marks.mark.map(|mark| ctx.styles.mark(mark)))
+        .caret(marks.caret)
+        .held(marks.held)
         .outline(Outline {
-            occurs: &row.outline.occurs,
-            guides: &row.outline.guides,
-            fold: row.outline.fold,
+            occurs: &marks.outline.occurs,
+            guides: &marks.outline.guides,
+            fold: marks.outline.fold,
         });
-    match ctx.styles.row_ground(row.kind) {
+    match ctx.styles.row_ground(kind) {
         Some(color) => line.ground(color),
         None => line,
     }

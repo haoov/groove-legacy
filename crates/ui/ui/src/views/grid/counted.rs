@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::Blocks;
+use super::lined::Lines;
 use super::row::Row;
 
 /// A block's rows, laid out once for its stamp and width.
@@ -18,6 +19,7 @@ pub(crate) const PAGE: usize = 64;
 enum Lay {
     Whole(OnceCell<Laid>),
     Paged(Rc<[OnceCell<Laid>]>),
+    Lined(Rc<Lines>),
 }
 
 /// Where each block's rows start, then the row past the last; each block's key, stamp and rows.
@@ -45,7 +47,15 @@ impl Counts {
     ) -> &[Row<'static>] {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get_or_init(|| owned(lay())),
-            Lay::Paged(_) => &[],
+            Lay::Paged(_) | Lay::Lined(_) => &[],
+        }
+    }
+
+    /// Block `at`'s lines, when it lays a line at a time.
+    pub(crate) fn lined(&self, at: usize) -> Option<&Lines> {
+        match &self.laid[at] {
+            Lay::Lined(lines) => Some(lines),
+            _ => None,
         }
     }
 
@@ -77,6 +87,7 @@ impl Counts {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get().map(|one| &one[..]),
             Lay::Paged(pages) => pages.get(page)?.get().map(|one| &one[..]),
+            Lay::Lined(_) => None,
         }
     }
 
@@ -107,9 +118,15 @@ pub(crate) fn count<B: Blocks>(blocks: &B, cols: usize, was: Option<&Counts>) ->
     let mut at = 0;
     for block in 0..total {
         let (key, stamp) = (blocks.key(block), blocks.stamp(block).unwrap_or(revision));
-        let kept = was.and_then(|one| one.kept(key, (stamp, cols)));
         let size = blocks.size(block);
-        let lay = kept.unwrap_or_else(|| match (blocks.paged(block), size) {
+        let lay = match blocks.lined(block) {
+            Some(lined) => Some(Lay::Lined(Rc::new(Lines::of(
+                lined,
+                lines_of(was, (key, cols)),
+            )))),
+            None => was.and_then(|one| one.kept(key, (stamp, cols))),
+        };
+        let lay = lay.unwrap_or_else(|| match (blocks.paged(block), size) {
             (true, Some(size)) => {
                 Lay::Paged((0..size.div_ceil(PAGE)).map(|_| OnceCell::new()).collect())
             }
@@ -127,6 +144,12 @@ pub(crate) fn count<B: Blocks>(blocks: &B, cols: usize, was: Option<&Counts>) ->
     }
     counts.starts.push(at);
     counts
+}
+
+/// The lines block `key` laid in `was`, at the same width.
+fn lines_of(was: Option<&Counts>, (key, cols): (u64, usize)) -> Option<&Lines> {
+    let was = was.filter(|one| one.cols == cols)?;
+    was.lined(was.find(key)?)
 }
 
 fn owned(rows: Vec<Row<'_>>) -> Laid {

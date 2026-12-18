@@ -27,6 +27,7 @@ pub(crate) mod prompt;
 mod rail;
 mod resources;
 mod settings;
+mod stream;
 mod tabbed;
 mod worded;
 

@@ -101,13 +101,17 @@ fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened
     if tab::gridded(app, ui) {
         return tab::shown(ctx, column, app, (ui, one));
     }
+    if view == ObjectView::Logs && one.link.read(app).is_some_and(|read| read.pod.is_some()) {
+        _ = drawn::<crate::views::session::stream::LogPane>(ctx, app, ui, column);
+        return;
+    }
     let (band, body) = banded(ctx, column);
     paint(ctx, band, &object_band(app, (one, view)));
     tab::shown(ctx, body, app, (ui, one));
 }
 
 /// `api-0  pod · staging · shop  Running`, then `SYNC  REFRESH` and its views at the right.
-pub(super) fn object_band(app: &AppState, (one, shown): (&Opened, ObjectView)) -> Row<'static> {
+pub(crate) fn object_band(app: &AppState, (one, shown): (&Opened, ObjectView)) -> Row<'static> {
     let object = one.link.read(app).map(|one| &**one);
     let link = &one.link;
     let mut where_ = vec![link.kind.kind.to_lowercase(), link.context.clone()];

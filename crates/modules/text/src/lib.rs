@@ -4,6 +4,7 @@ mod blocks;
 mod buffer;
 mod highlight;
 mod history;
+mod ids;
 mod language;
 mod replay;
 mod search;
@@ -25,7 +26,7 @@ pub use blocks::Block;
 pub use buffer::{Buffer, Touched};
 pub use search::Found;
 pub use settle::Settled;
-pub use tabs::{column_of, display_of, expand, spans_of};
+pub use tabs::{breaks, bytes_of, column_of, display_of, expand, spans_of};
 pub use words::{Class, class, is_word, whole_words, word_around, word_start};
 
 /// Above this a document keeps its text and gives up its colour.
@@ -47,6 +48,7 @@ pub struct Document {
     /// The grammar's own tree. An edit moves its nodes; a parse makes it right.
     syntax: Option<highlight::Syntax>,
     edits: replay::Replay,
+    ids: ids::Ids,
 }
 
 /// The colours over a range of lines, each at offsets from its own line's start.
@@ -74,6 +76,7 @@ impl Document {
             _ => None,
         };
         Self {
+            ids: ids::Ids::new(rope.len_lines()),
             text: rope,
             language,
             syntax,
@@ -83,8 +86,10 @@ impl Document {
 
     /// The same document with no tree, for text a reader only counts lines of.
     pub fn plain(path: &str, text: &str) -> Self {
+        let text_rope = Rope::from_str(text);
         Self {
-            text: Rope::from_str(text),
+            ids: ids::Ids::new(text_rope.len_lines()),
+            text: text_rope,
             language: Language::sniffed(path, text),
             syntax: None,
             edits: replay::Replay::default(),
@@ -200,7 +205,10 @@ impl Document {
     /// Puts `text` in at `at` characters, and moves the tree along it.
     pub fn insert(&mut self, at: usize, text: &str) {
         let byte = self.text.char_to_byte(at);
+        let (line, before) = (self.text.char_to_line(at), self.text.len_lines());
         self.text.insert(at, text);
+        let came = self.text.len_lines() - before;
+        self.ids.replace(line, 1, 1 + came);
         let edit = highlight::inserted(&self.text, byte, text.len());
         self.shift(edit);
     }
@@ -212,7 +220,10 @@ impl Document {
             self.text.char_to_byte(range.end),
         );
         let edit = highlight::removed(&self.text, start, end);
+        let (line, before) = (self.text.char_to_line(range.start), self.text.len_lines());
         self.text.remove(range);
+        let gone = before - self.text.len_lines();
+        self.ids.replace(line, 1 + gone, 1);
         self.shift(edit);
     }
 
@@ -240,9 +251,11 @@ impl Document {
 
     /// The same, on this thread.
     pub fn reparse(&mut self) {
+        let old = self.syntax.clone();
         if let Some(syntax) = self.syntax.as_mut() {
             syntax.reparsed(&self.text);
         }
+        self.recolour(old.as_ref());
     }
 
     /// Every line holding `query`, with where in the line it was found.

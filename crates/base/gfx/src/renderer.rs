@@ -159,7 +159,7 @@ impl Renderer {
         Ok(())
     }
 
-    fn prepare(&mut self, frame: &Frame) -> Result<()> {
+    pub(crate) fn prepare(&mut self, frame: &Frame) -> Result<()> {
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);
         let layers = frame.layers.len();
         self.unders.begin(layers);
@@ -169,15 +169,15 @@ impl Renderer {
         self.text.begin(layers, device, queue, self.size);
         for (i, layer) in frame.layers.iter().enumerate() {
             self.push_layer(i, layer);
+            let mut passes = grid::Passes {
+                layer: i,
+                quads: &mut self.quads,
+                text: &mut self.text,
+                fonts: &mut self.fonts,
+                size: self.size,
+            };
             for g in &layer.grids {
-                grid::push_grid(
-                    i,
-                    g,
-                    &mut self.quads,
-                    &mut self.text,
-                    &mut self.fonts,
-                    self.size,
-                );
+                grid::push_grid(g, &mut passes);
             }
         }
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);

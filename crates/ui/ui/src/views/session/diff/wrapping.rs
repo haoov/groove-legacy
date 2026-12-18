@@ -4,10 +4,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use groove_controllers::AppState;
-use groove_controllers::workspace_service::display_of;
 
 use super::row::{Drawn, edited, text_of};
 use crate::Ui;
+use crate::components::cells::Wrap;
 use crate::views::session::Face;
 use groove_types::DiffView;
 
@@ -139,9 +139,7 @@ fn filed(app: &AppState, ui: &Ui) -> Option<(Starts, usize)> {
 
 /// How many rows `text` takes at `cols` characters a row.
 pub(super) fn parts(text: &str, width: usize, cols: usize) -> usize {
-    display_of(text, text.chars().count(), width)
-        .div_ceil(cols.max(1))
-        .max(1)
+    groove_controllers::workspace_service::breaks(text, width, cols, |_| {})
 }
 
 /// The rows in `window`, each the piece of its line's whole row that it shows.
@@ -177,98 +175,48 @@ pub(crate) fn line_of(starts: &[usize], row: usize) -> (usize, usize) {
     (line, row - starts[line])
 }
 
-/// One of a line's rows: its columns from `part * cols`, the numbers on its first row only.
+/// One of a line's rows: its columns from where the row breaks, the numbers on its first row only.
 pub(super) fn piece(whole: &Drawn, part: usize, cols: usize) -> Drawn {
-    let (from, to) = (part * cols, (part + 1) * cols);
-    let chars = whole.text.chars().count();
-    let tail = to >= chars;
-    let byte = |col: usize| {
-        whole
-            .text
-            .char_indices()
-            .nth(col)
-            .map_or(whole.text.len(), |(at, _)| at)
-    };
-    let (start, end) = (byte(from.min(chars)), byte(to.min(chars)));
-    let spans = groove_types::spans_within(&whole.spans, start..end);
-    let clip = |(a, b): (usize, usize)| {
-        let (a, b) = (a.max(from), b.min(to));
-        (a < b).then(|| (a - from, b - from))
-    };
+    let on = crate::components::cells::Wrap::of(&whole.text, 1, cols).cells(part);
+    let (from, to) = (on.start, on.end);
+    let cells = crate::components::cells::width(&whole.text);
+    let (bytes, lead) = groove_controllers::workspace_service::bytes_of(&whole.text, from..to);
+    let mut spans = groove_types::spans_within(&whole.spans, bytes.clone());
+    for span in &mut spans {
+        span.range = span.range.start + lead..span.range.end + lead;
+    }
     Drawn {
-        text: whole.text[start..end].to_string(),
+        text: " ".repeat(lead) + &whole.text[bytes],
         spans,
         gutters: match part {
             0 => whole.gutters.clone(),
             _ => vec![String::new(); whole.gutters.len()],
         },
         kind: whole.kind,
-        caret: whole
-            .caret
-            .filter(|at| *at >= from && (*at < to || tail))
-            .map(|at| at - from),
-        held: whole.held.and_then(|(a, b, through)| {
-            let (a, b) = (a.max(from), b.min(to));
-            (a < b || (a == b && tail && through)).then(|| (a - from, b - from, through && tail))
-        }),
-        mark: whole.mark,
         empty: whole.empty,
-        found: whole.found.iter().copied().filter_map(clip).collect(),
-        words: whole.words.iter().copied().filter_map(clip).collect(),
-        standing: whole.standing.and_then(clip),
-        faults: within(&whole.faults, (from, to)),
-        outline: outlined(&whole.outline, part, clip),
+        marks: whole.marks.piece(part, (from, to), to >= cells),
     }
-}
-
-/// A piece's share of its line's outline: the occurrences it covers, the guides and fold on its first.
-fn outlined(
-    whole: &super::row::Outline,
-    part: usize,
-    clip: impl Fn((usize, usize)) -> Option<(usize, usize)>,
-) -> super::row::Outline {
-    super::row::Outline {
-        occurs: whole.occurs.iter().copied().filter_map(clip).collect(),
-        guides: match part {
-            0 => whole.guides.clone(),
-            _ => Vec::new(),
-        },
-        fold: whole.fold.filter(|_| part == 0),
-    }
-}
-
-/// The faults over columns `from` to `to`, counted from `from`.
-fn within(
-    faults: &[super::faults::Fault],
-    (from, to): (usize, usize),
-) -> Vec<super::faults::Fault> {
-    faults
-        .iter()
-        .filter_map(|(a, b, severity)| {
-            let (a, b) = ((*a).max(from), (*b).min(to));
-            (a < b).then(|| (a - from, b - from, *severity))
-        })
-        .collect()
 }
 
 /// The row the caret stands on, among the wrapped rows of the file view.
-pub(crate) fn row_of(starts: &[usize], cols: usize, (line, display): (usize, usize)) -> usize {
+pub(crate) fn row_of(starts: &[usize], wrap: &Wrap, (line, display): (usize, usize)) -> usize {
     let (first, next) = (
         starts.get(line).copied().unwrap_or(0),
         starts.get(line + 1).copied(),
     );
     let parts = next.map_or(1, |next| next - first);
-    first + (display / cols.max(1)).min(parts.saturating_sub(1))
+    first + wrap.at(display).0.min(parts.saturating_sub(1))
 }
 
-/// The line and display column one wrapped row up or down.
+/// The line and display column one wrapped row up or down, each line's rows from `wrap`.
 pub(crate) fn stepped(
     starts: &[usize],
-    cols: usize,
+    wrap: impl Fn(usize) -> Wrap,
     (line, display): (usize, usize),
     down: bool,
 ) -> Option<(usize, usize)> {
-    let row = row_of(starts, cols, (line, display));
+    let here = wrap(line);
+    let row = row_of(starts, &here, (line, display));
     let next = match down {
         true => row + 1,
         false => row.checked_sub(1)?,
@@ -276,6 +224,11 @@ pub(crate) fn stepped(
     if next >= starts.last().copied().unwrap_or(0) {
         return None;
     }
+    let inside = here.at(display).1;
     let (line, part) = line_of(starts, next);
-    Some((line, part * cols + display % cols.max(1)))
+    let on = wrap(line).cells(part);
+    Some((
+        line,
+        (on.start + inside).min(on.end.saturating_sub(1).max(on.start)),
+    ))
 }

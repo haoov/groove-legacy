@@ -1,18 +1,21 @@
 //! What one row says: its text, its colours, its numbers and its mark.
 
 mod file;
-mod levels;
+mod piece;
+
 mod stream;
 
 use std::ops::Range;
 
 use groove_controllers::AppState;
-use groove_controllers::workspace_service::{Buffer, Opened, display_of, shown};
+use groove_controllers::workspace_service::{Buffer, Opened, display_of};
 use groove_types::{Caret, Highlight, LineMark, RowKind};
 
 use self::file::whole;
+pub(super) use self::file::{Filed, filed};
 use self::stream::streamed;
 pub(super) use self::stream::tall;
+use crate::components::cells::Wrap;
 use crate::editor::{Editing, Editor};
 use crate::views::session::Face;
 use crate::{Focus, Ui};
@@ -31,15 +34,21 @@ pub(super) struct Drawn {
     pub(super) spans: Vec<Highlight>,
     pub(super) gutters: Vec<String>,
     pub(super) kind: RowKind,
+    /// A side of a split row with no line on it.
+    pub(super) empty: bool,
+    pub(super) marks: Marks,
+}
+
+/// What a row draws besides its text, in the columns the row draws.
+#[derive(Default)]
+pub(super) struct Marks {
     /// The caret's column, when the caret is on this row.
     pub(super) caret: Option<usize>,
     /// The columns a selection covers on this row, and whether it carries on.
     pub(super) held: Option<(usize, usize, bool)>,
     /// What the file view says happened to this line.
     pub(super) mark: Option<LineMark>,
-    /// A side of a split row with no line on it.
-    pub(super) empty: bool,
-    /// What a search found on this row, in the columns the row draws.
+    /// What a search found on this row.
     pub(super) found: Vec<(usize, usize)>,
     /// The columns the row it pairs with does not have.
     pub(super) words: Vec<(usize, usize)>,
@@ -169,22 +178,27 @@ pub(crate) fn line_at(
     else {
         return None;
     };
-    let (row, from) = match super::wrapping::wrap_of(app, ui) {
-        Some((starts, cols)) => {
-            let (line, part) = super::wrapping::line_of(&starts, row);
-            (line, part * cols)
-        }
+    let wrap = super::wrapping::wrap_of(app, ui);
+    let (row, part) = match &wrap {
+        Some((starts, _)) => super::wrapping::line_of(starts, row),
         None => (row, 0),
+    };
+    let from = |text: &str, width| match &wrap {
+        Some((_, cols)) => Wrap::of(text, width, *cols).cells(part).start,
+        None => 0,
     };
     match view {
         Face::File => {
             let editor = edited(app, ui)?;
-            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, from))
+            let width = editor.buffer.document().indent().width();
+            let start = from(&text_of(editor.buffer, row), width);
+            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, start))
         }
         _ => {
             let (file, at) = app.workspace.changes.at(row)?;
             let line = file.row(at)?.new?;
-            Some((file.path.clone(), line as usize, from))
+            let start = from(&file.text(at), file.indent);
+            Some((file.path.clone(), line as usize, start))
         }
     }
 }
@@ -219,10 +233,18 @@ pub(crate) fn text_at(
 
 /// What a caret holds on `line`, in the columns the row draws.
 pub(super) fn held(buffer: &Buffer, ui: &Ui, line: usize) -> Option<(usize, usize, bool)> {
+    held_in(buffer, ui, (line, &text_of(buffer, line)))
+}
+
+/// What a caret holds on `line`, whose text is `text`, in the columns the row draws.
+pub(super) fn held_in(
+    buffer: &Buffer,
+    ui: &Ui,
+    (line, text): (usize, &str),
+) -> Option<(usize, usize, bool)> {
     if ui.focus != Focus::Middle {
         return None;
     }
-    let text = text_of(buffer, line);
     let chars = text.chars().count();
     let (from, to, through) = buffer
         .selections()
@@ -230,8 +252,8 @@ pub(super) fn held(buffer: &Buffer, ui: &Ui, line: usize) -> Option<(usize, usiz
         .find_map(|one| one.on(line, chars))?;
     let width = buffer.document().indent().width();
     Some((
-        display_of(&text, from, width),
-        display_of(&text, to, width),
+        display_of(text, from, width),
+        display_of(text, to, width),
         through,
     ))
 }

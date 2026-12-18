@@ -8,7 +8,7 @@ use groove_controllers::AppState;
 use groove_controllers::workspace_service::{Aligned, Colours, Opened, display_of, shown};
 use groove_types::{Caret, DiffView, Highlight, Row, RowKind};
 
-use super::{Drawn, Side, caret, columns_in, held, matched, open, standing, text_of};
+use super::{Drawn, Marks, Side, caret, columns_in, held, matched, open, standing, text_of};
 use crate::Ui;
 
 /// The change's rows in `window`, or their pieces while the lines wrap.
@@ -170,20 +170,23 @@ fn one(
         }
         _ => Vec::new(),
     };
-    Drawn {
+    let marks = Marks {
         faults,
         outline: super::worded(ui, &text, file.indent),
         words: columns_in(file.words(at), &text, file.indent),
         found: matched(ui, on, &text, file.indent),
         standing: standing(ui, on, &text, file.indent),
+        caret: here.and_then(|open| on_row(caret(ui, &open.new), row, open, file.indent)),
+        held: here.and_then(|open| row.new.and_then(|line| held(&open.new, ui, line as usize))),
+        mark: None,
+    };
+    Drawn {
         text: drawn,
         spans,
         gutters: gutters(row, view, side),
         kind: kind(row, view, side),
-        caret: here.and_then(|open| on_row(caret(ui, &open.new), row, open, file.indent)),
-        held: here.and_then(|open| row.new.and_then(|line| held(&open.new, ui, line as usize))),
         empty,
-        ..Drawn::default()
+        marks,
     }
 }
 
