@@ -45,7 +45,7 @@ impl Editing {
                     .and_then(|one| one.buffer.as_ref());
                 read.map(|_| Editing::Job)
             }
-            View::Overview | View::Agent | View::Graphs | View::Forge => None,
+            View::Overview | View::Agent | View::Graphs | View::Forge | View::Ask => None,
             View::Kubernetes(_) => {
                 let tab = ui.session.resources.tab()?;
                 match ui.session.object_view()? {
@@ -56,9 +56,6 @@ impl Editing {
                     | ObjectView::Schema
                     | ObjectView::Diff => None,
                 }
-            }
-            View::Diff if ui.session.slot(app) != groove_controllers::workspace::Slot::Worktree => {
-                None
             }
             View::Diff => {
                 let shown = app.workspace.own.changes.focused();

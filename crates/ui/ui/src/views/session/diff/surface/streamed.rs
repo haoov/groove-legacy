@@ -157,7 +157,7 @@ fn grid_of<'a>(
 ) -> Option<Grid<DiffRows<'a>>> {
     let wide = (rect.w / ctx.cell.width.max(1.0)) as usize;
     let at = (wrap_of(app, ui), wide);
-    let slot = ui.session.slot(app);
+    let slot = ui.session.slot();
     let rows = DiffRows::new((app, slot), &ui.session.coded().shown, (view, side), at)?;
     let counted = &ui.session.coded().diff_counted[usize::from(side == Side::New)];
     Some(Grid::kept(rows, counted, wide))

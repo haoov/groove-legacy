@@ -125,7 +125,7 @@ impl App {
 
     /// The rows of the worktree's change the frame drew, so their files can take their colours.
     fn showing(&mut self) {
-        let drew = groove_ui::drew_change(&self.state, &self.ui, &self.hits);
+        let drew = groove_ui::drew_change(&self.ui, &self.hits);
         let Some(rows) = drew.filter(|one| *one != self.state.workspace.own.showing) else {
             return;
         };

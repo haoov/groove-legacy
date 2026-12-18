@@ -89,7 +89,7 @@ impl Finding {
 pub fn read_of(app: &AppState, ui: &crate::Ui) -> (u64, u64) {
     let edited = crate::views::session::diff::edited(app, ui);
     let revision = edited.map_or(0, |one| one.buffer.revision());
-    let slot = ui.session.slot(app);
+    let slot = ui.session.slot();
     (crate::grid::key_of((app.workspace.stamp, slot)), revision)
 }
 

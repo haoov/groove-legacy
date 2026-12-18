@@ -36,7 +36,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         | Action::HalfRight
         | Action::HalfUp
         | Action::HalfDown => halved(action, ui, app),
-        Action::ClosePane => ui.session.close_pane(),
+        Action::ClosePane => return super::asked::closed(ui, app),
         _ if action.swap_way().is_some() => swapped(action, ui),
         Action::FocusRail => rail(ui),
         Action::FocusAgent => return super::prompt::toggled(ui, app, Some(Band::Agent)),

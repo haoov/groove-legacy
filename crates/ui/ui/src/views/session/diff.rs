@@ -43,12 +43,12 @@ pub(crate) use scroll::scrolled;
 
 /// The change the pane drawn, or the one with the keys, shows.
 pub(crate) fn diffed<'a>(app: &'a AppState, ui: &Ui) -> &'a Diffed {
-    app.workspace.diff(ui.session.slot(app))
+    app.workspace.diff(ui.session.slot())
 }
 
 /// Whether nothing writes to what the pane shows: a commit, a drift or a cluster write's change.
 pub(crate) fn readonly(app: &AppState, ui: &Ui) -> bool {
-    ui.session.slot(app) != Slot::Worktree || app.workspace.readonly()
+    ui.session.slot() != Slot::Worktree || app.workspace.readonly()
 }
 
 /// The surface's rows with their numbers, and the find bar.
@@ -86,7 +86,7 @@ fn said(ctx: &mut Ctx, area: Rect, text: &str) {
 
 /// What the middle says with nothing to show.
 fn hint(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), area: Rect) {
-    let files = super::files::changed(app, ui.session.slot(app)).len();
+    let files = super::files::changed(app, ui.session.slot()).len();
     let text = match files {
         0 => "No change in this worktree.".to_string(),
         _ => "Reading the change\u{2026}".to_string(),

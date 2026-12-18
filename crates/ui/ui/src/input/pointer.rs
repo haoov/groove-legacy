@@ -196,7 +196,7 @@ fn acted(
         Some(Target::Code) => selecting(point, ui, app, hits, metrics),
         Some(Target::Read(path)) => one(workspace::Command::MarkRead { path }),
         Some(Target::Gap { row, way }) => {
-            let slot = ui.session.slot(app);
+            let slot = ui.session.slot();
             one(workspace::Command::OpenGap { slot, row, way })
         }
         Some(Target::Finding) => finding(ui),
@@ -247,9 +247,8 @@ fn one_task(command: task::Command) -> Vec<Command> {
 
 /// In the Diff, the file focused; anything else, the file in the Files mode.
 fn opened(ui: &mut Ui, app: &AppState, path: String) -> Vec<Command> {
-    use crate::views::session::files::moded::{diffing, drifting};
-    if diffing(ui) || drifting(app, ui) {
-        return sidebar::shown(ui, ui.session.slot(app), path);
+    if crate::views::session::files::moded::changing(app, ui) {
+        return sidebar::shown(ui, ui.session.slot(), path);
     }
     in_files(ui, app, path)
 }

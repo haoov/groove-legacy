@@ -56,7 +56,7 @@ pub(crate) fn wrap_of(app: &AppState, ui: &Ui) -> Option<(Starts, usize)> {
 /// The change's rows wrapped: always for a cluster write under review, else as the setting says.
 fn streamed(app: &AppState, ui: &Ui, view: DiffView) -> Option<(Starts, usize)> {
     let cols = ui.session.coded().wrapping.cols();
-    let slot = ui.session.slot(app);
+    let slot = ui.session.slot();
     let diffed = app.workspace.diff(slot);
     let wraps = app.config.wrap_code() || slot == Slot::Write;
     let path = diffed.changes.focused()?;

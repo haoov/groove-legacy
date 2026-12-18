@@ -52,6 +52,7 @@ pub struct Pane {
     head: Option<bool>,
     tall: Option<f32>,
     edged: Option<bool>,
+    ringed: Option<Role>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -88,6 +89,12 @@ impl Pane {
         self
     }
 
+    /// The edge drawn in `role`'s band edge, focused or not.
+    pub fn ringed(mut self, role: Role) -> Self {
+        self.ringed = Some(role);
+        self
+    }
+
     pub fn is_solid(&self) -> bool {
         self.depth == Depth::Solid
     }
@@ -101,10 +108,11 @@ impl Pane {
     pub fn draw<A: App>(self, ctx: &mut Ctx<'_, A>, rect: Rect) -> Paned {
         ground(ctx, rect, self.origin, self.depth);
         let ringed = self.depth != Depth::Floating || self.origin.role().is_some();
-        let color = match self.edged {
-            Some(true) => Some(ctx.styles.focus()),
-            Some(false) => Some(edge(ctx, self.origin)),
-            None => ringed.then(|| edge(ctx, self.origin)),
+        let color = match (self.ringed, self.edged) {
+            (Some(role), _) => Some(ctx.styles.band_edge(role)),
+            (None, Some(true)) => Some(ctx.styles.focus()),
+            (None, Some(false)) => Some(edge(ctx, self.origin)),
+            (None, None) => ringed.then(|| edge(ctx, self.origin)),
         };
         let mut room = rect;
         if let Some(color) = color {

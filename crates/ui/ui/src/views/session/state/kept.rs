@@ -7,7 +7,7 @@ pub struct Kept {
     pub walked: files::walked::Walked,
     pub spoken: diff::popup::Spoken,
     /// Each code surface's own, by `Surface::at`.
-    pub coded: [Coded; 5],
+    pub coded: [Coded; 6],
 }
 
 /// One code surface's caches.

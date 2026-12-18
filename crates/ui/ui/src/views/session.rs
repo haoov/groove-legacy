@@ -16,7 +16,7 @@ pub(crate) mod mr;
 pub mod overview;
 pub(crate) mod plan;
 pub mod resources;
-mod review;
+pub(crate) mod review;
 mod state;
 mod status;
 pub(crate) mod stream;

@@ -44,9 +44,13 @@ impl SessionUi {
         self.drawn.get().unwrap_or(self.view)
     }
 
-    /// A view picked: a pane showing it takes the keys; else the pane with the keys shows it.
+    /// A view picked: a pane showing it takes the keys; else the pane with the keys shows it,
+    /// unless that pane shows an ask, which shows nothing else.
     pub fn pick(&mut self, view: View) {
-        if !matches!(view, View::Kubernetes(Some(_))) {
+        if self.view == View::Ask && !self.shows(view) {
+            return;
+        }
+        if !matches!(view, View::Kubernetes(Some(_)) | View::Ask) {
             self.last[view.mode().at()] = Some(view);
         }
         if !self.keys_to(view) {
@@ -136,6 +140,14 @@ impl SessionUi {
             }
         }
         self.view = view;
+    }
+
+    /// `view` in a pane cut beside the one with the keys, which keeps them.
+    pub fn opened_beside(&mut self, view: View) {
+        if !self.shows(view) {
+            let cut = Pane::cut(true, Pane::Keyed, Pane::Shows(view));
+            self.panes.replace(&Pane::Keyed, cut);
+        }
     }
 
     /// `view` closed: its pane goes; standing alone, `instead` takes its place.

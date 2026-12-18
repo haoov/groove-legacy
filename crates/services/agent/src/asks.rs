@@ -15,7 +15,7 @@ impl State {
         self.asks.hold(approval, reply);
     }
 
-    /// The writes that session waits on, oldest first, as the rail and the review band say them.
+    /// The writes that session waits on, oldest first, as the rail and the ask pane say them.
     pub fn asks(&self, session: &SessionId) -> Vec<Ask> {
         self.asks.asks(session, ask_of)
     }
@@ -55,7 +55,7 @@ impl State {
     }
 }
 
-/// A queued write as the rail and the review band say it.
+/// A queued write as the rail and the ask pane say it.
 fn ask_of(one: &groove_types::Approval) -> groove_types::Ask {
     groove_types::Ask {
         id: one.id.clone(),

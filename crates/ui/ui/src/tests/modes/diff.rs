@@ -1,15 +1,14 @@
 //! The Diff tab in the modes layout: one file at a time in the middle, the change's files in
-//! the sidebar as a tree or a list, the wheel on the code, and a cluster write answered first.
+//! the sidebar as a tree or a list, and the wheel on the code.
 
-use groove_controllers::workspace_service::{Changes, aligned, prepare};
+use groove_controllers::workspace_service::{Changes, aligned};
 use groove_controllers::{AppState, Command, workspace};
 use groove_gfx::Fonts;
-use groove_types::{ApprovalId, FileDiff, FileStatus, WorktreeId};
+use groove_types::{FileDiff, FileStatus, WorktreeId};
 
 use super::moded;
 use crate::hit::{Hits, Target};
 use crate::input::{Delta, Input};
-use crate::tests::agent::{ask, asking};
 use crate::tests::chat::talking;
 use crate::tests::{all_texts, click, handle, window};
 use crate::views::session::View;
@@ -182,34 +181,6 @@ fn the_wheel_over_the_middle_scrolls_the_code() {
     };
     handle(wheel, &mut ui, &app, &hits, window());
     assert!(ui.session.diff > 0.0, "the rows scrolled");
-}
-
-#[test]
-fn a_cluster_write_takes_the_session_to_diff_and_back_once_answered() {
-    let one = ask("ap-1", "kube_patch", "kind · paxone/deployments/api");
-    let mut app = asking(vec![one]);
-    crate::tests::chat::configured(&mut app);
-    let before = "spec:\n  replicas: 1\n".to_string();
-    let after = "spec:\n  replicas: 3\n".to_string();
-    let pairs = vec![("kind/paxone/deployments/api.yaml".into(), before, after)];
-    app.workspace
-        .review(&ApprovalId::new("ap-1"), prepare(pairs));
-    let mut ui = moded();
-    ui.settle(&app);
-    assert_eq!(ui.session.view, View::Diff);
-    settled(&mut app, &ui);
-    let (said, hits) = texts(&app, &ui);
-    assert!(
-        said.iter().filter(|one| *one == "replicas").count() >= 2,
-        "{said:?}"
-    );
-    assert!(
-        hits.rect_of(&Target::Approve(ApprovalId::new("ap-1")))
-            .is_some()
-    );
-    app.agent = asking(Vec::new()).agent;
-    ui.settle(&app);
-    assert_eq!(ui.session.view, View::Agent, "back to the mode it stood on");
 }
 
 #[test]

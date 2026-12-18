@@ -218,6 +218,7 @@ fn the_diff_wraps_as_the_setting_says_and_a_cluster_write_always() {
         .review(&groove_types::ApprovalId::new("ap-1"), prepared);
     let mut ui = crate::tests::agent::session_ui();
     ui.settle(&app);
+    ui.session.pick(crate::views::session::View::Ask);
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(
         crate::views::session::diff::wrapping::wrap_of(&app, &ui).is_some(),

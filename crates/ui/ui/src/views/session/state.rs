@@ -51,10 +51,6 @@ pub struct SessionUi {
     pub grids: super::manual::GridsUi,
     /// A commit is shown in place of the working tree.
     pub reading: bool,
-    /// The selected session waits on a cluster write, its change on the Diff under the ask.
-    pub reviewing: bool,
-    /// The mode the session stood on before a cluster write took it to the Diff.
-    pub left: Option<(groove_types::SessionId, View)>,
     /// How far the stream is scrolled, in pixels.
     pub diff: f32,
     /// How far the active file is scrolled, in pixels.
@@ -65,6 +61,9 @@ pub struct SessionUi {
     /// How far a job's log is scrolled, down and sideways, in pixels.
     pub job_scroll: f32,
     pub job_across: f32,
+    /// How far the ask pane's change is scrolled, down and sideways, in pixels.
+    pub ask_scroll: f32,
+    pub ask_across: f32,
     /// Where a job's log stands, and its rows kept across frames.
     pub job_place: crate::grid::Place,
     pub job_counted: crate::grid::Counted,

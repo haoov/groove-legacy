@@ -15,7 +15,7 @@ pub(crate) mod tree;
 
 /// The head's words: `DIFF · 3 files`, the change's counts at the right.
 pub fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), row: Rect) {
-    let files = super::changed(app, ui.session.slot(app));
+    let files = super::changed(app, ui.session.slot());
     let added: u32 = files.iter().map(|one| one.added).sum();
     let deleted: u32 = files.iter().map(|one| one.deleted).sum();
     let mut inner = row.pad(Edges::across(ctx.tokens.md, 0.0));
@@ -67,7 +67,7 @@ pub(crate) fn keyed(app: &AppState, ui: &Ui) -> Option<groove_controllers::Comma
     use groove_controllers::workspace::Command;
     use groove_types::{Caret, RowKind, Selection};
     let keys = ui.focus == crate::Focus::Middle && diffing(ui);
-    let keys = keys && ui.session.slot(app) == Slot::Worktree;
+    let keys = keys && ui.session.slot() == Slot::Worktree;
     let path = app.workspace.own.changes.focused().filter(|_| keys)?;
     let open = app.workspace.active().is_some_and(|one| one.path == path);
     let opening = format!("opening {path}");
@@ -110,6 +110,13 @@ pub(crate) fn drifting(app: &AppState, ui: &Ui) -> bool {
     let key = tab.link.pod();
     let read = app.workspace.drift().is_some_and(|(one, _)| *one == key);
     kubing(ui) && ui.session.shows_drift() && read
+}
+
+/// Whether the pane with the keys lists a change: the Diff's, a drift's, or the ask's.
+pub(crate) fn changing(app: &AppState, ui: &Ui) -> bool {
+    use crate::views::session::View;
+    let shown = matches!(ui.session.view, View::Diff | View::Ask);
+    shown || drifting(app, ui)
 }
 
 /// Whether the middle is the Kubernetes mode.

@@ -45,7 +45,7 @@ pub(crate) enum Side {
 
 /// The body the mode shown asks for.
 pub(crate) fn side(app: &AppState, ui: &Ui) -> Side {
-    let changed = ui.session.view == View::Diff || files::moded::drifting(app, ui);
+    let changed = files::moded::changing(app, ui);
     match ui.session.view {
         _ if changed => Side::Changed,
         View::Files => Side::Browsed,
@@ -169,7 +169,7 @@ pub(crate) fn chosen_row(app: &AppState, ui: &Ui, cols: usize) -> Option<RowKey>
     let grid = AsidePane::grid(app, ui, cols)?;
     let path = app
         .workspace
-        .diff(ui.session.slot(app))
+        .diff(ui.session.slot())
         .changes
         .focused()
         .filter(|_| side(app, ui) == Side::Changed);

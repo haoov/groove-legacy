@@ -1,4 +1,4 @@
-//! How a write the agent asks reads, on the rail and on the review band.
+//! How a write the agent asks reads, on the rail and in the ask pane.
 
 /// `asks to commit`: what a write does.
 pub(crate) fn asks_to(op: &str) -> String {

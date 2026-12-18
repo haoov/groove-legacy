@@ -113,6 +113,10 @@ fn kube_exec() -> Tool {
             "timeout",
             number("Seconds it may run: 60 when left out, 300 at most."),
         ),
+        (
+            "reason",
+            text("One short line on what the command does or what its output tells you."),
+        ),
     ];
     Tool {
         name: "kube_exec",

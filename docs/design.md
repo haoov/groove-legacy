@@ -91,8 +91,8 @@ its row.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
   by row, a click lands along the line, its number stands on its first row only, and nothing
-  scrolls sideways. In split, a row takes the rows of its longer side. A cluster write under
-  review always wraps. Without wrap,
+  scrolls sideways. In split, a row takes the rows of its longer side. A cluster write in the
+  ask pane always wraps. Without wrap,
   the diff and the editor scroll sideways to keep the caret in view.
   Enforced by `down_steps_along_a_wrapped_line_before_the_next_one`,
   `a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it` and
@@ -1036,26 +1036,34 @@ Enforced by `the_graphs_tab_draws_each_chart_under_the_range_they_share`,
 
 ### Cluster write
 
-**A session waiting on a cluster write answers it first, on its Diff.** The session stands on
-`DIFF` whatever tab is asked. A band on a dim attention
-tint holds what the write asks, in capitals, then the object, with **Refuse** and
-**Approve** at its right once the change is shown, bordered words in capitals, Approve
-edged in peach. Under it, the
-diff itself, read-only, over the object's YAML before → after. The write's change holds a
-slot of its own until it is decided, apart from the worktree's change and from an
-Application's drift: each pane draws the change of the view it shows, whichever pane has
-the keys. The object stands as `<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted
-resource stands as `argo/<namespace>/<Kind>/<name>.yaml`, both its YAML without status or
-server fields. Esc, Enter, the `a` key and the `:` line decide nothing, and closing,
-deleting or reloading the session is refused until it is answered. Another session can be
-selected meanwhile; back on this one, the change shows again. Once the write is answered,
-the session goes back to the mode it stood on. Enforced by
-`a_cluster_write_takes_the_session_to_diff_and_back_once_answered`,
-`the_diff_holds_the_ask_then_the_change_whatever_tab_was_asked`,
-`once_the_write_is_answered_the_session_goes_back_to_the_mode_it_stood_on`,
+**A cluster write or a pod command waits in the ask pane.** It opens in a pane cut beside
+the one with the keys, which keeps them; its edge is in the attention peach. Its head row,
+on the grid, says what it asks in capitals, then the object, with **APPROVE** and **REFUSE**
+at its right once the change is read. A write shows its diff under the head, read-only,
+over the object's YAML before → after, its files in the sidebar while the pane has the keys.
+A pod command shows the pod, the container, the command, and, faint, the one line the agent
+gave on what it does. The write's change holds a slot of its own until it is decided, apart
+from the worktree's change, which `DIFF` keeps, and from an Application's drift: each pane
+draws the change of the view it shows, whichever pane has the keys. The object stands as
+`<context>/<namespace>/<Kind>/<name>.yaml`, as a drifted resource stands as
+`argo/<namespace>/<Kind>/<name>.yaml`, both its YAML without status or server fields. With
+the ask pane holding the keys, Enter approves and Esc refuses; Esc anywhere else, the `a`
+key and the `:` line decide nothing. Closing the pane refuses. The pane shows the ask
+only: a tab picked while it has the keys leaves it on the ask. One ask stands at a time.
+Closing, deleting or reloading the session is refused until it is answered. Another session
+can be selected meanwhile; back on this one, the pane shows again. Once the write is
+answered, the pane closes. Enforced by
+`a_waiting_write_opens_the_ask_pane_beside_and_leaves_the_keys_where_they_were`,
+`diff_keeps_the_worktree_s_change_while_a_write_waits`,
+`enter_in_the_ask_pane_approves_and_esc_refuses`,
+`esc_in_another_pane_refuses_nothing`,
+`closing_the_ask_pane_refuses_the_write`,
+`once_the_write_is_answered_the_ask_pane_closes`,
 `a_on_the_rail_does_not_approve_the_ask`,
-`only_the_band_s_approve_button_lets_a_cluster_write_through`,
-`a_write_is_answered_only_once_its_change_is_shown`,
+`a_tab_picked_on_the_ask_pane_leaves_it_on_its_ask`,
+`the_head_row_s_approve_lets_a_cluster_write_through`,
+`a_write_is_answered_only_once_its_change_is_read`,
+`an_exec_ask_shows_its_pod_container_command_and_what_it_is_for`,
 `once_one_write_is_answered_the_next_one_s_change_is_shown`,
 `a_session_waiting_on_a_cluster_write_is_not_closed_before_it_is_answered`,
 `a_review_holds_its_change_apart_until_its_own_write_is_decided`,
@@ -1100,7 +1108,7 @@ to **APPLY** and **DISCARD**, which throws the draft away; all are bordered word
 is. The draft stands while the object moves on, the bar saying so. **APPLY** reads the
 draft back as a merge patch, refused when it does not read, changes nothing or touches what
 the server writes, and tries it on the version the draft started from: an object that moved
-since is refused there. The edit then waits as a cluster write does, on the Diff under
+since is refused there. The edit then waits as a cluster write does, in the ask pane under
 **APPLY EDIT TO A CLUSTER OBJECT**; **Approve** makes it on that version and ends the draft,
 **Refuse** keeps it. Enforced by
 `an_edit_of_the_yaml_is_reviewed_with_the_agent_asleep_then_lands_and_ends_the_draft`,

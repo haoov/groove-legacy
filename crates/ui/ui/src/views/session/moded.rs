@@ -47,7 +47,10 @@ fn one(ctx: &mut Ctx, (app, ui, open): (&AppState, &Ui, &Open), (view, pane): (V
     let kept = ctx.app.layout.agent;
     ui.session.drawn.set(Some(view));
     let focused = ui.focus == crate::Focus::Middle && view == ui.session.view;
-    let paned = Pane::new().depth(Depth::Bare).edged(focused);
+    let mut paned = Pane::new().depth(Depth::Bare).edged(focused);
+    if view == View::Ask {
+        paned = paned.ringed(groove_ui_kit::base::style::Role::Attention);
+    }
     let mut middle = paned.draw(ctx, pane).room;
     super::status::draw(ctx, &mut middle, (app, ui, open), view);
     ctx.app.layout.agent = middle;
@@ -60,15 +63,15 @@ fn shown(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (view, middle): (View, Rect
     match view {
         View::Agent => agent_pane::draw(ctx, app, ui),
         View::Overview => super::overview::moded::draw(ctx, app, ui, middle),
-        View::Diff if ui.session.reviewing => {
-            let gutter = Edges::xy(ctx.tokens.xl, ctx.tokens.sm);
-            super::review::draw(ctx, app, ui, middle.pad(gutter))
-        }
         View::Diff => super::diff::moded::draw(ctx, app, ui, middle),
         View::Files => super::diff::moded::file(ctx, app, ui, middle),
         View::Forge => super::mr::draw(ctx, app, ui, middle),
         View::Job => super::mr::job_pane(ctx, app, ui, middle),
         View::Kubernetes(_) => super::resources::moded::draw(ctx, app, ui, middle),
         View::Graphs => super::graphs::draw(ctx, app, ui, middle),
+        View::Ask => {
+            let gutter = Edges::xy(ctx.tokens.xl, ctx.tokens.sm);
+            super::review::draw(ctx, app, ui, middle.pad(gutter))
+        }
     }
 }

@@ -29,6 +29,8 @@ pub enum View {
     /// The cluster's list or the open object; on the object's own view, or on the one pinned.
     Kubernetes(Option<ObjectView>),
     Graphs,
+    /// The cluster write or pod command the session waits on, while it waits.
+    Ask,
 }
 
 impl Mode {
@@ -84,7 +86,7 @@ impl View {
     /// The cluster's list, or the open object on its own view.
     pub const KUBERNETES: View = View::Kubernetes(None);
 
-    pub const ALL: [View; 8] = [
+    pub const ALL: [View; 9] = [
         View::Overview,
         View::Agent,
         View::Forge,
@@ -93,6 +95,7 @@ impl View {
         View::Job,
         View::KUBERNETES,
         View::Graphs,
+        View::Ask,
     ];
 
     pub fn mode(self) -> Mode {
@@ -100,7 +103,7 @@ impl View {
             View::Overview => Mode::Overview,
             View::Agent => Mode::Agent,
             View::Forge | View::Diff | View::Files | View::Job => Mode::Change,
-            View::Kubernetes(_) => Mode::Kubernetes,
+            View::Kubernetes(_) | View::Ask => Mode::Kubernetes,
             View::Graphs => Mode::Graphs,
         }
     }
@@ -115,6 +118,7 @@ impl View {
             View::Job => "Job log",
             View::Kubernetes(_) => "Kubernetes",
             View::Graphs => "Graphs",
+            View::Ask => "Ask",
         }
     }
 
@@ -129,7 +133,8 @@ impl View {
     }
 
     /// The views offered: the forge with a worktree, a job's log while one is open, Kubernetes
-    /// with a cluster held, Graphs with a chart or a held cluster that has metrics.
+    /// with a cluster held, Graphs with a chart or a held cluster that has metrics, the ask while
+    /// a cluster write waits.
     pub fn offered(app: &AppState) -> Vec<View> {
         let open = app.session.selected();
         let clusters = open.is_some_and(|one| one.holds_clusters());
@@ -140,6 +145,7 @@ impl View {
             View::Graphs => graphs,
             View::Forge => forge,
             View::Job => app.delivery.job.is_some(),
+            View::Ask => super::review::waiting(app).is_some(),
             _ => true,
         };
         View::ALL.into_iter().filter(up).collect()

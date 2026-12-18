@@ -24,15 +24,18 @@ pub enum Surface {
     Job,
     /// The open object on a view pinned to its pane, beside the object on its own.
     Pinned,
+    /// The change of the cluster write the ask pane shows.
+    Ask,
 }
 
 impl Surface {
-    pub const ALL: [Surface; 5] = [
+    pub const ALL: [Surface; 6] = [
         Surface::Diff,
         Surface::File,
         Surface::Object,
         Surface::Job,
         Surface::Pinned,
+        Surface::Ask,
     ];
 
     pub fn at(self) -> usize {
@@ -42,6 +45,7 @@ impl Surface {
             Surface::Object => 2,
             Surface::Job => 3,
             Surface::Pinned => 4,
+            Surface::Ask => 5,
         }
     }
 }
@@ -72,7 +76,7 @@ impl SessionUi {
             View::Diff | View::Files => true,
             View::Kubernetes(_) => self.edits_object() || self.shows_drift(),
             View::Job => true,
-            View::Forge | View::Overview | View::Agent | View::Graphs => false,
+            View::Forge | View::Overview | View::Agent | View::Graphs | View::Ask => false,
         }
     }
 
@@ -100,24 +104,25 @@ impl SessionUi {
             View::Kubernetes(None) => Surface::Object,
             View::Kubernetes(Some(_)) => Surface::Pinned,
             View::Job => Surface::Job,
+            View::Ask => Surface::Ask,
             _ => Surface::Diff,
         }
     }
 
     /// The change the pane drawn, or the one with the keys, shows: the drift on an object's Diff,
-    /// the cluster write waiting on DIFF, else the worktree's.
-    pub fn slot(&self, app: &groove_controllers::AppState) -> Slot {
-        self.slot_of(self.code_view(), app)
+    /// the cluster write waiting in the ask pane, else the worktree's.
+    pub fn slot(&self) -> Slot {
+        self.slot_of(self.code_view())
     }
 
     /// The change `view` shows.
-    pub fn slot_of(&self, view: View, app: &groove_controllers::AppState) -> Slot {
+    pub fn slot_of(&self, view: View) -> Slot {
         let tab = self.resources.tab().map(|one| one.view);
         match view {
             View::Kubernetes(pinned) if tab.and(pinned.or(tab)) == Some(ObjectView::Diff) => {
                 Slot::Drift
             }
-            View::Diff if app.workspace.reviewed().is_some() => Slot::Write,
+            View::Ask => Slot::Write,
             _ => Slot::Worktree,
         }
     }
@@ -160,6 +165,7 @@ impl SessionUi {
             Surface::File => self.file,
             Surface::Object => self.resources.scroll(),
             Surface::Job => self.job_scroll,
+            Surface::Ask => self.ask_scroll,
             Surface::Pinned if self.pinned_follows() => f32::MAX,
             Surface::Pinned => self.pod_scroll,
         }
@@ -171,6 +177,7 @@ impl SessionUi {
             Surface::File => &mut self.file,
             Surface::Object => self.resources.scroll_mut(),
             Surface::Job => &mut self.job_scroll,
+            Surface::Ask => &mut self.ask_scroll,
             Surface::Pinned => {
                 if let Some(tab) = self.resources.tab_mut() {
                     tab.logs.following = false;
@@ -186,6 +193,7 @@ impl SessionUi {
             Surface::File => self.file_across,
             Surface::Object => self.resources.across(),
             Surface::Job => self.job_across,
+            Surface::Ask => self.ask_across,
             Surface::Pinned => self.pod_across,
         }
     }
@@ -196,6 +204,7 @@ impl SessionUi {
             Surface::File => &mut self.file_across,
             Surface::Object => self.resources.across_mut(),
             Surface::Job => &mut self.job_across,
+            Surface::Ask => &mut self.ask_across,
             Surface::Pinned => &mut self.pod_across,
         }
     }

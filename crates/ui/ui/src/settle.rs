@@ -32,27 +32,11 @@ impl Ui {
         crate::views::session::diff::blocks::follow(self, app);
     }
 
-    /// A session waiting on a cluster write stands on the Diff until it is answered, then goes back.
+    /// A cluster write the session waits on opens the ask pane beside, the keys left where they are.
     fn review(&mut self, app: &AppState) {
-        let Some(selected) = app.session.selected.clone() else {
-            return;
-        };
-        let asks = app.agent.asks(&selected);
-        let waiting = asks.first().map(|one| one.id.clone());
-        self.session.reviewing = waiting.is_some();
-        let held = self.session.left.as_ref();
-        let left = held.filter(|(one, _)| *one == selected);
-        if waiting.is_none() {
-            if let Some((_, mode)) = left {
-                self.session.view = *mode;
-                self.session.left = None;
-            }
-            return;
-        };
-        if left.is_none() {
-            self.session.left = Some((selected, self.session.view));
+        if crate::views::session::review::waiting(app).is_some() {
+            self.session.opened_beside(View::Ask);
         }
-        self.session.pick(View::Diff);
     }
 
     /// The find bar lets go of the keys on a mode change, and while no bar is drawn.

@@ -30,7 +30,8 @@ fn session(home: &std::path::Path, parts: (&mut AppState, &Services, &SyncSpawne
 
 fn psql() -> Value {
     json!({ "context": "kind", "namespace": "paxone", "pod": "db-0",
-        "container": "postgres", "command": ["psql", "-c", "select 'a'"] })
+        "container": "postgres", "command": ["psql", "-c", "select 'a'"],
+        "reason": "Checks the database answers." })
 }
 
 #[test]
@@ -48,6 +49,9 @@ fn a_command_waits_with_what_it_runs() {
     });
     let file = &state.workspace.diff(crate::workspace::Slot::Write).files[0];
     assert_eq!(file.path, "kind/paxone/db-0/postgres.sh");
+    let session = groove_types::SessionId::new(&id);
+    let held = state.agent.reviewed(&session).expect("the ask");
+    assert_eq!(held.payload["reason"], "Checks the database answers.");
 }
 
 #[test]

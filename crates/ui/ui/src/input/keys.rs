@@ -2,6 +2,7 @@
 
 mod agent;
 pub(crate) mod app;
+mod asked;
 mod bar;
 mod board;
 pub(crate) mod chat;
@@ -113,6 +114,9 @@ fn in_session(
         Some(Typed::Planning) => return plan::in_plan((key, mods), ui, app),
         Some(Typed::Chart) => return graphs::in_form(key, mods, ui, app),
         None => {}
+    }
+    if let Some(commands) = asked::answered((key, mods), ui, app) {
+        return commands;
     }
     if let Some(commands) = finding((key, mods), ui, app, keymap, seen) {
         return commands;

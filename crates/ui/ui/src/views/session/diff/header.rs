@@ -34,7 +34,7 @@ pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
     if !folder.is_empty() {
         start.push((format!("  {folder}"), Role::Faint, None));
     }
-    start.extend(counts((app, ui.session.slot(app)), &path));
+    start.extend(counts((app, ui.session.slot()), &path));
     ends(ctx, line, (start, end));
 }
 

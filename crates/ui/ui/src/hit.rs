@@ -130,7 +130,7 @@ pub struct Hits {
     /// How far each column can scroll, one per `Scroller`.
     extents: [f32; EXTENTS],
     /// Each code surface drawn, by `Surface::at`.
-    coded: [Coded; 5],
+    coded: [Coded; 6],
     /// The code surface laid out last.
     laid: Option<Surface>,
     read: Vec<read::Line>,

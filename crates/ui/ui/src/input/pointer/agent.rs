@@ -9,7 +9,7 @@ use crate::views::session::agent_pane::Band;
 use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
-/// A write the agent asks, approved or refused from the review band.
+/// A write the agent asks, approved or refused from the ask pane.
 pub(super) fn reviewed(target: &Target) -> Option<Vec<Command>> {
     let command = match target {
         Target::Approve(id) => agent::Command::Approve { id: id.clone() },
