@@ -7,7 +7,7 @@ use groove_ui_kit::widgets::Bar;
 
 use super::super::opened::Opened;
 use crate::hit::Target;
-use crate::views::grid::{AGED, Fold, Look, Row, Since, Span, tabled};
+use crate::views::grid::{AGED, Fold, Look, Row, Since, Span, Table};
 use crate::views::session::graphs::Metric;
 
 /// How many cells a usage bar takes.
@@ -52,7 +52,7 @@ pub(super) fn rows(tab: &Opened, pod: &PodPart, usage: Option<&Usage>) -> Vec<Ro
     for (one, usage) in pod.containers.iter().zip(&metered) {
         cells.push(row(tab, one, usage));
     }
-    let mut laid = tabled(cells).into_iter();
+    let mut laid = Table::listed(cells).into_iter();
     let mut out = vec![Row::of(lead(laid.next().unwrap_or_default()))];
     for ((one, cells), usage) in pod.containers.iter().zip(laid).zip(metered) {
         let shut = folded(tab, one);

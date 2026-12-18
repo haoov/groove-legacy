@@ -101,7 +101,7 @@ fn a_selection_stays_neutral_in_the_region_that_has_the_keys() {
     let row = row.expect("the selected row");
     let styles = styles(&app);
     assert!(
-        in_colour(&frame, styles.glass_chosen()).contains(&row),
+        in_colour(&frame, styles.here_ground()).contains(&row),
         "held, neutral"
     );
     let accent = styles.color(Role::Accent);

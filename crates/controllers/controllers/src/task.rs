@@ -165,7 +165,7 @@ fn stored(services: &Services, spawner: &dyn Spawner) {
         let time = service.time().await;
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             match read {
-                Ok(order) => state.task.plan = order,
+                Ok(order) => state.task.plan = order.into(),
                 Err(e) => state.failed(e),
             }
             match time {

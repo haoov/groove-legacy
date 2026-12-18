@@ -12,10 +12,11 @@ use crate::hit::Target;
 #[test]
 fn appearance_offers_every_theme_and_a_click_picks_one() {
     let (app, mut ui) = opened();
-    ui.settings.section = crate::views::settings::Section::Appearance;
+    ui.settings.form.section = crate::views::settings::Section::Appearance;
     let (texts, hits) = drawn(&app, &ui);
     for one in ThemeName::ALL {
-        assert!(texts.iter().any(|t| t == one.label()), "{one:?}: {texts:?}");
+        let label = one.label().to_uppercase();
+        assert!(texts.contains(&label), "{one:?}: {texts:?}");
     }
     let mocha = Target::SetPreference(Preference::Theme(ThemeName::Mocha));
     let at = hits.rect_of(&mocha).expect("mocha's word");
@@ -27,10 +28,11 @@ fn appearance_offers_every_theme_and_a_click_picks_one() {
 #[test]
 fn appearance_offers_every_mono_family_and_a_click_picks_one() {
     let (app, mut ui) = opened();
-    ui.settings.section = crate::views::settings::Section::Appearance;
+    ui.settings.form.section = crate::views::settings::Section::Appearance;
     let (texts, hits) = drawn(&app, &ui);
     for one in FontFamily::ALL {
-        assert!(texts.iter().any(|t| t == one.label()), "{one:?}: {texts:?}");
+        let label = one.label().to_uppercase();
+        assert!(texts.contains(&label), "{one:?}: {texts:?}");
     }
     let lilex = Preference::MonoFamily(FontFamily::Lilex);
     let at = hits
@@ -44,7 +46,7 @@ fn appearance_offers_every_mono_family_and_a_click_picks_one() {
 #[test]
 fn one_size_draws_everything_and_a_step_up_asks_for_one_point_more() {
     let (app, mut ui) = opened();
-    ui.settings.section = crate::views::settings::Section::Appearance;
+    ui.settings.form.section = crate::views::settings::Section::Appearance;
     let (texts, hits) = drawn(&app, &ui);
     assert!(texts.iter().any(|t| t == "size"), "{texts:?}");
     let more = Preference::FontSize(app.config.text_size() + 1.0);

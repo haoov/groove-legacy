@@ -58,19 +58,28 @@ pub(crate) fn tab(end: &mut Vec<Piece>, label: &str, (chosen, target): (bool, Ta
     end.push((close.to_string(), Role::Accent, hit));
 }
 
-/// `text` cut to `cols` cells from its end, `…` where it was cut.
+/// `text` cut to `cols` cells from its end, `…` where a character was lost.
 pub(crate) fn cut_end(text: &str, cols: usize) -> String {
+    let text = if width(text) <= cols {
+        text
+    } else {
+        text.trim_end()
+    };
     if width(text) <= cols {
         return text.to_string();
     }
-    let room = cols.saturating_sub(1);
+    let kept = cut(text, cols.saturating_sub(1));
+    if cols == 0 { kept } else { kept + "…" }
+}
+
+/// The characters of `text` that fit in `cols` cells.
+pub(crate) fn cut(text: &str, cols: usize) -> String {
     let mut taken = 0;
     let fits = |one: &char| {
         taken += UnicodeWidthChar::width(*one).unwrap_or(0);
-        taken <= room
+        taken <= cols
     };
-    let kept: String = text.chars().take_while(fits).collect();
-    if cols == 0 { kept } else { kept + "…" }
+    text.chars().take_while(fits).collect()
 }
 
 /// `start` from the left, `end` against the right; `start` cut where they would meet.
@@ -87,17 +96,6 @@ pub(crate) fn ends(ctx: &mut Ctx, line: Rect, (start, end): (Vec<Piece>, Vec<Pie
     }
     pieces(ctx, line, 0, kept);
     pieces(ctx, line, from, end);
-}
-
-/// One tab at a rule's end: `[WORD]` when chosen, ` WORD ` otherwise, the whole of it a click.
-pub(crate) fn tabbed<'a>(end: &mut Vec<Span<'a>>, label: String, (chosen, target): (bool, Target)) {
-    let (open, close, role) = match chosen {
-        true => ("[", "]", Role::Text),
-        false => (" ", " ", Role::Faint),
-    };
-    end.push(Span::sign(open, Role::Accent).on(target.clone()));
-    end.push(Span::named(label, role).on(target.clone()));
-    end.push(Span::sign(close, Role::Accent).on(target));
 }
 
 /// `r reply  x resolve`: each key in the accent, its word after it, the pair a lit click.

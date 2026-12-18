@@ -21,7 +21,7 @@ pub(super) fn reorder(
     let waiting = state.task.waiting(&state.session.worked());
     let shown = state.task.planned(&waiting);
     let order = groove_task_service::moved(&shown, &landing.external_id, landing.before.as_ref());
-    state.task.plan = order.clone();
+    state.task.plan = order.clone().into();
     let service = services.task.clone();
     crate::spawn::record(spawner, async move { service.save(order).await });
 }

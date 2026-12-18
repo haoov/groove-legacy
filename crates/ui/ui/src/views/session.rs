@@ -20,7 +20,7 @@ mod review;
 mod state;
 mod status;
 
-pub(crate) use manual::{foot_band, rows_tall, rows_used, told_row};
+pub(crate) use manual::{TerminalPane, foot_band, rows_tall, rows_used, told};
 pub use state::{Drafted, Face, Mode, NameFor, Naming, Noting, Prompt, SessionUi, Surface, View};
 
 use groove_controllers::AppState;

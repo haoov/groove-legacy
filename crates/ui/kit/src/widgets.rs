@@ -23,8 +23,8 @@ mod plot;
 mod popup;
 mod scrolled;
 mod search;
+mod sort;
 mod status;
-mod table;
 mod tabs;
 mod terminal;
 mod toggle;
@@ -46,7 +46,7 @@ pub use inset::{
     rounded_slice,
 };
 pub use list::{Row, glass_list, list};
-pub use menu::{glass_menu, glass_size, menu_pane, menu_row};
+pub use menu::menu_pane;
 pub use meter::{Bar, meter};
 pub use modal::{Corner, dimmed, ground_lattice, ground_under, modal, panel_at, panel_head};
 pub use neurons::{NEURON_MS, neurons};
@@ -55,13 +55,10 @@ pub use plot::{Drawn, Plot, cursor_tip, moment, plot, short};
 pub use popup::{Piece, Said, highlighted, popup};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
 pub use search::Search;
+pub use sort::{ranked, sort_clicked};
 pub use status::{status_line, status_tabs};
-pub use table::{
-    Act, Band, Cell, Column, Laid, Line, Rows, Shown, Slot, Sorted, Table, Width, ranked,
-    sort_clicked,
-};
 pub use tabs::{Tab, marked_glass_tabs, tab_group};
-pub use terminal::grid_of;
 pub use terminal::screen;
+pub use terminal::{CellRow, cell_rows, grid_of};
 pub use toggle::Toggle;
 pub use typed::{caret_bar, text_band, wavy};

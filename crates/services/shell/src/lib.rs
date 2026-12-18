@@ -7,9 +7,9 @@ mod typed;
 
 use std::path::{Path, PathBuf};
 
-use groove_types::{Error, SessionId, ThemeName};
+use groove_types::{Error, Revision, SessionId, ThemeName};
 
-pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Run, Select, Terminal, bash};
+pub use groove_terminal::{AnsiPalette, Hooks, PtySpec, Rc, Run, Select, Shape, Terminal, bash};
 
 /// One terminal of a session; `terminal` is `None` while it starts, or when it failed.
 #[derive(Debug)]
@@ -31,6 +31,7 @@ pub struct Shell {
 pub struct State {
     sessions: Vec<(SessionId, Shell)>,
     next: u64,
+    revision: Revision,
 }
 
 impl State {
@@ -39,7 +40,13 @@ impl State {
         held.map(|(_, one)| one)
     }
 
+    /// Moves each time a shell is added, changed or taken out.
+    pub fn revision(&self) -> u64 {
+        self.revision.get()
+    }
+
     fn shell_mut(&mut self, session: &SessionId, id: u64) -> Option<&mut Shell> {
+        self.revision = Revision::next();
         let held = self.sessions.iter_mut().find(|(one, _)| one == session);
         held.map(|(_, one)| one).filter(|one| one.id == id)
     }
@@ -83,6 +90,7 @@ impl State {
         };
         let gone = self.end(session);
         self.sessions.push((session.clone(), shell));
+        self.revision = Revision::next();
         (self.next, gone)
     }
 

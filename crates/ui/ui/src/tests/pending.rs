@@ -30,9 +30,9 @@ fn a_question_about_a_session_left_behind_goes_with_it() {
 fn settings_shut_while_binding_take_no_chord_after() {
     let mut ui = Ui::default();
     ui.settings.open = true;
-    ui.settings.binding = Some(Action::Palette);
+    ui.settings.form.binding = Some(Action::Palette);
     ui.close_settings();
-    assert_eq!(ui.settings.binding, None);
+    assert_eq!(ui.settings.form.binding, None);
 }
 
 #[test]

@@ -37,7 +37,7 @@ fn clusters() -> (AppState, Ui) {
             login,
         },
     );
-    ui.settings.section = Section::Clusters;
+    ui.settings.form.section = Section::Clusters;
     (app, ui)
 }
 

@@ -199,7 +199,13 @@ fn menu_over(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), but
             true => ((rect.right(), rect.bottom() + sm), Corner::TopRight),
             false => ((rect.right(), rect.y - sm), Corner::BottomRight),
         };
-        let menu = crate::Menu { at, corner, of };
+        let opened = Default::default();
+        let menu = crate::Menu {
+            at,
+            corner,
+            of,
+            opened,
+        };
         ui.overlay = Some(crate::Overlay::Menu(menu));
     }
 }

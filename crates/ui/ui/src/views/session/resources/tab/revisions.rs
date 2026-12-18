@@ -8,7 +8,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::{Link, Opened, Opens, Section};
 use super::describe::Part;
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, tabled};
+use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, Table};
 
 /// The section, titled by the sync: `OUT OF SYNC · 3 resources · target moved` on the warning.
 pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static> {
@@ -51,7 +51,7 @@ fn rows(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Row<'static>> {
     let revisions = lines.iter_mut().filter(|(revision, _)| *revision);
     let mut rows: Vec<&mut Row<'static>> = revisions.map(|(_, row)| row).collect();
     cells.extend(rows.iter_mut().map(|row| std::mem::take(&mut row.spans)));
-    let mut set = tabled(cells)
+    let mut set = Table::listed(cells)
         .into_iter()
         .map(|cells| [vec![Span::gap(4)], cells].concat());
     let header = Row::of(set.next().unwrap_or_default());

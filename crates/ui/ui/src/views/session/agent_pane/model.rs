@@ -104,60 +104,19 @@ fn contained((held, size): (u64, Option<u64>)) -> Option<Gauge> {
     })
 }
 
-pub(crate) use menu::draw as menu;
 pub(super) use menu::gauge;
 
 mod menu {
-    //! The models' menu on glass: `MODEL` and its rows; the gauges the sidebar draws.
+    //! The gauges the sidebar draws.
 
-    use groove_gfx::{Edges, Rect};
+    use groove_gfx::Rect;
     use groove_ui_kit::base::style::Role;
-    use groove_ui_kit::layout::{Spec, column_in, stack};
-    use groove_ui_kit::shape::{band, kept_in};
+    use groove_ui_kit::shape::band;
     use groove_ui_kit::text::Label;
-    use groove_ui_kit::widgets::{menu_pane, menu_row, meter};
+    use groove_ui_kit::widgets::meter;
 
     use crate::ctx::Ctx;
-    use crate::hit::Target;
-    use crate::menu::{Gauge, Menu, Told};
-    use groove_ui_kit::widgets::Corner;
-    use groove_ui_kit::widgets::{cap, cap_right};
-
-    /// The menu with its corner at the menu's point, kept in the window.
-    pub(crate) fn draw(ctx: &mut Ctx, open: &Menu, rows: &[Told]) {
-        let row = ctx.tokens.row;
-        let tall = (1 + rows.len()) as f32 * row;
-        let wide = ctx.tokens.aside_far;
-        let at = match open.corner {
-            Corner::BottomRight => (open.at.0 - wide, open.at.1 - tall),
-            Corner::BottomLeft => (open.at.0, open.at.1 - tall),
-            Corner::TopRight => (open.at.0 - wide, open.at.1),
-            Corner::TopLeft => open.at,
-        };
-        let card = kept_in(at, (wide, tall), ctx.window);
-        ctx.layer();
-        menu_pane(ctx, card);
-        let mut room = card;
-        head(ctx, &mut room, "model");
-        let last = rows.len().saturating_sub(1);
-        let (laid, _) = stack(room, &vec![Spec::tall(row); rows.len()]);
-        for (at, (one, line)) in rows.iter().zip(laid).enumerate() {
-            let ends = (false, at == last);
-            menu_row(ctx, line, Target::MenuRow(at), (one.current, ends));
-            let mut inner = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-            if one.current {
-                cap_right(ctx, &mut inner, "current", Role::Accent);
-            }
-            Label::new(&one.label, ctx.styles.body(Role::Text)).draw(ctx, inner);
-        }
-    }
-
-    fn head(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-        let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-        *room = rest;
-        let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-        cap(ctx, &mut line, word, Role::Ghost);
-    }
+    use crate::menu::Gauge;
 
     /// Its label and value, the gauge under, and when it resets beside the value.
     pub(in crate::views::session::agent_pane) fn gauge(ctx: &mut Ctx, two: Rect, one: &Gauge) {

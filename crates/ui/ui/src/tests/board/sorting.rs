@@ -70,12 +70,11 @@ fn a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists() {
         .board
         .widths
         .get(&List::Review)
-        .and_then(|one| one.get("author"));
+        .and_then(|one| one.get("AUTHOR"))
+        .copied();
+    let cell = edge.w / 2.0;
     let moved = header.w + 40.0;
-    assert!(
-        wide.is_some_and(|wide| (wide - moved).abs() < 0.01),
-        "{wide:?}"
-    );
+    assert_eq!(wide, Some((moved / cell).round()), "whole cells");
     assert!(ui.board.open, "the drag keeps the panel");
     press(Key::Tab, Modifiers::default(), &mut ui, &app);
     assert!(!ui.board.widths.contains_key(&List::Next), "kept per list");
@@ -83,7 +82,7 @@ fn a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists() {
     assert_eq!(ui.board.list, List::Review);
     let (_, hits) = render(&app, &ui, window());
     let after = hits.rect_of(&Target::BoardSort(2)).expect("the header");
-    assert!((after.w - moved).abs() < 0.01, "{} drawn {moved}", after.w);
+    assert!((after.w - moved).abs() <= cell, "{} drawn {moved}", after.w);
 }
 
 #[test]
@@ -102,7 +101,7 @@ fn up_next_sorted_by_a_header_is_not_reordered_until_a_third_click_brings_the_pl
     sort_by(&app, &mut ui, 1);
     let plan = ["waiting one", "waiting two", "waiting three"];
     assert_eq!(titles(&app, &ui), plan);
-    ui.board.selected = Some(0);
+    crate::views::board::hold(&app, &mut ui, 0);
     assert!(
         !press(Key::Down, ALT, &mut ui, &app).is_empty(),
         "the plan moves again"

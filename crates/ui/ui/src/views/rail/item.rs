@@ -1,87 +1,105 @@
+//! A session's rows on the rail: its title, then its number, what its agent does, its plan and age.
+
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
 use groove_types::{AgentStatus, Ask, AttentionClass, SessionId};
+use groove_ui_kit::base::mark::Mark;
+use groove_ui_kit::base::style::Role;
+use groove_ui_kit::widgets::Bar;
 
 use super::kind;
 use crate::components::asks_to;
-use crate::ctx::Ctx;
 use crate::hit::Target;
-use groove_ui_kit::base::ground::Ground;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::base::tokens::Tokens;
-use groove_ui_kit::layout::{Spec, column_in, row_in};
-use groove_ui_kit::shape::{ground, square};
-use groove_ui_kit::text::{Label, ago};
-use groove_ui_kit::widgets::flat_row;
+use crate::views::grid::{Folding, Ground, Row, Since, Span};
 
-/// The row's two lines: the title, then the number, the state and the age.
-pub fn height(tokens: &Tokens) -> f32 {
-    (tokens.sm + tokens.line) * 2.0 + tokens.xs
-}
+/// The rows a session takes: its title, its state, a blank under them.
+pub(crate) const ROWS: usize = 3;
 
-/// The title across the first line; the rest on the second.
-pub fn draw(ctx: &mut Ctx, app: &AppState, rect: Rect, open: &Open) {
+/// The cells the plan's meter takes.
+const METER: usize = 6;
+
+/// The session's rows, each folding back to its section and tinted while it waits on the user.
+pub(crate) fn rows<'a>(app: &'a AppState, open: &'a Open, cols: usize) -> Vec<Row<'a>> {
     let id = &open.session.id;
-    let row = grounded(ctx, app, rect, id);
-    let (xs, sm, md) = (ctx.tokens.xs, ctx.tokens.sm, ctx.tokens.md);
-    let body = row.pad(Edges::across(md, md));
-    let line = ctx.tokens.line;
-    let specs = [
-        Spec::tall(sm),
-        Spec::tall(line),
-        Spec::tall(xs),
-        Spec::tall(line),
-        Spec::fill(),
-    ];
-    let [_, head, _, under, _] = column_in(body, specs);
-    Label::new(&open.session.title, ctx.styles.label(Role::Text)).draw(ctx, head);
-    second(ctx, app, under, open);
-}
-
-/// The number, then what the agent does or asks; the age last.
-fn second(ctx: &mut Ctx, app: &AppState, mut room: Rect, open: &Open) {
-    let (id, sm) = (&open.session.id, ctx.tokens.sm);
-    waited(ctx, app, &mut room, id);
-    progress(ctx, &mut room, open);
-    let number = kind::number(app, open).unwrap_or_else(|| "explore".to_string());
-    let faint = ctx.styles.small(Role::Faint);
-    let Some((ask, waiting)) = asked(app, id) else {
-        Label::new(&number, faint).left(ctx, &mut room, sm);
-        return state(ctx, app, &mut room, open);
+    let under = Row {
+        ground: tint_of(app, id).map_or(Ground::Plain, Ground::Tint),
+        fold: Some(Folding {
+            target: Target::SectionFold(open.state.section),
+            head: false,
+        }),
+        ..Row::default()
     };
-    let label = ask_label(&ask, waiting);
-    let style = ctx.styles.small(Role::Attention);
-    let both = ctx.measure(&number, &faint) + sm + ctx.measure(&label, &style);
-    if both <= room.w {
-        Label::new(&number, faint).left(ctx, &mut room, sm);
-    }
-    Label::new(&label, style).left(ctx, &mut room, 0.0);
+    let title = Row {
+        spans: vec![
+            Span::gap(1),
+            Span::named(open.session.title.as_str(), Role::Text),
+        ],
+        target: Some(Target::Session(id.clone())),
+        ..under.clone()
+    };
+    let end = ended(app, open);
+    let room = cols.saturating_sub(end.iter().map(Span::width).sum::<usize>() + 1);
+    let second = Row {
+        spans: second(app, open, room),
+        end,
+        joined: true,
+        ..under.clone()
+    };
+    let blank = Row {
+        joined: true,
+        ..under
+    };
+    vec![title, second, blank]
 }
 
-/// How far the plan went, as a meter and a count left of the age; nothing without steps.
-fn progress(ctx: &mut Ctx, room: &mut Rect, open: &Open) {
+/// The number, then what the agent asks or does; an ask too long for `room` takes the number's place.
+fn second<'a>(app: &AppState, open: &Open, room: usize) -> Vec<Span<'a>> {
+    let id = &open.session.id;
+    let number = kind::number(app, open).unwrap_or_else(|| "explore".to_string());
+    let mut out = vec![Span::gap(1)];
+    let numbered = [Span::thin(number, Role::Faint), Span::gap(1)];
+    if let Some((ask, waiting)) = asked(app, id) {
+        let ask = Span::thin(ask_label(&ask, waiting), Role::Attention);
+        let wide: usize = numbered.iter().map(Span::width).sum();
+        if 1 + wide + ask.width() <= room {
+            out.extend(numbered);
+        }
+        out.push(ask);
+        return out;
+    }
+    out.extend(numbered);
+    let (label, role) = state_of(app, open);
+    if role == Role::Working {
+        out.extend([Span::icon(Mark::Busy, role), Span::gap(1)]);
+    }
+    out.push(Span::thin(label, role));
+    out
+}
+
+/// How far the plan went, as a meter and a count, then how long the agent has waited.
+fn ended<'a>(app: &AppState, open: &Open) -> Vec<Span<'a>> {
+    let mut out = Vec::new();
     let (done, all) = open.plan.progress();
-    if all == 0 {
-        return;
+    if all > 0 {
+        let share = crate::views::session::plan::share(&open.plan);
+        let bar = Bar {
+            fill: Some(share),
+            tick: None,
+            role: Role::Working,
+        };
+        let said = format!("{done}/{all}");
+        out.extend([
+            Span::bar(METER, bar),
+            Span::gap(1),
+            Span::thin(said, Role::Faint),
+        ]);
+        out.push(Span::gap(1));
     }
-    let sm = ctx.tokens.sm;
-    let said = format!("{done}/{all}");
-    Label::new(&said, ctx.styles.small(Role::Faint)).right(ctx, room, sm);
-    let wide = (ctx.tokens.xl * 2.0 + ctx.tokens.lg).min(room.w / 2.0);
-    let gauge;
-    [*room, _, gauge] = row_in(*room, [Spec::fill(), Spec::wide(sm), Spec::wide(wide)]);
-    let share = crate::views::session::plan::share(&open.plan);
-    groove_ui_kit::widgets::meter(ctx, gauge, share, Role::Working);
-}
-
-/// The row's tint, then its held or hovered ground over it.
-fn grounded(ctx: &mut Ctx, app: &AppState, rect: Rect, id: &SessionId) -> Rect {
-    if let Some(role) = tint_of(app, id) {
-        ground(ctx, rect, Ground::RowTint(role));
+    if let Some(activity) = app.agent.activity(&open.session.id) {
+        out.push(Span::since(Since::Ago(activity.changed_at), Role::Ghost));
     }
-    let up = app.session.selected.as_ref() == Some(id);
-    flat_row(ctx, rect, Target::Session(id.clone()), up)
+    out.push(Span::gap(1));
+    out
 }
 
 /// Attention while it asks, done while done and unseen.
@@ -108,35 +126,6 @@ fn ask_label(ask: &Ask, waiting: usize) -> String {
         1 => asks_to(&ask.op),
         n => format!("{} · +{}", asks_to(&ask.op), n - 1),
     }
-}
-
-fn activity_age(ctx: &Ctx, app: &AppState, id: &SessionId) -> Option<String> {
-    let activity = app.agent.activity(id)?;
-    Some(ago(activity.changed_at.age_at(ctx.now)))
-}
-
-/// How long the agent has waited, at the right of `room`.
-fn waited(ctx: &mut Ctx, app: &AppState, room: &mut Rect, id: &SessionId) {
-    let sm = ctx.tokens.sm;
-    let Some(text) = activity_age(ctx, app, id) else {
-        [*room, _] = row_in(*room, [Spec::fill(), Spec::wide(sm)]);
-        return;
-    };
-    Label::new(&text, ctx.styles.small(Role::Ghost)).right(ctx, room, sm);
-}
-
-/// The state line. A working agent's mark turns; every other state stands still.
-fn state(ctx: &mut Ctx, app: &AppState, room: &mut Rect, open: &Open) {
-    let (label, role) = state_of(app, open);
-    let style = ctx.styles.small(role);
-    if role == Role::Working {
-        let (size, xs) = (style.size, ctx.tokens.xs);
-        let mark;
-        [mark, _, *room] = row_in(*room, [Spec::wide(size), Spec::wide(xs), Spec::fill()]);
-        let box_ = square(mark, size);
-        groove_ui_kit::widgets::busy(ctx, box_, role);
-    }
-    Label::new(&label, style).left(ctx, room, 0.0);
 }
 
 /// What the agent is doing, and its colour.

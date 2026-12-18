@@ -13,6 +13,7 @@ impl State {
 
     pub fn end(&mut self, session: &SessionId) -> Option<Shell> {
         let at = self.sessions.iter().position(|(id, _)| id == session)?;
+        self.revision = groove_types::Revision::next();
         Some(self.sessions.remove(at).1)
     }
 }

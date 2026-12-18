@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use groove_controllers::AppState;
 use groove_types::{ObjectRow, WatchKey};
-use groove_ui_kit::widgets::Sorted;
 
 use super::plan::Plan;
 use crate::views::session::resources::scope::{self, ResourcesUi};
@@ -60,14 +59,11 @@ impl Kept {
     }
 }
 
-/// Where the header's sort mark stands, for the column `sort` names.
-fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<Sorted> {
+/// The column `sort` names, and whether downwards.
+fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<(usize, bool)> {
     let (label, descending) = sort?;
     let column = plan.labels.iter().position(|one| one == label)?;
-    Some(Sorted {
-        column,
-        descending: *descending,
-    })
+    Some((column, *descending))
 }
 
 /// The rows ordered by the column `sort` names, each cell read once; `at` is each row, aligned.
@@ -77,7 +73,7 @@ pub(super) fn sorted<'a>(
     plan: &Plan,
     sort: Option<&(String, bool)>,
 ) -> Vec<(usize, usize)> {
-    let Some(Sorted { column, descending }) = mark(plan, sort) else {
+    let Some((column, descending)) = mark(plan, sort) else {
         return rows;
     };
     let named = usize::from(plan.clusters) + usize::from(plan.namespaces);

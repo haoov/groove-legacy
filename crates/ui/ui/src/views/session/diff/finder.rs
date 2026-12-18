@@ -26,7 +26,7 @@ pub(crate) fn row_over(
     column: &mut Rect,
     search: Search<'_, Target>,
     counted: Option<&str>,
-) {
+) -> Rect {
     let (bar, sm) = (ctx.tokens.bar, ctx.tokens.sm);
     let [bar, _, rest] = column_in(*column, [Spec::tall(bar), Spec::tall(sm), Spec::fill()]);
     *column = rest;
@@ -38,10 +38,11 @@ pub(crate) fn row_over(
     if let Some(text) = counted {
         count(ctx, field, text);
     }
+    field
 }
 
 /// How many matches there are, at the bar's own end.
-fn count(ctx: &mut Ctx, bar: Rect, text: &str) {
+pub(crate) fn count(ctx: &mut Ctx, bar: Rect, text: &str) {
     let style = ctx.styles.code(Role::Faint);
     let width = ctx.measure(text, &style);
     let wide = |width: f32| Spec::default().width(width);

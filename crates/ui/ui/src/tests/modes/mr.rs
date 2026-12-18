@@ -72,6 +72,30 @@ fn forge_stands_in_change_and_with_no_mr_asks_the_agent_to_open_one() {
 }
 
 #[test]
+fn with_no_mr_enter_on_its_row_asks_the_agent_to_open_one() {
+    let mut ui = moded();
+    (ui.session.view, ui.focus) = (View::Forge, crate::Focus::Middle);
+    let bare = full_app();
+    let metrics = window();
+    let mut asked = Vec::new();
+    for key in [crate::input::Key::Char('j'), crate::input::Key::Enter] {
+        let (_, hits) = crate::view(&bare, &ui, metrics, &mut Fonts::embedded());
+        let pressed = crate::input::Input::Key {
+            key,
+            mods: Default::default(),
+        };
+        asked = crate::input::handle(pressed, &mut ui, &bare, &hits, metrics);
+    }
+    let said = matches!(
+        asked.as_slice(),
+        [groove_controllers::Command::Agent(
+            groove_controllers::agent::Command::Say { .. }
+        )]
+    );
+    assert!(said, "{asked:?}");
+}
+
+#[test]
 fn the_mr_tab_holds_its_card_its_activity_its_facts_and_its_pipeline() {
     let app = reviewed();
     let mut ui = moded();

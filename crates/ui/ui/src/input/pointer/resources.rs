@@ -187,6 +187,7 @@ fn logs(target: &Target, ui: &mut Ui, hits: &Hits) -> Option<Vec<Command>> {
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
                 of: Of::LogRanges,
             }));
             Some(Vec::new())

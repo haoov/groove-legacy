@@ -34,7 +34,7 @@ fn mapped() -> (AppState, Ui) {
     )];
     let mut ui = Ui::default();
     ui.settings.open = true;
-    ui.settings.section = Section::Providers;
+    ui.settings.form.section = Section::Providers;
     (app, ui)
 }
 

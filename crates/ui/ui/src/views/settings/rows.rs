@@ -21,6 +21,7 @@ use groove_controllers::config_service::Preference;
 use groove_ui_kit::base::style::Role;
 
 use crate::hit::Target;
+use crate::views::grid::{Choice, Field};
 
 /// The sections, in the order the list stands.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -62,67 +63,31 @@ impl Section {
     }
 }
 
-/// What a row holds, and what a click on it sets.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Value {
-    /// Read only here; a path or an id is `mono`.
-    Text {
-        text: String,
-        mono: bool,
-    },
-    Toggle {
-        on: bool,
-        flip: Preference,
-    },
-    /// A number, with what one step down and one step up set.
-    Count {
-        shown: String,
-        less: Option<Preference>,
-        more: Preference,
-    },
-    /// One of a few, each with the preference that picks it; `true` is the one held.
-    Choice(Vec<(&'static str, bool, Preference)>),
-    /// A state in its colour, with what a click beside it does.
-    State {
-        shown: String,
-        role: Role,
-        act: Option<(&'static str, Target)>,
-    },
-    /// A value as the button that changes it, and what a click beside it does.
-    Picker {
-        shown: String,
-        role: Role,
-        target: Target,
-        act: Option<(&'static str, Target)>,
-    },
-    /// A field being typed into, which a click gives the keys.
-    Input {
-        shown: String,
-        /// What is shown before the caret, while the field has the keys.
-        caret: Option<String>,
-        target: Target,
-    },
-    /// A skill: on, off, or `None` for always on; what it does; and its delete.
-    Skill {
-        id: String,
-        on: Option<bool>,
-        said: String,
-        deletes: bool,
-    },
-    /// What a source holds for one of Groove's slots, as its picker, and the gap's cost beside.
-    Mapped {
-        shown: String,
-        role: Role,
-        target: Target,
-        note: Option<(String, Role)>,
-    },
-    /// A task source's toggle, what it says beside, and the action that answers it.
-    Source {
-        on: bool,
-        target: Target,
-        said: Option<(String, Role)>,
-        act: Option<(&'static str, Target)>,
-    },
+pub type Value = Vec<Field<'static>>;
+
+pub(super) fn toggle(on: bool, flip: Preference) -> Value {
+    vec![Field::switch(on, Target::SetPreference(flip))]
+}
+
+/// One of a few, each with the preference that picks it; `true` is the one held.
+pub(super) fn choice(options: &[(&'static str, bool, Preference)]) -> Value {
+    let each = options.iter().map(|(word, held, pick)| {
+        Choice::new(
+            word.to_uppercase(),
+            *held,
+            Target::SetPreference(pick.clone()),
+        )
+    });
+    vec![Field::Choice(each.collect())]
+}
+
+/// A state in its colour, with what a click beside it does.
+pub(super) fn stated(shown: String, role: Role, act: Option<(&'static str, Target)>) -> Value {
+    vec![Field::State {
+        shown: shown.into(),
+        role,
+        act,
+    }]
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -152,15 +117,14 @@ impl Row {
         }
     }
 
-    /// A value read only here, in mono.
+    /// A value read only here.
     pub fn text(
         section: Section,
         label: &'static str,
         words: &'static str,
         text: impl Into<String>,
     ) -> Self {
-        let text = text.into();
-        Self::new(section, label, words, Value::Text { text, mono: true })
+        Self::new(section, label, words, stated(text.into(), Role::Text, None))
     }
 
     /// A state in its colour, with what a click beside it does.
@@ -170,7 +134,7 @@ impl Row {
         (shown, role): (String, Role),
         act: Option<(&'static str, Target)>,
     ) -> Self {
-        Self::new(section, label, words, Value::State { shown, role, act })
+        Self::new(section, label, words, stated(shown, role, act))
     }
 
     /// Whether every word of the query is in its section, group, label or words.

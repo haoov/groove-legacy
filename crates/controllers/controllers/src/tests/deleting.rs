@@ -29,7 +29,7 @@ fn a_deleted_session_takes_its_feed_lines_and_launch_files() {
     for id in &ids {
         crate::tests::fixture::started(&mut state, &services, &spawner, id);
     }
-    state.session.feed = ids.iter().map(line).collect();
+    *state.session.feed = ids.iter().map(line).collect();
     let launched = |id: &groove_types::SessionId| {
         home.path()
             .join("data/agent-launch")
@@ -44,7 +44,7 @@ fn a_deleted_session_takes_its_feed_lines_and_launch_files() {
     dispatch(Cmd::Session(delete), &mut state, &services, &spawner);
     spawner.drain(&mut state, &services);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
-    assert_eq!(state.session.feed, [line(&ids[0])]);
+    assert_eq!(*state.session.feed, [line(&ids[0])]);
     assert!(!launched(&ids[1]), "its launch files are gone");
     assert!(launched(&ids[0]), "the other's stay");
 }

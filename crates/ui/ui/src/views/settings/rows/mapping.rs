@@ -8,8 +8,9 @@ use groove_types::{
 };
 use groove_ui_kit::base::style::Role;
 
-use super::{Row, Section, Value};
+use super::{Row, Section};
 use crate::hit::Target;
+use crate::views::grid::Field;
 
 /// One thing Groove maps onto a source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,7 +160,7 @@ pub(super) fn gaps(held: &Held) -> usize {
         .iter()
         .chain(&blocks.statuses)
         .chain(&blocks.priorities);
-    let gap = |one: &&Row| matches!(&one.value, Value::Mapped { role, .. } if *role != Role::Text);
+    let gap = |one: &&Row| matches!(one.value.first(), Some(Field::Pick { role, .. }) if *role != Role::Text);
     all.filter(gap).count()
 }
 
@@ -186,12 +187,12 @@ fn slotted(held: &Held, slot: Slot, label: &'static str) -> Row {
         Slot::Priority(_) => "priority value",
         Slot::Unit => "estimate unit hours days",
     };
-    let value = Value::Mapped {
+    let mut value = vec![Field::Pick {
         shown,
         role,
         target: Target::SettingsPick(held.id(), slot),
-        note,
-    };
+    }];
+    value.extend(note.map(|(note, role)| Field::state(note, role)));
     Row::new(Section::Providers, label, words, value)
 }
 

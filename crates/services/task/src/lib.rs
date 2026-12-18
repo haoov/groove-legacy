@@ -39,7 +39,7 @@ pub struct State {
     /// The tasks a read is out for.
     pub syncing: std::collections::BTreeSet<ExternalId>,
     /// The order the user gave them.
-    pub plan: Vec<Placed>,
+    pub plan: groove_types::Stamped<Vec<Placed>>,
     /// What each task has measured, and the clock that measures it.
     pub time: std::collections::BTreeMap<ExternalId, TimeSummary>,
     pub timer: Timer,

@@ -40,20 +40,20 @@ pub struct AppState {
     /// When the user last did anything, which is what the clock counts as work.
     pub acted_at: groove_types::Timestamp,
     /// What a job could not do, newest last; the feed shows them.
-    pub errors: Vec<Told<groove_types::Error>>,
+    pub errors: groove_types::Stamped<Vec<Told<groove_types::Error>>>,
     /// What a job wants the user to hear, newest last.
-    pub notes: Vec<Told<String>>,
+    pub notes: groove_types::Stamped<Vec<Told<String>>>,
     /// Jobs the user is waiting on, oldest first.
-    pub pending: Vec<Pending>,
+    pub pending: groove_types::Stamped<Vec<Pending>>,
     next_pending: u64,
     pub task: groove_task_service::State,
     pub session: groove_session_service::State,
     pub workspace: groove_types::Stamped<groove_workspace_service::State>,
     pub delivery: groove_delivery_service::State,
     pub agent: groove_agent_service::State,
-    pub skill: groove_skill_service::State,
+    pub skill: groove_types::Stamped<groove_skill_service::State>,
     pub shell: groove_shell_service::State,
-    pub config: groove_config_service::State,
+    pub config: groove_types::Stamped<groove_config_service::State>,
     pub cluster: groove_types::Stamped<groove_cluster_service::State>,
     /// What the clipboard held when the surface asked; `Some(None)` when it held no text.
     pub pasted: Option<Option<String>>,

@@ -116,8 +116,8 @@ fn wrapping_turns_on_from_settings_or_the_palette() {
         .find(|one| one.label == "wrap long lines")
         .expect("the toggle");
     assert!(matches!(
-        wrap.value,
-        crate::views::settings::rows::Value::Toggle { on: true, .. }
+        wrap.value.first(),
+        Some(crate::views::grid::Field::Toggle { on: true, .. })
     ));
 }
 

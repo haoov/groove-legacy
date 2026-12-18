@@ -1,43 +1,12 @@
-//! How the feed stands on the rail: its open runs, and a line's entry.
+//! A feed line's entry, floating beside the rail.
 
-use groove_gfx::{Color, Fonts};
-use groove_types::{TimelineKind, Timestamp};
-use groove_ui_kit::base::style::Styles;
-use groove_ui_kit::base::tokens::Tokens;
+use groove_gfx::Fonts;
+use groove_types::Timestamp;
 
-use super::{fed, on_feed, runs};
+use super::{fed, on_feed};
 use crate::hit::Target;
 use crate::tests::{click, window};
 use crate::{Ui, view};
-
-/// The quads in `color` the feed drew.
-fn grounds(app: &groove_controllers::AppState, ui: &Ui, color: impl Fn(&Styles) -> Color) -> usize {
-    let (frame, _) = view(app, ui, window(), &mut Fonts::embedded());
-    let feed = crate::layout::Layout::of(window(), ui).sessions;
-    let color = color(&Styles::new(app.config.theme(), Tokens::new(1.0)));
-    frame.layers()[0]
-        .quads
-        .iter()
-        .filter(|quad| quad.color == color && quad.rect.y >= feed.y && quad.rect.x < feed.right())
-        .count()
-}
-
-#[test]
-fn an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it() {
-    let app = runs();
-    let mut ui = on_feed();
-    let held = |ui: &Ui| grounds(&app, ui, Styles::glass_chosen);
-    let shut = held(&ui);
-    ui.rail.open = Some(crate::views::rail::RunKey {
-        fold: crate::views::rail::Fold::Event(TimelineKind::Commit),
-        newest: Timestamp::new(70),
-    });
-    assert_eq!(
-        held(&ui),
-        shut + 1,
-        "the run's own line, its three lines bare"
-    );
-}
 
 #[test]
 fn a_line_under_the_pointer_floats_its_entry_the_pointer_reaches_it_and_its_copy_copies_it() {

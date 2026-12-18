@@ -7,6 +7,7 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
+use super::ink::{Ink, Pen};
 use super::since::Since;
 use crate::hit::Target;
 
@@ -28,11 +29,11 @@ pub(crate) enum Face {
     Link,
 }
 
-/// Characters on consecutive cells, in one face and role, a click where it has a target.
+/// Characters on consecutive cells, in one face and ink, a click where it has a target.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Span<'a> {
     pub text: Cow<'a, str>,
-    pub role: Role,
+    pub ink: Ink,
     pub face: Face,
     pub target: Option<Target>,
     /// An icon from the span's first cell, in place of its text, turned by eighths.
@@ -51,7 +52,7 @@ impl<'a> Span<'a> {
     pub(crate) fn thin(text: impl Into<Cow<'a, str>>, role: Role) -> Self {
         Self {
             text: text.into(),
-            role,
+            ink: Ink::Role(role),
             face: Face::Thin,
             target: None,
             mark: None,
@@ -59,6 +60,14 @@ impl<'a> Span<'a> {
             lit: false,
             bar: None,
             since: None,
+        }
+    }
+
+    /// Cells a terminal printed in `pen`.
+    pub(crate) fn pen(text: impl Into<Cow<'a, str>>, pen: Pen) -> Self {
+        Self {
+            ink: Ink::Pen(pen),
+            ..Self::thin(text, Role::Text)
         }
     }
 
@@ -210,6 +219,8 @@ pub(crate) struct Row<'a> {
     pub sides: Option<[Target; 2]>,
     /// The caret's cell in a field being typed.
     pub caret: Option<usize>,
+    /// It goes on the row above: the walk passes over it, the held band covers both.
+    pub joined: bool,
 }
 
 impl<'a> Row<'a> {
@@ -266,6 +277,12 @@ impl<'a> Row<'a> {
             "" => words.to_string(),
             end => format!("{words}  {end}").trim().to_string(),
         }
+    }
+
+    /// Whether a terminal printed it, its cells painted as a terminal's.
+    pub(crate) fn inked(&self) -> bool {
+        let pen = |one: &Span| matches!(one.ink, Ink::Pen(_));
+        self.spans.first().is_some_and(pen)
     }
 
     /// The target `enter` presses.

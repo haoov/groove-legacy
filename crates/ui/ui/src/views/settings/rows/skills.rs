@@ -4,7 +4,10 @@ use groove_controllers::AppState;
 use groove_controllers::skill_service::skills::{CORE, USER};
 use groove_types::Skill;
 
-use super::{Row, Section, Value, grouped};
+use super::{Row, Section, grouped};
+use crate::hit::Target;
+use crate::views::grid::Field;
+use groove_ui_kit::base::style::Role;
 
 pub(super) fn skills(app: &AppState) -> Vec<Row> {
     let of = |plugin: fn(&str) -> bool| -> Vec<Row> {
@@ -27,11 +30,14 @@ fn row(one: &Skill) -> Row {
         true => one.description.clone(),
         false => one.hint.clone(),
     };
-    let value = Value::Skill {
-        id: one.id.clone(),
-        on: (one.plugin != CORE).then_some(one.enabled),
-        said,
-        deletes: one.editable,
-    };
+    let id = one.id.clone();
+    let mut value = vec![match one.plugin != CORE {
+        true => Field::switch(one.enabled, Target::SkillSwitch(id.clone(), !one.enabled)),
+        false => Field::state("always", Role::Faint),
+    }];
+    if one.editable {
+        value.push(Field::act("delete", Target::SkillDelete(id)));
+    }
+    value.push(Field::state(said, Role::Faint));
     Row::new(Section::Agent, one.id.clone(), "skill skills plugin", value)
 }

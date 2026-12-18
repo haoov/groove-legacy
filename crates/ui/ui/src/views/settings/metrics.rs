@@ -4,12 +4,12 @@
 use groove_controllers::AppState;
 use groove_types::{ClusterChange, ClusterConfig, MetricsService};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::{Act, Cell, Slot};
 
 use crate::hit::Target;
+use crate::views::grid::{Field, Span};
 
 /// The service set, which picks the next one found, and what the access check said.
-pub(super) fn slots<'a>(app: &AppState, one: &'a ClusterConfig) -> [Slot<'a, Target>; 2] {
+pub(super) fn cells(app: &AppState, one: &ClusterConfig) -> [Span<'static>; 2] {
     let sought = app.cluster.store.graphs.sought(&one.context);
     let found: &[MetricsService] = match sought.and_then(|s| s.services.as_ref()) {
         Some(Ok(found)) => found,
@@ -20,10 +20,12 @@ pub(super) fn slots<'a>(app: &AppState, one: &'a ClusterConfig) -> [Slot<'a, Tar
     let next = next(found, set);
     let pick = Target::ClusterSet(one.context.clone(), ClusterChange::Metrics(next));
     let (said, role) = access(app, one, sought);
-    [
-        Act::Button(label, pick).into(),
-        Cell::small(said, role).into(),
-    ]
+    let pick = Field::Pick {
+        shown: label.to_string(),
+        role: Role::Text,
+        target: pick,
+    };
+    [pick.cell(), Span::thin(said, role)]
 }
 
 /// The service found after the one set, none after the last.

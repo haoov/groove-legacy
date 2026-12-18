@@ -34,6 +34,7 @@ pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, me
     let menu = of.map(|of| Menu {
         at: (x, y),
         corner: Corner::TopLeft,
+        opened: Default::default(),
         of,
     });
     ui.overlay = menu.map(Overlay::Menu);
@@ -86,6 +87,11 @@ fn listing(ui: &Ui) -> bool {
 /// Whether the sidebar is browsing the worktree rather than listing its change.
 fn browsing(ui: &Ui) -> bool {
     crate::views::session::files::browsing(ui)
+}
+
+/// Row `at` of the open menu picked.
+pub(crate) fn menu_chosen(at: usize, ui: &mut Ui) -> Vec<Command> {
+    chosen(Some(Target::MenuRow(at)), ui)
 }
 
 /// A click while a menu is open: a row of it, or anywhere to close it.

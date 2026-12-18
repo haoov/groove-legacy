@@ -53,7 +53,7 @@ pub fn list(services: &Services, spawner: &dyn Spawner) {
         let read = service.living().await;
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             match read {
-                Ok(living) => state.session.living = living,
+                Ok(living) => state.session.living = living.into(),
                 Err(e) => state.failed(e),
             }
             crate::task::dates::fill(state);

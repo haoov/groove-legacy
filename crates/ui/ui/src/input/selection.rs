@@ -73,7 +73,7 @@ fn reads_mouse(app: &AppState, grid: Grid) -> bool {
     terminal.is_some_and(|one| one.reads_mouse())
 }
 
-/// The left button to the program: pressed, let go, or `None` for a drag.
+/// The left button to the program at its screen's cell: pressed, let go, or `None` for a drag.
 fn sent(
     app: &AppState,
     grid: Grid,
@@ -83,22 +83,28 @@ fn sent(
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    let command = match (grid, down) {
-        (Grid::Shell(id), Some(down)) => Command::Shell(shell::Command::Click {
+    let Grid::Shell(id) = grid;
+    let above = app
+        .shell
+        .terminal(&session, id)
+        .map_or(0, |one| one.shape().above);
+    let row = row.saturating_sub(above);
+    let command = match down {
+        Some(down) => shell::Command::Click {
             session,
             id,
             col,
             row,
             down,
-        }),
-        (Grid::Shell(id), None) => Command::Shell(shell::Command::Drag {
+        },
+        None => shell::Command::Drag {
             session,
             id,
             col,
             row,
-        }),
+        },
     };
-    vec![command]
+    vec![Command::Shell(command)]
 }
 
 /// What the grid's selection holds, to the clipboard.
@@ -119,7 +125,23 @@ fn cell(grid: Grid, point: (f32, f32), hits: &Hits, metrics: Metrics) -> Option<
     }
 }
 
-/// The cell of one shell's grid the point stands on, while that grid is drawn.
+/// The cell of the terminal's screen the point stands on, its rows counted from the screen's top.
+pub(super) fn screen_cell(
+    app: &AppState,
+    id: u64,
+    point: (f32, f32),
+    (hits, metrics): (&Hits, Metrics),
+) -> Option<(usize, usize)> {
+    let (col, row) = shell_cell(id, point, hits, metrics)?;
+    let session = app.session.selected.as_ref()?;
+    let above = app
+        .shell
+        .terminal(session, id)
+        .map_or(0, |one| one.shape().above);
+    Some((col, row.saturating_sub(above)))
+}
+
+/// The cell of the terminal's lines the point stands on, its rows counted from the oldest kept.
 pub(super) fn shell_cell(
     id: u64,
     point: (f32, f32),

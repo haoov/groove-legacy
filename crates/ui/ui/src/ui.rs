@@ -14,6 +14,8 @@ pub struct Ui {
     pub switched: Option<((Focus, crate::keymode::Region), crate::keymode::KeyMode)>,
     /// What stands over the surface and takes the next key or click.
     pub overlay: Option<Overlay>,
+    /// Where the rows of the menu or the popup open stand.
+    pub popup: views::overlays::PopupGrid,
     pub session: SessionUi,
     pub rail: RailUi,
     pub board: BoardUi,
@@ -164,6 +166,7 @@ impl Ui {
     /// `ask` asked in the popup.
     pub(crate) fn ask(&mut self, ask: Asking) {
         self.overlay = Some(Overlay::Asking(ask));
+        self.popup.asked = groove_types::Revision::next();
     }
 
     pub fn asking(&self) -> Option<&Asking> {
@@ -204,7 +207,7 @@ impl Ui {
         self.settings.offered = true;
         if views::settings::rows::setup_left(app) > 0 {
             self.settings.open = true;
-            self.settings.section = views::settings::Section::Setup;
+            self.settings.form.section = views::settings::Section::Setup;
             self.overlay = None;
         }
     }
@@ -212,7 +215,7 @@ impl Ui {
     /// Back to the window; a sign-in still running ends with it.
     pub(crate) fn close_settings(&mut self) -> Vec<Command> {
         let settings = &mut self.settings;
-        (settings.open, settings.typing, settings.binding) = (false, false, None);
+        (settings.open, settings.typing, settings.form.binding) = (false, false, None);
         vec![Command::Config(
             groove_controllers::config::Command::EndLogin,
         )]

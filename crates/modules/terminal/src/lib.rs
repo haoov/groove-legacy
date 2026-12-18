@@ -3,11 +3,13 @@
 mod bash;
 mod color;
 mod commands;
+mod lines;
 mod listener;
 mod marks;
 mod mouse;
 mod reader;
 mod screen;
+mod select;
 mod size;
 mod writer;
 
@@ -15,19 +17,21 @@ mod writer;
 mod tests;
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point};
-use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::grid::Scroll;
+use alacritty_terminal::selection::Selection;
 use alacritty_terminal::term::{Config, Term, TermMode};
 pub use bash::{Rc, bash};
 pub use commands::{KEPT, Run, Told};
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
+use groove_types::Revision;
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
+pub use lines::Shape;
+pub use select::Select;
 
 use commands::Commands;
 use groove_sync::lock;
@@ -52,6 +56,7 @@ pub struct Terminal {
     palette: Arc<Mutex<AnsiPalette>>,
     held: Mutex<Option<Selection>>,
     commands: Arc<Mutex<Commands>>,
+    revision: Arc<AtomicU64>,
 }
 
 impl Terminal {
@@ -72,7 +77,8 @@ impl Terminal {
         let term = Term::new(Config::default(), &size.dims(), listener);
         let term = Arc::new(Mutex::new(term));
         let commands = Arc::new(Mutex::new(Commands::default()));
-        let fed = (term.clone(), commands.clone());
+        let revision = Arc::new(AtomicU64::new(Revision::next().get()));
+        let fed = (term.clone(), commands.clone(), revision.clone());
         reader::start(spawned.reader, spawned.child, fed, hooks)?;
         Ok(Self {
             term,
@@ -82,6 +88,7 @@ impl Terminal {
             palette,
             held: Mutex::new(None),
             commands,
+            revision,
         })
     }
 
@@ -97,7 +104,18 @@ impl Terminal {
         }
         self.size.set(cols, rows);
         lock(&self.term).resize(self.size.dims());
+        self.moved();
         self.send(Op::Resize { cols, rows })
+    }
+
+    /// Moves each time its lines, its cursor or its selection change.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
+    }
+
+    fn moved(&self) {
+        self.revision
+            .store(Revision::next().get(), Ordering::Relaxed);
     }
 
     pub fn size(&self) -> (u16, u16) {
@@ -136,60 +154,15 @@ impl Terminal {
         std::mem::take(&mut lock(&self.commands).sent)
     }
 
-    /// The rows stand against the foot: the main screen, not scrolled back.
-    pub fn anchored(&self) -> bool {
-        let term = lock(&self.term);
-        !term.mode().contains(TermMode::ALT_SCREEN) && term.grid().display_offset() == 0
-    }
-
     /// The colours the next screen and the next colour query read.
     pub fn recolor(&self, palette: AnsiPalette) {
         *lock(&self.palette) = palette;
+        self.moved();
     }
 
     /// Whether the program in it reads the mouse itself.
     pub fn reads_mouse(&self) -> bool {
         lock(&self.term).mode().intersects(TermMode::MOUSE_MODE)
-    }
-
-    /// A selection begun at a cell: one press, one word, or one line.
-    pub fn select_from(&self, cell: (usize, usize), kind: Select) {
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        let side = alacritty_terminal::index::Side::Left;
-        let one = Selection::new(kind.own(), point(&term, cell), side);
-        term.selection = Some(one.clone());
-        *held = Some(one);
-    }
-
-    /// The selection carried to another cell.
-    pub fn select_to(&self, cell: (usize, usize)) {
-        self.apply();
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        let to = point(&term, cell);
-        if let Some(one) = term.selection.as_mut() {
-            one.update(to, alacritty_terminal::index::Side::Right);
-        }
-        *held = term.selection.clone();
-    }
-
-    /// The grid's selection, which scrolls with its text, kept; put back when a repaint drops it.
-    fn apply(&self) {
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        match &term.selection {
-            Some(now) => *held = Some(now.clone()),
-            None => term.selection = held.clone(),
-        }
-    }
-
-    /// What is selected, or nothing at all.
-    pub fn selected(&self) -> Option<String> {
-        self.apply();
-        lock(&self.term)
-            .selection_to_string()
-            .filter(|one| !one.is_empty())
     }
 
     /// The wheel at `cell`: to a program that reads the mouse, else the held lines scroll.
@@ -211,6 +184,8 @@ impl Terminal {
         }
         if !mode.contains(TermMode::ALT_SCREEN) {
             term.scroll_display(Scroll::Delta(lines));
+            drop(term);
+            self.moved();
         }
         Ok(())
     }
@@ -265,30 +240,4 @@ impl fmt::Debug for Terminal {
         let (cols, rows) = self.size.get();
         write!(f, "Terminal({cols}x{rows})")
     }
-}
-
-/// What one press begins: the cells it crosses, the word under it, or its lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Select {
-    Cells,
-    Word,
-    Line,
-}
-
-impl Select {
-    fn own(self) -> SelectionType {
-        match self {
-            Select::Cells => SelectionType::Simple,
-            Select::Word => SelectionType::Semantic,
-            Select::Line => SelectionType::Lines,
-        }
-    }
-}
-
-/// A cell of the grid as a point of it, the lines it holds above included.
-fn point<L: EventListener>(term: &Term<L>, cell: (usize, usize)) -> Point {
-    let scrolled = term.grid().display_offset() as i32;
-    let row = cell.1 as i32 - scrolled;
-    let col = cell.0.min(term.columns().saturating_sub(1));
-    Point::new(Line(row), Column(col))
 }

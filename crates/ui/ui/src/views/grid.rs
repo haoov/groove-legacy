@@ -1,10 +1,12 @@
 //! Rows on a character grid, laid out a block at a time: every row one line high, every
 //! character one cell wide. A view builds its rows; the pane draws, walks and copies them.
 
+mod chain;
 mod column;
-pub(crate) mod columned;
 mod counted;
+pub(crate) mod field;
 pub(crate) mod fold;
+mod ink;
 mod out;
 pub(crate) mod overlay;
 mod paint;
@@ -17,15 +19,18 @@ mod sight;
 mod since;
 #[cfg(test)]
 mod sound;
+pub(crate) mod table;
 mod walk;
 
 use std::rc::Rc;
 
 pub(crate) use crate::components::cells::width;
-pub(crate) use column::{here, tabled};
+pub(crate) use column::here;
 pub(crate) use counted::Counted;
 use counted::Counts;
+pub(crate) use field::{Choice, Field, Typed};
 pub(crate) use fold::{Fold, Look};
+pub(crate) use ink::Pen;
 pub(crate) use out::Out;
 pub(crate) use paint::paint;
 pub(crate) use pane::{Pane, Place, drawn, kept, scrolled};
@@ -33,6 +38,7 @@ pub(crate) use row::{Face, Folding, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
 pub(crate) use sight::Sight;
 pub(crate) use since::{AGED, PAST, Since};
+pub(crate) use table::{Cached, Table};
 pub(crate) use walk::walked;
 
 /// A row held: its block, and its row in the block.
@@ -68,6 +74,15 @@ pub(crate) trait Blocks {
     /// The revision of what block `at` reads, when it moves apart from the rest.
     fn stamp(&self, _at: usize) -> Option<u64> {
         None
+    }
+    /// Whether block `at` lays a page of rows at a time; it then tells its size.
+    fn paged(&self, _at: usize) -> bool {
+        false
+    }
+    /// Block `at`'s rows in `range`.
+    fn page(&self, at: usize, range: std::ops::Range<usize>) -> Vec<Row<'_>> {
+        let rows = self.lines(at).into_iter().skip(range.start);
+        rows.take(range.len()).collect()
     }
 }
 
@@ -145,6 +160,16 @@ impl<B: Blocks> Grid<B> {
         self.counts.laid(at, || self.blocks.lines(at))
     }
 
+    /// Row `row` of block `at`.
+    fn row_in(&self, at: usize, row: usize) -> Option<&Row<'static>> {
+        match self.counts.paged(at) {
+            true => self
+                .counts
+                .paged_row((at, row), |range| self.blocks.page(at, range)),
+            false => self.block(at).get(row),
+        }
+    }
+
     /// The first row of every block `{` `}` stop on.
     pub(crate) fn heads(&self) -> Vec<usize> {
         let count = self.counts.keys.len();
@@ -156,7 +181,7 @@ impl<B: Blocks> Grid<B> {
     pub(crate) fn line(&self, row: usize) -> Option<(&Row<'static>, usize)> {
         let block = self.block_of(row)?;
         let at = row - self.counts.starts[block];
-        Some((self.block(block).get(at)?, block))
+        Some((self.row_in(block, at)?, block))
     }
 
     /// The rows in `range`, each beside its row.
@@ -166,10 +191,9 @@ impl<B: Blocks> Grid<B> {
             return out;
         };
         while block < self.counts.keys.len() && self.counts.starts[block] < range.end {
-            let start = self.counts.starts[block];
-            let rows = self.block(block).iter().enumerate();
-            let shown = rows.map(|(at, one)| (start + at, one));
-            out.extend(shown.filter(|(at, _)| range.contains(at)));
+            let (start, end) = (self.counts.starts[block], self.counts.starts[block + 1]);
+            let shown = range.start.max(start)..range.end.min(end);
+            out.extend(shown.filter_map(|at| Some((at, self.row_in(block, at - start)?))));
             block += 1;
         }
         out
@@ -201,6 +225,10 @@ impl<B: Blocks> Grid<B> {
         };
         let mut block = self.block_of(row)?;
         loop {
+            if self.counts.paged(block) {
+                block = block.checked_sub(1)?;
+                continue;
+            }
             let start = self.counts.starts[block];
             let rows = self.block(block);
             let upto = (row + 1 - start).min(rows.len());

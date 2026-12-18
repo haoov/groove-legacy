@@ -110,7 +110,7 @@ fn the_selected_row_stands_edge_to_edge_on_the_held_ground_and_the_hovered_one_l
     let window_ = crate::layout::Layout::of(window(), &ui).sessions;
     assert_eq!((alpha.x, alpha.w), (window_.x, window_.w), "edge to edge");
     assert!(
-        on(&frame, alpha, styles.glass_chosen()),
+        on(&frame, alpha, styles.here_ground()),
         "the selected row is held, square"
     );
     assert!(
@@ -161,7 +161,7 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
         &hits,
         metrics(WINDOW.0, WINDOW.1, 1.0),
     );
-    assert!(ui.rail.scroll > 0.0);
+    assert!(ui.rail.sessions.scroll > 0.0);
     let (_, scrolled) = view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(
         scrolled.rect_of(&first).is_none(),

@@ -12,17 +12,22 @@ use groove_ui_kit::text::row as text_row;
 use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 
 use super::row::{Face, Ground, Row, Span};
-use super::rule::cut_end;
+use super::rule::{cut, cut_end};
 use crate::components::cells::{cell, cells, sized};
 use crate::ctx::Ctx;
 use crate::hit::Target;
 
 pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
+    painted(ctx, (line, line), row);
+}
+
+/// The row on `line`, its target reaching over `whole`, the rows it heads.
+pub(crate) fn painted(ctx: &mut Ctx, (line, whole): (Rect, Rect), row: &Row) {
     let cell = cell(ctx);
     let ground = sized(line, cell, (row.inset, usize::MAX / 2));
     grounded(ctx, ground, row.ground);
     if let Some(target) = &row.target {
-        flat_row(ctx, line, target.clone(), false);
+        flat_row(ctx, whole, target.clone(), false);
     }
     let cols = (line.w / cell).floor() as usize;
     let end = match &row.hovered {
@@ -98,26 +103,27 @@ fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
             _ => turn,
         };
         let size = ctx.tokens.icon.min(rect.h);
-        turned(ctx, square(rect, size), mark, turn, span.role);
+        turned(ctx, square(rect, size), mark, turn, span.ink.role());
     } else if !span.text.trim().is_empty() {
         let style = match span.face {
-            Face::Thin => ctx.styles.thin(span.role),
-            Face::Named => ctx.styles.body(span.role),
+            Face::Thin => ctx.styles.thin(span.ink.role()),
+            Face::Named => ctx.styles.body(span.ink.role()),
             Face::Strong => ctx
                 .styles
-                .emphasised(ctx.styles.thin(span.role), true, false),
+                .emphasised(ctx.styles.thin(span.ink.role()), true, false),
             Face::Em => ctx
                 .styles
-                .emphasised(ctx.styles.thin(span.role), false, true),
-            Face::Code => ctx.styles.prose_code(span.role),
-            Face::Link => ctx.styles.thin(span.role),
+                .emphasised(ctx.styles.thin(span.ink.role()), false, true),
+            Face::Code => ctx.styles.prose_code(span.ink.role()),
+            Face::Link => ctx.styles.thin(span.ink.role()),
         };
         if span.face == Face::Link {
-            underline(ctx, rect, style.size, ctx.styles.color(span.role));
+            underline(ctx, rect, style.size, ctx.styles.color(span.ink.role()));
         }
-        match span.width() > wide {
-            true => text_row(ctx, rect, 0.0, &cut_end(&span.text, wide), style),
-            false => text_row(ctx, rect, 0.0, &span.text, style),
+        match (span.width() > wide, span.kept) {
+            (false, _) => text_row(ctx, rect, 0.0, &span.text, style),
+            (true, true) => text_row(ctx, rect, 0.0, &cut_end(&span.text, wide), style),
+            (true, false) => text_row(ctx, rect, 0.0, &cut(&span.text, wide), style),
         }
     }
 }

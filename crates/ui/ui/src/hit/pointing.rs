@@ -39,3 +39,13 @@ pub enum Answering {
     /// The question before, its pick undone.
     Back,
 }
+
+/// Which of the header's pickers was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Picks {
+    Repo,
+    Branch,
+    /// The scope's contexts, and its namespaces.
+    Contexts,
+    Namespaces,
+}

@@ -21,6 +21,7 @@ pub(super) fn acted(
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
                 of: Of::Mapping(choices(app, *source, *slot)),
             }));
             return Some(Vec::new());
@@ -30,18 +31,19 @@ pub(super) fn acted(
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
                 of: Of::Hues(context.clone()),
             }));
             return Some(Vec::new());
         }
         Target::SettingsBind(action) => {
-            ui.settings.binding = Some(*action);
+            ui.settings.form.binding = Some(*action);
             return Some(Vec::new());
         }
         Target::SettingsUnbind(action) => {
             config::Command::Rebind(keymap::reset(app.config.config.as_ref(), *action))
         }
-        Target::SettingsBack => return Some(ui.close_settings()),
+        Target::SettingsPanel => return Some(Vec::new()),
         Target::SettingsCheck => config::Command::CheckEnvironment,
         Target::SettingsLogin => login(SignIn::Claude),
         Target::SettingsLoginEnd => config::Command::EndLogin,
@@ -52,6 +54,23 @@ pub(super) fn acted(
         }
     };
     Some(vec![Command::Config(asked)])
+}
+
+/// A click outside Settings' panel closes it; outside the board's, the board.
+pub(super) fn outside(
+    ui: &mut Ui,
+    hits: &Hits,
+    (target, x, y): (&Option<Target>, f32, f32),
+) -> Option<Vec<Command>> {
+    let panel = hits.rect_of(&Target::SettingsPanel);
+    if ui.settings.open && !panel.is_some_and(|one| one.contains(x, y)) {
+        return Some(ui.close_settings());
+    }
+    let board = ui.board.open && ui.overlay.is_none() && !ui.settings.open;
+    (board && !super::board::inside(target)).then(|| {
+        ui.board.open = false;
+        Vec::new()
+    })
 }
 
 /// That CLI's login, on a terminal of the agent's first size.
@@ -74,23 +93,23 @@ fn sourced(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     let settings = &mut ui.settings;
     match target {
         Target::SettingsTurnOn(source) => {
-            settings.draft = Some(Draft::of(*source));
+            settings.form.draft = Some(Draft::of(*source));
             settings.typing = false;
         }
         Target::SettingsDraftField(at) => {
             settings.typing = false;
-            if let Some(draft) = settings.draft.as_mut() {
+            if let Some(draft) = settings.form.draft.as_mut() {
                 draft.at = Some(*at);
             }
         }
         Target::SettingsConnect => {
-            let draft = settings.draft.as_mut()?;
+            let draft = settings.form.draft.as_mut()?;
             draft.at = None;
             return Some(vec![draft.command()]);
         }
-        Target::SettingsDraftCancel => settings.draft = None,
+        Target::SettingsDraftCancel => settings.form.draft = None,
         Target::SettingsShare => {
-            settings.draft = Some(Draft::shared());
+            settings.form.draft = Some(Draft::shared());
             settings.typing = false;
         }
         _ => return None,
@@ -102,14 +121,14 @@ fn chosen(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     let settings = &mut ui.settings;
     match target {
         Target::SettingsSection(section) => {
-            settings.section = *section;
-            settings.scroll = 0.0;
-            settings.search.clear();
+            settings.form.section = *section;
+            settings.place = crate::views::grid::Place::default();
+            settings.form.search.clear();
             settings.typing = false;
         }
         Target::SettingsSearch => {
             settings.typing = true;
-            if let Some(draft) = settings.draft.as_mut() {
+            if let Some(draft) = settings.form.draft.as_mut() {
                 draft.at = None;
             }
         }

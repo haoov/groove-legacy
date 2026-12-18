@@ -1,5 +1,5 @@
 use groove_gfx::{Cell, CellGrid, CellSize, Color, Rect, WIDE_SPACER};
-use groove_types::{Rgb, Screen, Selected};
+use groove_types::{Rgb, Screen, ScreenCell, Selected};
 
 use crate::base::ctx::{App, Ctx};
 
@@ -45,6 +45,49 @@ fn drawn<A: App>(
     });
 }
 
+/// One row of a terminal's cells at `at`; its selected columns, and its cursor solid or outlined.
+#[derive(Debug, Clone)]
+pub struct CellRow {
+    pub at: (f32, f32),
+    pub cells: Vec<ScreenCell>,
+    pub selected: Option<(usize, usize)>,
+    pub cursor: Option<(usize, bool)>,
+}
+
+/// Rows of cells clipped to `rect`, each painted as a terminal paints its own.
+pub fn cell_rows<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, rows: &[CellRow]) {
+    let (cell, ground, held) = (ctx.cell, ctx.styles.deep(), ctx.styles.held());
+    ctx.clipped(rect, |ctx| {
+        for row in rows {
+            let mut grid = CellGrid::new(
+                row.at.0,
+                row.at.1,
+                row.cells.len(),
+                1,
+                ctx.tokens.text,
+                cell,
+            );
+            for (i, one) in row.cells.iter().enumerate() {
+                grid.cells[i] = cell_of(one);
+            }
+            if let Some((from, to)) = row.selected {
+                let one = Selected { row: 0, from, to };
+                ctx.quad(selected(&one, row.at, cell), held);
+            }
+            let cursor = row.cursor.filter(|(col, _)| *col < row.cells.len());
+            if let Some((col, true)) = cursor {
+                solid(&mut grid, (col, 0), ground);
+            }
+            ctx.grid(grid);
+            if let Some((col, false)) = cursor {
+                let x = row.at.0 + col as f32 * cell.width;
+                let caret = ctx.styles.caret();
+                ctx.border(Rect::new(x, row.at.1, cell.width, cell.height), caret);
+            }
+        }
+    });
+}
+
 /// The band under one row's selected columns.
 fn selected(one: &Selected, origin: (f32, f32), cell: CellSize) -> Rect {
     Rect::new(
@@ -72,14 +115,18 @@ pub fn grid_of(
 fn cells_of(screen: &Screen, (x, y): (f32, f32), (size, cell): (f32, CellSize)) -> CellGrid {
     let mut grid = CellGrid::new(x, y, screen.cols, screen.rows, size, cell);
     for (i, cell) in screen.cells.iter().enumerate() {
-        grid.cells[i] = Cell {
-            ch: if cell.spacer { WIDE_SPACER } else { cell.ch },
-            fg: color(cell.fg),
-            bg: cell.bg.map(color).unwrap_or(Color::TRANSPARENT),
-            bold: cell.bold,
-        };
+        grid.cells[i] = cell_of(cell);
     }
     grid
+}
+
+fn cell_of(cell: &ScreenCell) -> Cell {
+    Cell {
+        ch: if cell.spacer { WIDE_SPACER } else { cell.ch },
+        fg: color(cell.fg),
+        bg: cell.bg.map(color).unwrap_or(Color::TRANSPARENT),
+        bold: cell.bold,
+    }
 }
 
 fn cursor_of(screen: &Screen) -> Option<(usize, usize)> {

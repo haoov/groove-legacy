@@ -1,17 +1,20 @@
-//! The row Groove draws over a terminal's prompt: its folder, branch, cluster and last run.
+//! The row Groove lays over a terminal's prompt: its folder, branch, cluster and last run.
 
 use std::path::Path;
 
 use groove_controllers::AppState;
 use groove_controllers::shell_service::Shell;
-use groove_gfx::Rect;
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::{Label, lasted};
+use groove_ui_kit::text::lasted;
 
-use crate::ctx::Ctx;
+use crate::views::grid::{Row, Span};
 
-/// The terminal's folder, branch, cluster and last run across `line`.
-pub(crate) fn told_row(ctx: &mut Ctx, line: Rect, shell: &Shell, app: &AppState) {
+/// Cells between two of the row's words.
+const GAP: usize = 2;
+
+/// The terminal's folder, branch, cluster and last run.
+pub(crate) fn told(shell: &Shell, app: &AppState) -> Row<'static> {
     let told = shell
         .terminal
         .as_ref()
@@ -28,14 +31,19 @@ pub(crate) fn told_row(ctx: &mut Ctx, line: Rect, shell: &Shell, app: &AppState)
         let role = hue(app, &cluster);
         said.push((cluster, role));
     }
+    let mut row = Row::blank();
+    for (at, (text, role)) in said.into_iter().enumerate() {
+        if at > 0 {
+            row.push(Span::gap(GAP));
+        }
+        row.push(Span::thin(text, role));
+    }
     if let Some((exit, took)) = told.last {
-        said.push(last(exit, took));
+        let (mark, text, role) = last(exit, took);
+        row.to(row.width() + GAP).push(Span::icon(mark, role));
+        row.push(Span::thin(format!(" {text}"), role));
     }
-    let mut room = line;
-    for (text, role) in &said {
-        let label = Label::new(text, ctx.styles.shell(*role, ctx.tokens.text));
-        label.left(ctx, &mut room, ctx.tokens.lg);
-    }
+    row
 }
 
 /// The cluster in the hue Settings gave its context.
@@ -55,10 +63,10 @@ fn folder(path: &Path, home: &Path) -> String {
     }
 }
 
-/// `✓ 0.4s` for a run that passed, `✗ 101 · 9s` for one that failed.
-fn last(exit: Option<i32>, took: std::time::Duration) -> (String, Role) {
+/// A check and `0.4s` for a run that passed, a cross and `101 · 9s` for one that failed.
+fn last(exit: Option<i32>, took: std::time::Duration) -> (Mark, String, Role) {
     match exit {
-        Some(0) | None => (format!("✓ {}", lasted(took)), Role::Ok),
-        Some(code) => (format!("✗ {code} · {}", lasted(took)), Role::Bad),
+        Some(0) | None => (Mark::Met, lasted(took), Role::Ok),
+        Some(code) => (Mark::Unmet, format!("{code} · {}", lasted(took)), Role::Bad),
     }
 }

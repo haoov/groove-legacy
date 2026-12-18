@@ -1,11 +1,13 @@
 //! The thread that reads the pty into the grid.
 
 use std::io::{ErrorKind, Read};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::Processor;
 use groove_exec::pty::PtyChild;
+use groove_types::Revision;
 
 use crate::commands::Commands;
 use crate::listener::Listener;
@@ -14,14 +16,18 @@ use crate::{Hooks, Result, lock};
 
 const BUFFER: usize = 16 * 1024;
 
-/// The grid and the commands its marks build.
-type Fed = (Arc<Mutex<Term<Listener>>>, Arc<Mutex<Commands>>);
+/// The grid, the commands its marks build, and the revision each chunk moves.
+type Fed = (
+    Arc<Mutex<Term<Listener>>>,
+    Arc<Mutex<Commands>>,
+    Arc<AtomicU64>,
+);
 
 /// The reader thread: bytes to the grid, one damage call per chunk, the exit code last.
 pub(crate) fn start(
     mut reader: Box<dyn Read + Send>,
     child: PtyChild,
-    (term, commands): Fed,
+    (term, commands, revision): Fed,
     hooks: Hooks,
 ) -> Result<()> {
     std::thread::Builder::new()
@@ -46,6 +52,7 @@ pub(crate) fn start(
                         parser.advance(&mut *grid, &buf[from..n]);
                         lock(&commands).printed(&buf[from..n]);
                         drop(grid);
+                        revision.store(Revision::next().get(), Ordering::Relaxed);
                         (hooks.on_damage)();
                     }
                     Err(e) if e.kind() == ErrorKind::Interrupted => continue,

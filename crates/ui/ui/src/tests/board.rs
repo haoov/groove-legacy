@@ -4,6 +4,7 @@ mod lists;
 mod rows;
 mod sorting;
 
+use groove_controllers::task_service::Placed;
 use groove_controllers::{AppState, Command};
 use groove_gfx::Fonts;
 use groove_types::{ExternalId, Forge, ReviewMr, Timestamp};
@@ -288,11 +289,17 @@ fn alt_arrows_move_the_selected_task_in_the_user_s_order() {
         sent,
         [landing("github.com/a/b#1", Some("github.com/a/b#3"))]
     );
-    assert_eq!(ui.board.selected, Some(1), "the selection follows the task");
+    let mut app = app;
+    app.task.plan = ["#2", "#1", "#3"]
+        .map(|id| Placed::new(ExternalId::new(format!("github.com/a/b{id}"))))
+        .to_vec()
+        .into();
+    let held = crate::views::board::selected(&app, &ui);
+    assert_eq!(held, Some(1), "the selection follows the task");
     let sent = press(Key::Up, ALT, &mut ui, &app);
     assert_eq!(
         sent,
-        [landing("github.com/a/b#2", Some("github.com/a/b#1"))]
+        [landing("github.com/a/b#1", Some("github.com/a/b#2"))]
     );
 }
 

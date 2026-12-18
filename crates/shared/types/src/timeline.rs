@@ -1,7 +1,7 @@
 use crate::{SessionId, Timestamp};
 
 /// What a line of the log is: what a session did to its own work, never a tool on a file.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TimelineKind {
     TurnStart,

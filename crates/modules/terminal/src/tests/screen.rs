@@ -213,10 +213,10 @@ fn what_the_program_repaints_does_not_take_the_selection_away() {
     let script = format!("{paint}; read -r a; {paint}; printf again; read -r b");
     let (term, rx) = run(&script, 20, 3);
     shown(&term, "hello world");
-    term.select_from((0, 0), crate::Select::Cells);
+    term.select_from((0, term.shape().above), crate::Select::Cells);
     term.write(b"\n").unwrap();
     shown(&term, "again");
-    term.select_to((4, 0));
+    term.select_to((4, term.shape().above));
     assert_eq!(
         term.selected().as_deref(),
         Some("hello"),

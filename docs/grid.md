@@ -51,9 +51,11 @@ A tab strip is a choice field. A menu is a popup pane whose held row is the pick
 
 ## The terminal
 
-The drawer holds one terminal. It is a pane: its screen and its scrollback are one block of
-coloured rows. NORMAL walks the rows. INSERT passes each key to the shell, and the caret
-stands on the shell's cursor.
+The drawer holds one terminal. It is a pane: the lines it keeps and its screen are one block
+of rows, laid a page at a time, each span in the pen the terminal printed it in. The block's
+stamp is the terminal's revision, which moves with each chunk the shell prints. The kit paints
+these rows as terminal cells. NORMAL walks the rows. INSERT passes each key to the shell, and
+its cursor stands solid on the shell's cursor. The status line and the agent's line stay frame.
 
 ## A frame
 

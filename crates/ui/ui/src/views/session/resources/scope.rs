@@ -41,6 +41,8 @@ pub struct ResourcesUi {
     pub tab_widths: groove_types::Stamped<crate::columns::Widths>,
     /// The list's order as the last frame built it.
     pub kept: super::list::Kept,
+    /// The list's columns as the last frame fitted them.
+    pub(crate) table: super::list::Fitted,
     /// The objects open in tabs beside the list, and the one shown; none is the list.
     pub opened: Vec<super::opened::Opened>,
     pub showing: Option<usize>,

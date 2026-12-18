@@ -8,7 +8,7 @@ use crate::tests::{app, drag_at, drawn, open, pressed, release};
 use crate::{Overlay, Ui};
 
 /// Delta, Gamma, Beta, Alpha from the top: all active, unranked, the last opened first.
-fn four() -> AppState {
+pub(super) fn four() -> AppState {
     let mut app = app();
     app.session.open.push(open("c", "Gamma").into());
     app.session.open.push(open("d", "Delta").into());
@@ -23,7 +23,7 @@ fn place(id: &str, section: Section, index: usize) -> Vec<Command> {
     })]
 }
 
-fn row(hits: &crate::hit::Hits, id: &str) -> groove_gfx::Rect {
+pub(super) fn row(hits: &crate::hit::Hits, id: &str) -> groove_gfx::Rect {
     hits.rect_of(&Target::Session(SessionId::new(id)))
         .expect("the row")
 }

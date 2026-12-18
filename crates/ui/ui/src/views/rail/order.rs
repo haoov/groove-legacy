@@ -7,7 +7,7 @@ use groove_types::Section;
 use super::RailUi;
 
 /// The sections folded to their heading.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Shut {
     active: bool,
     paused: bool,

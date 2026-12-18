@@ -19,13 +19,12 @@ mod wants;
 mod written;
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::Described;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
 
-pub use pane::Kept;
+pub(crate) use pane::Kept;
 pub(crate) use pane::ObjectPane;
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
@@ -37,13 +36,11 @@ use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::grid::{Row, Span, drawn};
 
-/// The view shown under the heading, or why the object holds nothing yet.
+/// The view shown under the band: a pane of the grid, YAML, logs or the drift.
 pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
-    if tab.link.read(app).is_none() {
-        return standing(ctx, rest, app, tab);
-    }
     let view = ui.session.object_view().unwrap_or(tab.view);
     match view {
+        _ if pane::gridded(app, tab, view) => _ = drawn::<ObjectPane>(ctx, app, ui, rest),
         ObjectView::Yaml => {
             let bar = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
             let [bar, yaml] = column_in(rest, [bar, Spec::fill()]);
@@ -51,10 +48,7 @@ pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crat
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
         ObjectView::Logs => logs::draw(ctx, rest, app, (ui, tab)),
-        ObjectView::Diff => drifted(ctx, rest, (app, ui), tab),
-        ObjectView::Schema | ObjectView::Describe | ObjectView::Resources => {
-            _ = drawn::<ObjectPane>(ctx, app, ui, rest);
-        }
+        _ => crate::views::session::diff::moded::draw(ctx, app, ui, rest),
     }
 }
 
@@ -64,7 +58,7 @@ pub fn gridded(app: &AppState, ui: &crate::Ui) -> bool {
         return false;
     };
     let view = ui.session.object_view().unwrap_or(tab.view);
-    ui.session.view.kube() && tab.link.read(app).is_some() && pane::gridded(view)
+    ui.session.view.kube() && pane::gridded(app, tab, view)
 }
 
 /// What the object says of itself, each word in its colour, two cells apart.
@@ -149,37 +143,37 @@ pub(super) fn off_hub(app: &AppState, context: &str) -> Option<String> {
 
 const WAITS: &str = "a cluster write waits on review in the Diff tab";
 
-/// The Application's drift as the diff draws a change, once read for this Application.
-fn drifted(ctx: &mut Ctx, body: Rect, (app, ui): (&AppState, &crate::Ui), tab: &Opened) {
+/// Why the tab shows no view: the object unread, or its drift not drawn.
+pub(super) fn standing(app: &AppState, tab: &Opened, view: ObjectView) -> Option<(String, Role)> {
+    if tab.link.read(app).is_none() {
+        return Some(unread(app, tab));
+    }
+    if view != ObjectView::Diff {
+        return None;
+    }
     let workspace = &app.workspace;
     let key = tab.link.pod();
     let failed = workspace.drift_read.failed.as_ref();
-    let off = off_hub(app, &tab.link.context);
     let empty = workspace.stand_in.as_ref().is_some_and(|one| one.empty());
-    let (said, role) = match workspace.drift().filter(|(one, _)| **one == key) {
-        _ if off.is_some() => (off.unwrap_or_default(), Role::Warn),
+    if let Some(off) = off_hub(app, &tab.link.context) {
+        return Some((off, Role::Warn));
+    }
+    Some(match workspace.drift().filter(|(one, _)| **one == key) {
         _ if workspace.reviewed().is_some() => (WAITS.to_string(), Role::Attention),
-        Some(_) if !empty => return crate::views::session::diff::moded::draw(ctx, app, ui, body),
+        Some(_) if !empty => return None,
         Some(_) => ("in sync: nothing differs".to_string(), Role::Ok),
         None => match failed.filter(|(one, _, _)| *one == key) {
             Some((_, _, why)) => (why.clone(), Role::Bad),
             None => ("reading the drift from Argo CD…".to_string(), Role::Working),
         },
-    };
-    let line = body.pad(Edges::all(ctx.tokens.md));
-    let [line, _] = column_in(line, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
-    Label::new(&said, ctx.styles.body(role)).draw(ctx, line);
+    })
 }
 
-/// Why the tab holds nothing yet: the object being read, or gone, or the read refused.
-fn standing(ctx: &mut Ctx, body: Rect, app: &AppState, tab: &Opened) {
-    let held = app.cluster.store.follows.get(&tab.link.key());
-    let (said, role) = match held {
+/// The object being read, or gone, or the read refused.
+fn unread(app: &AppState, tab: &Opened) -> (String, Role) {
+    match app.cluster.store.follows.get(&tab.link.key()) {
         Some(one) if one.failed.is_some() => (one.failed.clone().unwrap_or_default(), Role::Bad),
         Some(one) if one.synced => ("this object is gone".to_string(), Role::Faint),
         _ => (format!("reading {}…", tab.link.name), Role::Working),
-    };
-    let line = body.pad(Edges::all(ctx.tokens.md));
-    let [line, _] = column_in(line, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
-    Label::new(&said, ctx.styles.body(role)).draw(ctx, line);
+    }
 }

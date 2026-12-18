@@ -18,6 +18,7 @@ mod argo_health;
 mod argo_links;
 mod argo_revisions;
 mod argo_sync;
+mod band;
 mod copy;
 pub(super) mod fixture;
 mod keys;

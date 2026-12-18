@@ -1,28 +1,33 @@
-//! The drawer: the terminal's grid, the agent's line, the status line at its foot.
+//! The drawer: the terminal as a pane of the grid, the agent's line, the status line at its foot.
 
-mod grid;
+mod fit;
+mod lines;
+mod pane;
 mod status;
 mod told;
 
-pub(crate) use grid::{foot_band, rows_tall, rows_used};
-pub(crate) use told::told_row;
+pub(crate) use fit::{foot_band, rows_tall, rows_used};
+pub(crate) use pane::TerminalPane;
+pub(crate) use told::told;
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_controllers::shell_service::Shell;
 use groove_gfx::{Edges, Rect};
 
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::grid::{Counted, Place, drawn, scrolled};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::{Depth, Pane};
 
-/// What the pointer does to a terminal's grid between events.
+/// Where the terminal's rows stand, and what the pointer does to them between events.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct GridsUi {
+    pub place: Place,
+    pub counted: Counted,
     /// Wheel pixels not yet worth a line.
     pub carried: f32,
     /// Shift was held: the selection is ours even where the program reads the mouse.
@@ -45,24 +50,16 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open) {
         return;
     };
     let pane = ctx.app.layout.shell_pane(&ctx.tokens);
-    let seen = (ui.on_terminal(), ui.prompting());
-    grid(ctx, (pane, app), shell, seen);
-}
-
-/// The terminal's grid, or what stands in its place.
-fn grid(ctx: &mut Ctx, (pane, app): (Rect, &AppState), shell: &Shell, seen: (bool, bool)) {
     ctx.hit(pane, Target::Shell(shell.id));
-    match (&shell.terminal, &shell.failed) {
-        (Some(terminal), _) => grid::anchored(ctx, (pane, shell, app), terminal, seen),
-        (None, Some(why)) => said(ctx, pane, why),
-        (None, None) => said(ctx, pane, "starting the shell…"),
-    }
-    if let Some(code) = shell.exited {
-        let [_, line] = column_in(pane, [Spec::fill(), Spec::tall(ctx.tokens.row)]);
-        let room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-        let words = format!("exited {code}");
-        Label::new(&words, ctx.styles.small(Role::Faint)).draw(ctx, room);
-    }
+    let Some((grid, sight)) = drawn::<TerminalPane>(ctx, app, ui, pane) else {
+        return;
+    };
+    let scroll = scrolled::<TerminalPane>(sight, ui.session.grids.place.scroll);
+    let room = ctx.app.hits.terminal().room;
+    let top = room.y + sight.y(0, scroll);
+    let lifted = grid.blocks.banded().map(|from| (from, sight.line));
+    let origin = (room.x, top + lifted.map_or(0.0, |(_, line)| line));
+    ctx.app.hits.grid_at(shell.id, origin, lifted);
 }
 
 fn said(ctx: &mut Ctx, pane: Rect, text: &str) {

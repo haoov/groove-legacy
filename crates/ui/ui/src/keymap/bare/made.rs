@@ -38,3 +38,17 @@ pub(super) const fn planned((key, shown): (char, &'static str), label: &'static 
         Normal::Act(key),
     )
 }
+
+/// A key the row held in `regions` answers, listed under Open.
+pub(super) const fn held(
+    (key, shown): (char, &'static str),
+    regions: &'static [Region],
+    label: &'static str,
+) -> Bare {
+    bare(
+        (Key::Char(key), false, shown),
+        (label, "Open"),
+        regions,
+        Normal::Act(key),
+    )
+}

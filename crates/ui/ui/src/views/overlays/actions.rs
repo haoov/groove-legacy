@@ -1,15 +1,13 @@
 //! What a menu offers, and where it is drawn.
 
-use groove_ui_kit::base::style::Role;
-
-use crate::ctx::Ctx;
-use crate::hit::Target;
-use crate::{Corner, Menu, Of};
+use crate::Of;
 
 mod act;
+mod pane;
 mod picked;
 pub use act::Act;
-use groove_ui_kit::widgets::{glass_menu, glass_size};
+pub(crate) use pane::MenuPane;
+pub use pane::draw;
 pub use picked::picked;
 
 /// The actions of one open file's tab.
@@ -96,28 +94,4 @@ pub fn rows(of: &Of) -> Vec<&str> {
         Of::Board(rows) => rows.iter().map(|one| one.label).collect(),
         _ => acts(of).iter().map(|one| one.label()).collect(),
     }
-}
-
-pub fn draw(ctx: &mut Ctx, open: &Menu) {
-    if let Of::Models { rows, .. } = &open.of {
-        return crate::views::session::agent_pane::model::menu(ctx, open, rows);
-    }
-    let within = ctx.window;
-    let rows = rows(&open.of);
-    let (wide, tall) = glass_size(ctx, &rows);
-    let at = match open.corner {
-        Corner::TopLeft => open.at,
-        Corner::TopRight => (open.at.0 - wide, open.at.1),
-        Corner::BottomLeft => (open.at.0, open.at.1 - tall),
-        Corner::BottomRight => (open.at.0 - wide, open.at.1 - tall),
-    };
-    let roles: Vec<Role> = match &open.of {
-        Of::Hues(_) => groove_types::Hue::ALL
-            .iter()
-            .map(|one| Role::Hue(*one))
-            .collect(),
-        _ => Vec::new(),
-    };
-    ctx.layer();
-    glass_menu(ctx, at, within, (&rows, &roles), Target::MenuRow);
 }

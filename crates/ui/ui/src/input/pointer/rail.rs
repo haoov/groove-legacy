@@ -4,9 +4,8 @@
 use groove_controllers::{AppState, Command, session};
 use groove_types::SessionId;
 
-use crate::hit::Target;
-use crate::layout::Layout;
-use crate::views::rail::{landing, rows_of, slot_at, top_of};
+use crate::hit::{Hits, Target};
+use crate::views::rail::{landing, slot_at, top_of};
 use crate::{Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::CLICK_SLOP;
@@ -17,14 +16,12 @@ pub(super) fn takes(
     app: &AppState,
     id: &SessionId,
     (x, y): (f32, f32),
-    metrics: Metrics,
+    seen: (&Hits, Metrics),
 ) {
-    let tokens = metrics.tokens();
-    let rows = rows_of(&tokens, Layout::of(metrics, ui).sessions);
-    if !rows.contains(x, y) {
+    if !seen.0.rail().room.contains(x, y) {
         return;
     }
-    let Some(top) = top_of(&tokens, app, ui, rows, id) else {
+    let Some(top) = top_of(app, ui, seen, id) else {
         return;
     };
     ui.rail.drop = None;
@@ -37,17 +34,15 @@ pub(super) fn takes(
 }
 
 /// The carried row follows the pointer once it has left the press, over the gap nearest it.
-pub(super) fn carried(y: f32, ui: &mut Ui, app: &AppState, metrics: Metrics) {
+pub(super) fn carried(y: f32, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) {
     let Some(Held::Session { from, at, .. }) = &mut ui.held else {
         return;
     };
     *at = y;
-    if ui.rail.drop.is_none() && (y - *from).abs() <= CLICK_SLOP * metrics.scale {
+    if ui.rail.drop.is_none() && (y - *from).abs() <= CLICK_SLOP * seen.1.scale {
         return;
     }
-    let tokens = metrics.tokens();
-    let rows = rows_of(&tokens, Layout::of(metrics, ui).sessions);
-    ui.rail.drop = slot_at(&tokens, app, ui, rows, y);
+    ui.rail.drop = slot_at(app, ui, seen, y);
 }
 
 /// The carry let go: the session placed where it landed.
@@ -83,7 +78,10 @@ pub(super) fn acted(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
             ui.rail.open = (ui.rail.open != Some(*key)).then_some(*key);
             Some(Vec::new())
         }
-        Target::Session(session) => Some(super::opened_session(session.clone())),
+        Target::Session(session) => {
+            ui.rail.sessions.held = None;
+            Some(super::opened_session(session.clone()))
+        }
         Target::FeedLine(Some(session), _) => Some(super::opened_session(session.clone())),
         Target::FeedLine(None, _) => Some(Vec::new()),
         _ => None,

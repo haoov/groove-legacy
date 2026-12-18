@@ -7,13 +7,17 @@ use groove_controllers::delivery_service::Snapshot;
 use groove_types::{Finding, ReviewDraft};
 use groove_ui_kit::base::style::Role;
 
+use super::MrAct;
 use super::activity::Item;
 use super::{ACTIVITY, MR, REVIEW};
 use crate::Ui;
 use crate::hit::Target;
-use crate::views::grid::{self as shared, Blocks, Folding, Ground, Row, Said, Span, key_of, prose};
+use crate::views::grid::{
+    self as shared, Blocks, Field, Folding, Ground, Row, Said, Span, key_of, prose,
+};
 use crate::views::session::Noting;
 use crate::views::session::agent_pane::grid::wrap;
+use crate::views::session::cards;
 
 mod activity;
 mod acts;
@@ -54,6 +58,8 @@ pub(crate) enum Block<'a> {
     Activity(section::Section<'a>, bool),
     /// An item, whether it is the last, and its key.
     Item(Item<'a>, bool, u64),
+    /// No MR read: still on its way, or none on the branch.
+    Absent(bool),
 }
 
 /// The MR's blocks, and what lays their rows out.
@@ -72,19 +78,24 @@ pub(crate) struct Seen<'s> {
     pub cols: usize,
 }
 
-/// The selected worktree's MR at `cols` characters, once its forge has read it.
+/// The selected worktree's MR at `cols` characters, or why none shows.
 pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
-    let read = super::read(app)?;
+    let read = super::read(app);
     let seen = Seen {
         noting: ui.session.noting.as_ref(),
         said: &ui.session.forge.said,
         cols: cols.max(WORDS + 1),
     };
+    let blocks = match read {
+        Some(read) => blocks(app, ui, read),
+        None => vec![Block::Absent(super::held(app).is_some())],
+    };
     let forge = Forge {
-        blocks: blocks(app, ui, read),
+        blocks,
         seen,
         revision: key_of((
-            read.revision.get(),
+            read.map(|one| one.revision.get()),
+            (app.delivery.held_stamp(), app.session.selected_stamp()),
             (ui.session.cards.stamp(), ui.session.activity),
             app.session.selected().map(|one| one.drafts.stamp()),
             ui.session.noting.stamp(),
@@ -95,7 +106,7 @@ pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<
 
 /// The MR's section, the review's where it stands, then the activity's.
 fn blocks<'a>(app: &'a AppState, ui: &Ui, read: &'a Snapshot) -> Vec<Block<'a>> {
-    let shown = |key| super::cards::shown(ui, key);
+    let shown = |key| cards::shown(ui, key);
     let mut out = vec![Block::Mr(read, shown(MR))];
     if super::stands(app, read) {
         let draft = super::draft_of(app);
@@ -117,6 +128,7 @@ fn section(block: Block) -> &'static str {
         Block::Mr(..) => MR,
         Block::Review(..) | Block::Finding(..) | Block::Post(_) => REVIEW,
         Block::Activity(..) | Block::Item(..) => ACTIVITY,
+        Block::Absent(_) => MR,
     }
 }
 
@@ -133,6 +145,7 @@ impl<'a> Blocks for Forge<'a> {
             Block::Finding(at, _) => key_of((REVIEW, at)),
             Block::Post(_) => key_of((REVIEW, "post")),
             Block::Item(_, _, key) => key,
+            Block::Absent(held) => key_of(("absent", held)),
         }
     }
 
@@ -142,6 +155,9 @@ impl<'a> Blocks for Forge<'a> {
 
     fn lines(&self, at: usize) -> Vec<Row<'_>> {
         let block = self.blocks[at];
+        if let Block::Absent(held) = block {
+            return vec![absent(held)];
+        }
         let mut out = Out::new(&self.seen);
         let key = section(block);
         out.fold = Some(Folding {
@@ -158,9 +174,23 @@ impl<'a> Blocks for Forge<'a> {
             }
             Block::Activity(rule, empty) => activity::rule(&mut out, rule, empty),
             Block::Item(item, last, _) => activity::item(&mut out, &item, last),
+            Block::Absent(_) => {}
         }
         out.rows
     }
+}
+
+/// The MR on its way, or none on the branch and the act that asks the agent to open it.
+fn absent<'a>(held: bool) -> Row<'a> {
+    let field = match held {
+        true => Field::state("Reading the MR…", Role::Faint),
+        false => Field::State {
+            shown: "No MR on this branch yet.".into(),
+            role: Role::Faint,
+            act: Some(("ASK THE AGENT TO OPEN IT", Target::MrAct(MrAct::Create))),
+        },
+    };
+    field.row()
 }
 
 pub(super) type Out<'a, 's> = shared::Out<'a, 's, Seen<'a>>;

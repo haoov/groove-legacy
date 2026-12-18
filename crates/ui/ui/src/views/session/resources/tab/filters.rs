@@ -9,7 +9,7 @@ use super::super::Filter;
 use super::super::opened::Opened;
 use super::stages;
 use crate::hit::Target;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{Choice, Field, Row, Span};
 
 /// The Application, and each of its resources' health as last read.
 pub(super) type Held<'a> = (&'a AppPart, &'a [ResourceHealth]);
@@ -29,8 +29,7 @@ pub(super) fn read<'a>(app: &'a AppState, tab: &Opened) -> Option<(Held<'a>, Opt
 pub(super) fn strip(app: &AppState, tab: &Opened) -> Option<Row<'static>> {
     let ((part, health), read) = read(app, tab)?;
     let on = tab.argo.filter(part, health);
-    let mut row = Row::blank();
-    for filter in Filter::OFFERED {
+    let choice = |filter: &Filter| {
         let count = match filter {
             Filter::Syncing => stages::remaining(part),
             _ => part
@@ -45,23 +44,10 @@ pub(super) fn strip(app: &AppState, tab: &Opened) -> Option<Row<'static>> {
             Filter::Syncing => Role::Working,
             Filter::All => Role::Muted,
         };
-        let target = Target::ArgoFilter(filter);
-        let (open, close, role) = match filter == on {
-            true => ("[", "]", Role::Text),
-            false => (" ", " ", role),
-        };
         let label = format!("{} · {count}", filter.label());
-        row.push(Span::sign(open, Role::Accent).on(target.clone()))
-            .push(Span::named(label, role).on(target.clone()))
-            .push(Span::sign(close, Role::Accent).on(target))
-            .push(Span::gap(1));
-    }
-    let at = Filter::OFFERED
-        .iter()
-        .position(|one| *one == on)
-        .unwrap_or_default();
-    let side = |at: usize| Target::ArgoFilter(Filter::OFFERED[at.min(Filter::OFFERED.len() - 1)]);
-    row.sides = Some([side(at.saturating_sub(1)), side(at + 1)]);
+        Choice::new(label, *filter == on, Target::ArgoFilter(*filter)).role(role)
+    };
+    let mut row = Field::Choice(Filter::OFFERED.iter().map(choice).collect()).row();
     let off = super::off_hub(app, &tab.link.context);
     row.end.extend(health_read((read, off.as_deref())));
     Some(row)

@@ -43,13 +43,13 @@ pub struct Agent {
 /// The `agent` slice of `AppState`.
 #[derive(Debug, Default)]
 pub struct State {
-    pub agents: Vec<(SessionId, Agent)>,
+    pub agents: groove_types::Stamped<Vec<(SessionId, Agent)>>,
     /// The launches numbered so far.
     launches: u64,
     /// The launch each session waits on.
     pending: Vec<(SessionId, u64)>,
     /// The writes waiting on the user, each holding the answer it owes its agent.
-    asks: Queue<Reply>,
+    asks: groove_types::Stamped<Queue<Reply>>,
     writes: Vec<files::Line>,
     chats: Vec<(SessionId, chat::Followed)>,
     /// The model each session's agent was switched to, kept while it sleeps.
@@ -62,6 +62,11 @@ impl State {
             .iter()
             .find(|(id, _)| id == session)
             .map(|(_, a)| a)
+    }
+
+    /// The revision of the agents and the writes they wait on.
+    pub fn stamp(&self) -> (u64, u64) {
+        (self.agents.stamp(), self.asks.stamp())
     }
 
     pub fn activity(&self, session: &SessionId) -> Option<&SessionActivity> {

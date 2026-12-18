@@ -39,6 +39,7 @@ pub(super) use self::board::{toggled as board_toggled, went as board_went};
 pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
+pub(crate) use self::menu::menu_chosen;
 use self::menu::{chosen, select_worktree};
 use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
@@ -84,7 +85,7 @@ pub(super) fn press(
             Vec::new()
         }
         Some(Target::Session(id)) => {
-            rail::takes(ui, app, &id, (x, y), metrics);
+            rail::takes(ui, app, &id, (x, y), (hits, metrics));
             click(x, y, ui, app, hits, metrics)
         }
         _ => click(x, y, ui, app, hits, metrics),
@@ -112,7 +113,7 @@ pub(super) fn moved(
     match &ui.held {
         Some(Held::Edge(_)) => drag_to(ui, x, y, metrics),
         Some(Held::Task { .. }) => board::carried(y, ui, app, hits, metrics),
-        Some(Held::Session { .. }) => rail::carried(y, ui, app, metrics),
+        Some(Held::Session { .. }) => rail::carried(y, ui, app, (hits, metrics)),
         Some(Held::Step { .. }) => plan::carried(y, ui, app, hits, metrics),
         Some(Held::Lens) => lensed(y, ui, app, hits, metrics),
         Some(Held::Thumb(which)) => ui.thumbed(*which, y, hits, metrics.tokens().row),
@@ -157,9 +158,8 @@ fn click(
         ui.overlay = Some(crate::Overlay::Keys(String::new()));
         return Vec::new();
     }
-    if ui.board.open && ui.overlay.is_none() && !ui.settings.open && !board::inside(&target) {
-        ui.board.open = false;
-        return Vec::new();
+    if let Some(closed) = settings::outside(ui, hits, (&target, x, y)) {
+        return closed;
     }
     focused(&target, ui);
     acted(target, (x, y), ui, app, hits, metrics)

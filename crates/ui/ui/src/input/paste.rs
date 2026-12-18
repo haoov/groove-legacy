@@ -80,7 +80,7 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
             let find = ui.board.find.get_or_insert_with(Default::default);
             find.query.paste(text);
             find.typing = true;
-            (ui.board.selected, ui.board.scroll) = (None, 0.0);
+            ui.board.let_go();
         }
         Some(Sink::Field(typed)) => return pasted_in_field(typed, text, ui),
         Some(Sink::Find) => return pasted_in_find(text, ui, app, seen),
@@ -167,10 +167,16 @@ fn pasted_in_buffer(text: &str, ui: &Ui, app: &AppState) -> Vec<Command> {
 /// The clipboard in the search while typing, else at a running sign-in.
 fn pasted_in_settings(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if ui.settings.typing {
-        ui.settings.search.paste(text);
+        ui.settings.form.search.paste(text);
         return Vec::new();
     }
-    if let Some(field) = ui.settings.draft.as_mut().and_then(|one| one.focused()) {
+    if let Some(field) = ui
+        .settings
+        .form
+        .draft
+        .as_mut()
+        .and_then(|one| one.focused())
+    {
         field.paste(text.trim());
         return Vec::new();
     }

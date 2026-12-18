@@ -46,8 +46,8 @@ impl Pane for OverviewPane {
 
     fn marks(app: &AppState, ui: &Ui) -> Marks {
         Marks {
-            asked: None,
             drop: dropped(app, ui),
+            ..Marks::default()
         }
     }
 }

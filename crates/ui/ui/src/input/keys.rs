@@ -13,6 +13,7 @@ pub(crate) mod found;
 mod graphs;
 mod grid;
 mod listed;
+mod menu;
 mod moves;
 mod naming;
 mod normal;
@@ -23,7 +24,9 @@ mod overview;
 mod panes;
 mod plan;
 pub(crate) mod prompt;
+mod rail;
 mod resources;
+mod settings;
 mod tabbed;
 mod worded;
 
@@ -32,7 +35,6 @@ use groove_controllers::{AppState, Command};
 use super::typed::Typed;
 use super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
-use crate::views::settings::Draft;
 use crate::{Focus, Ui};
 
 pub use agent::encode;
@@ -41,7 +43,7 @@ pub(in crate::input) use bar::refound;
 use bar::{finding, typing};
 use naming::in_name;
 use noting::in_note;
-use panes::{in_file, in_rail, in_sidebar};
+use panes::{in_file, in_sidebar};
 pub(in crate::input) use resources::search_changed;
 
 pub(super) fn key_input(
@@ -52,7 +54,7 @@ pub(super) fn key_input(
     seen: (&crate::hit::Hits, groove_ui_kit::base::ctx::Metrics),
 ) -> Vec<Command> {
     let keymap = Keymap::of(app.config.config.as_ref());
-    if let Some(action) = ui.settings.binding {
+    if let Some(action) = ui.settings.form.binding {
         return bound(action, key, mods, ui, app);
     }
     if ui.asking().is_some() {
@@ -64,9 +66,8 @@ pub(super) fn key_input(
         }
         return Vec::new();
     }
-    if ui.menu().is_some() && key == Key::Escape {
-        ui.overlay = None;
-        return Vec::new();
+    if let Some(sent) = menu::in_menu((key, mods), ui, app, seen) {
+        return sent;
     }
     let (key, mods) = moves::arrowed((key, mods), (ui, app), &keymap);
     let panel = ui.board.open && ui.overlay.is_none() && !ui.settings.open;
@@ -87,7 +88,7 @@ pub(super) fn key_input(
         return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
     }
     match (ui.settings.open, panel) {
-        (true, _) => in_settings(key, mods, ui, app),
+        (true, _) => settings::in_settings((key, mods), ui, app, seen),
         (false, true) => board::in_board((key, mods), ui, app, seen),
         (false, false) => in_session((key, mods), ui, app, &keymap, seen),
     }
@@ -176,71 +177,25 @@ fn to_focused(
         Focus::Middle => in_file(key, mods, (ui, app), keymap),
         Focus::Drawer => to_shell(key, mods, app).into_iter().collect(),
         Focus::Sidebar => in_sidebar((key, mods), ui, app, seen),
-        Focus::Rail => {
-            let half = panes::rail_half(ui, seen.1);
-            in_rail(key, ui, app, half)
-        }
+        Focus::Rail => rail::entered(key, ui, app, seen),
     }
 }
 
 /// The key pressed as the action's new chord; Esc gives up, and a chord needs ctrl or alt.
 fn bound(action: Action, key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if key == Key::Escape && !mods.ctrl && !mods.alt {
-        ui.settings.binding = None;
+        ui.settings.form.binding = None;
         return Vec::new();
     }
     if !mods.ctrl && !mods.alt {
         return Vec::new();
     }
-    ui.settings.binding = None;
+    ui.settings.form.binding = None;
     let chord = crate::keymap::chord_of(key, mods);
     let keymap = crate::keymap::rebound(app.config.config.as_ref(), action, chord);
     vec![Command::Config(
         groove_controllers::config::Command::Rebind(keymap),
     )]
-}
-
-/// Settings holds the keyboard: the search, a source's field, a running sign-in, else Esc back.
-fn in_settings(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let settings = &mut ui.settings;
-    let signing_in = app.config.login.is_some();
-    if let Some(draft) = settings.draft.as_mut().filter(|one| one.at.is_some()) {
-        return in_draft(key, mods, draft);
-    }
-    match (key, settings.typing) {
-        (Key::Escape | Key::Enter, true) => settings.typing = false,
-        (key, true) => {
-            typing(key, mods, &mut settings.search);
-        }
-        (key, false) if signing_in => {
-            let Some(bytes) = encode(key, mods) else {
-                return Vec::new();
-            };
-            let send = groove_controllers::config::Command::SendLogin { bytes };
-            return vec![Command::Config(send)];
-        }
-        (Key::Escape, false) => return ui.close_settings(),
-        _ => {}
-    }
-    Vec::new()
-}
-
-/// A source's fields: Tab to the next, Enter to connect, Esc to let go of them.
-fn in_draft(key: Key, mods: Modifiers, draft: &mut Draft) -> Vec<Command> {
-    match key {
-        Key::Escape => draft.at = None,
-        Key::Tab => draft.next(),
-        Key::Enter => {
-            draft.at = None;
-            return vec![draft.command()];
-        }
-        key => {
-            if let Some(field) = draft.focused() {
-                typing(key, mods, field);
-            }
-        }
-    }
-    Vec::new()
 }
 
 /// A key in the `?` popup; true when it closes it.

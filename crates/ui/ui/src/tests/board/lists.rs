@@ -31,7 +31,8 @@ fn up_next_stands_in_the_order_the_plan_gives_it() {
     app.task.plan = vec![
         Placed::new(ExternalId::new("github.com/a/b#3")),
         Placed::new(ExternalId::new("github.com/a/b#2")),
-    ];
+    ]
+    .into();
     assert_eq!(
         titles(&app, &on(List::Next)),
         ["waiting three", "waiting two", "waiting one"],

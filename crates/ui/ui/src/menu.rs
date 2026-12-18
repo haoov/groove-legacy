@@ -11,6 +11,8 @@ pub struct Menu {
     pub at: (f32, f32),
     pub corner: Corner,
     pub of: Of,
+    /// Taken when it opened: its rows' keys and revision.
+    pub opened: groove_types::Revision,
 }
 
 /// What a menu offers.

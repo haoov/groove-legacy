@@ -26,7 +26,7 @@ pub enum Columns {
     Kind(String),
     /// An object's own tab, its widths in cells.
     Tab,
-    /// One of the board's lists.
+    /// One of the board's lists, its widths in cells.
     Board(List),
 }
 
@@ -52,7 +52,7 @@ pub(crate) fn dragged(ui: &mut Ui, x: f32, metrics: Metrics) {
     let (widths, width) = match drag.table {
         Columns::Kind(kind) => (held.widths.entry(kind).or_default(), cells),
         Columns::Tab => (&mut *held.tab_widths, cells),
-        Columns::Board(list) => (ui.board.widths.entry(list).or_default(), width),
+        Columns::Board(list) => (ui.board.widths.entry(list).or_default(), cells),
     };
     widths.insert(drag.label, width);
 }

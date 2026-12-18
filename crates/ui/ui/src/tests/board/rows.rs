@@ -87,3 +87,44 @@ fn the_skills_the_starts_send_are_start_task_and_co_review() {
     assert_eq!(session::CO_REVIEW, "/groove:co-review");
     assert_eq!(task::START_TASK, "/groove:start-task");
 }
+
+#[test]
+fn the_arrows_walk_up_from_the_rows_onto_the_lists_and_switch_them() {
+    let app = filled();
+    let mut ui = on(List::Next);
+    render(&app, &ui, window());
+    press(Key::Down, Modifiers::default(), &mut ui, &app);
+    assert_eq!(crate::views::board::selected(&app, &ui), Some(0));
+    for _ in 0..2 {
+        press(Key::Up, Modifiers::default(), &mut ui, &app);
+    }
+    assert_eq!(
+        crate::views::board::selected(&app, &ui),
+        None,
+        "on the lists"
+    );
+    press(Key::Right, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.board.list, List::Review);
+}
+
+/// `key` on what was drawn last, then the frame it leaves.
+fn keyed(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    let (_, hits) = render(app, ui, window());
+    handle(Input::Key { key, mods }, ui, app, &hits, window())
+}
+
+#[test]
+fn the_board_takes_the_keys_as_soon_as_alt_b_shows_it() {
+    let app = filled();
+    let mut ui = Ui::default();
+    keyed(Key::Char('b'), ALT, &mut ui, &app);
+    assert!(ui.board.open, "alt+b shows the board");
+    keyed(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    keyed(Key::Char('j'), Modifiers::default(), &mut ui, &app);
+    let at = crate::views::board::selected(&app, &ui);
+    keyed(Key::Char('k'), Modifiers::default(), &mut ui, &app);
+    let back = crate::views::board::selected(&app, &ui);
+    assert_eq!((at, back), (Some(1), Some(0)), "j and k walk its rows");
+    keyed(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert!(!ui.board.open, "escape hides it");
+}

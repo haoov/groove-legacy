@@ -27,30 +27,27 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         };
         let theme = app.config.theme();
         let mut ctx = Ctx::new(theme, metrics, drawn, &mut frame, fonts, ui.hover.clone());
-        if ui.settings.open {
-            settings::draw(&mut ctx, app, ui);
-        } else {
-            rail::draw(&mut ctx, app, ui);
-            session::draw(&mut ctx, app, ui);
-            if ui.line_shown() && !ui.board.open {
-                overlays::prompt::draw(&mut ctx, app, ui, 1.0);
-            }
-            splitter::draw(&mut ctx, ui.rail.stowed);
-            session::diff::popup::draw(&mut ctx, app, ui);
-            session::diff::completion::draw(&mut ctx, app, ui);
-            rail::tip(&mut ctx);
-            board::draw(&mut ctx, app, ui);
+        rail::draw(&mut ctx, app, ui);
+        session::draw(&mut ctx, app, ui);
+        if ui.line_shown() && !ui.board.open && !ui.settings.open {
+            overlays::prompt::draw(&mut ctx, app, ui, 1.0);
         }
+        splitter::draw(&mut ctx, ui.rail.stowed);
+        session::diff::popup::draw(&mut ctx, app, ui);
+        session::diff::completion::draw(&mut ctx, app, ui);
+        rail::tip(&mut ctx);
+        board::draw(&mut ctx, app, ui);
+        settings::draw(&mut ctx, app, ui);
         // What opens over the window appears: its layers fade in as it drops into place.
         let open = ui.motion.opening(metrics.tick);
         if open < 1.0 {
             ctx.fading(open);
         }
         if let Some(menu) = ui.menu() {
-            overlays::actions::draw(&mut ctx, menu);
+            overlays::actions::draw(&mut ctx, app, ui, menu);
         }
         if let Some(ask) = ui.asking() {
-            overlays::asking::draw(&mut ctx, app, ask);
+            overlays::asking::draw(&mut ctx, app, ui, ask);
         }
         if ui.line_shown() && (ui.board.open || ui.settings.open) {
             overlays::prompt::draw(&mut ctx, app, ui, open);
@@ -112,7 +109,7 @@ fn graphed(app: &AppState, ui: &Ui, now: groove_types::Timestamp) -> Vec<Command
 /// Settings › Clusters looks once for each context's metrics services.
 fn sought(app: &AppState, ui: &Ui) -> Vec<Command> {
     let shown =
-        ui.settings.open && ui.settings.section == crate::views::settings::Section::Clusters;
+        ui.settings.open && ui.settings.form.section == crate::views::settings::Section::Clusters;
     let graphs = &app.cluster.store.graphs;
     let unsought = |one: &&groove_types::ClusterConfig| {
         graphs.sought(&one.context).is_none() && !graphs.seeking(&one.context)
@@ -178,8 +175,8 @@ pub fn fires(app: &AppState) -> bool {
 
 /// Each source's properties, read once while Providers shows its mapping.
 fn schemas(app: &AppState, ui: &Ui) -> Vec<Command> {
-    let shown =
-        ui.settings.section == settings::Section::Providers || !ui.settings.search.is_empty();
+    let shown = ui.settings.form.section == settings::Section::Providers
+        || !ui.settings.form.search.is_empty();
     if !ui.settings.open || !shown {
         return Vec::new();
     }

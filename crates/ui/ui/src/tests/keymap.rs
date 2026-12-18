@@ -49,7 +49,7 @@ fn a_chord_pressed_in_settings_moves_to_the_action_and_off_the_one_that_held_it(
     let app = full_app();
     let mut ui = Ui::default();
     ui.settings.open = true;
-    ui.settings.section = crate::views::settings::Section::Keymap;
+    ui.settings.form.section = crate::views::settings::Section::Keymap;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let bind = Target::SettingsBind(Action::Board);
     click(
@@ -74,7 +74,7 @@ fn a_chord_pressed_in_settings_moves_to_the_action_and_off_the_one_that_held_it(
         keymap.chords(Action::SelectKind).is_empty(),
         "the kind picker gave its chord up"
     );
-    assert!(ui.settings.binding.is_none());
+    assert!(ui.settings.form.binding.is_none());
 }
 
 #[test]

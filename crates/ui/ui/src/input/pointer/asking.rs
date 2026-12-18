@@ -52,7 +52,7 @@ fn confirmed(ui: &mut Ui) -> Vec<Command> {
         Asking::Row(written) => return written_now(ui, *written),
         Asking::TurnOff(source) => Command::Config(config::Command::TurnOff(source)),
         Asking::Unshare => {
-            ui.settings.draft = None;
+            ui.settings.form.draft = None;
             Command::Config(config::Command::LeaveShared)
         }
         Asking::DeleteSkill(id) => Command::Agent(agent::Command::DeleteSkill { id }),
@@ -76,6 +76,7 @@ fn stepped(ui: &mut Ui, by: i32) -> Vec<Command> {
         && let Write::Scale(count) = &mut written.write
     {
         *count = count.saturating_add_signed(by);
+        ui.popup.asked = groove_types::Revision::next();
     }
     Vec::new()
 }
@@ -86,6 +87,7 @@ fn pruned(ui: &mut Ui) -> Vec<Command> {
         && let Write::Sync { prune } = &mut written.write
     {
         *prune = !*prune;
+        ui.popup.asked = groove_types::Revision::next();
     }
     Vec::new()
 }

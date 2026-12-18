@@ -1,51 +1,30 @@
 //! Each list's columns, and the cells one row of it shows.
 
-use groove_types::{Priority, ReviewMr, Task, TaskKey, Timestamp};
+use groove_types::{Priority, ReviewMr, Task, TaskKey};
 
 use super::List;
 use super::rows::Item;
-use crate::hit::Target;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::ago;
-use groove_ui_kit::widgets::{Cell, Column, Shown, Width};
-
 use crate::columns::Widths;
-
-/// A column whose header sorts the list and whose edge drags its width, as wide as dragged.
-fn column(
-    (at, label): (usize, &'static str),
-    width: Width<'static>,
-    dragged: Option<&Widths>,
-) -> Column<'static, Target> {
-    let width = match dragged.and_then(|one| one.get(label)) {
-        Some(wide) => Width::Fixed(*wide),
-        None => width,
-    };
-    Column {
-        label,
-        width,
-        end: false,
-        sort: Some(Target::BoardSort(at)),
-        edge: Some(Target::BoardEdge(at)),
-    }
-}
+use crate::views::grid::{Since, Span, Table};
+use groove_ui_kit::base::style::Role;
 
 /// Each list's labels and widths, in the order its rows' cells come.
-fn named(list: List) -> &'static [(&'static str, Width<'static>)] {
+/// Each list's labels and its columns' cells; none fills what is left.
+fn named(list: List) -> &'static [(&'static str, Option<usize>)] {
     match list {
         List::Next => &[
-            ("#", Width::Fit("00")),
-            ("ticket", Width::Fill),
-            ("priority", Width::Fit("medium")),
-            ("size", Width::Fit("00h")),
-            ("source", Width::Fit("github #0000")),
+            ("#", Some(2)),
+            ("TICKET", None),
+            ("PRIORITY", Some(6)),
+            ("SIZE", Some(3)),
+            ("SOURCE", Some(11)),
         ],
         List::Review => &[
-            ("title", Width::Fill),
-            ("project", Width::Fit("project-name !000")),
-            ("author", Width::Fit("author")),
-            ("reviewers", Width::Fit("changes")),
-            ("updated", Width::Fit("00mo")),
+            ("TITLE", None),
+            ("PROJECT", Some(17)),
+            ("AUTHOR", Some(6)),
+            ("REVIEWERS", Some(7)),
+            ("UPDATED", Some(4)),
         ],
     }
 }
@@ -55,22 +34,27 @@ pub fn label(list: List, at: usize) -> Option<&'static str> {
     named(list).get(at).map(|(label, _)| *label)
 }
 
-/// The list's columns, each as wide as `dragged` holds it, else its own width.
-pub fn of(list: List, dragged: Option<&Widths>) -> Vec<Column<'static, Target>> {
-    let columns = named(list).iter().enumerate();
-    let column = |(at, (label, width)): (usize, &(&'static str, Width<'static>))| {
-        column((at, label), *width, dragged)
-    };
-    columns.map(column).collect()
+/// The list's columns across `cols`, each as wide as `dragged` holds it, else its own width.
+pub(crate) fn table(list: List, dragged: Option<&Widths>, cols: usize) -> Table {
+    let named = named(list);
+    let labels = named.iter().map(|(label, _)| label.to_string()).collect();
+    let widest = named
+        .iter()
+        .map(|(_, wide)| wide.unwrap_or_default())
+        .collect();
+    let fill = named
+        .iter()
+        .position(|(_, wide)| wide.is_none())
+        .unwrap_or(0);
+    Table::fitted((labels, widest), (fill, dragged), (0, cols))
 }
 
-/// One row's cells, its place in the list as what a click on it aims at.
-pub fn shown<'a>(item: Item<'a>, at: usize, now: Timestamp) -> Shown<'a, Target> {
-    let cells = match item {
+/// One row's cells.
+pub(crate) fn cells(item: Item<'_>) -> Vec<Span<'_>> {
+    match item {
         Item::Next(task, place) => next(task, place),
-        Item::Review(mr) => review(mr, now),
-    };
-    Shown::row(cells).target(Target::BoardRow(at))
+        Item::Review(mr) => review(mr),
+    }
 }
 
 /// The priority's word in its level's colour.
@@ -96,15 +80,15 @@ pub(super) fn said(mr: &ReviewMr) -> (&'static str, Role) {
     }
 }
 
-fn next(task: &Task, place: usize) -> Vec<Cell<'_>> {
+fn next(task: &Task, place: usize) -> Vec<Span<'_>> {
     let (worth, role) = worth(task);
     let size = task.estimate.map(|hours| format!("{hours}h"));
     vec![
-        Cell::small(place.to_string(), Role::Ghost),
-        Cell::label(task.title.as_str(), Role::Text),
-        Cell::small(worth, role),
-        Cell::small(size.unwrap_or_default(), Role::Faint),
-        Cell::tab(source(task), Role::Faint),
+        Span::thin(place.to_string(), Role::Ghost),
+        Span::thin(task.title.as_str(), Role::Text),
+        Span::thin(worth, role),
+        Span::thin(size.unwrap_or_default(), Role::Faint),
+        Span::thin(source(task), Role::Faint),
     ]
 }
 
@@ -117,13 +101,13 @@ pub(super) fn source(task: &Task) -> String {
     }
 }
 
-fn review(mr: &ReviewMr, now: Timestamp) -> Vec<Cell<'_>> {
+fn review(mr: &ReviewMr) -> Vec<Span<'_>> {
     let (said, role) = said(mr);
     vec![
-        Cell::label(mr.title.as_str(), Role::Text),
-        Cell::tab(project(mr), Role::Faint),
-        Cell::small(mr.author.as_str(), Role::Faint),
-        Cell::small(said, role),
-        Cell::small(ago(mr.updated_at.age_at(now)), Role::Ghost),
+        Span::thin(mr.title.as_str(), Role::Text),
+        Span::thin(project(mr), Role::Faint),
+        Span::thin(mr.author.as_str(), Role::Faint),
+        Span::thin(said, role),
+        Span::since(Since::Ago(mr.updated_at), Role::Ghost),
     ]
 }

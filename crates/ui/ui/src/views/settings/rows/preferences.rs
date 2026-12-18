@@ -4,7 +4,9 @@ use groove_controllers::AppState;
 use groove_controllers::config_service::Preference;
 use groove_types::Preferences;
 
-use super::{Row, Section, Value, grouped};
+use super::{Row, Section, grouped};
+use crate::hit::Target;
+use crate::views::grid::Field;
 
 pub(super) fn preferences(app: &AppState) -> Vec<Row> {
     let held = app.config.preferences();
@@ -26,13 +28,13 @@ where
         + std::ops::Sub<Output = T>
         + std::fmt::Display,
 {
-    let less = (at >= least + step).then(|| set(at - step));
-    let value = Value::Count {
+    let less = (at >= least + step).then(|| Target::SetPreference(set(at - step)));
+    let value = Field::Count {
         shown: format!("{at} {unit}"),
         less,
-        more: set(at + step),
+        more: Target::SetPreference(set(at + step)),
     };
-    Row::new(Section::Preferences, label, words, value)
+    Row::new(Section::Preferences, label, words, vec![value])
 }
 
 fn poll(held: &Preferences) -> Vec<Row> {

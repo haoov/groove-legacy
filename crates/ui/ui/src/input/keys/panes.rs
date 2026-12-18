@@ -218,12 +218,6 @@ pub(super) fn stepped(key: Key, at: Option<usize>, (len, half): (usize, usize)) 
     }
 }
 
-/// Half the rail's rows that stand in its panel.
-pub(super) fn rail_half(ui: &Ui, metrics: groove_ui_kit::base::ctx::Metrics) -> usize {
-    let tall = crate::layout::Layout::of(metrics, ui).sessions.h;
-    halved(tall, crate::views::rail::item::height(&metrics.tokens()))
-}
-
 /// Half the rows of `row` tall that stand in `tall`, one at least.
 pub(super) fn halved(tall: f32, row: f32) -> usize {
     ((tall / row / 2.0) as usize).max(1)

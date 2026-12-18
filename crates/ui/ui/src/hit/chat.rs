@@ -1,4 +1,4 @@
-//! Where the conversation's, the MR's, the Overview's, the Kubernetes list's and the object's grids stood in the last frame, for the keys to walk them.
+//! Where each pane of the grid stood in the last frame, for the keys to walk them.
 
 use groove_gfx::Rect;
 
@@ -39,6 +39,14 @@ impl super::Hits {
         &mut self.listed
     }
 
+    pub fn board_mut(&mut self) -> &mut Laid {
+        &mut self.board
+    }
+
+    pub fn board(&self) -> &Laid {
+        &self.board
+    }
+
     pub fn listed(&self) -> &Laid {
         &self.listed
     }
@@ -49,5 +57,45 @@ impl super::Hits {
 
     pub fn object(&self) -> &Laid {
         &self.object
+    }
+
+    pub fn settings_mut(&mut self) -> &mut Laid {
+        &mut self.settings
+    }
+
+    pub fn settings(&self) -> &Laid {
+        &self.settings
+    }
+
+    pub fn terminal_mut(&mut self) -> &mut Laid {
+        &mut self.terminal
+    }
+
+    pub fn terminal(&self) -> &Laid {
+        &self.terminal
+    }
+
+    pub fn popup_mut(&mut self) -> &mut Laid {
+        &mut self.popup
+    }
+
+    pub fn popup(&self) -> &Laid {
+        &self.popup
+    }
+
+    pub fn rail_mut(&mut self) -> &mut Laid {
+        &mut self.rail
+    }
+
+    pub fn rail(&self) -> &Laid {
+        &self.rail
+    }
+
+    pub fn fed_mut(&mut self) -> &mut Laid {
+        &mut self.fed
+    }
+
+    pub fn fed(&self) -> &Laid {
+        &self.fed
     }
 }

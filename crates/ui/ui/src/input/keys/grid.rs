@@ -3,6 +3,7 @@
 use groove_controllers::{AppState, Command, workspace};
 use groove_ui_kit::base::ctx::Metrics;
 
+use super::super::Key;
 use crate::Ui;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
@@ -25,16 +26,15 @@ pub(crate) fn keyed<P: Pane>(
     Some(match then::<P>(act, ui, app, seen)? {
         Then::Copy(text) => vec![Command::Workspace(workspace::Command::CopyText { text })],
         Then::Press(target, head) => {
-            let sent = super::super::pointer::pressed(target, ui, app, seen);
+            let mut sent = super::super::pointer::pressed(target, ui, app, seen);
             if head.is_some() {
-                P::place_mut(ui).held = head;
+                sent.extend(P::hold(ui, app, head));
             }
             sent
         }
         Then::Walk(held, scroll) => {
-            let place = P::place_mut(ui);
-            (place.held, place.scroll) = (held, scroll);
-            Vec::new()
+            P::place_mut(ui).scroll = scroll;
+            P::hold(ui, app, held)
         }
     })
 }
@@ -49,9 +49,9 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         foot: P::ENDED,
         pinned: grid.pinned,
     };
-    let place = P::place(ui);
-    let scroll = scrolled::<P>(sight, place.scroll);
-    let now = place.held.and_then(|one| grid.find(one));
+    let held_key = P::held(app, ui);
+    let scroll = scrolled::<P>(sight, P::place(ui).scroll);
+    let now = held_key.and_then(|one| grid.find(one));
     let held = now.and_then(|at| grid.line(at)).map(|(row, _)| row);
     Some(match act {
         Normal::Copy => Then::Copy(held?.text(seen.1.now)),
@@ -67,7 +67,7 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         Normal::Left | Normal::Right => {
             let [left, right] = held?.sides.clone()?;
             let side = if act == Normal::Left { left } else { right };
-            Then::Press(side, place.held)
+            Then::Press(side, held_key)
         }
         Normal::Act(key) => {
             let own = held.and_then(|row| found(&row.acts, key));
@@ -75,6 +75,9 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
         }
         _ => {
             let (to, scroll) = walked(act, sight, || grid.heads(), (now, scroll))?;
+            let to = grid.stop(to, now.is_none_or(|at| to > at));
+            let last = to + grid.chain(to).max(1) - 1;
+            let scroll = sight.showing(to, sight.showing(last, scroll));
             let scroll = grid.clear(sight, (to, scroll));
             Then::Walk(grid.key_at(to), kept::<P>(sight, scroll))
         }
@@ -91,4 +94,26 @@ fn found(acts: &[(char, Target)], key: char) -> Option<Target> {
     acts.iter()
         .find(|(one, _)| *one == key)
         .map(|(_, target)| target.clone())
+}
+
+/// What enter presses on pane `P`'s held row.
+pub(crate) fn held<P: Pane>(ui: &Ui, app: &AppState, hits: &Hits) -> Option<Target> {
+    let grid = P::grid(app, ui, P::laid(hits).cols)?;
+    let at = grid.find(P::held(app, ui)?)?;
+    grid.line(at)?.0.entered().cloned()
+}
+
+/// The act of a bare key on the rows of Settings or the board.
+pub(super) fn bare(key: Key) -> Option<Normal> {
+    Some(match key {
+        Key::Char('j') | Key::Down => Normal::Down,
+        Key::Char('k') | Key::Up => Normal::Up,
+        Key::Char('h') | Key::Left => Normal::Left,
+        Key::Char('l') | Key::Right => Normal::Right,
+        Key::Char('g') => Normal::Top,
+        Key::Char('G') => Normal::Bottom,
+        Key::Char('y') => Normal::Copy,
+        Key::Enter | Key::Char(' ') => Normal::Open,
+        _ => return None,
+    })
 }

@@ -152,7 +152,7 @@ impl ApplicationHandler<Message> for App {
 impl App {
     /// A chord the keymap binds to a paste.
     fn pasting(&self, event: &winit::event::KeyEvent) -> bool {
-        if self.ui.settings.binding.is_some() {
+        if self.ui.settings.form.binding.is_some() {
             return false;
         }
         let bound = match input_of(event, self.modifiers) {

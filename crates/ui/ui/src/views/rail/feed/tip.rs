@@ -8,7 +8,7 @@ use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::strip;
 use groove_ui_kit::widgets::{Button, Piece, Said, popup};
 
-use super::line::{act, said};
+use super::line::{act, age, said};
 use super::runs::Item;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -26,9 +26,9 @@ pub(crate) struct Tip {
 
 /// The entry kept to draw over everything, while the pointer is on `line` or on its copy button.
 pub(super) fn offer(ctx: &mut Ctx, line: Rect, target: &Target, (app, item): (&AppState, Item)) {
-    let logged = said(app, item, (true, ctx.now));
+    let logged = said(app, item, true);
     let head = format!("{} \u{b7} {}", logged.code, act(item));
-    let when = match logged.age.as_str() {
+    let when = match age(item, ctx.now).as_str() {
         "now" => "now".to_string(),
         age => format!("{age} ago"),
     };

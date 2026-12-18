@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::Section;
 use super::describe::Part;
 use super::sections::{self, Fact};
-use crate::views::grid::{Ground, Row, Since, Span, tabled};
+use crate::views::grid::{Ground, Row, Since, Span, Table};
 
 /// The operation on its colour, then the conditions where there are some.
 pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {
@@ -59,7 +59,7 @@ fn operated(operation: &Operation) -> Vec<Row<'static>> {
             Span::thin(one.message.clone(), Role::Bad),
         ]
     });
-    for cells in tabled(broke.collect()) {
+    for cells in Table::listed(broke.collect()) {
         let mut row = Row::of(vec![Span::gap(4)]);
         row.spans.extend(cells);
         out.push(row);
@@ -143,7 +143,7 @@ fn conditions(all: &[AppCondition]) -> Vec<Row<'static>> {
         ]
     });
     let since = all.iter().map(|one| one.at);
-    let rows = tabled(cells.collect()).into_iter().zip(since);
+    let rows = Table::listed(cells.collect()).into_iter().zip(since);
     rows.map(|(cells, since)| sections::ended(cells, since))
         .collect()
 }

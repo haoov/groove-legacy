@@ -61,6 +61,7 @@ fn menu() -> crate::Menu {
     crate::Menu {
         at: (200.0, 200.0),
         corner: crate::Corner::TopLeft,
+        opened: Default::default(),
         of: crate::Of::LogRanges,
     }
 }

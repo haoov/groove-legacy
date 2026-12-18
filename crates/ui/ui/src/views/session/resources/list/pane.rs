@@ -45,6 +45,9 @@ impl Pane for ListPane {
             Some(crate::Asking::Row(written)) => Some(Target::ResourceRow(written.uid.clone())),
             _ => None,
         };
-        Marks { asked, drop: None }
+        Marks {
+            asked,
+            ..Marks::default()
+        }
     }
 }

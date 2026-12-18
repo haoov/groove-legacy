@@ -10,8 +10,8 @@ use super::cells;
 use super::plan::Plan;
 use crate::columns::Widths;
 use crate::hit::Target;
-use crate::views::grid::columned::{self, GAP};
-use crate::views::grid::{Blocks, Row, Span, key_of};
+use crate::views::grid::table::by_label;
+use crate::views::grid::{Blocks, Cached, Field, Row, Table, key_of};
 use crate::views::session::resources::ObjectView;
 
 /// The objects listed, a row each, and what lays their rows out.
@@ -20,8 +20,7 @@ pub(crate) struct Listed<'a> {
     /// Each key's rows, as the store holds them.
     pub(super) shelves: Vec<&'a [ObjectRow]>,
     pub(super) order: Rc<Vec<(usize, usize)>>,
-    pub(super) plan: Plan,
-    pub(super) wide: Vec<usize>,
+    pub(super) fitted: Rc<(Plan, Table)>,
     pub(super) names: Vec<&'a str>,
     /// Whether the rows have logs.
     pub(super) logs: bool,
@@ -30,20 +29,31 @@ pub(crate) struct Listed<'a> {
     pub(super) sort: Option<&'a (String, bool)>,
     /// Why the rows are not live, over the header.
     pub(super) failing: Option<&'a str>,
+    /// The kind, its count, the contexts and `PIN`, over all.
+    pub(super) band: Row<'static>,
+    /// Why no row shows, in place of the header and the rows.
+    pub(super) standing: Option<(String, Role)>,
     pub(super) revision: u64,
     pub(super) app: &'a AppState,
 }
 
 impl<'a> Listed<'a> {
-    /// The rows pinned over the objects: why they are not live, then the header.
+    /// The rows pinned over the objects: the band, why they are not live, then the header.
     pub(super) fn head(&self) -> Vec<Row<'a>> {
-        let failing = self.failing.map(|why| {
+        let mut out = vec![self.band.clone()];
+        if let Some((said, role)) = &self.standing {
+            out.push(Field::state(said.clone(), *role).row());
+            return out;
+        }
+        if let Some(why) = self.failing {
             let said = format!("not live: {why} · trying again");
-            Row::of(vec![Span::thin(said, Role::Warn)])
-        });
-        let header = (&self.plan.labels[..], &self.wide[..]);
-        let mut out: Vec<Row> = failing.into_iter().collect();
-        out.push(columned::header(Row::blank(), header, self.sort));
+            out.push(Field::state(said, Role::Warn).row());
+        }
+        let table = &self.fitted.1;
+        let sort = self
+            .sort
+            .and_then(|(label, down)| Some((table.at(label)?, *down)));
+        out.push(table.header(sort, &by_label));
         out
     }
 
@@ -60,7 +70,10 @@ impl<'a> Blocks for Listed<'a> {
 
     fn size(&self, at: usize) -> Option<usize> {
         Some(match at {
-            0 => 1 + usize::from(self.failing.is_some()),
+            0 => match self.standing {
+                Some(_) => 2,
+                None => 2 + usize::from(self.failing.is_some()),
+            },
             _ => 1,
         })
     }
@@ -80,13 +93,12 @@ impl<'a> Blocks for Listed<'a> {
         let Some((key, one)) = self.one(at) else {
             return vec![Row::blank()];
         };
-        let said = cells::one(self.app, (key, one), (&self.plan, &self.names));
+        let (plan, table) = &*self.fitted;
+        let said = cells::one(self.app, (key, one), (plan, &self.names));
         let mut row = Row::blank();
-        let mut from = 0;
-        for (cell, cols) in said.into_iter().zip(&self.wide) {
+        for (cell, (from, cols)) in said.into_iter().zip(table.columns()) {
             row.to(from);
-            cells::put(&mut row, cell, *cols);
-            from += cols + GAP;
+            cells::put(&mut row, cell, cols);
         }
         let uid = &one.uid;
         let show = |view| Target::ResourceShow(uid.clone(), view);
@@ -102,9 +114,16 @@ impl<'a> Blocks for Listed<'a> {
     }
 }
 
-/// Each column's cells across `cols`: as dragged, else fitted, the name taking what is left.
-pub(super) fn widths(plan: &Plan, dragged: Option<&Widths>, cols: usize) -> Vec<usize> {
+/// The list's plan and columns, kept while the rows, the widths and the width hold.
+pub(crate) type Fitted = Cached<(Plan, Table)>;
+
+/// Each column as dragged, else fitted, the name taking what is left.
+pub(super) fn table(plan: &Plan, dragged: Option<&Widths>, cols: usize) -> Table {
     let named = usize::from(plan.clusters) + usize::from(plan.namespaces);
-    let widest = plan.samples.iter().map(|one| one.chars().count()).collect();
-    columned::widths((&plan.labels, widest), (named, dragged), cols)
+    let widest = plan
+        .samples
+        .iter()
+        .map(|one| crate::views::grid::width(one))
+        .collect();
+    Table::fitted((plan.labels.clone(), widest), (named, dragged), (0, cols))
 }

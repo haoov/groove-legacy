@@ -13,12 +13,25 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
         "the kept counts are stale"
     );
     for at in 0..fresh.keys.len() {
-        let laid = fresh.laid(at, || grid.blocks.lines(at));
         let size = fresh.starts[at + 1] - fresh.starts[at];
+        let laid: Vec<_> = match fresh.paged(at) {
+            true => grid.blocks.page(at, 0..size),
+            false => grid.blocks.lines(at),
+        };
+        let laid: Vec<_> = laid.into_iter().map(super::Row::owned).collect();
         assert_eq!(laid.len(), size, "block {at} sizes itself wrong");
-        if let Some(kept) = grid.counts.kept_rows(at) {
+        for page in 0..size.div_ceil(counted::PAGE).max(1) {
+            let Some(kept) = grid.counts.kept_rows(at, page) else {
+                continue;
+            };
+            let from = if fresh.paged(at) {
+                page * counted::PAGE
+            } else {
+                0
+            };
             assert_eq!(
-                kept, laid,
+                kept,
+                &laid[from..from + kept.len()],
                 "block {at} kept rows its stamp no longer stands for"
             );
         }

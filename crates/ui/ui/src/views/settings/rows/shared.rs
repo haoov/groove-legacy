@@ -58,6 +58,7 @@ fn listed(copy: &groove_controllers::skill_service::shared::Shared) -> String {
 /// No repo yet: what names one, and its fields while they are typed.
 fn unnamed(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
     let Some(draft) = settings
+        .form
         .draft
         .as_ref()
         .filter(|one| one.source == Drafted::Shared)

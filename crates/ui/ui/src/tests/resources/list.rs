@@ -317,14 +317,15 @@ fn the_list_search_puts_the_best_name_first_until_a_column_is_picked() {
     ui.session.resources.search.set("web");
     let lit = |app: &AppState, ui: &Ui| {
         let (texts, _) = drawn(app, ui);
-        let table = texts
-            .iter()
-            .position(|one| one.starts_with("PODS ·"))
-            .expect("the band");
-        let at = |piece: &str| texts[table..].iter().position(|one| one == piece);
         (
-            at("web").expect("web lit whole"),
-            at("w").expect("worker lit in pieces"),
+            texts
+                .iter()
+                .rposition(|one| one == "web")
+                .expect("web lit whole"),
+            texts
+                .iter()
+                .position(|one| one == "w")
+                .expect("worker lit in pieces"),
         )
     };
     let (web, worker) = lit(&app, &ui);
@@ -343,5 +344,9 @@ fn a_list_shorter_than_its_room_starts_at_its_top() {
         .rect_of(&Target::ResourceRow(first))
         .expect("the first row");
     let room = hits.listed().room;
-    assert_eq!(row.y, room.y + row.h, "right under the pinned header");
+    assert_eq!(
+        row.y,
+        room.y + 2.0 * row.h,
+        "right under the band and the header"
+    );
 }

@@ -1,6 +1,5 @@
 //! The open object's views drawn on rows, as a pane of the grid.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use groove_controllers::AppState;
@@ -13,11 +12,11 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, chat::Laid};
 use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Blocks, Grid, Pane, Place, Row, key_of};
+use crate::views::grid::{Blocks, Cached, Field, Grid, Pane, Place, Row, key_of};
 
 pub(crate) struct ObjectPane;
 
-type Sheets = Rc<[(u64, Vec<Row<'static>>)]>;
+type Sheets = Rc<Vec<(u64, Vec<Row<'static>>)>>;
 
 /// The view's rows, a block each under its key, and the stamp they were laid for.
 pub(crate) struct Sheet {
@@ -48,36 +47,7 @@ impl Blocks for Sheet {
 }
 
 /// The blocks a tab laid last, under the stamp they stand for.
-#[derive(Debug, Default)]
-pub struct Kept {
-    kept: RefCell<Option<(u64, Sheets)>>,
-}
-
-impl Kept {
-    fn of(&self, stamp: u64, lay: impl FnOnce() -> Vec<(u64, Vec<Row<'static>>)>) -> Sheets {
-        let mut kept = self.kept.borrow_mut();
-        if let Some((at, laid)) = kept.as_ref()
-            && *at == stamp
-        {
-            return laid.clone();
-        }
-        let laid: Sheets = lay().into();
-        *kept = Some((stamp, laid.clone()));
-        laid
-    }
-}
-
-impl Clone for Kept {
-    fn clone(&self) -> Self {
-        Self::default()
-    }
-}
-
-impl PartialEq for Kept {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
+pub(crate) type Kept = Cached<Vec<(u64, Vec<Row<'static>>)>>;
 
 /// The stamps of what the view's rows read.
 fn revision(app: &AppState, ui: &Ui, (tab, view): (&Opened, ObjectView)) -> u64 {
@@ -95,13 +65,42 @@ fn revision(app: &AppState, ui: &Ui, (tab, view): (&Opened, ObjectView)) -> u64 
     key_of((view, read, held, ui.session.resources.tab_widths.stamp()))
 }
 
-/// Whether `view` is drawn on rows.
-pub(super) fn gridded(view: ObjectView) -> bool {
-    matches!(
+/// Whether `view` is drawn on rows: a view of the grid, or why none shows.
+pub(super) fn gridded(app: &AppState, tab: &Opened, view: ObjectView) -> bool {
+    let rowed = matches!(
         view,
         ObjectView::Describe | ObjectView::Schema | ObjectView::Resources
-    )
+    );
+    (rowed && tab.link.read(app).is_some()) || super::standing(app, tab, view).is_some()
 }
+
+/// The band, then why no view shows, or the view's blocks.
+fn laid(
+    app: &AppState,
+    (ui, tab): (&Ui, &Opened),
+    (view, cols): (ObjectView, usize),
+) -> Vec<(u64, Vec<Row<'static>>)> {
+    let band = super::super::moded::object_band(app, (tab, view));
+    let mut blocks = vec![(BAND, vec![band])];
+    let object = tab.link.read(app);
+    blocks.extend(match (super::standing(app, tab, view), object) {
+        (Some((said, role)), _) => vec![(STANDING, vec![Field::state(said, role).row()])],
+        (None, None) => Vec::new(),
+        (None, Some(_)) if view == ObjectView::Schema => schema::blocks(app, tab, cols),
+        (None, Some(object)) if view == ObjectView::Resources && object.app.is_some() => {
+            let blocks = managed::blocks(app, (ui, tab), cols);
+            let owned =
+                |(key, rows): (u64, Vec<Row>)| (key, rows.into_iter().map(Row::owned).collect());
+            blocks.into_iter().map(owned).collect()
+        }
+        (None, Some(object)) => describe::blocks(app, (tab, object), cols),
+    });
+    blocks
+}
+
+/// The band's key, and the key of why no view shows.
+const BAND: u64 = 0x4241_4e44;
+const STANDING: u64 = 0x5354_414e;
 
 impl Pane for ObjectPane {
     type Blocks<'a> = Sheet;
@@ -109,26 +108,17 @@ impl Pane for ObjectPane {
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Sheet>> {
         let tab = ui.session.resources.tab()?;
-        let object = tab.link.read(app)?;
         let view = ui.session.object_view().unwrap_or(tab.view);
-        if !gridded(view) {
+        if !gridded(app, tab, view) {
             return None;
         }
         let stamp = revision(app, ui, (tab, view));
-        let blocks = tab.sheet.of(key_of((stamp, cols)), || match view {
-            ObjectView::Schema => schema::blocks(app, tab, cols),
-            ObjectView::Resources if object.app.is_some() => {
-                let blocks = managed::blocks(app, (ui, tab), cols);
-                let owned = |(key, rows): (u64, Vec<Row>)| {
-                    (key, rows.into_iter().map(Row::owned).collect())
-                };
-                blocks.into_iter().map(owned).collect()
-            }
-            _ => describe::blocks(app, (tab, object), cols),
-        });
-        let pinned = match blocks.first() {
-            Some((managed::HEAD, rows)) => rows.len(),
-            _ => 0,
+        let blocks = tab
+            .sheet
+            .of((stamp, cols), || laid(app, (ui, tab), (view, cols)));
+        let pinned = match blocks.get(1) {
+            Some((managed::HEAD, rows)) => 1 + rows.len(),
+            _ => 1,
         };
         let sheet = Sheet {
             blocks,
@@ -165,7 +155,7 @@ impl Pane for ObjectPane {
     fn marks(_app: &AppState, ui: &Ui) -> Marks {
         Marks {
             asked: managed::asked(ui),
-            drop: None,
+            ..Marks::default()
         }
     }
 }

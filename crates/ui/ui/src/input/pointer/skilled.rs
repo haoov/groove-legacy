@@ -39,6 +39,7 @@ pub(super) fn menu(
     Some(Menu {
         at,
         corner: Corner::TopLeft,
+        opened: Default::default(),
         of: Of::Resource {
             session,
             shells,

@@ -83,7 +83,7 @@ pub struct Opened {
     /// How far the YAML is scrolled sideways.
     pub across: f32,
     pub counted: crate::views::grid::Counted,
-    pub sheet: super::tab::Kept,
+    pub(crate) sheet: super::tab::Kept,
 }
 
 impl Opened {

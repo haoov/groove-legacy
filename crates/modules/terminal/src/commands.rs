@@ -98,6 +98,13 @@ impl Commands {
         (row < term.screen_lines()).then_some(row)
     }
 
+    /// The prompt's first line counted from the oldest kept, while the shell waits on a line.
+    pub fn prompt_line<L: EventListener>(&self, term: &Term<L>) -> Option<usize> {
+        let from = self.prompt.filter(|_| !self.running())?;
+        let end = term.history_size() + term.screen_lines();
+        (from.line < end).then_some(from.line)
+    }
+
     fn started<L: EventListener>(&mut self, term: &Term<L>) {
         let at = spot(term);
         let line = self.input.take().map(|from| text(term, from, at));

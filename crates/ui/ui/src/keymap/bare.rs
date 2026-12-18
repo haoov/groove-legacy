@@ -53,17 +53,17 @@ const ALL: &[Region] = &[
 ];
 const LISTS: &[Region] = &[Rail, Sidebar];
 const PAGES: &[Region] = &[
-    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading,
+    Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
-const ROWS: &[Region] = &[Chat, Forge, Overview, Object];
+const ROWS: &[Region] = &[Rail, Chat, Forge, Overview, Object];
 
 mod made;
 
 use Key::Char as C;
 use Normal as N;
-use made::{act, bare, planned};
+use made::{act, bare, held, planned};
 
-pub const BARE: [Bare; 54] = [
+pub const BARE: [Bare; 56] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -168,18 +168,18 @@ pub const BARE: [Bare; 54] = [
         &[Object],
         N::Open,
     ),
-    bare(
-        (C('l'), false, "l"),
-        ("its logs, on pods", "Open"),
-        &[Table],
-        N::Act('l'),
-    ),
-    bare(
-        (C('s'), false, "s"),
-        ("sync it, on Applications and their resources", "Open"),
+    held(('l', "l"), &[Table], "its logs, on pods"),
+    held(
+        ('s', "s"),
         &[Table, Object],
-        N::Act('s'),
+        "sync it, on Applications and their resources",
     ),
+    held(
+        ('r', "r"),
+        &[Object],
+        "refresh it, on an Application's band",
+    ),
+    held(('p', "p"), &[Table], "pin the list, on its band"),
     bare(
         (C('['), false, "[ ]"),
         ("the other list", "Open"),
@@ -225,7 +225,7 @@ pub const BARE: [Bare; 54] = [
     bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        &[Chat, Forge, Overview, Table, Object],
+        &[Rail, Chat, Forge, Overview, Table, Object, Terminal],
         N::Copy,
     ),
     bare(

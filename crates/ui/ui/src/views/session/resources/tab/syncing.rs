@@ -10,8 +10,7 @@ use super::stages::{Stage, State, Step, stages};
 use super::{argo, managed};
 use crate::columns::Widths;
 use crate::hit::Target;
-use crate::views::grid::columned;
-use crate::views::grid::{Fold, Ground, Look, Row, Span, key_of};
+use crate::views::grid::{Fold, Ground, Look, Row, Span, Table, key_of};
 
 const LABELS: [&str; 4] = ["STATE", "KIND", "NAME", "STATUS"];
 /// The cells the progress bar takes.
@@ -31,10 +30,8 @@ pub(super) fn blocks<'a>(
         managed::order(&mut stage.steps, tab, key);
     }
     let cells: Vec<Vec<Span>> = stages.iter().flat_map(|one| &one.steps).map(step).collect();
-    let (labels, wide) = columned::fitted(&LABELS, &cells, (dragged, cols.saturating_sub(2)));
-    let head = Row::of(vec![Span::gap(2)]);
-    let head = columned::header(head, (&labels, &wide), tab.sort.as_ref());
-    let mut out = vec![(managed::HEAD, vec![head])];
+    let table = Table::over(&LABELS, &cells, (dragged, 2, cols));
+    let mut out = vec![(managed::HEAD, vec![managed::header(&table, tab)])];
     let Some(operation) = &part.operation else {
         let said = Span::thin("no sync yet", Role::Faint);
         out.push((0, vec![Row::of(vec![Span::gap(2), said])]));
@@ -44,7 +41,7 @@ pub(super) fn blocks<'a>(
     let mut cells = cells.into_iter();
     for stage in &stages {
         let said = cells.by_ref().take(stage.steps.len()).collect();
-        out.push(staged((tab, stage), (cols, &wide), said, opens));
+        out.push(staged((tab, stage), (cols, &table), said, opens));
     }
     out
 }
@@ -81,7 +78,7 @@ fn progress<'a>(part: &AppPart, operation: &Operation, stages: &[Stage]) -> Vec<
 /// The stage's rule, then its steps unless it is folded, then a blank.
 fn staged<'a>(
     (tab, stage): (&Opened, &Stage),
-    (cols, wide): (usize, &[usize]),
+    (cols, table): (usize, &Table),
     said: Vec<Vec<Span<'a>>>,
     opens: Opens,
 ) -> (u64, Vec<Row<'a>>) {
@@ -89,8 +86,7 @@ fn staged<'a>(
     let target = Target::ResourceFold(stage.title.clone(), !open);
     let fold = Fold::new(Look::Rule(Role::Ghost), self::said(stage), (target, open));
     let step = |(one, said)| {
-        let mut row = Row::of(vec![Span::gap(2)]);
-        columned::set(&mut row, said, wide);
+        let mut row = table.row(said);
         row.target = opens(one);
         row.enter = row.target.clone();
         row

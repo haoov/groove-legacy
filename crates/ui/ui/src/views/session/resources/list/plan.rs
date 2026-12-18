@@ -8,7 +8,8 @@ const FITTED: usize = 200;
 
 /// What the list shows: the Table's own default columns, behind a cluster column and a
 /// namespace column where those tell rows apart; each with its label and its widest sample.
-pub(super) struct Plan {
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Plan {
     pub(super) shown: Vec<usize>,
     /// What each shown column says: a status, a ready count, or neither.
     pub(super) reads: Vec<Reads>,
@@ -79,7 +80,7 @@ fn table_columns<'a>(app: &'a AppState, keys: &[WatchKey]) -> &'a [groove_types:
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reads {
+pub(crate) enum Reads {
     Plain,
     Status,
     Ready,

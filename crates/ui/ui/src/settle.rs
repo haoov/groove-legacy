@@ -13,7 +13,9 @@ impl Ui {
         let shell = selected.and_then(|one| app.shell.shell(one));
         self.session.shell = shell.is_some();
         let agent = self.prompting();
-        self.session.used = shell.and_then(|one| crate::views::session::rows_used(one, agent));
+        let back = self.session.grids.place.scroll > 0.0;
+        self.session.used =
+            shell.and_then(|one| crate::views::session::rows_used(one, agent, back));
         self.session.reading = app.workspace.commit.is_some();
         self.review(app);
         self.kept_resources(app);

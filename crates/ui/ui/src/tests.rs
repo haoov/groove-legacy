@@ -50,12 +50,14 @@ mod perf_servers;
 mod rail;
 mod rail_drag;
 mod rail_fold;
+mod rail_keys;
 mod regions;
 mod resources;
 mod reviews;
 mod scoping;
 mod settings;
 mod structure;
+mod terminal;
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
@@ -348,7 +350,8 @@ fn with_repo(mut app: AppState) -> AppState {
             repos: open.repos.len(),
             opened: open.session.created_at,
         })
-        .collect();
+        .collect::<Vec<_>>()
+        .into();
     app
 }
 

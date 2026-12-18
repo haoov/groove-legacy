@@ -182,7 +182,7 @@ fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, 
     ui.agent.place.scroll = (ui.agent.place.scroll + delta.down(tokens.row)).clamp(0.0, far);
 }
 
-/// The wheel over one terminal of the manual section, at the cell it stands on.
+/// The wheel over the terminal: to a program that reads the mouse, else its rows scroll.
 fn shelled(
     ui: &mut Ui,
     app: &AppState,
@@ -196,7 +196,14 @@ fn shelled(
     else {
         return Vec::new();
     };
-    let Some((col, row)) = super::selection::shell_cell(id, point, hits, metrics) else {
+    let terminal = app.shell.terminal(&session, id);
+    if !terminal.is_some_and(|one| one.reads_mouse()) {
+        let far = hits.extent(Scroller::Terminal);
+        let place = &mut ui.session.grids.place;
+        place.scroll = (place.scroll + delta.down(metrics.cell.height)).clamp(0.0, far);
+        return Vec::new();
+    }
+    let Some((col, row)) = super::selection::screen_cell(app, id, point, (hits, metrics)) else {
         return Vec::new();
     };
     let lines = turned(ui, delta, metrics.tokens().line);

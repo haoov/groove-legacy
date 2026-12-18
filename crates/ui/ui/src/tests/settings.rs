@@ -7,6 +7,7 @@ use groove_types::{Found, ProviderId, Secret, Tool};
 use super::*;
 use crate::hit::Target;
 
+mod keys;
 mod servers;
 
 /// The same, a lit label read back whole.
@@ -27,17 +28,14 @@ pub(super) fn opened() -> (AppState, Ui) {
 }
 
 #[test]
-fn the_chord_opens_settings_over_the_whole_window_and_esc_comes_back() {
+fn the_chord_opens_settings_over_the_session_and_esc_comes_back() {
     let app = full_app();
     let mut ui = Ui::default();
     press(Key::Char(','), ALT, &mut ui, &app);
     assert!(ui.settings.open);
     let (texts, hits) = drawn(&app, &ui);
-    assert!(
-        hits.rect_of(&Target::RailFold).is_none(),
-        "the rail is not drawn"
-    );
-    assert!(texts.iter().any(|one| one == "Preferences"), "{texts:?}");
+    assert!(hits.rect_of(&Target::SettingsPanel).is_some());
+    assert!(texts.iter().any(|one| one == "PREFERENCES"), "{texts:?}");
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert!(!ui.settings.open);
 }
@@ -54,12 +52,17 @@ fn the_rail_holds_no_settings_row() {
 fn a_search_finds_rows_of_every_section_and_names_the_group_of_each() {
     let (app, mut ui) = opened();
     let app = crate::tests::agent::sourced(app, true, true);
-    ui.settings.search.set("token");
+    ui.settings.form.search.set("token");
     let (texts, _) = drawn(&app, &ui);
-    for shown in ["Notion", "GitHub", "Forge tokens", "gh", "glab"] {
+    let heads = [
+        "PROVIDERS · NOTION",
+        "PROVIDERS · GITHUB",
+        "PROVIDERS · FORGE TOKENS",
+    ];
+    for shown in heads.into_iter().chain(["gh", "glab"]) {
         assert!(texts.iter().any(|one| one == shown), "{shown}: {texts:?}");
     }
-    ui.settings.search.set("github status");
+    ui.settings.form.search.set("github status");
     let (texts, _) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "1 found"), "{texts:?}");
 }
@@ -91,7 +94,7 @@ fn opening_settings_checks_the_environment_and_the_kubeconfig_again() {
 #[test]
 fn setup_shows_each_program_in_its_state_and_offers_the_claude_sign_in() {
     let (mut app, mut ui) = opened();
-    ui.settings.section = crate::views::settings::Section::Setup;
+    ui.settings.form.section = crate::views::settings::Section::Setup;
     let found = |version: &str, signed_in| {
         Some(Found {
             version: version.into(),
@@ -146,12 +149,12 @@ fn providers_show_each_source_its_fields_and_what_each_gap_costs() {
         notion.properties.due = Some("Due date".into());
         notion.sprint = None;
     }
-    ui.settings.section = crate::views::settings::Section::Providers;
+    ui.settings.form.section = crate::views::settings::Section::Providers;
     let tall = metrics(1280, 1600, 1.0);
     let (texts, _) = render(&app, &ui, tall);
     for shown in [
-        "Notion",
-        "GitHub",
+        "NOTION",
+        "GITHUB",
         "d",
         "github.com",
         "Status",
@@ -159,7 +162,7 @@ fn providers_show_each_source_its_fields_and_what_each_gap_costs() {
         "from gh",
         "Assignee",
         "no task is listed",
-        "Notion fields",
+        "NOTION FIELDS",
     ] {
         assert!(texts.iter().any(|t| t == shown), "{shown}: {texts:?}");
     }
@@ -176,12 +179,12 @@ fn providers_show_each_source_its_fields_and_what_each_gap_costs() {
 fn a_form_taller_than_the_window_scrolls_to_its_last_group() {
     let (app, mut ui) = opened();
     let app = crate::tests::agent::sourced(app, true, true);
-    ui.settings.section = crate::views::settings::Section::Providers;
+    ui.settings.form.section = crate::views::settings::Section::Providers;
     let short = metrics(1280, 400, 1.0);
     let texts = |ui: &Ui| render(&app, ui, short);
     let (before, hits) = texts(&ui);
     assert!(
-        !before.iter().any(|t| t == "Forge tokens"),
+        !before.iter().any(|t| t == "FORGE TOKENS"),
         "below the fold"
     );
     let down = crate::input::Delta::Pixels {
@@ -194,16 +197,16 @@ fn a_form_taller_than_the_window_scrolls_to_its_last_group() {
         delta: down,
     };
     crate::input::handle(wheel, &mut ui, &app, &hits, short);
-    assert!(ui.settings.scroll > 0.0);
+    assert!(ui.settings.place.scroll > 0.0);
     let (after, _) = texts(&ui);
-    assert!(after.iter().any(|t| t == "Forge tokens"), "{after:?}");
+    assert!(after.iter().any(|t| t == "FORGE TOKENS"), "{after:?}");
 }
 
 #[test]
 fn a_source_turns_on_through_its_fields_and_the_token_never_shows() {
     let (app, mut ui) = opened();
     let app = crate::tests::agent::sourced(app, true, false);
-    ui.settings.section = crate::views::settings::Section::Providers;
+    ui.settings.form.section = crate::views::settings::Section::Providers;
     let (_, hits) = drawn(&app, &ui);
     let on = Target::SettingsTurnOn(ProviderId::Notion);
     click(
@@ -232,7 +235,7 @@ fn a_source_turns_on_through_its_fields_and_the_token_never_shows() {
 fn a_source_turns_off_only_once_confirmed() {
     let (app, mut ui) = opened();
     let app = crate::tests::agent::sourced(app, true, true);
-    ui.settings.section = crate::views::settings::Section::Providers;
+    ui.settings.form.section = crate::views::settings::Section::Providers;
     let (_, hits) = drawn(&app, &ui);
     let off = Target::SettingsTurnOff(ProviderId::Github);
     let asked = click(
@@ -269,9 +272,9 @@ fn the_colon_line_opens_settings_too() {
 #[test]
 fn the_shared_repo_is_named_through_its_url_and_branch() {
     let (app, mut ui) = opened();
-    ui.settings.section = crate::views::settings::Section::Agent;
+    ui.settings.form.section = crate::views::settings::Section::Agent;
     let (texts, hits) = drawn(&app, &ui);
-    assert!(texts.iter().any(|t| t == "Shared repo"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "SHARED REPO"), "{texts:?}");
     let set = hits
         .rect_of(&Target::SettingsShare)
         .expect("the repo's set");
@@ -308,7 +311,7 @@ fn a_named_repo_says_its_plugins_and_goes_only_once_confirmed() {
             plugins: vec![plugin("platform"), plugin("review")],
         },
     });
-    ui.settings.section = crate::views::settings::Section::Agent;
+    ui.settings.form.section = crate::views::settings::Section::Agent;
     let (texts, hits) = drawn(&app, &ui);
     let named = "groove-agent · platform, review";
     for shown in [named, "git@github.com:team/skills.git", "main"] {
@@ -359,7 +362,7 @@ fn skilled() -> (AppState, Ui) {
             plugins: Vec::new(),
         },
     });
-    ui.settings.section = crate::views::settings::Section::Agent;
+    ui.settings.form.section = crate::views::settings::Section::Agent;
     (app, ui)
 }
 
@@ -368,9 +371,9 @@ fn every_skill_stands_in_its_group_the_core_ones_always_on() {
     let (app, ui) = skilled();
     let (texts, hits) = drawn(&app, &ui);
     for shown in [
-        "Core skills",
-        "Your skills",
-        "Shared skills",
+        "CORE SKILLS",
+        "YOUR SKILLS",
+        "SHARED SKILLS",
         "groove:save-task",
         "always",
     ] {

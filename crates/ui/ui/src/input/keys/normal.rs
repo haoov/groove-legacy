@@ -9,6 +9,7 @@ use crate::editor::Editing;
 use crate::hit::{Hits, Target};
 use crate::keymap::{Keymap, Normal, normal};
 use crate::layout::Layout;
+use crate::views::session::TerminalPane;
 use crate::views::session::agent_pane::Band;
 use crate::views::session::resources::{ListPane, ObjectPane};
 use crate::{KeyMode, Overlay, Region, Ui};
@@ -58,6 +59,7 @@ fn moves_by_keys(act: Normal, region: Region) -> bool {
         | Region::Table
         | Region::Object
         | Region::Reading
+        | Region::Rail
         | Region::Terminal => false,
         Region::Code => !matches!(
             act,
@@ -98,12 +100,8 @@ fn acted(
         }
         (Normal::HalfDown, _) => return scrolled(-page, region, ui, app, seen),
         (Normal::HalfUp, _) => return scrolled(page, region, ui, app, seen),
-        (Normal::Down, Region::Reading | Region::Terminal) => {
-            return scrolled(-tokens.line, region, ui, app, seen);
-        }
-        (Normal::Up, Region::Reading | Region::Terminal) => {
-            return scrolled(tokens.line, region, ui, app, seen);
-        }
+        (Normal::Down, Region::Reading) => return scrolled(-tokens.line, region, ui, app, seen),
+        (Normal::Up, Region::Reading) => return scrolled(tokens.line, region, ui, app, seen),
         (Normal::Top, Region::Reading) => return scrolled(FAR, region, ui, app, seen),
         (Normal::Bottom, Region::Reading) => return scrolled(-FAR, region, ui, app, seen),
         _ => {}
@@ -125,6 +123,8 @@ fn own(
         Region::Overview => super::overview::acted(act, ui, app, seen),
         Region::Table => super::grid::keyed::<ListPane>(act, ui, app, seen),
         Region::Object => super::grid::keyed::<ObjectPane>(act, ui, app, seen),
+        Region::Terminal => super::grid::keyed::<TerminalPane>(act, ui, app, seen),
+        Region::Rail => super::rail::acted(act, ui, app, seen),
         _ => None,
     }
 }

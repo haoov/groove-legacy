@@ -15,8 +15,8 @@ use super::stages::Step;
 use super::{destined, syncing};
 use crate::columns::Widths;
 use crate::hit::Target;
-use crate::views::grid::columned;
-use crate::views::grid::{Fold, Look, Row, Span, key_of};
+use crate::views::grid::table::by_label;
+use crate::views::grid::{Fold, Look, Row, Span, Table, key_of};
 use crate::{Asking, Ui};
 
 /// The pinned block's key.
@@ -36,7 +36,7 @@ struct Laying<'a> {
     held: Held<'a>,
     tab: &'a Opened,
     filter: Filter,
-    wide: Vec<usize>,
+    table: Table,
     cols: usize,
     context: Option<String>,
 }
@@ -60,7 +60,7 @@ pub(super) fn blocks<'a>(
         }
         _ => {
             let laying = Laying {
-                wide: Vec::new(),
+                table: Table::default(),
                 app,
                 held,
                 tab,
@@ -86,17 +86,14 @@ fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Vec<
     }
     let all = groups.iter().flat_map(|group| &group.rows);
     let cells: Vec<Vec<Span>> = all.map(|one| resource(held, one)).collect();
-    let cols = laying.cols.saturating_sub(2);
-    let (labels, wide) = columned::fitted(&LABELS, &cells, (dragged, cols));
-    let head = Row::of(vec![Span::gap(2)]);
-    let head = columned::header(head, (&labels, &wide), tab.sort.as_ref());
-    let mut out = vec![(HEAD, vec![head])];
+    let table = Table::over(&LABELS, &cells, (dragged, 2, laying.cols));
+    let mut out = vec![(HEAD, vec![header(&table, tab)])];
     if groups.is_empty() {
         let said = format!("no resource {}", laying.filter.label());
         let said = Row::of(vec![Span::gap(2), Span::thin(said, Role::Faint)]);
         out.push((0, vec![said]));
     }
-    laying.wide = wide;
+    laying.table = table;
     let mut cells = cells.into_iter();
     for group in &groups {
         let said = cells.by_ref().take(group.rows.len()).collect();
@@ -134,8 +131,7 @@ fn kind<'a>(
 
 /// A resource's row: what a click opens, `s` where it drifts.
 fn drifting<'a>(laying: &Laying<'a>, (one, said): (&&'a AppResource, Vec<Span<'a>>)) -> Row<'a> {
-    let mut row = Row::of(vec![Span::gap(2)]);
-    columned::set(&mut row, said, &laying.wide);
+    let mut row = laying.table.row(said);
     let link = destined::link(laying.app, laying.context.as_deref(), one);
     row.target = opens(laying.filter, one, link);
     row.enter = row.target.clone();
@@ -280,6 +276,13 @@ fn synced(one: &AppResource) -> Span<'static> {
         _ if one.sync == "OutOfSync" => Span::icon(Mark::Modified, Role::Warn),
         _ => Span::thin("?", Role::Ghost),
     }
+}
+
+/// The header over a tab's table, its sort lit.
+pub(super) fn header(table: &Table, tab: &Opened) -> Row<'static> {
+    let sorted = tab.sort.as_ref();
+    let sort = sorted.and_then(|(label, down)| Some((table.at(label)?, *down)));
+    table.header(sort, &by_label)
 }
 
 /// The order a column picks, rows of one group compared by `key`.

@@ -5,11 +5,8 @@ use groove_controllers::delivery_service::Snapshot;
 use groove_gfx::Rect;
 use groove_types::Worktree;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
 use groove_ui_kit::widgets::Button;
 
-use super::cards;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -74,9 +71,6 @@ pub(crate) fn read(app: &AppState) -> Option<&Snapshot> {
 
 /// The MR's rows in sight at the scroll, from the top of the pane.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
-    if read(app).is_none() {
-        return absent(ctx, app, area);
-    }
     _ = drawn::<ForgePane>(ctx, app, ui, area);
 }
 
@@ -90,46 +84,10 @@ pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
     button.right(ctx, room, ctx.tokens.sm);
 }
 
-/// No MR read yet: still on its way, or none on the branch.
-fn absent(ctx: &mut Ctx, app: &AppState, area: Rect) {
-    if held(app).is_some() {
-        let row = [Spec::tall(ctx.tokens.row), Spec::fill()];
-        let [line, _] = column_in(cards::room(ctx, area), row);
-        Label::new("Reading the MR…", ctx.styles.body(Role::Faint)).draw(ctx, line);
-        return;
-    }
-    none_yet(ctx, area);
-}
-
-/// No MR on the branch: one line, and the button that asks the agent to open it.
-fn none_yet(ctx: &mut Ctx, area: Rect) {
-    let (row, md, sm) = (ctx.tokens.row, ctx.tokens.md, ctx.tokens.sm);
-    let specs = [
-        Spec::tall(row),
-        Spec::tall(row + md),
-        Spec::tall(sm),
-        Spec::fill(),
-    ];
-    let [line, mut act, _, _] = column_in(cards::room(ctx, area), specs);
-    Label::new("No MR on this branch yet.", ctx.styles.body(Role::Faint)).draw(ctx, line);
-    let (tint, edge) = (
-        ctx.styles.band_tint(Role::Accent),
-        ctx.styles.band_edge(Role::Accent),
-    );
-    Button::new(
-        "ASK THE AGENT TO OPEN IT",
-        Target::MrAct(MrAct::Create),
-        Role::Accent,
-        tint,
-    )
-    .edged(edge)
-    .left(ctx, &mut act, 0.0);
-}
-
 /// The open job's log, the Change view that stands while one is open.
 pub fn job_pane(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let Some(read) = read(app) else {
-        return absent(ctx, app, area);
+        return draw(ctx, app, ui, area);
     };
     let job = app.delivery.job.as_ref();
     match job.is_some_and(|one| job::holds(read, &one.id)) {

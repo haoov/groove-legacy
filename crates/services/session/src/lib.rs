@@ -29,14 +29,14 @@ pub fn slug(name: &str) -> String {
 pub struct State {
     pub open: Vec<groove_types::Stamped<Open>>,
     /// Every session on disk, for the board's Live column.
-    pub living: Vec<Living>,
+    pub living: groove_types::Stamped<Vec<Living>>,
     pub selected: Option<SessionId>,
     /// The pool as last listed, for the pickers.
     pub pool: Vec<groove_types::PoolEntry>,
     /// Origin's heads per repo as last listed, for the pickers.
     pub branches: Vec<(RepoId, Vec<String>)>,
     /// What the opened sessions have done, newest first.
-    pub feed: Vec<groove_types::TimelineEvent>,
+    pub feed: groove_types::Stamped<Vec<groove_types::TimelineEvent>>,
     /// The rail is back as the last run left it.
     pub restored: bool,
     /// The end of the last cluster write asked, which the next one waits on.

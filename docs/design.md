@@ -9,7 +9,7 @@ its row.
 | Board | large | every task, live or not, on a panel over the session | Tasks |
 | Rail | mid | the sessions actually open, and what their agents do | Agent › Multi-agent |
 | Session | small | one session, in full | Sessions, Workspace |
-| Settings | whole window | setup, providers, agent, appearance, preferences, keymap | Config |
+| Settings | large | setup, providers, agent, appearance, preferences, keymap, on a panel over the session | Config |
 
 ## Rules
 
@@ -122,7 +122,7 @@ the board only the `:` line stands; the agent's line and the `?` line wait under
 keys go to the board. Enforced by
 `the_agent_s_line_stays_under_the_board_and_leaves_it_the_keys`.
 
-**One list at a time.** Its head holds the two lists as tabs, each with its count:
+**One list at a time.** Its first row, pinned, holds the two lists as tabs, each with its count:
 `UP NEXT 8`, `REVIEW 5`. Every session, open or closed, is reached through `? session`, not here. Nothing else stands on the head. `TAB` and `shift+TAB`
 walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
 `tab_walks_the_lists_and_shift_tab_walks_back`.
@@ -132,12 +132,11 @@ walk the lists. Enforced by `the_head_holds_each_list_and_its_count_as_tabs` and
 | **Up next** | tasks with no session, in the user's local order — the plan | position, ticket, priority, size, source | the user's order |
 | **Review** | the forge queue: MRs where the user is a requested reviewer, neither approved by them nor open in a session | title, project and number, author, reviewers, updated | updated |
 
-**Each list is a table on the panel's ground**: its header in faint small capitals, no border
-and no rule. The selected row and the one under the pointer stand on
-a square tint. **It sorts and resizes as the Kubernetes list does:** every header sorts the
+**Each list is a pane of the grid**: its header pinned in faint capitals under the lists, no
+border and no rule, each column whole cells. The selected row stands on the held band. **It sorts and resizes as the Kubernetes list does:** every header sorts the
 list by its column, numbers and ages by value, text by text, and marks it with the sort's
 caret; a second click turns the order round, a third gives the list its own order back. Every
-column's edge drags its width, kept for the list. Enforced by
+column's edge drags its width in whole cells, kept for the list. Enforced by
 `every_header_sorts_its_list_a_second_click_turns_it_and_a_third_lets_it_go` and
 `a_header_s_edge_drags_its_column_s_width_kept_while_switching_lists`. No icon stands in the panel but the sort's caret: a kind is a word in small
 capitals, a state a word in its colour, a priority a word in its level's. Enforced by
@@ -145,7 +144,11 @@ capitals, a state a word in its colour, a priority a word in its level's. Enforc
 `review_shows_the_last_updated_first_and_a_header_orders_it_by_title_then_turns_it` and
 `the_panel_holds_no_icon_but_the_sort_caret_and_no_attention_text`.
 
-**The keys walk it.** The arrows walk the rows and Enter acts on the one selected: Enter or a
+**The keys walk it.** From the moment it shows, `j` and `k` or the arrows walk the rows, up onto
+the lists' row, where `h` and `l` or left and right switch the list; `g`, `G` and `y` act as on
+any pane. Enforced by `the_arrows_walk_up_from_the_rows_onto_the_lists_and_switch_them` and
+`the_board_takes_the_keys_as_soon_as_alt_b_shows_it`.
+Enter acts on the row selected: Enter or a
 click opens the row and switches to it, the panel closing; `ctrl+Enter` or `ctrl+click` opens it
 in the background, beside the selection, and keeps the panel. `ctrl+f`
 opens the find row over the table, as over the Kubernetes list: its words narrow the rows by
@@ -201,6 +204,11 @@ and `a_new_session_lands_on_top_of_active`. Up and down walk the rows in the ord
 by `the_arrows_walk_the_rows_in_the_order_drawn`. A click on a section's heading folds the
 section to it, and a second click opens it. A folded section's rows are not walked. Enforced by
 `a_section_s_heading_folds_its_sessions_away_and_opens_them_again`.
+**The rail is a pane of the grid.** A session takes three rows: its title, then its number, what
+its agent does, its plan and its age, then a blank. `j` and `k` step a whole session and select
+it; on a section's heading, space folds the section. A carried row fades, and a rule marks where
+it lands. Enforced by `j_steps_over_a_session_s_own_lines_and_k_holds_its_section_s_heading_which_space_folds`
+and `a_carried_row_fades_and_marks_the_row_it_would_land_over`.
 
 One action, `session.place`, puts a session at an index of a section. Drag and drop, the
 `:` line and the row's menu all send it. Enforced by
@@ -268,14 +276,15 @@ It reads as a log: one mono line an event, in three columns — how long ago, a 
 kind (`git`, `mr`, `note`, `kube`, `err`, `job`), then what happened, cut with `…` when
 the panel is narrow; the text leads with the session's number, `#150` or `!88`, else its id. Colour marks
 state only: a running job is blue and stands first, its age `··`; an error is red; every other code is faint. Back-to-back events of one kind from one session fold into one
-line, `commit ×3 ▸`; a click opens it, held, its events hanging under it by `│` and `└`. A line
-takes the user to its session. Under the pointer, a line floats its whole entry beside the rail, a small gap away; the pointer
+line, `commit ×3` and its fold; a click or space opens it, its events hanging under it by `│`
+and `└`. A line, clicked or entered, takes the user to its session. Under the pointer, a line floats its whole entry beside the rail, a small gap away; the pointer
 crosses to it without losing it, and a copy button that puts the entry on the clipboard. Enforced by
 `a_line_under_the_pointer_floats_its_entry_the_pointer_reaches_it_and_its_copy_copies_it`.
 Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 `back_to_back_events_of_one_kind_fold_into_one_row`,
 `a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session`,
-`an_open_run_s_line_is_held_and_its_lines_hang_bare_under_it` and
+`on_the_feed_j_holds_a_line_and_enter_takes_the_user_to_its_session`,
+`space_on_a_folded_run_of_the_feed_opens_it` and
 `the_feed_is_monochrome_but_for_its_errors`.
 
 ## Session — small scope
@@ -426,12 +435,15 @@ click on an input takes it. A session holds one terminal. Over the status line s
 uses, up to the height the user dragged; the terminal keeps that height, so a row never wraps
 again. The agent's line runs across it, with no hint. With no terminal, it says so. `alt+'` gives
 the terminal the keys, and opens a new one when none runs; a second press gives them back to
-the middle. A screen stands against its pane's foot: the rows in use end at
-the foot, and the pointer reads the cell drawn under it. While the shell waits, its prompt rows stand in a band,
-the agent's line's own, a gap above it; while a command runs, no band. Groove sets bash's prompt
-to `$ ` and draws its own row over it in that band, as over the agent's line: the folder's last name, the
-branch, the cluster and the last command's exit and time. Its text takes the mono font's light face where the font has one, bold kept bold. A full-screen program or a scrolled screen fills the pane from
-its top. The command line docks under the middle and pushes it up; no row of the middle
+the middle. The terminal is a pane of the [grid](grid.md): the lines it keeps and its
+screen are one column of rows, which rests on the pane's foot, and the pointer reads the cell
+drawn under it. The wheel and NORMAL's `j`, `k`, `g`, `G`, `ctrl+d` and `ctrl+u` walk the rows,
+and `y` copies the row held. While the shell waits, Groove's own row stands over its prompt:
+the folder's last name, the branch, the cluster and the last command's exit and time. Groove
+sets bash's prompt to `$ `. While a command runs, no such row. A full-screen program or a
+scrolled column fills the pane. Enforced by
+`normal_walks_the_lines_kept_above_the_screen_and_y_copies_one` and
+`insert_types_at_the_terminal_again_after_normal`. The command line docks under the middle and pushes it up; no row of the middle
 stands under it. Enforced by
 `the_command_line_stands_with_no_terminal_and_grows_with_its_rows_across_the_middle`,
 `the_terminals_chord_opens_a_terminal_only_when_none_runs`,
@@ -533,10 +545,15 @@ the grid as `DIFF`'s. The list's band names the kind and its count, then each co
 with its namespaces, then `[PIN]` at the right. An object's band holds its name, its kind,
 context and namespace, its status in words, then `SYNC  REFRESH` on an Application and its
 views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range stand on a
-second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: a
-table's header, an Application's filters. They stay at the top while the rest scroll, `k`
-walks up onto them, and `h` and `l` move a row's tabs. Enforced by
-`the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`. Its sidebar heads on the contexts,
+second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: the
+band, a table's header, an Application's filters. They stay at the top while the rest scroll, `k`
+walks up onto them, and `h` and `l` move a row's tabs. On the band, `s` and `r` sync and refresh
+an Application and `p` pins the list. Where the view is not on the grid yet, YAML and logs, the
+band stands over it alone. Enforced by
+`the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`,
+`k_reaches_an_object_s_band_and_h_l_there_change_its_view`,
+`r_and_s_on_an_application_s_band_refresh_it_and_ask_its_sync` and
+`p_on_the_list_s_band_pins_it_as_its_click_does`. Its sidebar heads on the contexts,
 then holds `LISTS · n`, the pinned lists, `OPEN · n`, a row each open object that a click shows
 and its cross, the middle button or its menu closes, then `KINDS`. The arrows walk the sidebar
 as drawn, and an object opened from elsewhere brings `KUBERNETES` up. Enforced by
@@ -860,10 +877,14 @@ Push and pull are the shell's.
 **A write or a loss asks in a popup.** Closing a file with unsaved edits, deleting a path,
 a restart, scale, delete or sync of a cluster object, turning a task source off, letting the
 shared repo go and deleting a skill open a popup in the middle of the window,
-over the window dimmed. Its head names the act and the object; its body holds what the
+over the window dimmed. Its rows on the grid name the act and the object, then what the
 act sets, a scale's count or a sync's prune, and a sync's counts, never its resources. `ENTER`
 answers, `ESC` or a click outside keeps. No row turns into a question. Enforced by
 `a_source_turns_off_only_once_confirmed`.
+
+**A menu is a pane of the grid on its glass.** A row a choice; `j` and `k` hold one, enter
+picks it, a click picks the row under it. Enforced by
+`j_walks_a_menu_s_rows_and_enter_picks_the_one_held`.
 
 ### Kubernetes mode
 
@@ -1086,18 +1107,19 @@ since is refused there. The edit then waits as a cluster write does, on the Diff
 
 ## Settings
 
-Config's surface. Takes the whole window, the rail included; Esc or *back* returns to where
-the user was. Reached from its chord, `alt+,`, and `: settings`. A section list on the left,
-on a floating pane of glass as the rail's, under the title, *back* and a search field: typing filters every
-section to the matching rows, each shown with its section. The selected section's form on
-the right: labels left, controls right as glass buttons, one row per setting, each group a
-rounded card under its name, paths and ids in mono. Clusters alone is a table on its card,
-since each context holds several settings.
+Config's surface. A panel over the session, as the board's; Esc or a click outside it returns
+to where the user was. Reached from its chord, `alt+,`, and `: settings`. Its search stands on
+top: `/` or a click types in it, and every section's matching rows show under their section and
+group. Under it, a pane of the grid: the sections pinned as one choice, `h` and `l` between
+them, then each group under its name, a row a setting, its label left and its fields right.
+`j` and `k` walk the rows; enter or space presses the row's field. Clusters alone is a table,
+since each context holds several settings. Enforced by
+`l_on_the_sections_row_steps_to_the_next_section` and `enter_on_a_switch_walked_to_flips_it`.
 
 **Setup opens on its own once.** At start Groove checks the environment; when a required
 program is missing, claude is signed out or no config file stands, Settings opens on Setup,
 once a launch, unless the user acted first. A section that still needs something shows its
-count in the list. Enforced by `setup_opens_once_when_the_first_check_finds_something_left`.
+count beside its name. Enforced by `setup_opens_once_when_the_first_check_finds_something_left`.
 
 | Section | Rows |
 |---|---|

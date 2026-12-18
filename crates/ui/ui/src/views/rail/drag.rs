@@ -3,15 +3,17 @@
 use groove_controllers::AppState;
 use groove_gfx::Rect;
 use groove_types::{Section, SessionId};
-use groove_ui_kit::base::ground::Ground;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::base::tokens::Tokens;
-use groove_ui_kit::shape::{band, ground};
-use groove_ui_kit::widgets::{Depth, Pane, glass_lit};
+use groove_ui_kit::base::ctx::Metrics;
+use groove_ui_kit::shape::band;
+use groove_ui_kit::widgets::{Depth, Pane};
 
+use super::grid::{SessionsPane, key};
 use super::item;
 use super::order::{Entry, entries};
 use crate::ctx::Ctx;
+use crate::hit::{Hits, Target};
+use crate::views::grid::overlay::Marks;
+use crate::views::grid::{Blocks, Grid, Pane as _, Sight, paint, scrolled};
 use crate::{Held, Ui};
 
 /// Where a carried session would land: the gap before the `index`th row of `section`.
@@ -29,69 +31,69 @@ pub(crate) fn carried(ui: &Ui) -> Option<(&SessionId, f32)> {
     }
 }
 
-/// Where `id`'s row stands now, its top in the window.
+/// Where `id`'s rows stand now, their top in the window.
 pub(crate) fn top_of(
-    tokens: &Tokens,
     app: &AppState,
     ui: &Ui,
-    rows: Rect,
+    (hits, metrics): (&Hits, Metrics),
     id: &SessionId,
 ) -> Option<f32> {
-    let mut y = rows.y - scroll(tokens, app, ui, rows);
-    for entry in entries(app, false, &ui.rail) {
-        if matches!(&entry, Entry::Session(open) if &open.session.id == id) {
-            return Some(y);
-        }
-        y += height_of(tokens, &entry);
-    }
-    None
+    let laid = hits.rail();
+    let grid = SessionsPane::grid(app, ui, laid.cols)?;
+    let sight = Sight {
+        rows: grid.len(),
+        line: metrics.cell.height,
+        room: laid.room.h,
+        foot: false,
+        pinned: 0,
+    };
+    let scroll = scrolled::<SessionsPane>(sight, ui.rail.sessions.scroll);
+    let row = grid.find((key(id), 0))?;
+    Some(laid.room.y + sight.y(row, scroll))
 }
 
-/// How tall a line of the rail stands.
-pub(crate) fn height_of(tokens: &Tokens, entry: &Entry) -> f32 {
+/// How many rows a line of the rail takes.
+fn rows_of(entry: &Entry) -> usize {
     match entry {
-        Entry::Heading(..) => tokens.row,
-        Entry::Session(_) => item::height(tokens),
+        Entry::Heading(..) => 1,
+        Entry::Session(_) => item::ROWS,
     }
 }
 
-/// Every gap a drop can take, with how far down the list it stands.
-fn gaps(tokens: &Tokens, app: &AppState, ui: &Ui) -> Vec<(f32, Slot)> {
-    let lines = entries(app, true, &ui.rail);
-    let (mut y, mut out, mut count) = (0.0, Vec::new(), 0);
+/// Every gap a drop can take, with how many rows down the list it stands.
+fn gaps(app: &AppState, ui: &Ui) -> Vec<(usize, Slot)> {
+    let (mut row, mut out, mut count) = (0, Vec::new(), 0);
     let mut section = Section::Active;
-    for entry in &lines {
-        y += height_of(tokens, entry);
+    for entry in entries(app, true, &ui.rail) {
+        row += rows_of(&entry);
         match entry {
-            Entry::Heading(one, _) => {
-                (section, count) = (*one, 0);
-                out.push((y, Slot { section, index: 0 }));
-                continue;
-            }
+            Entry::Heading(one, _) => (section, count) = (one, 0),
             Entry::Session(_) => count += 1,
         }
-        out.push((
-            y,
-            Slot {
-                section,
-                index: count,
-            },
-        ));
+        let index = count;
+        out.push((row, Slot { section, index }));
     }
     out
 }
 
-/// The gap nearest to `y`, measured in `rows`, the list's room.
+/// The gap nearest to `y` in the rail's last frame.
 pub(crate) fn slot_at(
-    tokens: &Tokens,
     app: &AppState,
     ui: &Ui,
-    rows: Rect,
+    (hits, metrics): (&Hits, Metrics),
     y: f32,
 ) -> Option<Slot> {
-    let at = y - rows.y + scroll(tokens, app, ui, rows);
-    let gaps = gaps(tokens, app, ui);
-    let near = |one: &&(f32, Slot)| (one.0 - at).abs();
+    let (room, line) = (hits.rail().room, metrics.cell.height);
+    let lines = entries(app, true, &ui.rail);
+    let total: usize = lines.iter().map(rows_of).sum();
+    let scroll = ui
+        .rail
+        .sessions
+        .scroll
+        .min((total as f32 * line - room.h).max(0.0));
+    let at = y - room.y + scroll;
+    let near = |one: &&(usize, Slot)| (one.0 as f32 * line - at).abs();
+    let gaps = gaps(app, ui);
     let nearest = gaps.iter().min_by(|a, b| near(a).total_cmp(&near(b)));
     nearest.map(|one| one.1)
 }
@@ -118,42 +120,42 @@ pub(crate) fn landing(app: &AppState, ui: &Ui) -> Option<(SessionId, Section, us
     Some((id.clone(), slot.section, index))
 }
 
-/// How far the list stands scrolled, as the list itself clamps it.
-fn scroll(tokens: &Tokens, app: &AppState, ui: &Ui, rows: Rect) -> f32 {
-    let lines = entries(app, true, &ui.rail);
-    let content: f32 = lines.iter().map(|one| height_of(tokens, one)).sum();
-    ui.rail.scroll.min((content - rows.h).max(0.0))
+/// The section a carried row goes to lit, a rule where it would land, the carried one faded.
+pub(crate) fn marks(app: &AppState, ui: &Ui) -> Marks {
+    let (Some((id, _)), Some(slot)) = (carried(ui), ui.rail.drop) else {
+        return Marks::default();
+    };
+    let tops = app.session.in_section(slot.section);
+    let session =
+        |open: &groove_controllers::session_service::Open| Target::Session(open.session.id.clone());
+    let drop = match (tops.get(slot.index), tops.last()) {
+        (Some(one), _) => (session(one), false),
+        (None, Some(last)) => (session(last), true),
+        (None, None) => (Target::SectionFold(slot.section), true),
+    };
+    Marks {
+        drop: landing(app, ui).map(|_| drop),
+        lit: Some(Target::SectionFold(slot.section)),
+        ghost: Some(Target::Session(id.clone())),
+        ..Marks::default()
+    }
 }
 
-/// The section under the pointer lit, a rule where the row would land, the row lifted on glass.
-pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, rows: Rect) {
-    let (Some((id, at)), Some(slot)) = (carried(ui), ui.rail.drop) else {
+/// The carried session's rows lifted on glass under the pointer.
+pub(crate) fn lifted<B: Blocks>(ctx: &mut Ctx, ui: &Ui, (grid, rows): (&Grid<B>, Rect)) {
+    let (Some((id, at)), Some(_)) = (carried(ui), ui.rail.drop) else {
         return;
     };
-    let tokens = ctx.tokens;
-    let scrolled = scroll(&tokens, app, ui, rows);
-    let mut y = -scrolled;
-    for entry in entries(app, true, &ui.rail) {
-        let tall = height_of(&tokens, &entry);
-        if matches!(entry, Entry::Heading(one, _) if one == slot.section) {
-            glass_lit(ctx, band(rows, y, tall));
-        }
-        y += tall;
-    }
-    let moves = landing(app, ui).is_some();
-    let gaps = gaps(&tokens, app, ui);
-    if let Some((edge, _)) = gaps.iter().find(|one| moves && one.1 == slot) {
-        let thick = tokens.hairline * 2.0;
-        let top = edge - scrolled - thick / 2.0;
-        ground(ctx, band(rows, top, thick), Ground::Solid(Role::Working));
-    }
-    let Some(open) = app.session.get(id) else {
+    let Some(first) = grid.find((key(id), 0)) else {
         return;
     };
-    let tall = item::height(&tokens);
+    let (chain, line) = (grid.chain(first), ctx.cell.height);
+    let tall = line * chain as f32;
     let top = (at - rows.y).clamp(0.0, (rows.h - tall).max(0.0));
     let lifted = band(rows, top, tall);
     ctx.layer();
     Pane::new().depth(Depth::Floating).draw(ctx, lifted);
-    item::draw(ctx, app, lifted, open);
+    for (n, (_, one)) in grid.rows(first..first + chain).into_iter().enumerate() {
+        paint(ctx, band(lifted, n as f32 * line, line), one);
+    }
 }

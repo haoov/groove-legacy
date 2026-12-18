@@ -7,21 +7,11 @@ pub mod read;
 mod target;
 
 pub use note::{Composing, NoteButton};
-pub use pointing::Answering;
+pub use pointing::{Answering, Picks};
 pub use target::Target;
 
 use crate::views::session::Surface;
 use groove_gfx::Rect;
-
-/// Which of the header's pickers was asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Picks {
-    Repo,
-    Branch,
-    /// The scope's contexts, and its namespaces.
-    Contexts,
-    Namespaces,
-}
 
 /// What the pointer looks like over a region.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +76,9 @@ pub enum Scroller {
     Graphs,
     /// The command the agent asks leave to run, on its card.
     Asked,
+    /// The drawer's terminal, from its end.
+    Terminal,
+    Popup,
 }
 
 impl Scroller {
@@ -108,12 +101,14 @@ impl Scroller {
             Scroller::Board => 11,
             Scroller::Graphs => 12,
             Scroller::Asked => 13,
+            Scroller::Terminal => 14,
+            Scroller::Popup => 15,
         }
     }
 }
 
 /// How many scrollers there are, a code surface's two aside.
-const SCROLLERS: usize = 14;
+const SCROLLERS: usize = 16;
 /// Every scroller, each code surface's two included.
 const EXTENTS: usize = SCROLLERS + 2 * Surface::ALL.len();
 
@@ -148,7 +143,13 @@ pub struct Hits {
     forge: chat::Laid,
     overview: chat::Laid,
     listed: chat::Laid,
+    board: chat::Laid,
+    settings: chat::Laid,
     object: chat::Laid,
+    terminal: chat::Laid,
+    popup: chat::Laid,
+    rail: chat::Laid,
+    fed: chat::Laid,
     /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
     grids: Vec<(u64, (f32, f32), Lifted)>,
 }

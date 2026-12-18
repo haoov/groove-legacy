@@ -31,8 +31,8 @@ pub enum Target {
     BoardEdge(usize),
     /// The board's find row, which a click types in.
     BoardFind,
-    /// Settings' own bar's back.
-    SettingsBack,
+    /// Settings' panel, its own ground.
+    SettingsPanel,
     /// A section of the list, and the search over them.
     SettingsSection(crate::views::settings::Section),
     SettingsSearch,

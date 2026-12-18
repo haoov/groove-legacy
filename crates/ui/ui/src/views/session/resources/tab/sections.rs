@@ -10,7 +10,7 @@ use super::super::health::{colour, status_colour};
 use super::super::opened::{Link, Opened, Opens};
 use crate::hit::Target;
 use crate::views::grid::rule::cut_end;
-use crate::views::grid::{AGED, Face, Row, Since, Span, tabled};
+use crate::views::grid::{AGED, Face, Row, Since, Span, Table};
 
 /// One fact of the summary: its key, its value in its colour, the tab it opens.
 pub(super) struct Fact {
@@ -100,7 +100,7 @@ pub(super) fn conditions(all: &[Condition]) -> Vec<Row<'static>> {
         ]
     });
     let since = all.iter().map(|one| one.since);
-    let rows = tabled(cells.collect()).into_iter().zip(since);
+    let rows = Table::listed(cells.collect()).into_iter().zip(since);
     rows.map(|(cells, since)| ended(cells, since)).collect()
 }
 
@@ -239,6 +239,6 @@ pub(super) fn events(all: &[&EventRow]) -> Vec<Row<'static>> {
             Span::thin(one.message.clone(), role).on(message).lit(),
         ]
     });
-    let rows = tabled(cells.collect()).into_iter();
+    let rows = Table::listed(cells.collect()).into_iter();
     rows.map(|cells| ended(cells, None)).collect()
 }

@@ -338,6 +338,7 @@ fn the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them() {
     assert!(!shown.iter().any(|text| text == "billing-00"), "scrolled");
     let filter = |ui: &Ui| ui.session.resources.tab().and_then(|one| one.argo.filter);
     key('g', &mut ui);
+    key('j', &mut ui);
     key('l', &mut ui);
     assert_eq!(filter(&ui), Some(Filter::Syncing));
     key('l', &mut ui);

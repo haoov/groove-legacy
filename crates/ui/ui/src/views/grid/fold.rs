@@ -2,8 +2,8 @@
 
 use groove_ui_kit::base::style::Role;
 
+use super::field::{Choice, Field};
 use super::row::{Folding, Row, Span};
-use super::rule::tabbed;
 use crate::hit::Target;
 
 /// How the head reads.
@@ -61,19 +61,14 @@ impl<'a> Fold<'a> {
         self
     }
 
-    /// Tabs at the head's end, the chosen one in brackets, `h` and `l` on its neighbours.
+    /// Tabs at the head's end, a choice: the chosen one in brackets, `h` and `l` on its neighbours.
     pub(crate) fn tabs(mut self, tabs: Vec<(String, bool, Target)>) -> Self {
-        let chosen = tabs.iter().position(|(_, chosen, _)| *chosen);
-        if let Some(at) = chosen {
-            let side = |one: usize| tabs[one].2.clone();
-            self.sides = Some([
-                side(at.saturating_sub(1)),
-                side((at + 1).min(tabs.len() - 1)),
-            ]);
-        }
-        for (label, chosen, target) in tabs {
-            tabbed(&mut self.end, label, (chosen, target));
-        }
+        let all = tabs
+            .into_iter()
+            .map(|(label, chosen, target)| Choice::new(label, chosen, target));
+        let field = Field::Choice(all.collect());
+        self.sides = field.sides();
+        self.end.extend(field.spans());
         self
     }
 

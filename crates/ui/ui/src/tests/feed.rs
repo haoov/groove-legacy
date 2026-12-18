@@ -22,7 +22,7 @@ fn line(session: &str, at: i64, kind: TimelineKind, subject: &str) -> TimelineEv
 /// The fixture's two sessions, with a line each.
 pub(super) fn fed() -> groove_controllers::AppState {
     let mut app = app();
-    app.session.feed = vec![
+    *app.session.feed = vec![
         line("b", 20, TimelineKind::Push, "fix/two"),
         line("a", 10, TimelineKind::Commit, "fix: one"),
     ];
@@ -219,7 +219,7 @@ fn a_line_is_its_age_its_code_and_its_text_in_three_mono_columns() {
 /// Session a's three commits, then b's push between two of its own.
 pub(super) fn runs() -> groove_controllers::AppState {
     let mut app = app();
-    app.session.feed = vec![
+    *app.session.feed = vec![
         line("a", 70, TimelineKind::Commit, "c3"),
         line("a", 60, TimelineKind::Commit, "c2"),
         line("a", 50, TimelineKind::Commit, "c1"),
@@ -234,11 +234,7 @@ pub(super) fn runs() -> groove_controllers::AppState {
 fn back_to_back_events_of_one_kind_fold_into_one_row() {
     let drawn = in_rail(&runs(), &on_feed());
     let count = |text: &str| drawn.iter().filter(|one| *one == text).count();
-    assert_eq!(
-        count("commit \u{d7}3 \u{25b8}"),
-        1,
-        "a's three as one: {drawn:?}"
-    );
+    assert_eq!(count("commit \u{d7}3"), 1, "a's three as one: {drawn:?}");
     assert_eq!(count("git"), 4, "then b's three apart: {drawn:?}");
     let said = drawn
         .iter()
@@ -261,7 +257,7 @@ fn a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session() {
     click(row, &mut ui, &app, &hits);
     let drawn = in_rail(&app, &ui);
     let has = |text: &str| drawn.iter().filter(|one| *one == text).count();
-    assert_eq!(has("commit \u{d7}3 \u{25be}"), 1, "open: {drawn:?}");
+    assert_eq!(has("commit \u{d7}3"), 1, "open: {drawn:?}");
     for one in ["commit c3", "commit c2", "commit c1"] {
         assert_eq!(has(one), 1, "{one}: {drawn:?}");
     }

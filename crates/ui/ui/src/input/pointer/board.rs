@@ -17,7 +17,7 @@ pub(crate) fn toggled(ui: &mut Ui) -> Vec<Command> {
         return Vec::new();
     }
     ui.board.open = true;
-    ui.board.selected = None;
+    ui.board.place.held = None;
     ui.overlay = None;
     reads()
 }
@@ -94,7 +94,7 @@ pub(super) fn pressed(
     ui: &mut Ui,
     app: &AppState,
 ) -> Vec<Command> {
-    ui.board.selected = Some(at);
+    board::hold(app, ui, at);
     let items = board::items(app, ui);
     match items.get(at) {
         Some(Item::Next(..)) if ui.board.sort().is_some() => Vec::new(),
@@ -117,7 +117,7 @@ pub(super) fn pressed(
 /// Enter on the row selected: what a click does, ctrl keeping the panel.
 pub(in crate::input) fn went(ui: &mut Ui, app: &AppState, keep: bool) -> Vec<Command> {
     let items = board::items(app, ui);
-    let Some(item) = ui.board.selected.and_then(|at| items.get(at)) else {
+    let Some(item) = board::selected(app, ui).and_then(|at| items.get(at)) else {
         return Vec::new();
     };
     let went = board::went(*item, keep);
@@ -140,7 +140,7 @@ pub(super) fn menu(ui: &mut Ui, app: &AppState, at: usize) -> Option<Of> {
     let items = board::items(app, ui);
     let item = items.get(at)?;
     let rows = board::menu(app, *item);
-    ui.board.selected = Some(at);
+    board::hold(app, ui, at);
     Some(Of::Board(rows))
 }
 

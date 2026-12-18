@@ -5,7 +5,7 @@ use groove_controllers::config_service::{MIN_FONT, Preference};
 use groove_types::{FontFamily, ThemeName};
 
 use super::preferences::count;
-use super::{Row, Section, Value, grouped};
+use super::{Row, Section, choice, grouped, toggle};
 
 pub(super) fn appearance(app: &AppState) -> Vec<Row> {
     let ui = app
@@ -17,14 +17,14 @@ pub(super) fn appearance(app: &AppState) -> Vec<Row> {
     let section = Section::Appearance;
     let themes = ThemeName::ALL.map(|one| (one.label(), one == ui.theme, Preference::Theme(one)));
     let words = "latte frappe macchiato mocha colour dark light";
-    let theme = Row::new(section, "theme", words, Value::Choice(themes.to_vec()));
+    let theme = Row::new(section, "theme", words, choice(&themes));
     let held = app.config.mono_family();
     let mono = |one: FontFamily| (one.label(), one == held, Preference::MonoFamily(one));
     let mut fonts = vec![Row::new(
         section,
         "font",
         "family type mono code diff agent terminal shell plex jetbrains lilex",
-        Value::Choice(FontFamily::ALL.map(mono).to_vec()),
+        choice(&FontFamily::ALL.map(mono)),
     )];
     fonts.extend(sizes(app));
     let mut out = grouped("Theme", vec![theme]);
@@ -36,10 +36,7 @@ pub(super) fn appearance(app: &AppState) -> Vec<Row> {
 /// Long lines wrapping, motion reduced, and the main region's modes.
 fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
     let section = Section::Appearance;
-    let wrap = Value::Toggle {
-        on: ui.wrap_code,
-        flip: Preference::WrapCode(!ui.wrap_code),
-    };
+    let wrap = toggle(ui.wrap_code, Preference::WrapCode(!ui.wrap_code));
     let wrapping = Row::new(
         section,
         "wrap long lines",
@@ -47,10 +44,10 @@ fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
         wrap,
     );
     let mut out = grouped("Code", vec![wrapping]);
-    let still = Value::Toggle {
-        on: ui.reduce_motion,
-        flip: Preference::ReduceMotion(!ui.reduce_motion),
-    };
+    let still = toggle(
+        ui.reduce_motion,
+        Preference::ReduceMotion(!ui.reduce_motion),
+    );
     let motion = Row::new(
         section,
         "reduce motion",

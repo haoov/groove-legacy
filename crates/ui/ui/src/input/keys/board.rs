@@ -4,9 +4,9 @@ use groove_controllers::{AppState, Command, task};
 
 use super::super::{Key, Modifiers};
 use crate::Ui;
-use crate::hit::{Hits, Scroller};
+use crate::hit::Hits;
 use crate::keymap::Action;
-use crate::views::board::{self, Find, Item};
+use crate::views::board::{self, BoardPane, Find, Item};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The chords that still act while the panel stands: itself, the palette and Settings.
@@ -26,7 +26,7 @@ pub(super) fn in_board(
         return commands;
     }
     match key {
-        Key::Escape if ui.board.find.is_some() => ui.board.find = None,
+        Key::Escape if ui.board.find.is_some() => *ui.board.find = None,
         Key::Escape => ui.board.open = false,
         Key::Tab => {
             let list = ui.board.list.stepped(!mods.shift);
@@ -36,8 +36,12 @@ pub(super) fn in_board(
             ui.board.find.get_or_insert_with(Find::default).typing = true;
         }
         Key::Up | Key::Down if mods.alt => return moved(ui, app, key == Key::Up),
-        Key::Up | Key::Down => walked(ui, app, key == Key::Up, seen),
         Key::Enter => return crate::input::pointer::board_went(ui, app, mods.ctrl),
+        key if !mods.ctrl && !mods.alt => {
+            let act = super::grid::bare(key);
+            let keyed = act.and_then(|act| super::grid::keyed::<BoardPane>(act, ui, app, seen));
+            return keyed.unwrap_or_default();
+        }
         _ => {}
     }
     Vec::new()
@@ -47,35 +51,16 @@ pub(super) fn in_board(
 fn found((key, mods): (Key, Modifiers), ui: &mut Ui) -> Option<Vec<Command>> {
     let find = ui.board.find.as_mut()?;
     match key {
-        Key::Escape => ui.board.find = None,
+        Key::Escape => *ui.board.find = None,
         Key::Enter => find.typing = false,
         Key::Up | Key::Down | Key::Tab => return None,
         key => {
             if super::typing(key, mods, &mut find.query) {
-                (ui.board.selected, ui.board.scroll) = (None, 0.0);
+                ui.board.let_go();
             }
         }
     }
     Some(Vec::new())
-}
-
-/// The selection a row up or down, the list scrolled as little as it takes to show it.
-fn walked(ui: &mut Ui, app: &AppState, up: bool, (hits, metrics): (&Hits, Metrics)) {
-    let count = board::items(app, ui).len();
-    if count == 0 {
-        return;
-    }
-    let at = match (ui.board.selected, up) {
-        (None, _) => 0,
-        (Some(at), true) => at.saturating_sub(1),
-        (Some(at), false) => (at + 1).min(count - 1),
-    };
-    ui.board.selected = Some(at);
-    let (tall, extent) = (metrics.tokens().row, hits.extent(Scroller::Board));
-    let room = (count as f32 * tall - extent).max(0.0);
-    let top = at as f32 * tall;
-    let offset = ui.board.scroll.min(top).max(top + tall - room);
-    ui.board.scroll = offset.clamp(0.0, extent.max(0.0));
 }
 
 /// The task selected in Up next moved a row up or down the user's order, while no header sorts it.
@@ -88,18 +73,17 @@ fn moved(ui: &mut Ui, app: &AppState, up: bool) -> Vec<Command> {
         Some(Item::Next(one, _)) => Some(one.external_id.clone()),
         _ => None,
     };
-    let Some(at) = ui.board.selected else {
+    let Some(at) = board::selected(app, ui) else {
         return Vec::new();
     };
     let Some(external_id) = id(at) else {
         return Vec::new();
     };
-    let (to, before) = match up {
-        true if at > 0 => (at - 1, id(at - 1)),
-        false if at + 1 < items.len() => (at + 1, id(at + 2)),
+    let before = match up {
+        true if at > 0 => id(at - 1),
+        false if at + 1 < items.len() => id(at + 2),
         _ => return Vec::new(),
     };
-    ui.board.selected = Some(to);
     let landing = task::Landing {
         external_id,
         before,

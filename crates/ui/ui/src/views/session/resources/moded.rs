@@ -16,8 +16,7 @@ use super::{list, pins, scope, tab};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
-use crate::views::grid::rule::tabbed;
-use crate::views::grid::{Row, Span, paint};
+use crate::views::grid::{Choice, Field, Row, Span, drawn, paint};
 
 /// The middle in `area`, a gutter as the conversation's at its sides.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
@@ -38,7 +37,7 @@ fn banded(ctx: &mut Ctx, column: Rect) -> (Rect, Rect) {
     (band, body)
 }
 
-/// The find row over the band while it is up, the list's band, then its rows.
+/// The find row over the list while it is up, then the list under its band.
 fn listed(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
     let held = &ui.session.resources;
     if held.finding || !held.search.is_empty() {
@@ -46,15 +45,11 @@ fn listed(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
         let search = search.hint("name, or label=value");
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, None);
     }
-    let (band, body) = banded(ctx, column);
-    if let Some(open) = app.session.selected() {
-        list_band(ctx, app, ui, open, band);
-    }
-    list::rows(ctx, app, ui, body);
+    _ = drawn::<list::ListPane>(ctx, app, ui, column);
 }
 
 /// `PODS · 6  staging shop`, each context in its hue with its namespaces, then `[PIN]`.
-fn list_band(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, band: Rect) {
+pub(super) fn list_band(app: &AppState, ui: &Ui, open: &Open) -> Row<'static> {
     let held = &ui.session.resources;
     let mut row = Row::blank();
     if let (Some(kind), count) = list::counted(app, ui) {
@@ -66,26 +61,33 @@ fn list_band(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, band: Rect) {
         chip(&mut row, app, context, &pairs);
     }
     if let Some(shown) = pins::shown(app, open, held) {
-        let pinned = open.pins.contains(&shown);
-        tabbed(&mut row.end, "PIN".into(), (pinned, Target::ResourcePin));
+        let on = open.pins.contains(&shown);
+        let target = Target::ResourcePin;
+        let pin = Field::Toggle {
+            label: "PIN".into(),
+            on,
+            target: target.clone(),
+        };
+        row.end.extend(pin.spans());
+        row.acts.push(('p', target));
     }
-    paint(ctx, band, &row);
+    row
 }
 
 /// A context in the hue Settings gives it, then its namespaces.
-fn chip(row: &mut Row, app: &AppState, context: &str, pairs: &[Attached]) {
+fn chip(row: &mut Row<'static>, app: &AppState, context: &str, pairs: &[Attached]) {
     let hue = app.config.cluster(context).map(|one| one.hue);
     let named = Span::named(context.to_string(), hue.map_or(Role::Faint, Role::Hue));
     row.push(Span::gap(2)).push(named);
     for one in pairs.iter().filter(|one| one.context == context) {
-        row.push(Span::gap(1)).push(match one.namespace.as_deref() {
-            Some(name) => Span::thin(name.to_string(), Role::Muted),
+        row.push(Span::gap(1)).push(match one.namespace.clone() {
+            Some(name) => Span::thin(name, Role::Muted),
             None => Span::thin(super::WHOLE_NAME, Role::Faint),
         });
     }
 }
 
-/// The object's band over its view; the editor's search over the band while it shows.
+/// The object's band and its view, the band a row of the view's grid where it has one.
 fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened) {
     let view = ui.session.object_view().unwrap_or(one.view);
     if view.edits() {
@@ -96,30 +98,36 @@ fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened
         let search = Search::new(&argo.search, Target::ArgoSearch, argo.typing).hint("name");
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, None);
     }
+    if tab::gridded(app, ui) {
+        return tab::shown(ctx, column, app, (ui, one));
+    }
     let (band, body) = banded(ctx, column);
-    object_band(ctx, app, band, (one, view));
+    paint(ctx, band, &object_band(app, (one, view)));
     tab::shown(ctx, body, app, (ui, one));
 }
 
 /// `api-0  pod · staging · shop  Running`, then `SYNC  REFRESH` and its views at the right.
-fn object_band(ctx: &mut Ctx, app: &AppState, band: Rect, (one, shown): (&Opened, ObjectView)) {
+pub(super) fn object_band(app: &AppState, (one, shown): (&Opened, ObjectView)) -> Row<'static> {
     let object = one.link.read(app).map(|one| &**one);
     let link = &one.link;
     let mut where_ = vec![link.kind.kind.to_lowercase(), link.context.clone()];
     where_.extend(link.namespace.clone());
     let mut row = Row::of(vec![
-        Span::named(link.name.as_str(), Role::Text),
+        Span::named(link.name.clone(), Role::Text),
         Span::gap(2),
         Span::thin(where_.join(" · "), Role::Faint),
     ]);
     tab::said(&mut row, object);
     if object.is_some_and(|one| one.app.is_some()) {
         tab::acts(&mut row.end);
+        row.acts = vec![('s', Target::ArgoSync), ('r', Target::ArgoRefresh)];
     }
-    for view in tab::views(object) {
+    let views = tab::views(object).iter().map(|view| {
         let label = view.label().to_uppercase();
-        let chosen = (shown == *view, Target::ResourceView(*view));
-        tabbed(&mut row.end, label, chosen);
-    }
-    paint(ctx, band, &row);
+        Choice::new(label, shown == *view, Target::ResourceView(*view))
+    });
+    let views = Field::Choice(views.collect());
+    row.sides = views.sides();
+    row.end.extend(views.spans());
+    row
 }
