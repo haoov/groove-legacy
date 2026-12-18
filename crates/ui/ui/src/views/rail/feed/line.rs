@@ -6,8 +6,8 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::ago;
 
 use super::runs::{Item, Run};
+use crate::grid::{Ground, Row, Since, Span, width};
 use crate::hit::Target;
-use crate::views::grid::{Ground, Row, Since, Span, width};
 
 /// What a line writes in its three columns, and the colour of its code and its text.
 pub(super) struct Logged {

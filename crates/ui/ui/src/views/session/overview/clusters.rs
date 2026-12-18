@@ -3,7 +3,7 @@
 use groove_types::Hue;
 use groove_ui_kit::base::style::Role;
 
-use crate::views::grid::{Face, Row, Span};
+use crate::grid::{Face, Row, Span};
 use crate::views::session::resources::WHOLE_NAME;
 
 /// The context in its hue, faint once Settings no longer knows it, then its namespaces.

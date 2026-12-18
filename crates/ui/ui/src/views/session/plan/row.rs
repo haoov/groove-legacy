@@ -4,8 +4,8 @@ use groove_types::{Author, Step, StepState};
 use groove_ui_kit::base::style::Role;
 
 use super::{Act, Planning};
+use crate::grid::{Ground, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Ground, Row, Span};
 
 /// `[x] words`, the field in their place while they are edited, who changed it at the end.
 pub(crate) fn step<'a>(step: &'a Step, planning: Option<&'a Planning>, inset: usize) -> Row<'a> {

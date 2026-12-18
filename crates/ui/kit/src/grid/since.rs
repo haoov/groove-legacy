@@ -4,7 +4,7 @@ use groove_types::Timestamp;
 
 /// An instant whose age a span tells, written when the row is painted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Since {
+pub enum Since {
     /// `3m`.
     Ago(Timestamp),
     /// How long since it: `1m 05s`.
@@ -18,14 +18,14 @@ pub(crate) enum Since {
 }
 
 /// The cells an age as kubectl tells it takes at most.
-pub(crate) const AGED: usize = 6;
+pub const AGED: usize = 6;
 
 /// The cells `11mo ago` takes, the longest a past instant tells.
-pub(crate) const PAST: usize = 8;
+pub const PAST: usize = 8;
 
 impl Since {
-    pub(crate) fn text(self, now: Timestamp) -> String {
-        use groove_ui_kit::text::{ago, lasted, since};
+    pub fn text(self, now: Timestamp) -> String {
+        use crate::text::{ago, lasted, since};
         match self {
             Self::Ago(at) => ago(at.age_at(now)),
             Self::Lasted(at) => lasted(at.age_at(now)),
@@ -36,8 +36,8 @@ impl Since {
     }
 
     /// When the text written at `now` next reads differently.
-    pub(crate) fn turn(self, now: Timestamp) -> Timestamp {
-        use groove_ui_kit::text::{ago_turn, lasted_turn};
+    pub fn turn(self, now: Timestamp) -> Timestamp {
+        use crate::text::{ago_turn, lasted_turn};
         let left = match self {
             Self::Ago(at) | Self::Past(at) => ago_turn(at.age_at(now)).as_secs(),
             Self::Lasted(at) => lasted_turn(at.age_at(now)).as_secs(),

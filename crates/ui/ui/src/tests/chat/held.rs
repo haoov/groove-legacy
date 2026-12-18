@@ -6,10 +6,10 @@ use groove_gfx::Fonts;
 use groove_types::chat::{Heard, Outcome};
 
 use super::{WORKTREE, chat_ui, ran, talking};
+use crate::grid::{Blocks, Pane};
 use crate::hit::Hits;
 use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{all_texts, changed_files, window};
-use crate::views::grid::{Blocks, Pane};
 use crate::views::session::View;
 use crate::views::session::agent_pane::chat::ChatPane;
 use crate::{Region, Ui};

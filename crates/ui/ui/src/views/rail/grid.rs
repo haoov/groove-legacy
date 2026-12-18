@@ -10,9 +10,9 @@ use super::order::{Entry, entries, shown};
 use super::{drag, item};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Blocks, Fold, Grid, Look, Pane, Place, Row, RowKey, Span, key_of};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Blocks, Fold, Grid, Look, Pane, Place, Row, RowKey, Span, key_of};
 
 pub(crate) struct SessionsPane;
 
@@ -26,6 +26,8 @@ pub(crate) struct Listed<'a> {
 }
 
 impl Blocks for Listed<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.entries.len()
     }

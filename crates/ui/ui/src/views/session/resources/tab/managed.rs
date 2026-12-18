@@ -14,9 +14,9 @@ use super::filters::{self, Held};
 use super::stages::Step;
 use super::{destined, syncing};
 use crate::columns::Widths;
+use crate::grid::table::by_label;
+use crate::grid::{Fold, Itemed, Look, Row, Span, Table, key_of, whole};
 use crate::hit::Target;
-use crate::views::grid::table::by_label;
-use crate::views::grid::{Fold, Itemed, Look, Row, Span, Table, key_of, whole};
 use crate::{Asking, Ui};
 
 /// The pinned block's key.

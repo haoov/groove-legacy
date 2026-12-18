@@ -5,8 +5,8 @@ use groove_controllers::config_service::Preference;
 use groove_types::Preferences;
 
 use super::{Row, Section, grouped};
+use crate::grid::Field;
 use crate::hit::Target;
-use crate::views::grid::Field;
 
 pub(super) fn preferences(app: &AppState) -> Vec<Row> {
     let held = app.config.preferences();

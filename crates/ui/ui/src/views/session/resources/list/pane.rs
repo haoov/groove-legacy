@@ -6,9 +6,9 @@ use groove_gfx::Rect;
 use super::grid::Listed;
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Grid, Pane, Place};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Grid, Pane, Place};
 
 pub(crate) struct ListPane;
 

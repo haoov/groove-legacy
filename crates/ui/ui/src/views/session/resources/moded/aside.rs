@@ -11,8 +11,8 @@ use super::super::sidebar::{self, Line};
 use super::super::{list, pins, scope};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Fold, Folding, Itemed, Look, Out, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Folding, Itemed, Look, Out, Row, Span, key_of};
 use crate::views::session::aside::rows::{INDENT, cap, closing};
 
 /// The blocks: the lists pinned, the objects open, the kinds.

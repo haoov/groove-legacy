@@ -98,7 +98,7 @@ fn above(ctx: &mut Ctx, app: &AppState, ui: &Ui, inside: Rect) -> Rect {
     let [list, _] = column_in(list, [Spec::fill(), Spec::tall(gap)]);
     let selected = app.session.selected.as_ref();
     if let Some(shell) = selected.and_then(|one| app.shell.shell(one)) {
-        crate::views::grid::paint(ctx, told, &crate::views::session::told(shell, app));
+        crate::grid::paint(ctx, told, &crate::views::session::told(shell, app));
     }
     listing(app, ui, |listed| {
         commands::draw(ctx, (list, line), &listed, ui.agent.offered)

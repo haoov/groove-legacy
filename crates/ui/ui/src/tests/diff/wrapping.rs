@@ -116,7 +116,7 @@ fn wrapping_turns_on_from_settings_or_the_palette() {
         .expect("the toggle");
     assert!(matches!(
         wrap.value.first(),
-        Some(crate::views::grid::Field::Toggle { on: true, .. })
+        Some(crate::grid::Field::Toggle { on: true, .. })
     ));
 }
 

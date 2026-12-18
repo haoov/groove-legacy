@@ -7,11 +7,11 @@ use super::counted::Laid;
 use super::row::Row;
 
 /// How many lines one piece of the kept rows covers.
-pub(crate) const CHUNK: u64 = 256;
+pub const CHUNK: u64 = 256;
 
 /// A lined block's lines: the id of its first, how many, and the one line that may still change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Lined {
+pub struct Lined {
     pub first: u64,
     pub count: usize,
     /// The id and stamp of the line still written to, laid again once its stamp moves.
@@ -20,18 +20,18 @@ pub(crate) struct Lined {
     pub carry: bool,
 }
 
-type Chunk = Rc<[OnceCell<Laid>]>;
+type Chunk<T> = Rc<[OnceCell<Laid<T>>]>;
 
 /// The rows each line laid, by its id, a chunk of lines at a time.
 #[derive(Debug)]
-pub(crate) struct Lines {
+pub struct Lines<T> {
     pub lined: Lined,
-    chunks: Box<[OnceCell<Chunk>]>,
+    chunks: Box<[OnceCell<Chunk<T>>]>,
 }
 
-impl Lines {
+impl<T> Lines<T> {
     /// The lines of `lined`, keeping from `was` every line laid that still holds.
-    pub(crate) fn of(lined: Lined, was: Option<&Lines>) -> Self {
+    pub fn of(lined: Lined, was: Option<&Lines<T>>) -> Self {
         let span = chunks(lined);
         let kept = |no: u64| {
             let was = was.filter(|_| lined.carry)?;
@@ -49,13 +49,13 @@ impl Lines {
         Self { lined, chunks }
     }
 
-    fn chunk(&self, no: u64) -> Option<&Chunk> {
+    fn chunk(&self, no: u64) -> Option<&Chunk<T>> {
         let at = no.checked_sub(self.lined.first / CHUNK)?;
         self.chunks.get(at as usize)?.get()
     }
 
     /// Line `id`'s rows, laid by `lay` the first time they are asked for.
-    pub(crate) fn line(&self, id: u64, lay: impl FnOnce() -> Laid) -> &[Row<'static>] {
+    pub fn line(&self, id: u64, lay: impl FnOnce() -> Laid<T>) -> &[Row<'static, T>] {
         let Some(at) = id.checked_sub(self.lined.first / CHUNK * CHUNK) else {
             return &[];
         };
@@ -64,15 +64,15 @@ impl Lines {
         };
         let chunk = chunk.get_or_init(|| (0..CHUNK).map(|_| OnceCell::new()).collect());
         chunk[(at % CHUNK) as usize].get_or_init(|| {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "sound"))]
             LAID.with(|one| one.set(one.get() + 1));
             lay()
         })
     }
 
     /// The lines laid so far, with their rows.
-    #[cfg(test)]
-    pub(crate) fn laid(&self) -> Vec<(u64, &[Row<'static>])> {
+    #[cfg(any(test, feature = "sound"))]
+    pub fn laid(&self) -> Vec<(u64, &[Row<'static, T>])> {
         let base = self.lined.first / CHUNK * CHUNK;
         let chunks = self.chunks.iter().enumerate();
         let laid = chunks.filter_map(|(no, one)| Some((no as u64, one.get()?)));
@@ -94,7 +94,7 @@ fn chunks(lined: Lined) -> std::ops::Range<u64> {
 }
 
 /// `chunk` with line `id`'s rows dropped, the others kept.
-fn without(chunk: &Chunk, id: u64) -> Chunk {
+fn without<T>(chunk: &Chunk<T>, id: u64) -> Chunk<T> {
     let gone = (id % CHUNK) as usize;
     let cells = chunk.iter().enumerate();
     cells
@@ -108,13 +108,13 @@ fn without(chunk: &Chunk, id: u64) -> Chunk {
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "sound"))]
 thread_local! {
     static LAID: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many lines were laid on this thread so far.
-#[cfg(test)]
-pub(crate) fn laid_lines() -> usize {
+#[cfg(any(test, feature = "sound"))]
+pub fn laid_lines() -> usize {
     LAID.with(std::cell::Cell::get)
 }

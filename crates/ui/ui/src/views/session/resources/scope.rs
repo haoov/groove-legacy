@@ -47,12 +47,12 @@ pub struct ResourcesUi {
     pub opened: groove_types::Stamped<Vec<super::opened::Opened>>,
     pub showing: Option<usize>,
     /// Where the list stands, and its rows counted.
-    pub place: crate::views::grid::Place,
-    pub counted: crate::views::grid::Counted,
+    pub place: crate::grid::Place,
+    pub counted: crate::grid::Counted,
     /// How far the list is scrolled sideways.
     pub across: f32,
     /// Where the kinds sidebar stands.
-    pub kinds: crate::views::grid::Place,
+    pub kinds: crate::grid::Place,
 }
 
 /// The contexts the session holds, in the order first attached.

@@ -39,7 +39,7 @@ fn renderer() -> Renderer {
 #[test]
 #[ignore]
 fn time_the_frames_after_a_move() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         let app = chatty(200);
         let mut renderer = renderer();
         let cold = frame(&app, &chat_ui(), &mut renderer, WINDOW.0);

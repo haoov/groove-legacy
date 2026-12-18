@@ -8,7 +8,7 @@ impl<B: Blocks> Grid<B> {
     }
 
     /// How many rows `row` heads: itself and the joined rows under it; none when it is joined.
-    pub(crate) fn chain(&self, row: usize) -> usize {
+    pub fn chain(&self, row: usize) -> usize {
         if self.joined(row) {
             return 0;
         }
@@ -18,12 +18,12 @@ impl<B: Blocks> Grid<B> {
     }
 
     /// The row that heads `row`.
-    pub(crate) fn chain_head(&self, row: usize) -> usize {
+    pub fn chain_head(&self, row: usize) -> usize {
         (0..=row).rev().find(|at| !self.joined(*at)).unwrap_or(0)
     }
 
     /// Where a walk that reached `row` stops: past its joined rows going `down`, else on their head.
-    pub(crate) fn stop(&self, row: usize, down: bool) -> usize {
+    pub fn stop(&self, row: usize, down: bool) -> usize {
         if !self.joined(row) {
             return row;
         }

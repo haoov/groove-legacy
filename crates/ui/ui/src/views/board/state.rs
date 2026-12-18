@@ -7,7 +7,7 @@ use groove_ui_kit::widgets::{Field, sort_clicked};
 use groove_types::Stamped;
 
 use crate::columns::Widths;
-use crate::views::grid::{Cached, Counted, Place, Table};
+use crate::grid::{Cached, Counted, Place, Table};
 
 use super::List;
 

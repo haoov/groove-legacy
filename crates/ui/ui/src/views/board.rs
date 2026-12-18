@@ -72,5 +72,5 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         let said = format!("{} of {total}", items(app, ui).len());
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, Some(&said));
     }
-    _ = crate::views::grid::drawn::<BoardPane>(ctx, app, ui, column);
+    _ = crate::grid::drawn::<BoardPane>(ctx, app, ui, column);
 }

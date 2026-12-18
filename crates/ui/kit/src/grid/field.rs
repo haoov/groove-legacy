@@ -2,22 +2,21 @@
 
 use std::borrow::Cow;
 
-use groove_ui_kit::base::style::Role;
+use crate::base::style::Role;
 
 use super::row::{Row, Span};
-use crate::hit::Target;
 
 /// One of a choice's options, in its role while not chosen.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Choice {
+pub struct Choice<T> {
     pub label: String,
     pub role: Role,
     pub chosen: bool,
-    pub target: Target,
+    pub target: T,
 }
 
-impl Choice {
-    pub(crate) fn new(label: String, chosen: bool, target: Target) -> Self {
+impl<T> Choice<T> {
+    pub fn new(label: String, chosen: bool, target: T) -> Self {
         Self {
             label,
             role: Role::Faint,
@@ -26,57 +25,57 @@ impl Choice {
         }
     }
 
-    pub(crate) fn role(self, role: Role) -> Self {
+    pub fn role(self, role: Role) -> Self {
         Self { role, ..self }
     }
 }
 
 /// Words being typed: the hint while empty, a dot a character when secret.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Typed {
+pub struct Typed<T> {
     pub text: String,
     pub hint: &'static str,
     pub secret: bool,
     /// The characters before the caret, while it has the keys.
     pub caret: Option<usize>,
-    pub target: Target,
+    pub target: T,
 }
 
 /// The fewest cells a text field takes.
 const TYPED: usize = 24;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Field<'a> {
+pub enum Field<'a, T> {
     Toggle {
         label: String,
         on: bool,
-        target: Target,
+        target: T,
     },
-    Choice(Vec<Choice>),
+    Choice(Vec<Choice<T>>),
     /// A state in its role, and the act beside it.
     State {
         shown: Cow<'a, str>,
         role: Role,
-        act: Option<(&'static str, Target)>,
+        act: Option<(&'static str, T)>,
     },
     /// A number between the step down, when it has one, and the step up.
     Count {
         shown: String,
-        less: Option<Target>,
-        more: Target,
+        less: Option<T>,
+        more: T,
     },
     /// A value as what picks another.
     Pick {
         shown: String,
         role: Role,
-        target: Target,
+        target: T,
     },
-    Text(Typed),
+    Text(Typed<T>),
 }
 
-impl<'a> Field<'a> {
+impl<'a, T: Clone> Field<'a, T> {
     /// A state with no act.
-    pub(crate) fn state(shown: impl Into<Cow<'a, str>>, role: Role) -> Self {
+    pub fn state(shown: impl Into<Cow<'a, str>>, role: Role) -> Self {
         Self::State {
             shown: shown.into(),
             role,
@@ -85,7 +84,7 @@ impl<'a> Field<'a> {
     }
 
     /// An act alone.
-    pub(crate) fn act(word: &'static str, target: Target) -> Self {
+    pub fn act(word: &'static str, target: T) -> Self {
         Self::State {
             shown: Cow::Borrowed(""),
             role: Role::Faint,
@@ -94,7 +93,7 @@ impl<'a> Field<'a> {
     }
 
     /// `ON` or `OFF`, either a click.
-    pub(crate) fn switch(on: bool, target: Target) -> Self {
+    pub fn switch(on: bool, target: T) -> Self {
         let label = if on { "ON" } else { "OFF" };
         Self::Toggle {
             label: label.into(),
@@ -104,7 +103,7 @@ impl<'a> Field<'a> {
     }
 
     /// What `h` and `l` press: a choice's neighbours, a count's steps.
-    pub(crate) fn sides(&self) -> Option<[Target; 2]> {
+    pub fn sides(&self) -> Option<[T; 2]> {
         match self {
             Field::Choice(all) => {
                 let at = all.iter().position(|one| one.chosen)?;
@@ -117,7 +116,7 @@ impl<'a> Field<'a> {
     }
 
     /// What `enter` presses.
-    pub(crate) fn entered(&self) -> Option<Target> {
+    pub fn entered(&self) -> Option<T> {
         match self {
             Field::Toggle { target, .. } | Field::Pick { target, .. } => Some(target.clone()),
             Field::State { act, .. } => act.as_ref().map(|(_, target)| target.clone()),
@@ -128,7 +127,7 @@ impl<'a> Field<'a> {
     }
 
     /// The caret's cell from the field's first, while it has the keys.
-    pub(crate) fn caret(&self) -> Option<usize> {
+    pub fn caret(&self) -> Option<usize> {
         let Field::Text(text) = self else {
             return None;
         };
@@ -136,7 +135,7 @@ impl<'a> Field<'a> {
         Some(super::width(&masked(&before, text.secret)))
     }
 
-    pub(crate) fn spans(self) -> Vec<Span<'a>> {
+    pub fn spans(self) -> Vec<Span<'a, T>> {
         let mut out = Vec::new();
         match self {
             Field::Toggle { label, on, target } => {
@@ -165,7 +164,7 @@ impl<'a> Field<'a> {
     }
 
     /// The field as one span, as a table's cell holds it.
-    pub(crate) fn cell(self) -> Span<'a> {
+    pub fn cell(self) -> Span<'a, T> {
         let spans = self.spans();
         let role = spans.iter().find(|one| !one.text.trim().is_empty());
         let role = role.map_or(Role::Faint, |one| one.ink.role());
@@ -179,7 +178,7 @@ impl<'a> Field<'a> {
     }
 
     /// The field alone on a row, from its first cell.
-    pub(crate) fn row(self) -> Row<'a> {
+    pub fn row(self) -> Row<'a, T> {
         let (sides, enter) = (self.sides(), self.entered());
         let mut row = Row::of(self.spans());
         (row.sides, row.enter) = (sides, enter);
@@ -188,7 +187,11 @@ impl<'a> Field<'a> {
 }
 
 /// `[WORD]` when `on`, ` WORD ` in `role` otherwise, the whole of it a click.
-fn boxed<'a>(out: &mut Vec<Span<'a>>, label: String, (on, role, target): (bool, Role, Target)) {
+fn boxed<'a, T: Clone>(
+    out: &mut Vec<Span<'a, T>>,
+    label: String,
+    (on, role, target): (bool, Role, T),
+) {
     match on {
         true => framed(out, label, (Role::Text, target)),
         false => {
@@ -200,14 +203,14 @@ fn boxed<'a>(out: &mut Vec<Span<'a>>, label: String, (on, role, target): (bool, 
 }
 
 /// `[WORD]`, the word in `role`, the whole of it a click.
-fn framed<'a>(out: &mut Vec<Span<'a>>, label: String, (role, target): (Role, Target)) {
+fn framed<'a, T: Clone>(out: &mut Vec<Span<'a, T>>, label: String, (role, target): (Role, T)) {
     out.push(Span::sign("[", Role::Accent).on(target.clone()));
     out.push(Span::named(label, role).on(target.clone()));
     out.push(Span::sign("]", Role::Accent).on(target));
 }
 
 /// `  [ACT]` after a state, a click.
-fn acted<'a>(out: &mut Vec<Span<'a>>, act: Option<(&'static str, Target)>) {
+fn acted<'a, T: Clone>(out: &mut Vec<Span<'a, T>>, act: Option<(&'static str, T)>) {
     if let Some((label, target)) = act {
         if !out.is_empty() {
             out.push(Span::gap(2));
@@ -217,7 +220,7 @@ fn acted<'a>(out: &mut Vec<Span<'a>>, act: Option<(&'static str, Target)>) {
 }
 
 /// `[-] 30 [+]`, the step down only where it has one.
-fn counted<'a>(out: &mut Vec<Span<'a>>, shown: String, (less, more): (Option<Target>, Target)) {
+fn counted<'a, T: Clone>(out: &mut Vec<Span<'a, T>>, shown: String, (less, more): (Option<T>, T)) {
     if let Some(less) = less {
         framed(out, "-".into(), (Role::Muted, less));
         out.push(Span::gap(1));
@@ -228,7 +231,7 @@ fn counted<'a>(out: &mut Vec<Span<'a>>, shown: String, (less, more): (Option<Tar
 }
 
 /// The words typed, the hint while empty, as wide as a field.
-fn typed<'a>(text: Typed) -> Span<'a> {
+fn typed<'a, T: Clone>(text: Typed<T>) -> Span<'a, T> {
     let (shown, role) = match (text.text.is_empty(), text.caret) {
         (true, None) => (text.hint.to_string(), Role::Ghost),
         _ => (masked(&text.text, text.secret), Role::Text),

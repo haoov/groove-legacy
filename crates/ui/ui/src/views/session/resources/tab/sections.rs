@@ -8,9 +8,9 @@ use groove_ui_kit::base::style::Role;
 use super::super::around::{helm_release, lineage};
 use super::super::health::{colour, status_colour};
 use super::super::opened::{Link, Opened, Opens};
+use crate::grid::rule::cut_end;
+use crate::grid::{AGED, Face, Row, Since, Span, Table};
 use crate::hit::Target;
-use crate::views::grid::rule::cut_end;
-use crate::views::grid::{AGED, Face, Row, Since, Span, Table};
 
 /// One fact of the summary: its key, its value in its colour, the tab it opens.
 pub(super) struct Fact {

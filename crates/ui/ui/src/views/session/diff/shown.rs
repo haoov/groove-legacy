@@ -8,8 +8,8 @@ use std::rc::Rc;
 use groove_controllers::workspace_service::{Document, shown};
 use groove_types::{Highlight, spans_within};
 
-use crate::views::grid::Row;
-use crate::views::grid::counted::Laid;
+use crate::grid::Row;
+use crate::grid::counted::Laid;
 use crate::views::session::stream::led;
 
 /// How many lines it keeps before it gives up those out of sight.

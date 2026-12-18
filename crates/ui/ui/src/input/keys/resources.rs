@@ -3,8 +3,8 @@
 use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
+use crate::grid::key_of;
 use crate::keymap::{Action, Keymap};
-use crate::views::grid::key_of;
 use crate::views::session::resources::ObjectView;
 use crate::{Focus, Ui};
 

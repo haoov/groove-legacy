@@ -6,7 +6,7 @@ use groove_gfx::Rect;
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::views::grid::drawn;
+use crate::grid::drawn;
 use crate::views::session::stream::{JobPane, job};
 
 /// The job's log in place of the MR, while one is open.

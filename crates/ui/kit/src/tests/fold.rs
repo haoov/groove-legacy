@@ -1,17 +1,13 @@
 //! A fold: its body built only while open, its head found from any row of it.
 
-use groove_ui_kit::base::style::Role;
+use crate::base::style::Role;
+use crate::grid::{Blocks, Fold, Folding, Grid, Look, Row, Sight, Span};
 
-use crate::hit::Target;
-use crate::views::grid::{Blocks, Fold, Folding, Grid, Look, Row, Span};
+const STEPS: &str = "steps";
 
-fn fold(open: bool) -> Fold<'static> {
+fn fold(open: bool) -> Fold<'static, &'static str> {
     let said = vec![Span::named("STEPS", Role::Text)];
-    Fold::new(
-        Look::Rule(Role::Ghost),
-        said,
-        (Target::CardFold("steps".into()), open),
-    )
+    Fold::new(Look::Rule(Role::Ghost), said, (STEPS, open))
 }
 
 #[test]
@@ -23,13 +19,15 @@ fn a_closed_fold_never_builds_its_body() {
 }
 
 /// Blocks of rows laid out once.
-struct Laid(Vec<Vec<Row<'static>>>);
+struct Laid(Vec<Vec<Row<'static, &'static str>>>);
 
 impl Blocks for Laid {
+    type Target = &'static str;
+
     fn count(&self) -> usize {
         self.0.len()
     }
-    fn lines(&self, at: usize) -> Vec<Row<'_>> {
+    fn lines(&self, at: usize) -> Vec<Row<'_, &'static str>> {
         self.0[at].clone()
     }
     fn key(&self, at: usize) -> u64 {
@@ -45,12 +43,12 @@ fn a_body_row_in_a_later_block_finds_its_head() {
     let head = fold(true).rows(40, || vec![Row::blank()]);
     let mut later = Row::blank();
     later.fold = Some(Folding {
-        target: Target::CardFold("steps".into()),
+        target: STEPS,
         head: false,
     });
     let blocks = Laid(vec![vec![Row::blank()], head, vec![Row::blank(), later]]);
     let grid = Grid::new(blocks);
-    let target = Target::CardFold("steps".into());
+    let target = STEPS;
     assert_eq!(
         grid.head_of(4, &target),
         Some(1),
@@ -60,10 +58,10 @@ fn a_body_row_in_a_later_block_finds_its_head() {
 }
 
 /// A fold of ten body rows, then five plain rows, in a sight four rows tall.
-fn long() -> (Grid<Laid>, crate::views::grid::Sight) {
+fn long() -> (Grid<Laid>, Sight) {
     let head = fold(true).rows(40, || vec![Row::blank(); 10]);
     let grid = Grid::new(Laid(vec![head, vec![Row::blank(); 5]]));
-    let sight = crate::views::grid::Sight {
+    let sight = Sight {
         rows: grid.len(),
         line: 10.0,
         room: 40.0,

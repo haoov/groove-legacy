@@ -4,7 +4,7 @@ use super::{Blocks, Grid, RowKey};
 
 impl<B: Blocks> Grid<B> {
     /// The row `key` names, or its item's last when the item grew shorter, its block's first when it went.
-    pub(crate) fn find(&self, (block, item, row): RowKey) -> Option<usize> {
+    pub fn find(&self, (block, item, row): RowKey) -> Option<usize> {
         let at = self.counts.find(block)?;
         let inside = if let Some(items) = self.counts.items(at) {
             items.find(item).map_or(0, |no| {
@@ -21,7 +21,7 @@ impl<B: Blocks> Grid<B> {
     }
 
     /// The key of row `row`: its block's, its item's, and its row in the item.
-    pub(crate) fn key_at(&self, row: usize) -> Option<RowKey> {
+    pub fn key_at(&self, row: usize) -> Option<RowKey> {
         let (at, inside) = self.held(row)?;
         let block = *self.counts.keys.get(at)?;
         if let Some(items) = self.counts.items(at) {

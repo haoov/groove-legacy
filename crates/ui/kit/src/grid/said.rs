@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use groove_ui_kit::markdown::{Row as Prose, compact};
+use crate::markdown::{Row as Prose, compact};
 
-use crate::views::session::agent_pane::grid::GUTTER;
+use super::prose::DEPTH;
 
 type Rows = Rc<Vec<Prose>>;
 
@@ -20,7 +20,7 @@ pub struct Said {
 }
 
 impl Said {
-    pub(crate) fn of(&self, text: &str, cols: usize) -> Rows {
+    pub fn of(&self, text: &str, cols: usize) -> Rows {
         let mut hasher = DefaultHasher::new();
         text.hash(&mut hasher);
         let key = (hasher.finish(), cols);
@@ -40,7 +40,7 @@ impl Said {
 
 /// A code row longer than the column, broken into rows that fit; any other row as it is.
 fn broken(row: &Prose, cols: usize) -> Vec<Prose> {
-    let room = cols.saturating_sub(row.depth * GUTTER + 1).max(1);
+    let room = cols.saturating_sub(row.depth * DEPTH + 1).max(1);
     let [span] = &row.spans[..] else {
         return vec![row.clone()];
     };
@@ -49,7 +49,7 @@ fn broken(row: &Prose, cols: usize) -> Vec<Prose> {
         return vec![row.clone()];
     }
     let piece = |part: &[char]| Prose {
-        spans: vec![groove_ui_kit::markdown::parse::Span {
+        spans: vec![crate::markdown::parse::Span {
             text: part.iter().collect(),
             ..span.clone()
         }],

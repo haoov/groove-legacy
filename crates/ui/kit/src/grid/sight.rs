@@ -2,7 +2,7 @@
 
 /// The column in sight: how many rows, one row's height, the room's height.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Sight {
+pub struct Sight {
     pub rows: usize,
     pub line: f32,
     pub room: f32,
@@ -14,7 +14,7 @@ pub(crate) struct Sight {
 
 impl Sight {
     /// The height the pinned rows take.
-    pub(crate) fn head(self) -> f32 {
+    pub fn head(self) -> f32 {
         self.pinned.min(self.rows) as f32 * self.line
     }
 
@@ -27,17 +27,17 @@ impl Sight {
         self.rows.saturating_sub(self.pinned) as f32 * self.line
     }
 
-    pub(crate) fn extent(self) -> f32 {
+    pub fn extent(self) -> f32 {
         (self.total() - self.under()).max(0.0)
     }
 
     /// The scroll from the column's foot that stands `top` pixels down from its top.
-    pub(crate) fn ended(self, top: f32) -> f32 {
+    pub fn ended(self, top: f32) -> f32 {
         (self.extent() - top).clamp(0.0, self.extent())
     }
 
     /// Where `row`'s top stands under the room's top at `scroll`.
-    pub(crate) fn y(self, row: usize, scroll: f32) -> f32 {
+    pub fn y(self, row: usize, scroll: f32) -> f32 {
         if row < self.pinned {
             return row as f32 * self.line;
         }
@@ -49,14 +49,14 @@ impl Sight {
     }
 
     /// The scroll that stands `row` at the room's top, or as near as the column lets it.
-    pub(crate) fn topped(self, row: usize) -> f32 {
+    pub fn topped(self, row: usize) -> f32 {
         let row = row.saturating_sub(self.pinned) as f32;
         let scroll = self.total() - self.under() - row * self.line;
         scroll.clamp(0.0, self.extent())
     }
 
     /// The scroll nearest `scroll` that shows `row` whole.
-    pub(crate) fn showing(self, row: usize, scroll: f32) -> f32 {
+    pub fn showing(self, row: usize, scroll: f32) -> f32 {
         if row < self.pinned {
             return scroll;
         }
@@ -70,7 +70,7 @@ impl Sight {
     }
 
     /// The scrolled rows at least partly in sight at `scroll`, the pinned ones left out.
-    pub(crate) fn seen(self, scroll: f32) -> std::ops::Range<usize> {
+    pub fn seen(self, scroll: f32) -> std::ops::Range<usize> {
         let top = self.y(self.pinned, scroll) - self.head();
         let first = (-top / self.line).floor().max(0.0) as usize + self.pinned;
         let last = ((self.under() - top) / self.line).ceil().max(0.0) as usize + self.pinned;

@@ -5,9 +5,9 @@ use groove_ui_kit::base::ctx::Metrics;
 
 use crate::Ui;
 use crate::editor::Editing;
+use crate::grid::Pane;
 use crate::hit::Hits;
 use crate::keymap::Normal;
-use crate::views::grid::Pane;
 use crate::views::session::stream::{JobPane, LogPane, banded};
 
 /// What the key does on a log's pinned rows, or from its first line onto them; `None` elsewhere.

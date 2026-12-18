@@ -6,17 +6,19 @@ use super::items::{Item, Itemed};
 use super::{Blocks, Row};
 
 /// The blocks, each under its key, and the revision they were built at.
-pub(crate) struct Sheet {
-    pub blocks: Rc<Vec<(u64, Itemed<'static>)>>,
+pub struct Sheet<T> {
+    pub blocks: Rc<Vec<(u64, Itemed<'static, T>)>>,
     pub revision: u64,
 }
 
-impl Blocks for Sheet {
+impl<T: Clone + PartialEq + std::fmt::Debug> Blocks for Sheet<T> {
+    type Target = T;
+
     fn count(&self) -> usize {
         self.blocks.len()
     }
 
-    fn lines(&self, at: usize) -> Vec<Row<'_>> {
+    fn lines(&self, at: usize) -> Vec<Row<'_, T>> {
         let items = self.blocks[at].1.iter();
         items.flat_map(|(_, rows)| rows.iter().cloned()).collect()
     }
@@ -38,7 +40,7 @@ impl Blocks for Sheet {
         Some(items.map(|(id, _)| Item::new(*id, self.revision)).collect())
     }
 
-    fn item(&self, at: usize, item: usize) -> Vec<Row<'_>> {
+    fn item(&self, at: usize, item: usize) -> Vec<Row<'_, T>> {
         self.blocks[at].1[item].1.clone()
     }
 
@@ -48,6 +50,6 @@ impl Blocks for Sheet {
 }
 
 /// How many rows `items` hold.
-pub(crate) fn rows(items: &Itemed) -> usize {
+pub fn rows<T>(items: &Itemed<T>) -> usize {
     items.iter().map(|(_, rows)| rows.len()).sum()
 }

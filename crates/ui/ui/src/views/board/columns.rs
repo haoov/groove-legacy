@@ -5,7 +5,7 @@ use groove_types::{Priority, ReviewMr, Task, TaskKey};
 use super::List;
 use super::rows::Item;
 use crate::columns::Widths;
-use crate::views::grid::{Since, Span, Table};
+use crate::grid::{Since, Span, Table};
 use groove_ui_kit::base::style::Role;
 
 /// Each list's labels and widths, in the order its rows' cells come.

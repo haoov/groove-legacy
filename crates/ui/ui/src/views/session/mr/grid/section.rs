@@ -5,8 +5,8 @@ use groove_types::{ReviewDraft, ReviewVerdict};
 use groove_ui_kit::base::style::Role;
 
 use super::Out;
+use crate::grid::{Fold, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Row, Span};
 use crate::views::session::mr::activity::SHOWN;
 use crate::views::session::mr::{ACTIVITY, MR, MrAct, REVIEW, Shown};
 

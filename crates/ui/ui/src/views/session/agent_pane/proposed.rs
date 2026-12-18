@@ -5,8 +5,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::grid::{GUTTER, Out, wrap};
 use super::parts::{after, marked};
+use crate::grid::{Ground, Row, Span, rule};
 use crate::hit::Target;
-use crate::views::grid::{Ground, Row, Span, rule};
 
 /// What a card does to the proposal its tool call names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

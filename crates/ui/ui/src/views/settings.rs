@@ -16,8 +16,8 @@ pub use rows::Section;
 
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Cached, Counted, Place};
 use crate::hit::Target;
-use crate::views::grid::{Cached, Counted, Place};
 use crate::views::session::diff::finder;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::tokens::Tokens;
@@ -83,7 +83,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         let above = Spec::default().height(pane.y - ctx.tokens.sm - column.y);
         [column, _] = column_in(column, [above, Spec::fill()]);
     }
-    let drawn = crate::views::grid::drawn::<SettingsPane>(ctx, app, ui, column);
+    let drawn = crate::grid::drawn::<SettingsPane>(ctx, app, ui, column);
     let found = drawn
         .and_then(|_| settings.built.last())
         .map(|one| one.found());

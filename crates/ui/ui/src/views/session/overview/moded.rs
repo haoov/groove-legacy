@@ -6,9 +6,9 @@ use groove_gfx::Rect;
 use super::grid::{self, Grid, Overview};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Pane, Place, drawn};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Pane, Place, drawn};
 use crate::views::session::plan::Act;
 
 pub mod aside;

@@ -7,8 +7,8 @@ use groove_ui_kit::base::style::Role;
 use super::MrAct;
 use super::aside::ci_role;
 use crate::Ui;
+use crate::grid::{Field, Fold, Ground, Itemed, Look, Out, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Field, Fold, Ground, Itemed, Look, Out, Row, Span};
 use crate::views::session::aside::rows::INDENT;
 
 /// `PIPELINE · #8812`, `FIX` on a failed one of the user's, then each stage and its jobs.

@@ -6,7 +6,7 @@ use groove_types::{AppResource, Described, drift_path};
 
 use super::argo::failing;
 use super::argo_sync::{managed, opened_application};
-use crate::views::grid::key_of;
+use crate::grid::key_of;
 use crate::{Asking, Ui};
 
 fn with(names: &[&str]) -> Described {

@@ -9,8 +9,8 @@ use groove_ui_kit::widgets::Bar;
 
 use super::kind;
 use crate::components::asks_to;
+use crate::grid::{Folding, Ground, Row, Since, Span};
 use crate::hit::Target;
-use crate::views::grid::{Folding, Ground, Row, Since, Span};
 
 /// The rows a session takes: its title, its state, a blank under them.
 pub(crate) const ROWS: usize = 3;

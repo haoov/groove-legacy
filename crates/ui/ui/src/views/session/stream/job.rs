@@ -7,8 +7,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::{Log, Stream, revision};
 use crate::Ui;
+use crate::grid::{Choice, Field, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Choice, Field, Row, Span, key_of};
 use crate::views::session::diff::wrapping::wrap_of;
 use crate::views::session::mr::MrAct;
 use crate::views::session::mr::aside::ci_role;

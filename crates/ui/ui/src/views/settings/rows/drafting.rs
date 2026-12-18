@@ -5,8 +5,8 @@ use groove_ui_kit::widgets::Field;
 
 use super::super::draft::{Ask, Draft, asks};
 use super::{Row, Section, stated};
+use crate::grid::{Field as Typing, Typed};
 use crate::hit::Target;
-use crate::views::grid::{Field as Typing, Typed};
 
 /// Each field of the draft as the row it is typed in.
 pub(super) fn fields(draft: &Draft, section: Section) -> Vec<Row> {

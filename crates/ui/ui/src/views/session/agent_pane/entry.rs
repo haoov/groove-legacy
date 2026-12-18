@@ -8,7 +8,7 @@ use groove_ui_kit::base::style::Role;
 use super::attached::Chip;
 use super::grid::{GUTTER, Out, wrap};
 use super::parts::{after, marked};
-use crate::views::grid::{Ground, Row, Since, Span, prose};
+use crate::grid::{Ground, Row, Since, Span, prose};
 
 /// The cells an age is centred for.
 const AGE: usize = 2;

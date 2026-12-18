@@ -4,7 +4,7 @@ use groove_controllers::AppState;
 use groove_ui_kit::base::style::Role;
 
 use super::super::{clusters, task};
-use crate::views::grid::{Itemed, Row, key_of};
+use crate::grid::{Itemed, Row, key_of};
 use crate::views::session::aside::rows::{cap, fact};
 
 /// The blocks: the task's fields, the clusters.

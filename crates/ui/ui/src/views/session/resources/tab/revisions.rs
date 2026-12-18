@@ -7,8 +7,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::super::opened::{Link, Opened, Opens, Section};
 use super::describe::Part;
+use crate::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, Table, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, Table, key_of};
 
 /// The section, titled by the sync: `OUT OF SYNC · 3 resources · target moved` on the warning.
 pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static> {

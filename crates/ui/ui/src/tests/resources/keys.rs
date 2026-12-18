@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::Focus;
+use crate::grid::key_of;
 use crate::input::{Key, Modifiers};
-use crate::views::grid::key_of;
 use crate::views::session::resources::ObjectView;
 
 fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {

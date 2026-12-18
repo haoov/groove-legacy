@@ -5,8 +5,8 @@ use groove_controllers::AppState;
 use groove_types::{ClusterChange, ClusterConfig, MetricsService};
 use groove_ui_kit::base::style::Role;
 
+use crate::grid::{Field, Span};
 use crate::hit::Target;
-use crate::views::grid::{Field, Span};
 
 /// The service set, which picks the next one found, and what the access check said.
 pub(super) fn cells(app: &AppState, one: &ClusterConfig) -> [Span<'static>; 2] {

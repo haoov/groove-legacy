@@ -9,8 +9,8 @@ use groove_ui_kit::base::style::Role;
 use crate::Ui;
 use crate::components::cells::cell;
 use crate::ctx::Ctx;
+use crate::grid::rule::{Piece, ends, pieces, tab};
 use crate::hit::Target;
-use crate::views::grid::rule::{Piece, ends, pieces, tab};
 
 /// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then `[INLINE] SPLIT  [LOCAL] BASE  [x]` at the right.
 pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {

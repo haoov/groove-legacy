@@ -79,10 +79,10 @@ pub struct Opened {
     pub toggled: groove_types::Stamped<std::collections::BTreeMap<String, bool>>,
     /// The sections folded shut; the annotations, the relations and the events until opened.
     pub shut: groove_types::Stamped<std::collections::BTreeSet<Section>>,
-    pub place: crate::views::grid::Place,
+    pub place: crate::grid::Place,
     /// How far the YAML is scrolled sideways.
     pub across: f32,
-    pub counted: crate::views::grid::Counted,
+    pub counted: crate::grid::Counted,
     pub(crate) sheet: super::tab::Kept,
 }
 

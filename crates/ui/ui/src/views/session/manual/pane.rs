@@ -6,9 +6,9 @@ use groove_gfx::{Edges, Rect};
 
 use super::lines::Lines;
 use crate::ctx::Ctx;
+use crate::grid::overlay::{Cells, Marks};
+use crate::grid::{Grid, Pane, Place, RowKey};
 use crate::hit::{Hits, Scroller, chat::Laid};
-use crate::views::grid::overlay::{Cells, Marks};
-use crate::views::grid::{Grid, Pane, Place, RowKey};
 use crate::{KeyMode, Ui};
 
 pub(crate) struct TerminalPane;

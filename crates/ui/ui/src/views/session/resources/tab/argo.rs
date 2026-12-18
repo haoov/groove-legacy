@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::Section;
 use super::describe::Part;
 use super::sections::{self, Fact};
-use crate::views::grid::{Ground, Row, Since, Span, Table, key_of};
+use crate::grid::{Ground, Row, Since, Span, Table, key_of};
 
 /// The operation on its colour, then the conditions where there are some.
 pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {

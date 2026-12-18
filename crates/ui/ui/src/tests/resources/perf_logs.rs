@@ -62,7 +62,7 @@ pub(super) fn logged(count: usize) -> (AppState, Ui) {
 }
 
 fn timed(mut frame: impl FnMut(u32)) -> Duration {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         frame(0);
         let started = Instant::now();
         for run in 1..=RUNS {

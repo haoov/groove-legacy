@@ -7,8 +7,8 @@ use groove_ui_kit::text::lasted;
 
 use super::grid::{GUTTER, Out, wrap};
 use super::parts::{after, tally};
+use crate::grid::{Fold, Ground, Look, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Ground, Look, Row, Span};
 
 /// The last lines of a command's output an opened block shows.
 const OUTPUT_LINES: usize = 8;

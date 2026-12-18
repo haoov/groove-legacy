@@ -223,9 +223,9 @@ directly.
   `a_frame_without_glass_draws_in_one_pass`.
 - **Chrome is owned and minimal**: about eight primitives on `gfx`, plus focus, hit
   testing and scroll. No general toolkit, no [home-grown layout engine](design.md#limits).
-  `ui-kit` holds the context, tokens, styles, shapes, text, layout and widgets on plain
-  data, on `gfx` and `types` only. `ui` adds the hits and the window's regions,
-  components that know Groove's state, then the views.
+  `ui-kit` holds the context, tokens, styles, shapes, text, layout, widgets on plain
+  data and the [grid](grid.md) engine, on `gfx` and `types` only. `ui` adds the hits, the
+  window's regions, the grid's panes, components that know Groove's state, then the views.
 - **Layout goes through the kit.** Only `ui-kit` depends on Taffy. A view describes boxes
   and text leaves and never names Taffy: enforced by `only_the_kit_depends_on_taffy`. The
   boxes are built again every frame. Caches keep that cheap, never a retained tree.

@@ -66,8 +66,8 @@ pub struct SessionUi {
     pub job_scroll: f32,
     pub job_across: f32,
     /// Where a job's log stands, and its rows kept across frames.
-    pub job_place: crate::views::grid::Place,
-    pub job_counted: crate::views::grid::Counted,
+    pub job_place: crate::grid::Place,
+    pub job_counted: crate::grid::Counted,
     /// How far a pod's logs beside Kubernetes are scrolled, down and sideways, in pixels.
     pub pod_scroll: f32,
     pub pod_across: f32,

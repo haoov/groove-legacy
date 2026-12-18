@@ -8,8 +8,8 @@ use groove_types::{Health, ObjectRow, Timestamp, WatchKey};
 use groove_ui_kit::base::style::Role;
 
 use super::plan::{Plan, Reads};
-use crate::views::grid::rule::cut_end;
-use crate::views::grid::{AGED, Row, Since, Span};
+use crate::grid::rule::cut_end;
+use crate::grid::{AGED, Row, Since, Span};
 use crate::views::session::resources::health::colour;
 
 /// A cell's text, its role, the runs of it the search found, and the age it tells.

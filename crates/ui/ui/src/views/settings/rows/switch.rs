@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::SettingsUi;
 use super::super::draft::Drafted;
 use super::{Row, Section};
-use crate::views::grid::Field;
+use crate::grid::Field;
 
 const P: Section = Section::Providers;
 use crate::hit::Target;

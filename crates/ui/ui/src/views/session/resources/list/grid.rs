@@ -9,9 +9,9 @@ use groove_ui_kit::base::style::Role;
 use super::cells;
 use super::plan::Plan;
 use crate::columns::Widths;
+use crate::grid::table::by_label;
+use crate::grid::{Blocks, Cached, Field, Row, Table, key_of};
 use crate::hit::Target;
-use crate::views::grid::table::by_label;
-use crate::views::grid::{Blocks, Cached, Field, Row, Table, key_of};
 use crate::views::session::resources::ObjectView;
 
 /// The objects listed, a row each, and what lays their rows out.
@@ -64,6 +64,8 @@ impl<'a> Listed<'a> {
 }
 
 impl<'a> Blocks for Listed<'a> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.order.len() + 1
     }
@@ -123,7 +125,7 @@ pub(super) fn table(plan: &Plan, dragged: Option<&Widths>, cols: usize) -> Table
     let widest = plan
         .samples
         .iter()
-        .map(|one| crate::views::grid::width(one))
+        .map(|one| crate::grid::width(one))
         .collect();
     Table::fitted((plan.labels.clone(), widest), (named, dragged), (0, cols))
 }

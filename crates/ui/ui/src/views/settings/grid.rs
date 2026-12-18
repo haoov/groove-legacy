@@ -10,11 +10,11 @@ use super::rows::{self, Section};
 use super::{SettingsUi, clusters};
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::rule::cut_end;
-use crate::views::grid::{
+use crate::grid::rule::cut_end;
+use crate::grid::{
     Choice, Field, Grid, Ground, Itemed, Pane, Place, Row, Sheet, Span, key_of, whole,
 };
+use crate::hit::{Hits, Scroller, Target, chat::Laid};
 
 pub(crate) struct SettingsPane;
 
@@ -65,9 +65,7 @@ fn built(app: &AppState, settings: &SettingsUi, cols: usize) -> Built {
             false => row.matches(query),
         })
         .collect();
-    let label = shown
-        .iter()
-        .map(|one| crate::views::grid::width(&one.label));
+    let label = shown.iter().map(|one| crate::grid::width(&one.label));
     let label = INSET + label.max().unwrap_or_default().min(LABELS) + 2;
     let mut under = None;
     for one in &shown {

@@ -4,8 +4,8 @@ use groove_types::{Author, Plan};
 use groove_ui_kit::base::style::Role;
 
 use super::{INSET, Out, PLAN};
+use crate::grid::{Face, Fold, Row, Since, Span};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Row, Since, Span};
 use crate::views::session::plan::{self, Act, Planning};
 
 /// What `PLAN` asks before RESUME has summed the session up.

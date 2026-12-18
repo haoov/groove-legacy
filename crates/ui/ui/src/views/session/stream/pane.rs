@@ -8,9 +8,9 @@ use groove_gfx::Rect;
 use super::{Stream, banded, job, marks, pod};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Drew, Grid, Pane, Place, RowKey};
 use crate::hit::{Chars, Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Drew, Grid, Pane, Place, RowKey};
 use crate::views::session::Surface;
 use groove_ui_kit::widgets::scrollbar;
 

@@ -11,10 +11,8 @@ use super::MrAct;
 use super::activity::Item;
 use super::{ACTIVITY, MR, REVIEW};
 use crate::Ui;
+use crate::grid::{self as shared, Blocks, Field, Folding, Ground, Row, Said, Span, key_of, prose};
 use crate::hit::Target;
-use crate::views::grid::{
-    self as shared, Blocks, Field, Folding, Ground, Row, Said, Span, key_of, prose,
-};
 use crate::views::session::Noting;
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
@@ -133,6 +131,8 @@ fn section(block: Block) -> &'static str {
 }
 
 impl<'a> Blocks for Forge<'a> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.blocks.len()
     }

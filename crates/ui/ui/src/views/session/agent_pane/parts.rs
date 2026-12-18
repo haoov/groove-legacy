@@ -5,7 +5,7 @@ use groove_types::chat::{Glance, Kind};
 use groove_ui_kit::base::style::Role;
 
 use super::grid::GUTTER;
-use crate::views::grid::{Row, Since, Span};
+use crate::grid::{Row, Since, Span};
 
 /// A row with `mark` in the gutter, its words to follow from the gutter's end.
 pub(super) fn marked(mark: Span) -> Row {

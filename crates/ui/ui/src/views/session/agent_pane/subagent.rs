@@ -7,8 +7,8 @@ use groove_ui_kit::text::lasted;
 
 use super::grid::{GUTTER, Out, wrap};
 use super::parts::{after, tally};
+use crate::grid::{Fold, Look, Row, Since, Span};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Look, Row, Since, Span};
 
 /// Its head row; opened, its steps counted and its whole answer under it.
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, sub: &'a Subagent) {

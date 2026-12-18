@@ -13,5 +13,9 @@ pulldown-cmark.workspace = true
 taffy.workspace = true
 unicode-width.workspace = true
 
+[features]
+# Checks every grid built and counts the lines laid, for the tests of a crate that draws on the grid.
+sound = []
+
 [lints]
 workspace = true

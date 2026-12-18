@@ -15,8 +15,8 @@ use super::opened::Opened;
 use super::{list, pins, scope, tab};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Choice, Field, Row, Span, drawn, paint};
 use crate::hit::Target;
-use crate::views::grid::{Choice, Field, Row, Span, drawn, paint};
 
 /// The middle in `area`, a gutter as the conversation's at its sides.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {

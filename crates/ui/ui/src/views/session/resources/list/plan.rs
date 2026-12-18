@@ -71,7 +71,7 @@ fn sample(row: &ObjectRow, at: usize) -> std::borrow::Cow<'_, str> {
     match row.aging.iter().find(|one| one.cell == at) {
         Some(one) => {
             let lead = one.lead.as_ref().map_or(0, |lead| lead.chars().count() + 7);
-            " ".repeat(lead + crate::views::grid::AGED).into()
+            " ".repeat(lead + crate::grid::AGED).into()
         }
         None => text.into(),
     }

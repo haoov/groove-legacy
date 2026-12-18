@@ -34,8 +34,8 @@ use super::ObjectView;
 use super::health::{colour, status_colour};
 use super::opened::Opened;
 use crate::ctx::Ctx;
+use crate::grid::{Row, Span, drawn};
 use crate::hit::Target;
-use crate::views::grid::{Row, Span, drawn};
 
 /// The view shown under the band: a pane of the grid, YAML, logs or the drift.
 pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {

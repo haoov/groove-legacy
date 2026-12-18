@@ -8,7 +8,7 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::lasted;
 
-use crate::views::grid::{Row, Span};
+use crate::grid::{Row, Span};
 
 /// Cells between two of the row's words.
 const GAP: usize = 2;

@@ -6,8 +6,8 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
 use super::grid::{INSET, named};
+use crate::grid::{Field, Itemed, Row, Span, Table, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Field, Itemed, Row, Span, Table, key_of};
 
 /// A block of items and its key.
 type Block = (u64, Itemed<'static>);

@@ -5,9 +5,9 @@ use groove_ui_kit::base::ctx::Metrics;
 
 use super::super::Key;
 use crate::Ui;
+use crate::grid::{Blocks, Grid, Pane, Row, RowKey, Sight, kept, scrolled, walked};
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::grid::{Blocks, Grid, Pane, Row, RowKey, Sight, kept, scrolled, walked};
 
 /// What the key does on the held row, read before the grid lets go of the state.
 enum Then {
@@ -85,7 +85,11 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
 }
 
 /// The fold `target` pressed, its head held.
-fn folded<B: Blocks>(grid: &Grid<B>, at: usize, target: Target) -> Then {
+fn folded<B: Blocks<Target = crate::hit::Target>>(
+    grid: &Grid<B>,
+    at: usize,
+    target: Target,
+) -> Then {
     let head = grid.head_of(at, &target).and_then(|one| grid.key_at(one));
     Then::Press(target, head)
 }

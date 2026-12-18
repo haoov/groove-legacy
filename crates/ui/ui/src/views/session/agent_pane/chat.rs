@@ -14,10 +14,10 @@ use super::grid::{self, Grid, Sight, Talk};
 use super::rows::Row as Block;
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Blocks, Pane, Place, drawn};
 use crate::hit::chat::Laid;
 use crate::hit::read::{self, Line};
 use crate::hit::{Hits, Scroller, Target};
-use crate::views::grid::{Blocks, Pane, Place, drawn};
 
 const EMPTY: &str = "The conversation shows here once the agent writes its transcript.";
 
@@ -33,7 +33,7 @@ impl Pane for ChatPane {
         let open = app.session.selected()?;
         let chat = app.agent.chat(&open.session.id);
         let grid = grid::of((chat, open), ui, cols);
-        (grid.len() > 0).then_some(grid)
+        (!grid.is_empty()).then_some(grid)
     }
 
     fn room(_ctx: &mut Ctx, area: Rect) -> Rect {

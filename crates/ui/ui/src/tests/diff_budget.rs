@@ -38,7 +38,7 @@ fn laid(app: &AppState, ui: &mut Ui) -> usize {
     let before = laid_items();
     ui.settle(app);
     let frame = || view(app, ui, window(), &mut groove_gfx::Fonts::embedded());
-    _ = crate::views::grid::sound::unchecked(frame);
+    _ = crate::grid::sound::unchecked(frame);
     laid_items() - before
 }
 

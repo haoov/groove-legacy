@@ -6,8 +6,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::super::around::lineage;
 use super::super::opened::{Link, Opened, Opens};
+use crate::grid::{Face, Fold, Look, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Look, Row, Span, key_of};
 
 /// One object it stands among: a tag, a name, what it says, the tab it opens; set in by `depth`.
 pub(super) struct Entry {

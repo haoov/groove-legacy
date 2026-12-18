@@ -8,7 +8,7 @@ use groove_types::ScreenCell;
 use groove_ui_kit::base::style::Role;
 
 use super::told::told;
-use crate::views::grid::{Blocks, Field, Pen, Row, Span, key_of};
+use crate::grid::{Blocks, Field, Pen, Row, Span, key_of};
 
 pub(super) const OUTPUT: u64 = 0x4f55_5450;
 const TOLD: u64 = 0x544f_4c44;
@@ -104,6 +104,8 @@ pub(crate) fn row_of(cells: &[ScreenCell]) -> Row<'static> {
 }
 
 impl Blocks for Lines<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.parts.len()
     }

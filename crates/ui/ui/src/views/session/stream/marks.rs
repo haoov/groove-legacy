@@ -6,8 +6,8 @@ use groove_controllers::workspace_service::display_of;
 
 use super::Log;
 use crate::components::cells::Wrap;
-use crate::views::grid::RowKey;
-use crate::views::grid::overlay::Marks;
+use crate::grid::RowKey;
+use crate::grid::overlay::Marks;
 use crate::{Focus, Ui};
 
 /// The marks on the log's rows in `rows`, counted in its block.

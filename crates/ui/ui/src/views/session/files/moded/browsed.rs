@@ -11,8 +11,8 @@ use groove_ui_kit::widgets::Heading;
 use super::super::explorer;
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Face, Folding, Itemed, Out, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Face, Folding, Itemed, Out, Row, Span, key_of};
 use crate::views::session::aside::rows::{cap, closing, said};
 
 /// The blocks: the files open, the worktree.

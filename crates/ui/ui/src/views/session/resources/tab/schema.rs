@@ -5,8 +5,8 @@ use groove_types::SchemaField;
 use groove_ui_kit::base::style::Role;
 
 use super::super::opened::Opened;
+use crate::grid::{Fold, Folding, Look, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Folding, Look, Row, Span, key_of};
 use crate::views::session::agent_pane::grid::wrap;
 
 /// Each field shown, a block each: its row, then what it says under its name.

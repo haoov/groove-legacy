@@ -9,7 +9,7 @@ use super::row::{Side, blank, kind, open, source};
 use super::shown::Shown;
 use super::wrapping::{Starts, UNWRAPPED};
 use crate::components::cells::{rows_of, width};
-use crate::views::grid::{Blocks, Ink, Item, Row, Span, key_of};
+use crate::grid::{Blocks, Ink, Item, Row, Span, key_of};
 use crate::views::session::stream::led;
 
 /// One side of the focused file's rows, each laid once while its line's id holds.
@@ -154,6 +154,8 @@ fn quieted(mut row: Row<'static>) -> Row<'static> {
 }
 
 impl Blocks for DiffRows<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         1
     }

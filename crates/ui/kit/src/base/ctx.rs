@@ -42,6 +42,11 @@ pub trait App {
     type Target: Clone + PartialEq;
 
     fn hit(&mut self, rect: Rect, target: Self::Target);
+
+    /// Asks a redraw at `at`, when an age drawn this frame turns.
+    fn turns(&mut self, at: Timestamp) {
+        _ = at;
+    }
 }
 
 pub struct Ctx<'a, A: App> {

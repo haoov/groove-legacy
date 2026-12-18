@@ -8,9 +8,9 @@ use groove_gfx::{Edges, Rect};
 use super::super::{View, agent_pane, files, mr, overview, resources};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Cached, Counted, Grid, Itemed, Pane, Place, Row, RowKey, Sheet, key_of};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Cached, Counted, Grid, Itemed, Pane, Place, Row, RowKey, Sheet, key_of};
 
 pub(crate) struct AsidePane;
 

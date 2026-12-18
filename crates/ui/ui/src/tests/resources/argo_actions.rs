@@ -5,8 +5,8 @@ use groove_controllers::cluster::Command as Cluster;
 
 use super::argo::failing;
 use super::argo_sync::{hit, opened_application};
+use crate::grid::key_of;
 use crate::hit::Target;
-use crate::views::grid::key_of;
 use crate::views::session::resources::{ObjectView, Write};
 use crate::{Asking, Overlay};
 

@@ -5,9 +5,9 @@ use groove_ui_kit::base::style::Role;
 
 use super::super::SettingsUi;
 use super::{Row, Section};
+use crate::grid::Field;
 use crate::hit::Target;
 use crate::keymap::{Keymap, TABLE, rebinds};
-use crate::views::grid::Field;
 
 pub(super) fn keymap(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
     let config = app.config.config.as_ref();

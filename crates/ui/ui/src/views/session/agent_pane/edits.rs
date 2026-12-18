@@ -7,8 +7,8 @@ use groove_ui_kit::base::style::Role;
 use super::grid::{GUTTER, Out};
 use super::parts::{after, changes, cut_start, marked};
 use super::rows::written;
+use crate::grid::{Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Row, Span};
 
 /// `✎ edited 3 files` and what they gained and lost, then a row each file.
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, edits: &'a [Entry]) {

@@ -3,9 +3,9 @@
 use groove_ui_kit::base::style::Role;
 
 use super::Out;
+use crate::grid::rule::cut_end;
+use crate::grid::{Row, Span};
 use crate::hit::Target;
-use crate::views::grid::rule::cut_end;
-use crate::views::grid::{Row, Span};
 
 pub(super) fn rows(out: &mut Out, page: Option<&str>) {
     let seen = out.seen;

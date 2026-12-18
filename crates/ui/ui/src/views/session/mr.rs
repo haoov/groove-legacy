@@ -7,7 +7,7 @@ use groove_types::Worktree;
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::views::grid::drawn;
+use crate::grid::drawn;
 
 mod act;
 pub(crate) mod activity;

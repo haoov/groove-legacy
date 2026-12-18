@@ -20,8 +20,8 @@ use groove_controllers::AppState;
 use groove_controllers::config_service::Preference;
 use groove_ui_kit::base::style::Role;
 
+use crate::grid::{Choice, Field};
 use crate::hit::Target;
-use crate::views::grid::{Choice, Field};
 
 /// The sections, in the order the list stands.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

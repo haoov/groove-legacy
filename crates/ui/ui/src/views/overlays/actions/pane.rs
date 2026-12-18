@@ -7,8 +7,8 @@ use groove_ui_kit::shape::kept_in;
 use groove_ui_kit::widgets::{Corner, menu_pane};
 
 use crate::ctx::Ctx;
+use crate::grid::{Blocks, Grid, Pane, Place, Row, Span, drawn, key_of, width};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::{Blocks, Grid, Pane, Place, Row, Span, drawn, key_of, width};
 use crate::{Menu, Of, Ui};
 
 /// The menu's rows: its head while it has one, then a row a choice.
@@ -53,6 +53,8 @@ impl<'a> Offers<'a> {
 }
 
 impl Blocks for Offers<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.tall()
     }

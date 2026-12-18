@@ -20,13 +20,13 @@ pub enum Band {
 pub struct AgentUi {
     pub prompt: views::session::Prompt,
     /// The row the keys hold, and how far the conversation is scrolled up from its end.
-    pub place: crate::views::grid::Place,
+    pub place: crate::grid::Place,
     /// What a drag holds of the conversation: where it started and where it is, the scroll taken out.
     pub reading: Option<((f32, f32), (f32, f32))>,
     /// The glances whose commands show whole, by their first command.
     pub opened: Stamped<Vec<String>>,
     pub said: super::grid::Said,
-    pub counted: crate::views::grid::Counted,
+    pub counted: crate::grid::Counted,
     /// The command `/` offers that Enter or Tab takes.
     pub offered: usize,
     /// Escape put the offers away until the prompt changes.

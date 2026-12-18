@@ -4,9 +4,9 @@ use groove_controllers::workspace_service::Buffer;
 
 use super::shown::Shown;
 use super::wrapping::{Starts, UNWRAPPED, line_of};
-use crate::views::grid::counted::Laid;
-use crate::views::grid::lined::Lined;
-use crate::views::grid::{Blocks, Row, key_of};
+use crate::grid::counted::Laid;
+use crate::grid::lined::Lined;
+use crate::grid::{Blocks, Row, key_of};
 
 /// The open buffer's lines, each laid once under its id and cut where it wraps.
 pub(crate) struct FileLines<'a> {
@@ -45,6 +45,8 @@ impl<'a> FileLines<'a> {
 }
 
 impl Blocks for FileLines<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         1
     }

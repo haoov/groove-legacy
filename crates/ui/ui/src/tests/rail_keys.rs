@@ -5,10 +5,10 @@ use groove_types::{Section, SessionId};
 
 use super::feed::{fed, on_feed, runs};
 use super::rail_drag::{four, row};
+use crate::grid::Pane;
 use crate::hit::Target;
 use crate::input::{Key, Modifiers};
 use crate::tests::{drag_at, drawn, press, pressed};
-use crate::views::grid::Pane;
 use crate::views::rail::SessionsPane;
 use crate::{Focus, Ui};
 

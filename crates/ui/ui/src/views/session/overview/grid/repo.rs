@@ -6,9 +6,9 @@ use groove_ui_kit::base::style::Role;
 
 use super::{INSET, Out, TREE};
 use crate::components::delivery::{ci_said, ended, of_state, review_said};
+use crate::grid::rule::cut_end;
+use crate::grid::{Fold, Look, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::rule::cut_end;
-use crate::views::grid::{Fold, Look, Row, Span};
 
 pub(super) fn rows<'a>(out: &mut Out<'a, '_>, repo: &'a Repo, held: &[&'a Worktree], open: bool) {
     let key = repo.id.as_str();

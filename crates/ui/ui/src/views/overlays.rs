@@ -7,7 +7,7 @@ pub mod prompt;
 
 use groove_types::Revision;
 
-use crate::views::grid::{Counted, Place};
+use crate::grid::{Counted, Place};
 
 /// Where the open menu's or popup's rows stand, and the popup's last change.
 #[derive(Debug, Default, Clone, PartialEq)]

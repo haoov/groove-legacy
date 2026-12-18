@@ -2,9 +2,8 @@
 
 use std::cell::Cell;
 
-use groove_ui_kit::base::style::Role;
-
-use crate::views::grid::{Blocks, Counted, Grid, Row, Span};
+use crate::base::style::Role;
+use crate::grid::{Blocks, Counted, Grid, Row, Span};
 
 /// Blocks of rows: each a key, its rows' word and count, and the size it says it has.
 struct Sized<'c> {
@@ -14,10 +13,12 @@ struct Sized<'c> {
 }
 
 impl Blocks for Sized<'_> {
+    type Target = &'static str;
+
     fn count(&self) -> usize {
         self.blocks.len()
     }
-    fn lines(&self, at: usize) -> Vec<Row<'_>> {
+    fn lines(&self, at: usize) -> Vec<Row<'_, &'static str>> {
         self.laid.set(self.laid.get() + 1);
         let (_, word, rows, _) = self.blocks[at];
         vec![Row::of(vec![Span::thin(word, Role::Text)]); rows]
@@ -113,7 +114,7 @@ fn a_kept_grid_lays_a_block_once_until_its_revision_moves() {
 
 #[test]
 fn a_wide_character_takes_two_cells_and_is_cut_whole() {
-    use crate::views::grid::{rule::cut_end, width};
+    use crate::grid::{rule::cut_end, width};
     assert_eq!(width("pod 日本"), 8);
     let cut = cut_end("日本語です", 6);
     assert_eq!(cut, "日本…");

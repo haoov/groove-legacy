@@ -9,8 +9,8 @@ use groove_types::{
 use groove_ui_kit::base::style::Role;
 
 use super::{Row, Section};
+use crate::grid::Field;
 use crate::hit::Target;
-use crate::views::grid::Field;
 
 /// One thing Groove maps onto a source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

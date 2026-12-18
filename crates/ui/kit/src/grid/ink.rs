@@ -1,16 +1,16 @@
 //! What colours a span: a role of the theme, or a terminal's own pen.
 
+use crate::base::style::Role;
+use crate::widgets::CellRow;
 use groove_gfx::Rect;
 use groove_types::{Rgb, ScreenCell};
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::CellRow;
 use unicode_width::UnicodeWidthChar;
 
 use super::overlay::Cells;
 use super::row::{Row, RowKey};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Ink {
+pub enum Ink {
     Role(Role),
     Pen(Pen),
     /// A syntax colour of the theme, as code and logs are coloured.
@@ -19,7 +19,7 @@ pub(crate) enum Ink {
 
 impl Ink {
     /// The role it is drawn in where a pen cannot be.
-    pub(crate) fn role(self) -> Role {
+    pub fn role(self) -> Role {
         match self {
             Ink::Role(role) => role,
             Ink::Pen(_) | Ink::Capture(_) => Role::Text,
@@ -29,14 +29,18 @@ impl Ink {
 
 /// A terminal cell's colours and weight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Pen {
+pub struct Pen {
     pub fg: Rgb,
     pub bg: Option<Rgb>,
     pub bold: bool,
 }
 
 /// The cells `row`'s pens print, at `line`, with the cursor and the selection `cells` marks on `key`.
-pub(crate) fn cell_row(line: Rect, (row, key): (&Row, Option<RowKey>), marks: &Cells) -> CellRow {
+pub fn cell_row<T: Clone>(
+    line: Rect,
+    (row, key): (&Row<T>, Option<RowKey>),
+    marks: &Cells,
+) -> CellRow {
     let mut cells = Vec::new();
     for span in &row.spans {
         let Ink::Pen(pen) = span.ink else {

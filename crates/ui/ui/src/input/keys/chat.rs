@@ -4,9 +4,9 @@ use groove_controllers::{AppState, Command};
 use groove_ui_kit::base::ctx::Metrics;
 
 use crate::Ui;
+use crate::grid::{Pane, Sight};
 use crate::hit::Hits;
 use crate::keymap::Normal;
-use crate::views::grid::{Pane, Sight};
 use crate::views::session::agent_pane::chat::ChatPane;
 use crate::views::session::agent_pane::proposed::ProposedAct;
 

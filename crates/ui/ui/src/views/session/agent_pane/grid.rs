@@ -6,10 +6,10 @@ use groove_types::chat::{Chat, Entry};
 use super::proposed::Decided;
 use super::rows::{Row as Block, blocks};
 use crate::Ui;
+use crate::grid::{self as shared, Blocks, Folding, Itemed, Row, key_of};
 use crate::hit::Target;
-use crate::views::grid::{self as shared, Blocks, Folding, Itemed, Row, key_of};
 
-pub(crate) use crate::views::grid::{Said, Sight};
+pub(crate) use crate::grid::{Said, Sight};
 
 /// The conversation's blocks, and what lays their rows out.
 pub(crate) struct Talk<'a> {
@@ -78,6 +78,8 @@ pub(crate) fn of<'a>(
 }
 
 impl<'a> Blocks for Talk<'a> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.shown.len()
     }

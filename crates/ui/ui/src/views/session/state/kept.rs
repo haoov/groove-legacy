@@ -10,7 +10,7 @@ pub struct Kept {
     pub spoken: diff::popup::Spoken,
     pub blocked: diff::blocks::Blocked,
     /// The file view's rows on the grid.
-    pub file_counted: crate::views::grid::Counted,
+    pub file_counted: crate::grid::Counted,
     /// The diff's rows on the grid, the old side then the new.
-    pub diff_counted: [crate::views::grid::Counted; 2],
+    pub diff_counted: [crate::grid::Counted; 2],
 }

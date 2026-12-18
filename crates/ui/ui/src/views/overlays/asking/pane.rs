@@ -7,8 +7,8 @@ use groove_ui_kit::widgets::{Depth, Pane as Glass, focus_ring, modal};
 
 use super::{Sets, Words, asked};
 use crate::ctx::Ctx;
+use crate::grid::{Blocks, Field, Grid, Pane, Place, Row, Span, drawn, key_of};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::{Blocks, Field, Grid, Pane, Place, Row, Span, drawn, key_of};
 use crate::{Asking, Ui};
 
 /// The popup's rows, each under the key of what it shows.
@@ -18,6 +18,8 @@ pub(crate) struct Asked {
 }
 
 impl Blocks for Asked {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.rows.len()
     }

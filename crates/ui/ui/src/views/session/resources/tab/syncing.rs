@@ -9,8 +9,8 @@ use super::super::opened::Opened;
 use super::stages::{Stage, State, Step, stages};
 use super::{argo, managed};
 use crate::columns::Widths;
+use crate::grid::{Fold, Ground, Itemed, Look, Row, Span, Table, key_of, whole};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Ground, Itemed, Look, Row, Span, Table, key_of, whole};
 
 const LABELS: [&str; 4] = ["STATE", "KIND", "NAME", "STATUS"];
 /// The cells the progress bar takes.

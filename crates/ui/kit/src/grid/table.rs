@@ -1,27 +1,30 @@
 //! Columns of whole cells under a header that sorts them and drags their edges.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use groove_ui_kit::base::mark::Mark;
-use groove_ui_kit::base::style::Role;
+use crate::base::mark::Mark;
+use crate::base::style::Role;
 
+use super::Aim;
 use super::row::{Row, Span};
 use super::rule::cut_end;
-use crate::columns::Widths;
-use crate::hit::Target;
 
 /// The blank cells between two columns, where the left one's edge drags.
-pub(crate) const GAP: usize = 2;
+pub const GAP: usize = 2;
 /// The fewest cells the column that fills keeps.
 const LEAST: usize = 12;
 
+/// Each column's width as dragged, by its label.
+pub type Widths = BTreeMap<String, f32>;
+
 /// What a header's label sorts and what its edge drags, by column.
-pub(crate) type Aims<'a> = &'a dyn Fn(usize, &str) -> (Target, Target);
+pub type Aims<'a, T> = &'a dyn Fn(usize, &str) -> (T, T);
 
 /// A table's columns: each label and its cells, after `inset` blank cells.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(crate) struct Table {
+pub struct Table {
     pub labels: Vec<String>,
     pub wide: Vec<usize>,
     pub inset: usize,
@@ -29,7 +32,7 @@ pub(crate) struct Table {
 
 impl Table {
     /// Each column as dragged, else as wide as its widest cell; `fill` takes what is left.
-    pub(crate) fn fitted(
+    pub fn fitted(
         (labels, widest): (Vec<String>, Vec<usize>),
         (fill, dragged): (usize, Option<&Widths>),
         (inset, cols): (usize, usize),
@@ -63,9 +66,9 @@ impl Table {
     }
 
     /// Fitted to the rows' `cells`, the last column filling.
-    pub(crate) fn over(
+    pub fn over<T: Clone>(
         labels: &[&str],
-        cells: &[Vec<Span>],
+        cells: &[Vec<Span<T>>],
         (dragged, inset, cols): (Option<&Widths>, usize, usize),
     ) -> Self {
         let mut widest = vec![0; labels.len()];
@@ -80,7 +83,7 @@ impl Table {
     }
 
     /// Rows with no header, each cell padded to its column's widest; the last left as it is.
-    pub(crate) fn listed<'a>(rows: Vec<Vec<Span<'a>>>) -> Vec<Vec<Span<'a>>> {
+    pub fn listed<'a, T: Clone>(rows: Vec<Vec<Span<'a, T>>>) -> Vec<Vec<Span<'a, T>>> {
         let mut wide: Vec<usize> = Vec::new();
         for (at, cell) in rows.iter().flat_map(|row| row.iter().enumerate()) {
             match wide.get_mut(at) {
@@ -88,7 +91,7 @@ impl Table {
                 None => wide.push(cell.width()),
             }
         }
-        let padded = |row: Vec<Span<'a>>| {
+        let padded = |row: Vec<Span<'a, T>>| {
             let last = row.len().saturating_sub(1);
             let mut out = Vec::with_capacity(row.len() * 2);
             for (at, cell) in row.into_iter().enumerate() {
@@ -104,12 +107,12 @@ impl Table {
     }
 
     /// The column labelled `label`.
-    pub(crate) fn at(&self, label: &str) -> Option<usize> {
+    pub fn at(&self, label: &str) -> Option<usize> {
         self.labels.iter().position(|one| one == label)
     }
 
     /// The labels in capitals, the sorted one lit with its caret; each a sort, its edge a drag.
-    pub(crate) fn header(&self, sort: Option<(usize, bool)>, aims: Aims) -> Row<'static> {
+    pub fn header<T: Clone>(&self, sort: Option<(usize, bool)>, aims: Aims<T>) -> Row<'static, T> {
         let mut row = Row::blank();
         row.to(self.inset);
         for (at, (label, cols)) in self.labels.iter().zip(&self.wide).enumerate() {
@@ -137,7 +140,7 @@ impl Table {
     }
 
     /// Each column's first cell and its cells.
-    pub(crate) fn columns(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+    pub fn columns(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         let firsts = self.wide.iter().scan(self.inset, |from, cols| {
             let at = *from;
             *from += cols + GAP;
@@ -147,7 +150,7 @@ impl Table {
     }
 
     /// A row of `cells`, each at its column and cut to it.
-    pub(crate) fn row<'a>(&self, cells: Vec<Span<'a>>) -> Row<'a> {
+    pub fn row<'a, T: Clone>(&self, cells: Vec<Span<'a, T>>) -> Row<'a, T> {
         let mut row = Row::blank();
         for (mut cell, (from, cols)) in cells.into_iter().zip(self.columns()) {
             row.to(from);
@@ -161,24 +164,21 @@ impl Table {
 }
 
 /// A sort and an edge named by the column's label.
-pub(crate) fn by_label(_: usize, label: &str) -> (Target, Target) {
+pub fn by_label<T: Aim>(_: usize, label: &str) -> (T, T) {
     let label = label.to_string();
-    (
-        Target::ResourceSort(label.clone()),
-        Target::ResourceEdge(label),
-    )
+    (T::sort(label.clone()), T::edge(label))
 }
 
 /// A value kept across frames while its stamp and the width hold.
 #[derive(Debug, Default)]
-pub(crate) struct Cached<T>(RefCell<Option<Stamped<T>>>);
+pub struct Cached<T>(RefCell<Option<Stamped<T>>>);
 
 /// A value and the stamp and width it was built for.
 type Stamped<T> = ((u64, usize), Rc<T>);
 
 impl<T> Cached<T> {
     /// The value for `stamp` at `cols`, built again only when either moved.
-    pub(crate) fn of(&self, stamp: (u64, usize), build: impl FnOnce() -> T) -> Rc<T> {
+    pub fn of(&self, stamp: (u64, usize), build: impl FnOnce() -> T) -> Rc<T> {
         let mut kept = self.0.borrow_mut();
         if let Some((at, value)) = kept.as_ref()
             && *at == stamp
@@ -191,7 +191,7 @@ impl<T> Cached<T> {
     }
 
     /// The value last built.
-    pub(crate) fn last(&self) -> Option<Rc<T>> {
+    pub fn last(&self) -> Option<Rc<T>> {
         self.0.borrow().as_ref().map(|(_, value)| value.clone())
     }
 }

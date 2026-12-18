@@ -6,7 +6,7 @@ use groove_types::{Repo, Task, Worktree};
 use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
-use crate::views::grid::{self as shared, Blocks, Fold, Itemed, Row, Said, Span, key_of, prose};
+use crate::grid::{self as shared, Blocks, Fold, Itemed, Row, Said, Span, key_of, prose};
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
 use crate::views::session::plan::Planning;
@@ -102,6 +102,8 @@ fn blocks<'a>(app: &'a AppState, ui: &Ui, open: &'a Open) -> Vec<Block<'a>> {
 }
 
 impl<'a> Blocks for Overview<'a> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.blocks.len()
     }

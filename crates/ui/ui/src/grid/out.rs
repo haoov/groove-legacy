@@ -1,9 +1,6 @@
 //! The rows one block lays out, with what they are laid out from.
 
-use super::fold::Fold;
-use super::items::Itemed;
-use super::key_of;
-use super::row::{Folding, Row};
+use super::{Fold, Folding, Itemed, Row, key_of};
 
 pub(crate) struct Out<'a, 's, S> {
     pub rows: Vec<Row<'a>>,

@@ -1,34 +1,34 @@
 //! A head that opens and closes the rows under it: `▾ TITLE ──── end` or `▾ name  end`.
 
-use groove_ui_kit::base::style::Role;
+use crate::base::style::Role;
 
+use super::Aim;
 use super::field::{Choice, Field};
 use super::items::Itemed;
 use super::row::{Folding, Row, Span};
-use crate::hit::Target;
 
 /// How the head reads.
-pub(crate) enum Look<'a> {
+pub enum Look<'a, T> {
     /// Across the pane, its dashes in the role.
     Rule(Role),
     /// From cell `inset`, its mark in the role.
     Node(usize, Role),
     /// A row the view lays itself, its mark among its cells.
-    Laid(Box<Row<'a>>),
+    Laid(Box<Row<'a, T>>),
 }
 
-pub(crate) struct Fold<'a> {
-    pub look: Look<'a>,
-    pub said: Vec<Span<'a>>,
-    pub end: Vec<Span<'a>>,
-    pub target: Target,
+pub struct Fold<'a, T> {
+    pub look: Look<'a, T>,
+    pub said: Vec<Span<'a, T>>,
+    pub end: Vec<Span<'a, T>>,
+    pub target: T,
     pub open: bool,
     /// What `h` and `l` press on the head: the tabs beside the one chosen.
-    pub sides: Option<[Target; 2]>,
+    pub sides: Option<[T; 2]>,
 }
 
-impl<'a> Fold<'a> {
-    pub(crate) fn new(look: Look<'a>, said: Vec<Span<'a>>, (target, open): (Target, bool)) -> Self {
+impl<'a, T: Clone> Fold<'a, T> {
+    pub fn new(look: Look<'a, T>, said: Vec<Span<'a, T>>, (target, open): (T, bool)) -> Self {
         Self {
             look,
             said,
@@ -39,31 +39,13 @@ impl<'a> Fold<'a> {
         }
     }
 
-    /// `▾ TITLE ────` folding the card `key`, its dashes quieter than its title.
-    pub(crate) fn card(title: String, role: Role, (key, open): (&str, bool)) -> Self {
-        Self::carded(vec![Span::named(title, role)], role, (key, open))
-    }
-
-    /// A card whose title is `said`, its dashes in `role` or quieter.
-    pub(crate) fn carded(said: Vec<Span<'a>>, role: Role, (key, open): (&str, bool)) -> Self {
-        let dashes = match role {
-            Role::Faint => Role::Ghost,
-            other => other,
-        };
-        Self::new(
-            Look::Rule(dashes),
-            said,
-            (Target::CardFold(key.to_string()), open),
-        )
-    }
-
-    pub(crate) fn ended(mut self, end: Vec<Span<'a>>) -> Self {
+    pub fn ended(mut self, end: Vec<Span<'a, T>>) -> Self {
         self.end = end;
         self
     }
 
     /// Tabs at the head's end, a choice: the chosen one in brackets, `h` and `l` on its neighbours.
-    pub(crate) fn tabs(mut self, tabs: Vec<(String, bool, Target)>) -> Self {
+    pub fn tabs(mut self, tabs: Vec<(String, bool, T)>) -> Self {
         let all = tabs
             .into_iter()
             .map(|(label, chosen, target)| Choice::new(label, chosen, target));
@@ -74,7 +56,7 @@ impl<'a> Fold<'a> {
     }
 
     /// What every body row folds back to.
-    pub(crate) fn back(&self) -> Folding {
+    pub fn back(&self) -> Folding<T> {
         Folding {
             target: self.target.clone(),
             head: false,
@@ -82,7 +64,7 @@ impl<'a> Fold<'a> {
     }
 
     /// The head row `cols` wide.
-    pub(crate) fn head(self, cols: usize) -> Row<'a> {
+    pub fn head(self, cols: usize) -> Row<'a, T> {
         let mark = |role| Span::folded(self.open, role);
         let mut row = match self.look {
             Look::Laid(row) => *row,
@@ -113,7 +95,7 @@ impl<'a> Fold<'a> {
     }
 
     /// The head, then `body` while open, each body row folding back to it unless it folds its own.
-    pub(crate) fn rows(self, cols: usize, body: impl FnOnce() -> Vec<Row<'a>>) -> Vec<Row<'a>> {
+    pub fn rows(self, cols: usize, body: impl FnOnce() -> Vec<Row<'a, T>>) -> Vec<Row<'a, T>> {
         let (open, back) = (self.open, self.back());
         let mut rows = vec![self.head(cols)];
         if open {
@@ -126,15 +108,15 @@ impl<'a> Fold<'a> {
     }
 
     /// The head as item `head`, then `body`'s items while open, each row folding back to the head.
-    pub(crate) fn items(
+    pub fn items(
         self,
         (cols, head): (usize, u64),
-        body: impl FnOnce() -> Itemed<'a>,
-    ) -> Itemed<'a> {
+        body: impl FnOnce() -> Itemed<'a, T>,
+    ) -> Itemed<'a, T> {
         let (open, back) = (self.open, self.back());
         let mut out = vec![(head, vec![self.head(cols)])];
         if open {
-            let folded = |mut row: Row<'a>| {
+            let folded = |mut row: Row<'a, T>| {
                 row.fold.get_or_insert_with(|| back.clone());
                 row
             };
@@ -142,5 +124,21 @@ impl<'a> Fold<'a> {
             out.extend(body.map(|(id, rows)| (id, rows.into_iter().map(folded).collect())));
         }
         out
+    }
+}
+
+impl<'a, T: Aim> Fold<'a, T> {
+    /// `▾ TITLE ────` folding the card `key`, its dashes quieter than its title.
+    pub fn card(title: String, role: Role, (key, open): (&str, bool)) -> Self {
+        Self::carded(vec![Span::named(title, role)], role, (key, open))
+    }
+
+    /// A card whose title is `said`, its dashes in `role` or quieter.
+    pub fn carded(said: Vec<Span<'a, T>>, role: Role, (key, open): (&str, bool)) -> Self {
+        let dashes = match role {
+            Role::Faint => Role::Ghost,
+            other => other,
+        };
+        Self::new(Look::Rule(dashes), said, (T::card(key.to_string()), open))
     }
 }

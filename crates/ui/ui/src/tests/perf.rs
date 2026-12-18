@@ -39,7 +39,7 @@ pub(super) fn big(lines: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_the_frame() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         let mut fonts = Fonts::embedded();
         for lines in [200, 2000, 20000] {
             let app = big(lines);
@@ -68,7 +68,7 @@ fn time_the_frame() {
 #[test]
 #[ignore]
 fn time_the_draw() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
         let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
         for lines in [300, 3000] {
@@ -182,7 +182,7 @@ fn several(count: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_a_frame_over_several_files() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         use groove_types::{Caret, Edit, Motion};
         let size = Size::new(crate::tests::WINDOW.0, crate::tests::WINDOW.1);
         let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
@@ -235,7 +235,7 @@ fn time_a_frame_over_several_files() {
 #[test]
 #[ignore]
 fn time_a_frame_with_many_files_open() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         use groove_types::{Caret, Edit, Motion};
         let mut fonts = Fonts::embedded();
         for open in [1, 10, 50] {
@@ -322,7 +322,7 @@ fn spread(count: usize, tree: usize) -> AppState {
 #[test]
 #[ignore]
 fn time_a_frame_over_many_changed_files() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         let mut fonts = Fonts::embedded();
         let app = spread(1354, 12_000);
         for mode in [View::Files, View::Diff] {

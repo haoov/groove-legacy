@@ -7,9 +7,9 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
 use super::{model, subagent};
+use crate::grid::{Itemed, Row, Since, Span, key_of};
 use crate::hit::Target;
 use crate::menu::Gauge;
-use crate::views::grid::{Itemed, Row, Since, Span, key_of};
 use crate::views::session::aside::rows::{cap, fact, said};
 use crate::views::session::plan;
 

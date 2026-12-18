@@ -6,8 +6,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::tree::{self, Kind, Line};
 use crate::Ui;
+use crate::grid::{Fold, Folding, Ink, Itemed, Look, Out, Row, Span, key_of, whole};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Folding, Ink, Itemed, Look, Out, Row, Span, key_of, whole};
 use crate::views::session::agent_pane::parts::changes;
 use crate::views::session::aside::rows::{INDENT, said};
 use crate::views::session::diff::is_read;

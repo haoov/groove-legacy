@@ -5,8 +5,8 @@ use std::borrow::Cow;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
+use crate::grid::{Field, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Field, Row, Span};
 
 /// The cells a fact's name takes before its value.
 pub(crate) const NEAR: usize = 10;

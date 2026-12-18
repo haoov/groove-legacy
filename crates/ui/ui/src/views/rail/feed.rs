@@ -16,10 +16,10 @@ use runs::{Item, Run};
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::{
+use crate::grid::{
     Blocks, Field, Fold, Grid, Itemed, Look, Pane, Place, Row, Sight, key_of, scrolled, whole,
 };
+use crate::hit::{Hits, Scroller, Target, chat::Laid};
 
 pub(crate) struct FeedPane;
 
@@ -38,6 +38,8 @@ pub(crate) struct Fed<'a> {
 }
 
 impl Blocks for Fed<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         self.blocks.len().max(1)
     }

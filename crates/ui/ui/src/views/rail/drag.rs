@@ -11,9 +11,9 @@ use super::grid::{SessionsPane, key};
 use super::item;
 use super::order::{Entry, entries};
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Blocks, Grid, Pane as _, Sight, paint, scrolled};
 use crate::hit::{Hits, Target};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Blocks, Grid, Pane as _, Sight, paint, scrolled};
 use crate::{Held, Ui};
 
 /// Where a carried session would land: the gap before the `index`th row of `section`.
@@ -142,7 +142,11 @@ pub(crate) fn marks(app: &AppState, ui: &Ui) -> Marks {
 }
 
 /// The carried session's rows lifted on glass under the pointer.
-pub(crate) fn lifted<B: Blocks>(ctx: &mut Ctx, ui: &Ui, (grid, rows): (&Grid<B>, Rect)) {
+pub(crate) fn lifted<B: Blocks<Target = crate::hit::Target>>(
+    ctx: &mut Ctx,
+    ui: &Ui,
+    (grid, rows): (&Grid<B>, Rect),
+) {
     let (Some((id, at)), Some(_)) = (carried(ui), ui.rail.drop) else {
         return;
     };

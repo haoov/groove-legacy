@@ -8,11 +8,11 @@ use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::shape::band;
 use groove_ui_kit::widgets::cell_rows;
 
-use super::ink::cell_row;
+use groove_ui_kit::grid::ink::cell_row;
+
 use super::overlay::{self, Marks};
 use super::paint::painted;
-use super::row::{Row, RowKey};
-use super::{Blocks, Grid, Sight, here};
+use super::{Blocks, Grid, Row, RowKey, Sight, here};
 use crate::Ui;
 use crate::components::cells::cell;
 use crate::ctx::Ctx;
@@ -28,7 +28,7 @@ pub struct Place {
 
 /// What a view gives its pane: its rows at a width, where it keeps its place and its room.
 pub(crate) trait Pane {
-    type Blocks<'a>: Blocks;
+    type Blocks<'a>: Blocks<Target = crate::hit::Target>;
     const SCROLLER: Scroller;
     /// Whether it rests on its last row, its scroll kept from the end.
     const ENDED: bool = false;

@@ -8,8 +8,8 @@ use groove_ui_kit::base::style::Role;
 use super::super::Filter;
 use super::super::opened::Opened;
 use super::stages;
+use crate::grid::{Choice, Field, Row, Span};
 use crate::hit::Target;
-use crate::views::grid::{Choice, Field, Row, Span};
 
 /// The Application, and each of its resources' health as last read.
 pub(super) type Held<'a> = (&'a AppPart, &'a [ResourceHealth]);

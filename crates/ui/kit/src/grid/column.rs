@@ -1,12 +1,12 @@
 //! The row held, on its faint ground.
 
+use crate::shape::{Panel, ruled};
 use groove_gfx::Rect;
-use groove_ui_kit::shape::{Panel, ruled};
 
-use crate::ctx::Ctx;
+use crate::base::ctx::{App, Ctx};
 
 /// The held row's faint ground and rule.
-pub(crate) fn here(ctx: &mut Ctx, line: Rect) {
+pub fn here<A: App>(ctx: &mut Ctx<'_, A>, line: Rect) {
     Panel::default()
         .ground(ctx.styles.here_ground())
         .draw(ctx, line);

@@ -6,9 +6,9 @@ use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::mark::Mark;
 
 use super::super::Key;
+use crate::grid::{Pane, Row};
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::grid::{Pane, Row};
 use crate::views::session::aside::{AsidePane, Side, chosen_row, side};
 use crate::{Focus, Ui};
 

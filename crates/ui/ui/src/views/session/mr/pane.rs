@@ -4,8 +4,8 @@ use groove_controllers::AppState;
 
 use super::grid::{self, Forge, Grid};
 use crate::Ui;
+use crate::grid::{Pane, Place};
 use crate::hit::{Hits, Scroller, chat::Laid};
-use crate::views::grid::{Pane, Place};
 
 pub(crate) struct ForgePane;
 

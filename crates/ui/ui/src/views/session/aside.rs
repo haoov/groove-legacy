@@ -57,7 +57,7 @@ fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, room: Rect) {
             (Scroller::Aside, extent)
         }
         _ => {
-            _ = crate::views::grid::drawn::<AsidePane>(ctx, app, ui, room);
+            _ = crate::grid::drawn::<AsidePane>(ctx, app, ui, room);
             let which = scroller(side);
             (which, ctx.app.hits.extent(which))
         }

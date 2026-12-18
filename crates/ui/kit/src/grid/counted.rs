@@ -10,43 +10,39 @@ use super::lined::Lines;
 use super::row::Row;
 
 /// A block's rows, laid out once for its stamp and width.
-pub(crate) type Laid = Rc<[Row<'static>]>;
+pub type Laid<T> = Rc<[Row<'static, T>]>;
 
 /// How many rows a paged block lays at once.
-pub(crate) const PAGE: usize = 64;
+pub const PAGE: usize = 64;
 
 /// A block's rows: laid whole, or a page at a time as they are asked for.
 #[derive(Debug, Clone)]
-enum Lay {
-    Whole(OnceCell<Laid>),
-    Paged(Rc<[OnceCell<Laid>]>),
-    Lined(Rc<Lines>),
-    Items(Rc<Items>),
+enum Lay<T> {
+    Whole(OnceCell<Laid<T>>),
+    Paged(Rc<[OnceCell<Laid<T>>]>),
+    Lined(Rc<Lines<T>>),
+    Items(Rc<Items<T>>),
 }
 
 /// Where each block's rows start, then the row past the last; each block's key, stamp and rows.
 #[derive(Debug)]
-pub(crate) struct Counts {
+pub struct Counts<T> {
     pub starts: Vec<usize>,
     pub keys: Vec<u64>,
     stamps: Vec<u64>,
     found: HashMap<u64, usize>,
-    laid: Vec<Lay>,
+    laid: Vec<Lay<T>>,
     revision: u64,
     cols: usize,
 }
 
-impl Counts {
-    pub(crate) fn find(&self, key: u64) -> Option<usize> {
+impl<T: Clone> Counts<T> {
+    pub fn find(&self, key: u64) -> Option<usize> {
         self.found.get(&key).copied()
     }
 
     /// Block `at`'s rows, laid out by `lay` the first time they are asked for; none when paged.
-    pub(crate) fn laid<'r>(
-        &self,
-        at: usize,
-        lay: impl FnOnce() -> Vec<Row<'r>>,
-    ) -> &[Row<'static>] {
+    pub fn laid<'r>(&self, at: usize, lay: impl FnOnce() -> Vec<Row<'r, T>>) -> &[Row<'static, T>] {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get_or_init(|| owned(lay())),
             Lay::Paged(_) | Lay::Lined(_) | Lay::Items(_) => &[],
@@ -54,7 +50,7 @@ impl Counts {
     }
 
     /// Block `at`'s lines, when it lays a line at a time.
-    pub(crate) fn lined(&self, at: usize) -> Option<&Lines> {
+    pub fn lined(&self, at: usize) -> Option<&Lines<T>> {
         match &self.laid[at] {
             Lay::Lined(lines) => Some(lines),
             _ => None,
@@ -62,23 +58,23 @@ impl Counts {
     }
 
     /// Block `at`'s items, when it lays an item at a time.
-    pub(crate) fn items(&self, at: usize) -> Option<&Items> {
+    pub fn items(&self, at: usize) -> Option<&Items<T>> {
         match &self.laid[at] {
             Lay::Items(items) => Some(items),
             _ => None,
         }
     }
 
-    pub(crate) fn paged(&self, at: usize) -> bool {
+    pub fn paged(&self, at: usize) -> bool {
         matches!(self.laid[at], Lay::Paged(_))
     }
 
     /// Row `row` of paged block `at`, its page laid by `lay` the first time it is asked for.
-    pub(crate) fn paged_row<'r>(
+    pub fn paged_row<'r>(
         &self,
         (at, row): (usize, usize),
-        lay: impl FnOnce(std::ops::Range<usize>) -> Vec<Row<'r>>,
-    ) -> Option<&Row<'static>> {
+        lay: impl FnOnce(std::ops::Range<usize>) -> Vec<Row<'r, T>>,
+    ) -> Option<&Row<'static, T>> {
         let Lay::Paged(pages) = &self.laid[at] else {
             return None;
         };
@@ -92,8 +88,8 @@ impl Counts {
     }
 
     /// Block `at`'s rows when laid whole, or page `page` of them when paged.
-    #[cfg(test)]
-    pub(crate) fn kept_rows(&self, at: usize, page: usize) -> Option<&[Row<'static>]> {
+    #[cfg(any(test, feature = "sound"))]
+    pub fn kept_rows(&self, at: usize, page: usize) -> Option<&[Row<'static, T>]> {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get().map(|one| &one[..]),
             Lay::Paged(pages) => pages.get(page)?.get().map(|one| &one[..]),
@@ -102,7 +98,7 @@ impl Counts {
     }
 
     /// The rows block `key` laid, while its stamp and the width hold.
-    fn kept(&self, key: u64, (stamp, cols): (u64, usize)) -> Option<Lay> {
+    fn kept(&self, key: u64, (stamp, cols): (u64, usize)) -> Option<Lay<T>> {
         let at = self.find(key)?;
         let held = self.stamps[at] == stamp && self.cols == cols;
         match &self.laid[at] {
@@ -113,7 +109,11 @@ impl Counts {
 }
 
 /// Counts `blocks` at `cols`, keeping the rows of every block whose stamp held since `was`.
-pub(crate) fn count<B: Blocks>(blocks: &B, cols: usize, was: Option<&Counts>) -> Counts {
+pub fn count<B: Blocks>(
+    blocks: &B,
+    cols: usize,
+    was: Option<&Counts<B::Target>>,
+) -> Counts<B::Target> {
     let revision = blocks.revision();
     let total = blocks.count();
     let mut counts = Counts {
@@ -151,8 +151,8 @@ fn lay<B: Blocks>(
     blocks: &B,
     at: usize,
     (key, stamp, size, cols): (u64, u64, Option<usize>, usize),
-    was: Option<&Counts>,
-) -> Lay {
+    was: Option<&Counts<B::Target>>,
+) -> Lay<B::Target> {
     let lay = match blocks.lined(at) {
         Some(lined) => Some(Lay::Lined(Rc::new(Lines::of(
             lined,
@@ -177,7 +177,7 @@ fn lay<B: Blocks>(
 }
 
 /// Block `at` laid whole: one run of rows, or items when it names more than one.
-fn built<B: Blocks>(blocks: &B, at: usize, stamp: u64) -> Lay {
+fn built<B: Blocks>(blocks: &B, at: usize, stamp: u64) -> Lay<B::Target> {
     let itemed = blocks.itemed(at);
     if itemed.len() > 1 {
         return Lay::Items(Rc::new(Items::built(itemed, stamp)));
@@ -187,29 +187,37 @@ fn built<B: Blocks>(blocks: &B, at: usize, stamp: u64) -> Lay {
 }
 
 /// The lines block `key` laid in `was`, at the same width.
-fn lines_of(was: Option<&Counts>, (key, cols): (u64, usize)) -> Option<&Lines> {
+fn lines_of<T: Clone>(was: Option<&Counts<T>>, (key, cols): (u64, usize)) -> Option<&Lines<T>> {
     let was = was.filter(|one| one.cols == cols)?;
     was.lined(was.find(key)?)
 }
 
 /// The items block `key` laid in `was`, at the same width.
-fn items_of(was: Option<&Counts>, (key, cols): (u64, usize)) -> Option<&Items> {
+fn items_of<T: Clone>(was: Option<&Counts<T>>, (key, cols): (u64, usize)) -> Option<&Items<T>> {
     let was = was.filter(|one| one.cols == cols)?;
     was.items(was.find(key)?)
 }
 
-pub(crate) fn owned(rows: Vec<Row<'_>>) -> Laid {
+pub fn owned<T: Clone>(rows: Vec<Row<'_, T>>) -> Laid<T> {
     rows.into_iter().map(Row::owned).collect()
 }
 
 /// The counts last made, kept while the blocks' revision and the width hold.
-#[derive(Debug, Default)]
-pub struct Counted {
-    kept: RefCell<Option<Rc<Counts>>>,
+#[derive(Debug)]
+pub struct Counted<T> {
+    kept: RefCell<Option<Rc<Counts<T>>>>,
 }
 
-impl Counted {
-    pub(crate) fn of<B: Blocks>(&self, blocks: &B, cols: usize) -> Rc<Counts> {
+impl<T> Default for Counted<T> {
+    fn default() -> Self {
+        Self {
+            kept: RefCell::new(None),
+        }
+    }
+}
+
+impl<T: Clone> Counted<T> {
+    pub fn of<B: Blocks<Target = T>>(&self, blocks: &B, cols: usize) -> Rc<Counts<T>> {
         let mut kept = self.kept.borrow_mut();
         let revision = blocks.revision();
         if let Some(was) = kept.as_ref()
@@ -223,13 +231,13 @@ impl Counted {
     }
 }
 
-impl Clone for Counted {
+impl<T> Clone for Counted<T> {
     fn clone(&self) -> Self {
         Self::default()
     }
 }
 
-impl PartialEq for Counted {
+impl<T> PartialEq for Counted<T> {
     fn eq(&self, _: &Self) -> bool {
         true
     }

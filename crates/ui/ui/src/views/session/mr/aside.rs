@@ -6,8 +6,8 @@ use groove_ui_kit::base::style::Role;
 
 use super::MrAct;
 use crate::Ui;
+use crate::grid::{Face, Itemed, Row, Span, key_of};
 use crate::hit::Target;
-use crate::views::grid::{Face, Itemed, Row, Span, key_of};
 use crate::views::session::aside::rows::{NEAR, fact};
 
 /// The blocks: the facts, the pipeline.

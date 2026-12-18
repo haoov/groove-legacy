@@ -5,8 +5,8 @@ use groove_controllers::skill_service::skills::{CORE, USER};
 use groove_types::Skill;
 
 use super::{Row, Section, grouped};
+use crate::grid::Field;
 use crate::hit::Target;
-use crate::views::grid::Field;
 use groove_ui_kit::base::style::Role;
 
 pub(super) fn skills(app: &AppState) -> Vec<Row> {

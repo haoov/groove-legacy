@@ -6,11 +6,11 @@ use groove_types::Timestamp;
 
 use super::overview::overview;
 use super::plan::{planned, two_steps};
+use crate::grid::Pane;
 use crate::hit::Target;
 use crate::input::{Input, Key};
 use crate::tests::chat::talking;
 use crate::tests::window;
-use crate::views::grid::Pane;
 use crate::views::session::overview::moded::OverviewPane;
 
 fn key(key: Key, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {

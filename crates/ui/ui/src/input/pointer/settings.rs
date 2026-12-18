@@ -122,7 +122,7 @@ fn chosen(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     match target {
         Target::SettingsSection(section) => {
             settings.form.section = *section;
-            settings.place = crate::views::grid::Place::default();
+            settings.place = crate::grid::Place::default();
             settings.form.search.clear();
             settings.typing = false;
         }

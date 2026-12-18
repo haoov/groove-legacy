@@ -16,8 +16,8 @@ use groove_gfx::{Edges, Rect};
 
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Counted, Place, drawn, scrolled};
 use crate::hit::Target;
-use crate::views::grid::{Counted, Place, drawn, scrolled};
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
 use groove_ui_kit::text::Label;

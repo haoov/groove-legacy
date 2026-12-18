@@ -55,7 +55,7 @@ fn parsed(app: &mut AppState) {
 #[test]
 #[ignore]
 fn time_the_editor_outline_still_and_while_typing() {
-    crate::views::grid::sound::unchecked(|| {
+    crate::grid::sound::unchecked(|| {
         for classes in [300, 2000] {
             let mut app = python(classes);
             let mut ui = on_file();

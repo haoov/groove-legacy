@@ -7,10 +7,10 @@ use groove_types::chat::Heard;
 
 use super::{chat_ui, talking};
 use crate::Focus;
+use crate::grid::{Pane, Place};
 use crate::hit::Target;
 use crate::input::{Input, Key, Modifiers, handle};
 use crate::tests::{ALT, click, press, typed, window};
-use crate::views::grid::{Pane, Place};
 use crate::views::session::agent_pane::chat::ChatPane;
 
 #[test]

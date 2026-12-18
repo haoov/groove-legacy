@@ -1,6 +1,7 @@
 //! The app's half of the draw context: its layout, and the hits the input reads.
 
 use groove_gfx::Rect;
+use groove_types::Timestamp;
 
 use crate::hit::{Hits, Target};
 use crate::layout::Layout;
@@ -18,6 +19,10 @@ impl App for Drawn<'_> {
 
     fn hit(&mut self, rect: Rect, target: Target) {
         self.hits.push(rect, target);
+    }
+
+    fn turns(&mut self, at: Timestamp) {
+        self.hits.turns(at);
     }
 }
 

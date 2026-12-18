@@ -2,26 +2,25 @@
 
 use std::borrow::Cow;
 
+use crate::base::mark::Mark;
+use crate::base::motion::turn as turn_of;
+use crate::base::style::Role;
+use crate::shape::{Panel, square, strip, underline};
+use crate::text::row as text_row;
+use crate::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 use groove_gfx::Rect;
-use groove_ui_kit::base::mark::Mark;
-use groove_ui_kit::base::motion::turn as turn_of;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, square, strip, underline};
-use groove_ui_kit::text::row as text_row;
-use groove_ui_kit::widgets::{caret_bar, flat_row, glass_hoverable, turned};
 
+use super::cells::{cell, cells, sized};
 use super::row::{Face, Ground, Row, Span};
 use super::rule::{cut, cut_end};
-use crate::components::cells::{cell, cells, sized};
-use crate::ctx::Ctx;
-use crate::hit::Target;
+use crate::base::ctx::{App, Ctx};
 
-pub(crate) fn paint(ctx: &mut Ctx, line: Rect, row: &Row) {
+pub fn paint<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, row: &Row<A::Target>) {
     painted(ctx, (line, line), row);
 }
 
 /// The row on `line`, its target reaching over `whole`, the rows it heads.
-pub(crate) fn painted(ctx: &mut Ctx, (line, whole): (Rect, Rect), row: &Row) {
+pub fn painted<A: App>(ctx: &mut Ctx<'_, A>, (line, whole): (Rect, Rect), row: &Row<A::Target>) {
     let cell = cell(ctx);
     let ground = sized(line, cell, (row.inset, usize::MAX / 2));
     grounded(ctx, ground, row.ground);
@@ -54,7 +53,10 @@ pub(crate) fn painted(ctx: &mut Ctx, (line, whole): (Rect, Rect), row: &Row) {
 }
 
 /// `spans` with each age written now, the earliest turn kept for the redraw.
-fn told<'r, 'a>(ctx: &mut Ctx, spans: &'r [Span<'a>]) -> Cow<'r, [Span<'a>]> {
+fn told<'r, 'a, A: App>(
+    ctx: &mut Ctx<'_, A>,
+    spans: &'r [Span<'a, A::Target>],
+) -> Cow<'r, [Span<'a, A::Target>]> {
     let now = ctx.now;
     let turn = spans
         .iter()
@@ -62,7 +64,7 @@ fn told<'r, 'a>(ctx: &mut Ctx, spans: &'r [Span<'a>]) -> Cow<'r, [Span<'a>]> {
         .min();
     match turn {
         Some(at) => {
-            ctx.app.hits.turns(at);
+            ctx.app.turns(at);
             spans.iter().map(|one| one.told(now)).collect()
         }
         None => Cow::Borrowed(spans),
@@ -70,10 +72,10 @@ fn told<'r, 'a>(ctx: &mut Ctx, spans: &'r [Span<'a>]) -> Cow<'r, [Span<'a>]> {
 }
 
 /// Each span's first cell and its cells from cell `at`, cut at cell `room`.
-fn placed<'r, 'a>(
-    spans: &'r [Span<'a>],
+fn placed<'r, 'a, T: Clone>(
+    spans: &'r [Span<'a, T>],
     (mut at, room): (usize, usize),
-) -> impl Iterator<Item = (usize, usize, &'r Span<'a>)> {
+) -> impl Iterator<Item = (usize, usize, &'r Span<'a, T>)> {
     spans.iter().filter_map(move |span| {
         let (from, wide) = (at, span.width().min(room.saturating_sub(at)));
         at += wide;
@@ -82,8 +84,12 @@ fn placed<'r, 'a>(
 }
 
 /// One hit for each run of spans on the same target, lit under the pointer where they are.
-fn hit(ctx: &mut Ctx, (line, cell): (Rect, f32), spans: &[(usize, usize, &Span)]) {
-    let mut runs: Vec<(usize, usize, &Span)> = Vec::new();
+fn hit<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    (line, cell): (Rect, f32),
+    spans: &[(usize, usize, &Span<A::Target>)],
+) {
+    let mut runs: Vec<(usize, usize, &Span<A::Target>)> = Vec::new();
     for &(at, wide, span) in spans.iter().filter(|one| one.2.target.is_some()) {
         match runs.last_mut() {
             Some((_, to, first)) if *to == at && first.target == span.target => *to += wide,
@@ -101,7 +107,7 @@ fn hit(ctx: &mut Ctx, (line, cell): (Rect, f32), spans: &[(usize, usize, &Span)]
 }
 
 /// `span` on its `wide` cells, cut to them.
-fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
+fn spanned<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (wide, span): (usize, &Span<A::Target>)) {
     if let Some(bar) = span.bar {
         bar.draw(ctx, rect);
     } else if let Some((mark, turn)) = span.mark {
@@ -140,17 +146,17 @@ fn spanned(ctx: &mut Ctx, rect: Rect, (wide, span): (usize, &Span)) {
 }
 
 /// Whether the pointer stands on the row or on one of its spans.
-fn over(ctx: &Ctx, row: &Row) -> bool {
+fn over<A: App>(ctx: &Ctx<'_, A>, row: &Row<A::Target>) -> bool {
     let Some(hover) = ctx.hover() else {
         return false;
     };
-    let on = |target: &Option<Target>| target.as_ref() == Some(hover);
+    let on = |target: &Option<A::Target>| target.as_ref() == Some(hover);
     let spans = row.spans.iter().chain(&row.end);
     let hovered = row.hovered.iter().flatten();
     on(&row.target) || spans.chain(hovered).any(|one| on(&one.target))
 }
 
-fn grounded(ctx: &mut Ctx, line: Rect, kind: Ground) {
+fn grounded<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, kind: Ground) {
     let color = match kind {
         Ground::Plain => return,
         Ground::Well => ctx.styles.well(),

@@ -9,7 +9,7 @@ thread_local! {
 }
 
 /// `run` with no grid checked, so a timing counts only what a frame does.
-pub(crate) fn unchecked<T>(run: impl FnOnce() -> T) -> T {
+pub fn unchecked<T>(run: impl FnOnce() -> T) -> T {
     OFF.with(|one| one.set(true));
     let out = run();
     OFF.with(|one| one.set(false));
@@ -75,7 +75,7 @@ fn keyed<B: Blocks>(grid: &Grid<B>) {
 }
 
 /// Each item of block `at` has its own id, and every item kept is the item it lays now.
-fn itemed<B: Blocks>(grid: &Grid<B>, at: usize, items: &super::items::Items) {
+fn itemed<B: Blocks>(grid: &Grid<B>, at: usize, items: &super::items::Items<B::Target>) {
     let mut ids = HashSet::new();
     for id in items.ids() {
         assert!(ids.insert(id), "two items of block {at} are {id}");
@@ -96,7 +96,7 @@ fn itemed<B: Blocks>(grid: &Grid<B>, at: usize, items: &super::items::Items) {
 }
 
 /// Every line lined block `at` kept is the line it lays now.
-fn lined<B: Blocks>(grid: &Grid<B>, at: usize, lines: &super::lined::Lines) {
+fn lined<B: Blocks>(grid: &Grid<B>, at: usize, lines: &super::lined::Lines<B::Target>) {
     for (id, kept) in lines.laid() {
         let laid = grid.blocks.line_rows(at, id);
         assert_eq!(

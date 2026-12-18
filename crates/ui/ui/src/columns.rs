@@ -1,14 +1,11 @@
 //! A table column's edge dragged: which table it widens, and the width it follows.
 
-use std::collections::BTreeMap;
-
 use groove_ui_kit::base::ctx::Metrics;
 
 use crate::views::board::List;
 use crate::{Held, Ui};
 
-/// Each column's dragged width, by its label.
-pub type Widths = BTreeMap<String, f32>;
+pub use groove_ui_kit::grid::Widths;
 
 /// A column's edge held: its table, its label, where the press was, and its width then.
 #[derive(Debug, Clone, PartialEq)]

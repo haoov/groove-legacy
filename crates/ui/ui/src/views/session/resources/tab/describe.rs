@@ -7,8 +7,8 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::{Opened, Section};
 use super::read::{events, usage};
 use super::{argo, containers, destined, managed, relations, revisions, sections};
+use crate::grid::{Fold, Ground, Itemed, Look, Row, Span, key_of, whole};
 use crate::hit::Target;
-use crate::views::grid::{Fold, Ground, Itemed, Look, Row, Span, key_of, whole};
 
 /// A section: what its rule says after the fold, the ground it stands on, its rows.
 pub(super) struct Part<'a> {

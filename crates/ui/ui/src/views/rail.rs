@@ -19,8 +19,8 @@ use groove_gfx::{Edges, Rect};
 
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Counted, Place, drawn};
 use crate::hit::Target;
-use crate::views::grid::{Counted, Place, drawn};
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;

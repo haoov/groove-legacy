@@ -5,8 +5,8 @@ use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 
 use super::{INSET, Owner, WORDS, acts, lead};
+use crate::grid::{Row, Since, Span};
 use crate::hit::Target;
-use crate::views::grid::{Row, Since, Span};
 use crate::views::session::mr::activity::head::Head;
 
 /// `■ who did what on what`, when at the end, faded once resolved.

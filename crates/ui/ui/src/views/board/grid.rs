@@ -10,9 +10,9 @@ use super::rows::{Item, count, items};
 use super::{List, columns};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Blocks, Choice, Field, Grid, Pane, Place, Row, Table, key_of};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Blocks, Choice, Field, Grid, Pane, Place, Row, Table, key_of};
 
 pub(crate) struct BoardPane;
 
@@ -30,6 +30,8 @@ pub(crate) struct Listed<'a> {
 }
 
 impl Blocks for Listed<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         1 + self.items.len().max(usize::from(self.empty.is_some()))
     }

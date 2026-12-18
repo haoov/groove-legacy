@@ -1,48 +1,65 @@
 //! What a pane paints over its rows each frame, from its state: the asked tint, where a drop lands.
 
+use crate::base::ground::Ground as Solid;
+use crate::base::style::Role;
+use crate::shape::{Panel, band, ground};
+use crate::widgets::{caret_bar, glass_chosen, glass_lit, text_band};
 use groove_gfx::Rect;
-use groove_ui_kit::base::ground::Ground as Solid;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{Panel, band, ground};
-use groove_ui_kit::widgets::{caret_bar, glass_chosen, glass_lit, text_band};
 
+use super::cells::sized;
 use super::row::{Row, RowKey};
-use crate::components::cells::sized;
-use crate::ctx::Ctx;
-use crate::hit::Target;
+use crate::base::ctx::{App, Ctx};
 
 /// The rows a pane marks, each by what it stands for.
-#[derive(Debug, Default, Clone, PartialEq)]
-pub(crate) struct Marks {
+#[derive(Debug, Clone, PartialEq)]
+pub struct Marks<T> {
     /// The row a question stands on, tinted.
-    pub asked: Option<Target>,
+    pub asked: Option<T>,
     /// The row a carried row lands over, or under when `true`.
-    pub drop: Option<(Target, bool)>,
+    pub drop: Option<(T, bool)>,
     /// The row lit as where a carried row goes.
-    pub lit: Option<Target>,
+    pub lit: Option<T>,
     /// The rows on the chosen ground: what the middle shows.
-    pub chosen: Vec<Target>,
+    pub chosen: Vec<T>,
     /// The rows faded, left behind by the row carried.
-    pub ghost: Option<Target>,
+    pub ghost: Option<T>,
     pub cells: Cells,
     /// What a search found, each on its row's key, the one it stands on `true`.
     pub found: Vec<(RowKey, (usize, usize), bool)>,
 }
 
+impl<T> Default for Marks<T> {
+    fn default() -> Self {
+        Self {
+            asked: None,
+            drop: None,
+            lit: None,
+            chosen: Vec::new(),
+            ghost: None,
+            cells: Cells::default(),
+            found: Vec::new(),
+        }
+    }
+}
+
 /// A terminal's cursor, solid while typed into, and its selected columns, each on its row's key.
 #[derive(Debug, Default, Clone, PartialEq)]
-pub(crate) struct Cells {
+pub struct Cells {
     pub cursor: Option<(RowKey, usize, bool)>,
     pub selected: Vec<(RowKey, (usize, usize))>,
 }
 
 /// Whether `row` stands for `target`: a click on it, or one of its keys.
-fn stands(row: &Row, target: &Target) -> bool {
+fn stands<T: PartialEq>(row: &Row<T>, target: &T) -> bool {
     row.target.as_ref() == Some(target) || row.acts.iter().any(|(_, one)| one == target)
 }
 
 /// The tint under the row asked about.
-pub(crate) fn under(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
+pub fn under<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    (row, marks): (&Row<A::Target>, &Marks<A::Target>),
+) {
     if marks.asked.as_ref().is_some_and(|one| stands(row, one)) {
         let tint = ctx.styles.band_tint(Role::Accent);
         Panel::default().ground(tint).draw(ctx, line);
@@ -55,12 +72,16 @@ pub(crate) fn under(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
     }
 }
 
-pub(crate) fn ghosted(row: &Row, marks: &Marks) -> bool {
+pub fn ghosted<T: PartialEq>(row: &Row<T>, marks: &Marks<T>) -> bool {
     marks.ghost.as_ref().is_some_and(|one| stands(row, one))
 }
 
 /// The rule over or under the row a carried row would land by.
-pub(crate) fn over(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
+pub fn over<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    (row, marks): (&Row<A::Target>, &Marks<A::Target>),
+) {
     let Some((target, below)) = &marks.drop else {
         return;
     };
@@ -77,7 +98,7 @@ pub(crate) fn over(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
 }
 
 /// The selection and the search's hits under row `key`'s text.
-pub(crate) fn found(ctx: &mut Ctx, line: Rect, key: Option<RowKey>, marks: &Marks) {
+pub fn found<T>(ctx: &mut Ctx<'_, impl App>, line: Rect, key: Option<RowKey>, marks: &Marks<T>) {
     let Some(key) = key else {
         return;
     };
@@ -97,7 +118,7 @@ pub(crate) fn found(ctx: &mut Ctx, line: Rect, key: Option<RowKey>, marks: &Mark
 }
 
 /// The caret's bar over row `key`'s text, where it stands on it.
-pub(crate) fn caret(ctx: &mut Ctx, line: Rect, key: Option<RowKey>, marks: &Marks) {
+pub fn caret<T>(ctx: &mut Ctx<'_, impl App>, line: Rect, key: Option<RowKey>, marks: &Marks<T>) {
     let Some((_, col, _)) = marks.cells.cursor.filter(|(at, ..)| Some(*at) == key) else {
         return;
     };

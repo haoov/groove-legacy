@@ -11,9 +11,9 @@ use groove_types::{Highlight, spans_within};
 use groove_ui_kit::base::style::Role;
 
 use super::diff::wrapping::{Starts, line_of};
-use crate::views::grid::counted::Laid;
-use crate::views::grid::lined::Lined;
-use crate::views::grid::{Blocks, Row, Span, key_of};
+use crate::grid::counted::Laid;
+use crate::grid::lined::Lined;
+use crate::grid::{Blocks, Row, Span, key_of};
 
 pub(crate) use pane::{JobPane, LogPane};
 
@@ -21,7 +21,7 @@ pub(crate) use pane::{JobPane, LogPane};
 pub(crate) const HEAD: u64 = 0x5354_5245;
 
 /// Whether the row held stands on the rows pinned over the log.
-pub(crate) fn banded(held: Option<crate::views::grid::RowKey>) -> bool {
+pub(crate) fn banded(held: Option<crate::grid::RowKey>) -> bool {
     held.is_some_and(|(block, _, _)| block == HEAD)
 }
 const SAID: u64 = 0x5341_4944;
@@ -134,6 +134,8 @@ pub(crate) fn coloured(text: &str, spans: &[Highlight]) -> Row<'static> {
 }
 
 impl Blocks for Stream<'_> {
+    type Target = crate::hit::Target;
+
     fn count(&self) -> usize {
         1 + usize::from(self.log.is_some()) + usize::from(self.said.is_some())
     }

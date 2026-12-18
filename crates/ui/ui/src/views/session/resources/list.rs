@@ -20,7 +20,7 @@ pub(super) mod plan;
 use self::grid::Listed;
 use super::scope::{self, ResourcesUi};
 use crate::Ui;
-use crate::views::grid::{Grid, key_of};
+use crate::grid::{Grid, key_of};
 
 /// The keys listed, the order of their rows, and the order's build.
 type Ordered = (Vec<WatchKey>, Rc<Vec<(usize, usize)>>, u64);

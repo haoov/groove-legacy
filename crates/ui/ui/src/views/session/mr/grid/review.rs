@@ -6,7 +6,7 @@ use groove_ui_kit::base::style::Role;
 
 use super::section::{Section, ruled};
 use super::{INSET, MARK, Out, Owner, head, lead};
-use crate::views::grid::{Row, Since, Span};
+use crate::grid::{Row, Since, Span};
 use crate::views::session::Drafted;
 
 /// The rule, when it was drafted and what it says, up to its findings.

@@ -3,8 +3,8 @@
 use groove_types::MrThread;
 
 use super::Owner;
+use crate::grid::{Span, rule};
 use crate::hit::Target;
-use crate::views::grid::{Span, rule};
 use crate::views::session::Drafted;
 use crate::views::session::mr::MrAct;
 

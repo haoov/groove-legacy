@@ -2,8 +2,10 @@
 
 Every pane draws on one character grid. A pane is a grid of rows, and a view only builds
 rows. One engine lays them out, walks them, paints them and answers their keys. This file
-holds the layers of that engine and the rules each layer follows. The engine lives in
-`crates/ui/ui/src/views/grid.rs` and its directory.
+holds the layers of that engine and the rules each layer follows. The engine lives in the
+kit, `crates/ui/kit/src/grid.rs` and its directory, generic over the target a click names.
+The pane binding lives in `crates/ui/ui/src/grid.rs`: the `Pane` trait, the place, the walk
+and the rows aimed at the app's `Target`.
 
 ## The layers
 

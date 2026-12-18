@@ -6,8 +6,8 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::widgets::Bar;
 
 use super::super::opened::Opened;
+use crate::grid::{AGED, Fold, Look, Row, Since, Span, Table};
 use crate::hit::Target;
-use crate::views::grid::{AGED, Fold, Look, Row, Since, Span, Table};
 use crate::views::session::graphs::Metric;
 
 /// How many cells a usage bar takes.
@@ -68,7 +68,7 @@ pub(super) fn rows(
             (target, !shut),
         );
         let rows = fold.rows(0, || details(one, usage));
-        ids.extend(rows.iter().map(|_| crate::views::grid::key_of(key(one))));
+        ids.extend(rows.iter().map(|_| crate::grid::key_of(key(one))));
         out.extend(rows);
     }
     (ids, out)

@@ -1,24 +1,30 @@
 //! Characters on the grid's cells: pieces, tabs, keys, ends cut to fit.
 
+use crate::base::style::Role;
+use crate::text::row;
 use groove_gfx::Rect;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::row;
 
 use std::borrow::Cow;
 
 use unicode_width::UnicodeWidthChar;
 
+use super::cells::{cell, cells};
 use super::row::{Face, Span};
 use super::width;
-use crate::components::cells::{cell, cells};
-use crate::ctx::Ctx;
-use crate::hit::Target;
+use crate::base::ctx::{App, Ctx};
 
 /// Characters on the grid: their text, their role, what a click on them does.
-pub(crate) type Piece = (String, Role, Option<Target>);
+pub type Piece<T> = (String, Role, Option<T>);
+
+type Pieces<T> = Vec<Piece<T>>;
 
 /// `pieces` from cell `at`, each a click where it has a target; returns the cell after them.
-pub(crate) fn pieces(ctx: &mut Ctx, line: Rect, mut at: usize, pieces: Vec<Piece>) -> usize {
+pub fn pieces<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    mut at: usize,
+    pieces: Vec<Piece<A::Target>>,
+) -> usize {
     for (text, role, target) in pieces {
         let wide = width(&text);
         put(ctx, line, (at, &text), (role, true));
@@ -32,8 +38,8 @@ pub(crate) fn pieces(ctx: &mut Ctx, line: Rect, mut at: usize, pieces: Vec<Piece
 }
 
 /// `text` on `line` from cell `at`: thin, or regular when `named`.
-pub(crate) fn put(
-    ctx: &mut Ctx,
+pub fn put<A: App>(
+    ctx: &mut Ctx<'_, A>,
     line: Rect,
     (at, text): (usize, &str),
     (role, named): (Role, bool),
@@ -47,7 +53,7 @@ pub(crate) fn put(
 }
 
 /// One tab: `[WORD]` when chosen, ` WORD ` otherwise, the whole of it a click.
-pub(crate) fn tab(end: &mut Vec<Piece>, label: &str, (chosen, target): (bool, Target)) {
+pub fn tab<T: Clone>(end: &mut Vec<Piece<T>>, label: &str, (chosen, target): (bool, T)) {
     let (open, close, role) = match chosen {
         true => ("[", "]", Role::Text),
         false => (" ", " ", Role::Faint),
@@ -59,7 +65,7 @@ pub(crate) fn tab(end: &mut Vec<Piece>, label: &str, (chosen, target): (bool, Ta
 }
 
 /// `text` cut to `cols` cells from its end, `…` where a character was lost.
-pub(crate) fn cut_end(text: &str, cols: usize) -> String {
+pub fn cut_end(text: &str, cols: usize) -> String {
     let text = if width(text) <= cols {
         text
     } else {
@@ -73,7 +79,7 @@ pub(crate) fn cut_end(text: &str, cols: usize) -> String {
 }
 
 /// The characters of `text` that fit in `cols` cells.
-pub(crate) fn cut(text: &str, cols: usize) -> String {
+pub fn cut(text: &str, cols: usize) -> String {
     let mut taken = 0;
     let fits = |one: &char| {
         taken += UnicodeWidthChar::width(*one).unwrap_or(0);
@@ -83,7 +89,11 @@ pub(crate) fn cut(text: &str, cols: usize) -> String {
 }
 
 /// `start` from the left, `end` against the right; `start` cut where they would meet.
-pub(crate) fn ends(ctx: &mut Ctx, line: Rect, (start, end): (Vec<Piece>, Vec<Piece>)) {
+pub fn ends<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    (start, end): (Pieces<A::Target>, Pieces<A::Target>),
+) {
     let cols = (line.w / cell(ctx)).floor() as usize;
     let wide: usize = end.iter().map(|(text, ..)| width(text)).sum();
     let from = cols.saturating_sub(wide);
@@ -99,9 +109,9 @@ pub(crate) fn ends(ctx: &mut Ctx, line: Rect, (start, end): (Vec<Piece>, Vec<Pie
 }
 
 /// `r reply  x resolve`: each key in the accent, its word after it, the pair a lit click.
-pub(crate) fn keys<'a>(
-    acts: impl IntoIterator<Item = (char, &'static str, Target)>,
-) -> Vec<Span<'a>> {
+pub fn keys<'a, T: Clone>(
+    acts: impl IntoIterator<Item = (char, &'static str, T)>,
+) -> Vec<Span<'a, T>> {
     let mut out = Vec::new();
     for (key, word, target) in acts {
         if !out.is_empty() {

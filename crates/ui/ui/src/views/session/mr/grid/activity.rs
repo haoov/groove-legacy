@@ -9,7 +9,7 @@ use groove_ui_kit::base::style::Role;
 use super::section::{Section, ruled};
 use super::{Block, INSET, MARK, Out, Owner, WORDS, head, lead};
 use crate::Ui;
-use crate::views::grid::{Span, key_of};
+use crate::grid::{Span, key_of};
 use crate::views::session::mr::activity::{self, Item};
 
 /// Where a reply's words start: past its `└ `.

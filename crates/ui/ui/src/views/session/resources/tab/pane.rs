@@ -8,9 +8,9 @@ use super::super::opened::Opened;
 use super::{describe, managed, schema};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::overlay::Marks;
+use crate::grid::{Cached, Field, Grid, Itemed, Pane, Place, Row, Sheet, key_of, whole};
 use crate::hit::{Hits, Scroller, chat::Laid};
-use crate::views::grid::overlay::Marks;
-use crate::views::grid::{Cached, Field, Grid, Itemed, Pane, Place, Row, Sheet, key_of, whole};
 
 pub(crate) struct ObjectPane;
 
@@ -113,7 +113,7 @@ impl Pane for ObjectPane {
             .sheet
             .of((stamp, cols), || laid(app, (ui, tab), (view, cols)));
         let pinned = match blocks.get(1) {
-            Some((managed::HEAD, items)) => 1 + crate::views::grid::sheet::rows(items),
+            Some((managed::HEAD, items)) => 1 + crate::grid::sheet::rows(items),
             _ => 1,
         };
         let sheet = Sheet {
