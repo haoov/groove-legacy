@@ -171,7 +171,7 @@ fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, 
             return ui.wheeled(Scroller::Prompt, delta.down(tokens.line), hits);
         }
         Some(Target::AskedCommand(id)) => {
-            ui.agent.asked = (id.clone(), ui.agent.asked_scroll(&id));
+            ui.agent.card_on(&id);
             return ui.wheeled(Scroller::Asked, delta.down(tokens.row), hits);
         }
         _ => {}

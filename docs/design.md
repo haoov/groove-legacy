@@ -615,13 +615,18 @@ sum; each file is a link to its hunk in the Diff with its `+N -N`. Enforced by
 `a_click_on_an_edit_s_file_opens_its_hunk_in_the_diff` and
 `an_edit_in_another_worktree_selects_it_first`.
 
-**What asks stands over the pane's foot.** A tool Claude asks leave for is glass ringed in the ask's
-colour: `BASH ASKS LEAVE` and where, what it runs in a sunk box, *Refuse* on `ESC` and *Allow*
-on `ENTER`. The box holds the whole command; past its height, the wheel scrolls it. A question shows one at a time, its options on their digits with what each means,
-and *Back* undoes the last pick. While the conversation has the keys, Enter
-allows, Escape refuses and a digit picks. With nothing asked, Escape interrupts the turn. Enforced by
+**What asks stands over the pane's foot.** A tool Claude asks leave for is a card on the grid,
+glass ringed in the ask's colour. Its head row, on the ask's tint, says `BASH ASKS LEAVE` and
+where, with **ALLOW** `ENTER` and **REFUSE** `ESC` at its end; under it, what it runs on the code
+ground. Past twelve rows the card stops growing and the wheel scrolls the command under its head.
+A question shows one at a time: its head says which of how many, with **BACK** once a pick is
+made, which undoes the last pick; then the question, and its options on their digits with what
+each means, faint. While the conversation has the keys, Enter allows, Escape refuses and a digit
+picks; on a question, `j` and `k` hold an option and Enter picks the one held. With nothing
+asked, Escape interrupts the turn. Enforced by
 `a_tool_s_ask_is_let_or_refused_from_its_card_and_from_an_empty_prompt`,
 `a_question_s_options_are_picked_one_question_at_a_time_then_sent_together`,
+`j_and_k_hold_a_question_s_option_and_enter_picks_the_one_held`,
 `back_undoes_the_last_pick_of_a_question`,
 `a_command_longer_than_the_card_shows_its_last_line_once_scrolled` and
 `escape_on_an_empty_prompt_interrupts_the_agent_when_nothing_is_asked`.

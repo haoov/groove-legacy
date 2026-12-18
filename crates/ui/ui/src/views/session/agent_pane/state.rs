@@ -15,6 +15,14 @@ pub enum Band {
     Find,
 }
 
+/// The card of the agent's first ask: the ask it stands for, the option held, its scroll, its rows.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Carded {
+    pub id: String,
+    pub place: crate::grid::Place,
+    pub counted: crate::grid::Counted,
+}
+
 /// The agent pane: its conversation, the prompt, and what the pointer does to them.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AgentUi {
@@ -33,8 +41,7 @@ pub struct AgentUi {
     pub hushed: bool,
     /// The options picked so far for the ask that id names, one per question.
     pub picked: Option<(String, Vec<String>)>,
-    /// How far the command on the ask that id names is scrolled down, in pixels.
-    pub asked: (String, f32),
+    pub asked: Carded,
     /// The proposed commands typed into a terminal, by their tool call.
     pub typed: Stamped<Vec<String>>,
     /// The proposed commands the user dropped, by their tool call.
@@ -74,13 +81,15 @@ impl AgentUi {
         held.map(|(_, picked)| picked.clone()).unwrap_or_default()
     }
 
-    /// How far the command on the ask `id` is scrolled; none for any other ask.
-    pub fn asked_scroll(&self, id: &str) -> f32 {
-        if self.asked.0 == id {
-            self.asked.1
-        } else {
-            0.0
+    /// The card's place, kept for the ask `id` and started again for any other.
+    pub fn card_on(&mut self, id: &str) -> &mut crate::grid::Place {
+        if self.asked.id != id {
+            self.asked = Carded {
+                id: id.to_string(),
+                ..Carded::default()
+            };
         }
+        &mut self.asked.place
     }
 
     /// A point on the screen as one of the conversation's own, its scroll taken out.

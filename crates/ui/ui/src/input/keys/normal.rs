@@ -26,6 +26,13 @@ pub(super) fn keyed(
         return None;
     }
     let region = ui.region(app);
+    let plain = !mods.ctrl && !mods.shift;
+    if region == Region::Chat
+        && plain
+        && let Some(done) = super::carded::walked(key, ui, app, seen.0)
+    {
+        return Some(done);
+    }
     if region == Region::Chat && crate::input::answer::keyed(app, ui, key).is_some() {
         return None;
     }

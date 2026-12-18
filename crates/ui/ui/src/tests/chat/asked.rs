@@ -197,3 +197,27 @@ fn a_command_longer_than_the_card_shows_its_last_line_once_scrolled() {
     handle(wheel, &mut ui, &app, &hits, window());
     assert!(shows(&ui).0, "the wheel brings the last line into view");
 }
+
+#[test]
+fn j_and_k_hold_a_question_s_option_and_enter_picks_the_one_held() {
+    let mut app = talking(Vec::new());
+    asked(&mut app, vec![question(&["Tea", "Coffee", "Milk"])]);
+    let mut ui = chat_ui();
+    let key = |key: Key, ui: &mut crate::Ui| {
+        let (_, hits) = crate::view(&app, ui, window(), &mut Fonts::embedded());
+        let input = Input::Key {
+            key,
+            mods: Modifiers::default(),
+        };
+        handle(input, ui, &app, &hits, window())
+    };
+    for one in [
+        Key::Char('j'),
+        Key::Char('j'),
+        Key::Char('j'),
+        Key::Char('k'),
+    ] {
+        assert!(key(one, &mut ui).is_empty(), "{one:?} only holds");
+    }
+    assert_eq!(key(Key::Enter, &mut ui), answer(true, &["Coffee"]));
+}

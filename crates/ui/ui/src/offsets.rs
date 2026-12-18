@@ -1,9 +1,6 @@
 //! Where each scroller keeps its offset.
 
-use groove_gfx::Rect;
-
 use crate::Ui;
-use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller};
 
 impl Ui {
@@ -24,7 +21,7 @@ impl Ui {
             Scroller::Chat => self.agent.place.scroll,
             Scroller::Prompt => self.agent.line().scroll,
             Scroller::Board => self.board.place.scroll,
-            Scroller::Asked => self.agent.asked.1,
+            Scroller::Asked => self.agent.asked.place.scroll,
             Scroller::Terminal => self.session.grids.place.scroll,
             Scroller::Popup => self.popup.place.scroll,
         }
@@ -47,7 +44,7 @@ impl Ui {
             Scroller::Chat => self.agent.place.scroll = to,
             Scroller::Prompt => self.agent.line_mut().scrolled(to),
             Scroller::Board => self.board.place.scroll = to,
-            Scroller::Asked => self.agent.asked.1 = to,
+            Scroller::Asked => self.agent.asked.place.scroll = to,
             Scroller::Terminal => self.session.grids.place.scroll = to,
             Scroller::Popup => self.popup.place.scroll = to,
         }
@@ -70,18 +67,4 @@ impl Ui {
         let to = (self.offset(which) - pixels).clamp(0.0, hits.extent(which));
         self.set_offset(which, to);
     }
-}
-
-/// A list the wheel scrolls, at the scroller's offset, its extent kept for the next turn and returned.
-pub(crate) fn listed<'c, T>(
-    ctx: &mut Ctx<'c>,
-    body: Rect,
-    (which, offset): (Scroller, f32),
-    items: &[T],
-    height: impl Fn(&T) -> f32,
-    draw: impl FnMut(&mut Ctx<'c>, Rect, &T),
-) -> f32 {
-    let extent = groove_ui_kit::widgets::scrolled(ctx, body, offset, items, height, draw);
-    ctx.app.hits.scrolls(which, extent);
-    extent
 }

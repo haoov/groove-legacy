@@ -5,6 +5,7 @@ pub(crate) mod app;
 mod asked;
 mod bar;
 mod board;
+mod carded;
 pub(crate) mod chat;
 mod code;
 pub(crate) mod commanded;

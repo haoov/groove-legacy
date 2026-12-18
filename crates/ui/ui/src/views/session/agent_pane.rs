@@ -1,7 +1,7 @@
 //! The agent pane: its transcript over Groove's own prompt.
 
 pub(crate) mod aside;
-mod asked;
+pub(crate) mod asked;
 pub(crate) mod attached;
 pub(crate) mod chat;
 pub(crate) mod edits;
@@ -44,26 +44,20 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         .map(|one| &one.activity.status)
     {
         Some(AgentStatus::Error { message }) => note(ctx, message),
-        _ => conversation(ctx, (app, ui), (open, agent)),
+        _ => conversation(ctx, (app, ui), agent),
     }
 }
 
 /// The conversation, and over it what the agent asks; a sleeping agent's as it stood.
-fn conversation(
-    ctx: &mut Ctx,
-    (app, ui): (&AppState, &Ui),
-    (open, agent): (&Open, Option<&Agent>),
-) {
+fn conversation(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), agent: Option<&Agent>) {
     let foot = foot(ctx);
     let first = agent.and_then(|one| one.permissions.first());
     let asked = first.map(|one| (one, ui.agent.picked(&one.id).len()));
-    let place = placed(open);
     let ends = asked::ends(ctx, asked, foot);
     chat::draw(ctx, app, ui, ends);
     ctx.layer();
-    if let Some((one, picked)) = asked {
-        let scrolled = ui.agent.asked_scroll(&one.id);
-        asked::draw(ctx, (one, picked, scrolled), (foot, &place));
+    if asked.is_some() {
+        asked::draw(ctx, app, ui, foot);
     }
 }
 
@@ -74,12 +68,6 @@ fn foot(ctx: &Ctx) -> Rect {
     let wide = room.w.min(ctx.tokens.palette);
     let room = room.align((wide, room.h), Align::Center, Align::Start);
     groove_ui_kit::shape::band(room, room.h - xs, 0.0)
-}
-
-/// `groove · feat/x`: the session's first worktree, where an ask acts.
-fn placed(open: &Open) -> String {
-    let first = open.worktrees.first();
-    first.map_or_else(String::new, |one| format!("{} · {}", one.repo, one.branch))
 }
 
 fn note(ctx: &mut Ctx, text: &str) {

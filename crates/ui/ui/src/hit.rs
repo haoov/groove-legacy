@@ -146,6 +146,7 @@ pub struct Hits {
     object: chat::Laid,
     terminal: chat::Laid,
     popup: chat::Laid,
+    asked: chat::Laid,
     rail: chat::Laid,
     fed: chat::Laid,
     stream: chat::Laid,

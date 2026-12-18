@@ -83,6 +83,14 @@ impl super::Hits {
         &self.popup
     }
 
+    pub fn asked_mut(&mut self) -> &mut Laid {
+        &mut self.asked
+    }
+
+    pub fn asked(&self) -> &Laid {
+        &self.asked
+    }
+
     pub fn rail_mut(&mut self) -> &mut Laid {
         &mut self.rail
     }
