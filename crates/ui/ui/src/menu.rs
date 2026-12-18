@@ -79,7 +79,7 @@ pub struct Gauge {
     pub label: &'static str,
     pub value: String,
     pub used: f32,
-    pub resets: Option<String>,
+    pub resets: Option<groove_types::Timestamp>,
 }
 
 /// One skill a menu row stands for, with what it is sent.

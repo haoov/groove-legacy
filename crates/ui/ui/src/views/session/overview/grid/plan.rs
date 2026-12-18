@@ -1,19 +1,16 @@
 //! The plan's rows: its rule, RESUME's summary, the meter, a row each step, the row that adds one.
 
-use groove_types::{Author, Plan, Step, StepState};
+use groove_types::{Author, Plan};
 use groove_ui_kit::base::style::Role;
 
 use super::{INSET, Out, PLAN};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Ground, Row, Since, Span};
+use crate::views::grid::{Face, Fold, Row, Since, Span};
 use crate::views::session::plan::{self, Act, Planning};
 
 /// What `PLAN` asks before RESUME has summed the session up.
 pub(crate) const ASK: &str =
     "UPDATE asks the agent where the session stands and to update the plan.";
-
-/// Where a step's words start: past the inset and its box.
-const WORDS: usize = INSET + 4;
 
 pub(super) fn rows(out: &mut Out, open: bool) {
     let seen = out.seen;
@@ -31,7 +28,7 @@ pub(super) fn rows(out: &mut Out, open: bool) {
         out.push(meter(plan, seen.cols));
         for one in &plan.steps {
             out.item(("step", one.id));
-            out.push(step(one, seen.planning));
+            out.push(plan::step(one, seen.planning, INSET));
         }
         let adding = seen.planning.filter(|one| one.step.is_none());
         out.item("add");
@@ -113,42 +110,6 @@ fn meter<'a>(plan: &Plan, cols: usize) -> Row<'a> {
     row
 }
 
-/// `[x] words`, the field in their place while they are edited, who changed it at the end.
-fn step<'a>(step: &'a Step, planning: Option<&'a Planning>) -> Row<'a> {
-    let id = step.id;
-    let (boxed, role) = match step.state {
-        StepState::Done => ("[x]", Role::Ok),
-        StepState::Now => ("[›]", Role::Working),
-        StepState::Open => ("[ ]", Role::Faint),
-    };
-    let mut row = Row::blank();
-    row.to(INSET)
-        .push(Span::thin(boxed, role).on(Target::Plan(Act::Tick(id))));
-    row.to(WORDS);
-    match planning.filter(|one| one.step == Some(id)) {
-        Some(typing) => typed(&mut row, typing, WORDS),
-        None => {
-            row.push(Span::thin(step.text.as_str(), worded(step.state)));
-            row.end = vec![Span::thin(author(step.by), Role::Ghost)];
-            row.hovered = Some(vec![
-                Span::thin("edit", Role::Faint).on(Target::Plan(Act::Edit(id))),
-                Span::gap(2),
-                Span::thin("remove", Role::Faint).on(Target::Plan(Act::Remove(id))),
-            ]);
-        }
-    }
-    row.target = Some(Target::Plan(Act::Step(id)));
-    row.enter = Some(Target::Plan(Act::Edit(id)));
-    row.acts = vec![
-        ('x', Target::Plan(Act::Tick(id))),
-        ('e', Target::Plan(Act::Edit(id))),
-        ('d', Target::Plan(Act::Remove(id))),
-        ('J', Target::Plan(Act::Move(id, true))),
-        ('K', Target::Plan(Act::Move(id, false))),
-    ];
-    row
-}
-
 /// `+ add a step`, or the field a new one is typed in.
 fn add<'a>(planning: Option<&'a Planning>) -> Row<'a> {
     let mut row = Row::blank();
@@ -156,7 +117,7 @@ fn add<'a>(planning: Option<&'a Planning>) -> Row<'a> {
     match planning {
         Some(typing) => {
             row.push(Span::thin("+ ", Role::Faint));
-            typed(&mut row, typing, INSET + 2);
+            plan::typed(&mut row, typing, INSET + 2);
         }
         None => {
             row.push(Span::thin("+ add a step", Role::Ghost));
@@ -164,27 +125,4 @@ fn add<'a>(planning: Option<&'a Planning>) -> Row<'a> {
         }
     }
     row
-}
-
-/// The field's words from cell `at`, its caret where it stands, on the sunk ground.
-fn typed<'a>(row: &mut Row<'a>, typing: &'a Planning, at: usize) {
-    row.push(Span::thin(typing.field.text(), Role::Text));
-    row.caret = Some(at + typing.field.before().chars().count());
-    row.ground = Ground::Well;
-}
-
-fn worded(state: StepState) -> Role {
-    match state {
-        StepState::Done => Role::Faint,
-        StepState::Now => Role::Working,
-        StepState::Open => Role::Text,
-    }
-}
-
-fn author(by: Author) -> &'static str {
-    match by {
-        Author::You => "you",
-        Author::Agent => "agent",
-        Author::Resume => "resume",
-    }
 }

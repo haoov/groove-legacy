@@ -1,20 +1,16 @@
-//! The Diff's sidebar: the whole change's totals on its head, then the changed files as a tree or flat.
+//! The Diff's sidebar: the whole change's totals on its head; its files are `changed`'s rows.
 
 use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_types::FileDiff;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Heading, changes, folder, glass_hoverable};
+use groove_ui_kit::widgets::{Heading, changes};
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
 
 pub(crate) mod browsed;
+pub(crate) mod changed;
 pub(crate) mod tree;
-
-use tree::{Kind, Line};
 
 /// The head's words: `DIFF · 3 files`, the change's counts at the right.
 pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
@@ -34,81 +30,6 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
         .fold(true)
         .within(ctx, row, inner);
 }
-
-/// The changed files; returns their room and how far they scroll.
-pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> (Rect, f32) {
-    (room, listed(ctx, room, app, ui))
-}
-
-/// The changed files, a right click on them switching tree and list; returns how far they scroll.
-fn listed(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) -> f32 {
-    let files: Vec<&FileDiff> = super::changed(app).iter().collect();
-    ctx.hit(body, Target::Listing);
-    if files.is_empty() {
-        let line = groove_ui_kit::shape::band(body, 0.0, ctx.tokens.row);
-        let line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-        Label::new("nothing changed", ctx.styles.small(Role::Faint)).draw(ctx, line);
-        return 0.0;
-    }
-    let lines = tree::lines(&files, ui.session.flat, &ui.session.closed);
-    let at = (Scroller::Files, ui.offset(Scroller::Files));
-    let height = ctx.tokens.row;
-    crate::offsets::listed(
-        ctx,
-        body,
-        at,
-        &lines,
-        |_| height,
-        |ctx, line, one| drawn(ctx, line, app, one),
-    )
-}
-
-fn drawn(ctx: &mut Ctx, line: Rect, app: &AppState, one: &Line) {
-    let indent = ctx.tokens.md + ctx.tokens.md * one.depth as f32;
-    let mut room = line.pad(Edges::across(indent, ctx.tokens.md));
-    match &one.kind {
-        Kind::Dir(open, count) => {
-            glass_hoverable(ctx, line, Target::Group(one.path.clone()));
-            folder(ctx, &mut room, *open, Role::Faint);
-            if !open {
-                let said = match count {
-                    1 => "1 file".to_string(),
-                    many => format!("{many} files"),
-                };
-                Label::new(&said, ctx.styles.small(Role::Faint)).right(ctx, &mut room, 0.0);
-            }
-            Label::new(&one.name, ctx.styles.body(Role::Muted)).draw(ctx, room);
-        }
-        Kind::File(file, dir) => {
-            let shown = app.workspace.changes.focused() == Some(file.path.as_str());
-            if shown {
-                groove_ui_kit::widgets::glass_chosen(ctx, line);
-            }
-            glass_hoverable(ctx, line, Target::File(file.path.clone()));
-            let read = crate::views::session::diff::is_read(app, &file.path);
-            file_row(ctx, room, (file, &one.name, dir.as_deref()), read);
-        }
-    }
-}
-
-/// A file's name and its folder from the left; its counts and its git letter at the right.
-fn file_row(ctx: &mut Ctx, mut room: Rect, (file, name, dir): Named, read: bool) {
-    let dim = |role: Role| if read { Role::Ghost } else { role };
-    let letter = file.status.letter().to_string();
-    let style = ctx.styles.small(dim(super::rows::status_role(file.status)));
-    Label::new(&letter, style).right(ctx, &mut room, 0.0);
-    changes(ctx, &mut room, (file.added, file.deleted), |ctx, role| {
-        ctx.styles.small(dim(role))
-    });
-    let style = ctx.styles.body(dim(Role::Text));
-    Label::new(name, style).left(ctx, &mut room, ctx.tokens.sm);
-    if let Some(dir) = dir {
-        Label::new(dir, ctx.styles.small(Role::Ghost)).draw(ctx, room);
-    }
-}
-
-/// A changed file, the name its row reads as, and its folder in the flat list.
-type Named<'a> = (&'a FileDiff, &'a str, Option<&'a str>);
 
 /// The focus the change needs: the file revealed, the chosen, the first; a change no worktree
 /// lists, as a cluster write's, by its own order.
@@ -186,14 +107,6 @@ pub(crate) fn drifting(app: &AppState, ui: &Ui) -> bool {
     let key = tab.link.pod();
     let read = app.workspace.drift().is_some_and(|(one, _)| *one == key);
     kubing(ui) && ui.session.shows_drift() && read
-}
-
-/// What the sidebar's list scrolls: the kinds on the Kubernetes mode, else the files.
-pub(crate) fn listed_by(app: &AppState, ui: &Ui) -> Scroller {
-    match kubing(ui) && !drifting(app, ui) {
-        true => Scroller::Kinds,
-        false => Scroller::Files,
-    }
 }
 
 /// Whether the middle is the Kubernetes mode.

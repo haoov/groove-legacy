@@ -158,9 +158,9 @@ impl super::ResourcesUi {
             Some(Act::CloseOthers) if at < self.opened.len() => {
                 let kept = self.opened.swap_remove(at);
                 self.showing = self.showing.map(|_| 0);
-                self.opened = vec![kept];
+                self.opened = vec![kept].into();
             }
-            Some(Act::CloseAll) => (self.opened, self.showing) = (Vec::new(), None),
+            Some(Act::CloseAll) => (self.opened, self.showing) = (Vec::new().into(), None),
             _ => {}
         }
     }

@@ -133,11 +133,10 @@ fn the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight() {
     });
     app.cluster.store.set_kinds("staging", many.collect());
     ui.focus = crate::Focus::Sidebar;
-    let lines = crate::views::session::resources::moded::aside::lines(&app, &ui).len();
     let (_, hits) = drawn(&app, &ui);
     let extent = hits.extent(Scroller::Kinds);
     assert!(extent > 0.0, "the kinds run past the sidebar");
-    for _ in 0..lines {
+    for _ in 0..100 {
         let (_, hits) = drawn(&app, &ui);
         let input = crate::input::Input::Key {
             key: crate::input::Key::Down,
@@ -146,10 +145,14 @@ fn the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight() {
         crate::input::handle(input, &mut ui, &app, &hits, window());
     }
     let (_, hits) = drawn(&app, &ui);
-    let stood = ui.hover.as_ref().and_then(|one| hits.rect_of(one));
+    let last = kind("example.io", "Thing9", "things9", true);
+    let stood = hits.rect_of(&crate::hit::Target::ResourceKind(last));
     let sidebar = crate::layout::Layout::of(window(), &ui).sidebar;
     let stood = stood.expect("the last line drawn");
-    assert!(ui.session.resources.kinds > 0.0, "the kinds scrolled");
+    assert!(
+        ui.session.resources.kinds.scroll > 0.0,
+        "the kinds scrolled"
+    );
     assert!(
         stood.bottom() <= sidebar.bottom() + 0.5,
         "the last line in sight: {stood:?} in {sidebar:?}"

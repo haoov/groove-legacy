@@ -13,6 +13,8 @@ pub(crate) enum Since {
     Past(Timestamp),
     /// `2m05s`, as kubectl tells an age.
     Aged(Timestamp),
+    /// `resets in 2h 05m`: the time left until it.
+    Resets(Timestamp),
 }
 
 /// The cells an age as kubectl tells it takes at most.
@@ -29,6 +31,7 @@ impl Since {
             Self::Lasted(at) => lasted(at.age_at(now)),
             Self::Past(at) => since(at.age_at(now)),
             Self::Aged(at) => groove_types::human_age(at.age_at(now).as_secs()),
+            Self::Resets(at) => groove_types::chat::resets(at, now),
         }
     }
 
@@ -39,6 +42,7 @@ impl Since {
             Self::Ago(at) | Self::Past(at) => ago_turn(at.age_at(now)).as_secs(),
             Self::Lasted(at) => lasted_turn(at.age_at(now)).as_secs(),
             Self::Aged(at) => groove_types::next_turn(at.age_at(now).as_secs()),
+            Self::Resets(at) => now.age_at(at).as_secs() % 60 + 1,
         };
         Timestamp::new(now.seconds() + left as i64)
     }

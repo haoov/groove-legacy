@@ -100,7 +100,7 @@ fn toggled(target: &Target, ui: &mut Ui) -> bool {
         }
         Target::ViewTab(mode) => {
             ui.session.pick(*mode);
-            ui.session.aside = 0.0;
+            ui.session.aside.rest.scroll = 0.0;
         }
         Target::ActivityShown(one) => ui.session.activity = *one,
         Target::StageFold(name) => {
@@ -215,7 +215,7 @@ fn moded(ui: &mut Ui, app: &AppState, mode: crate::views::session::Mode) -> Vec<
     let offered = crate::views::session::View::offered(app);
     if let Some(view) = ui.session.brought(mode, &offered) {
         ui.session.pick(view);
-        ui.session.aside = 0.0;
+        ui.session.aside.rest.scroll = 0.0;
     }
     Vec::new()
 }

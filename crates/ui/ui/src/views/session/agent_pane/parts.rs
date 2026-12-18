@@ -63,7 +63,7 @@ pub(super) fn tally<'a>(glance: &Glance) -> Vec<Span<'a>> {
 }
 
 /// `+12 -3`: what was added and removed; a zero writes nothing.
-pub(super) fn changes<'a>((added, removed): (u32, u32)) -> Vec<Span<'a>> {
+pub(crate) fn changes<'a>((added, removed): (u32, u32)) -> Vec<Span<'a>> {
     let signed = [(added, Role::Ok, '+'), (removed, Role::Bad, '-')];
     let mut out = Vec::new();
     for (count, role, sign) in signed.into_iter().filter(|(count, ..)| *count > 0) {

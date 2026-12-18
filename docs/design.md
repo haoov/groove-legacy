@@ -65,10 +65,16 @@ its row.
 - **A list walks from the keyboard.** `ctrl+j` and `ctrl+k` step down and up any list,
   the rows of the band at the command line's foot included, as the arrows do. Enforced by
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
-  `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. In the sidebar the arrows step through the rows, Enter
-  does what a click does, space does it too and keeps the keys in the sidebar, Left and Right fold a folder, and `[` and `]` change the list.
-  Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys` and
-  `space_opens_the_file_and_the_sidebar_keeps_the_keys`.
+  `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. The sidebar's body is a
+  pane of the grid, but on Graphs: `j` `k`, the arrows, `g` `G`, `ctrl+d` `ctrl+u` walk its rows
+  and `y` copies one. Enter does what a click does and hands a file the keys; space does it and
+  keeps them, so space on a folder folds it. Left shuts the folder held or the one it stands in,
+  and Right opens the one held. The held row is an item, so it stays on its file as rows come.
+  Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`,
+  `space_opens_the_file_and_the_sidebar_keeps_the_keys`,
+  `j_walks_the_worktree_and_space_folds_the_folder_held`,
+  `the_file_held_stays_held_when_files_arrive_above_it` and
+  `enter_on_a_job_held_in_the_sidebar_opens_its_log`.
 - **The rail answers too.** On the rail, Enter hands the keys to the middle.
   `alt+]` and `alt+[` step through the views of the tab shown. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk

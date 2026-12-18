@@ -108,7 +108,7 @@ fn a_new_file_is_named_inside_the_directory_it_was_asked_of() {
     let (app, mut ui) = browsing(&["src/one/alpha.rs"]);
     menu(&app, &mut ui, &Target::Dir("src".into()));
     assert!(pick(&app, &mut ui, "new file").is_empty(), "it asks first");
-    let naming = ui.session.naming.clone().expect("a name is asked for");
+    let naming = (*ui.session.naming).clone().expect("a name is asked for");
     assert_eq!(naming.asked, NameFor::File);
     assert_eq!(naming.at, "src");
     assert!(naming.named().is_empty(), "and nothing is prefilled");
@@ -154,7 +154,7 @@ fn renaming_a_file_starts_from_the_name_it_has() {
     ui.session.opened.insert("src/one".into());
     menu(&app, &mut ui, &Target::File("src/one/alpha.rs".into()));
     pick(&app, &mut ui, "rename");
-    let naming = ui.session.naming.clone().expect("a name");
+    let naming = (*ui.session.naming).clone().expect("a name");
     assert_eq!(naming.asked, NameFor::Rename);
     assert_eq!(naming.named(), "alpha.rs", "the name it has");
 

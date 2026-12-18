@@ -153,13 +153,14 @@ fn the_arrows_walk_lists_open_and_kinds_as_drawn_and_left_folds_a_heading() {
     ui.focus = crate::Focus::Sidebar;
     let (_, hits) = texts(&app, &ui);
     let mut walked = Vec::new();
-    for _ in 0..4 {
+    while !matches!(walked.last(), Some(Target::ResourceKind(_))) && walked.len() < 9 {
         let down = Input::Key {
             key: Key::Down,
             mods: Modifiers::default(),
         };
         handle(down, &mut ui, &app, &hits, window());
-        walked.push(ui.hover.clone().expect("a row is stood on"));
+        let held = crate::views::session::aside::held(&app, &ui);
+        walked.extend(held.filter(|one| walked.last() != Some(one)));
     }
     assert_eq!(walked[0], Target::PinnedList(Box::new(pin)));
     assert_eq!(walked[1], Target::ResourceTab(0));
@@ -167,7 +168,6 @@ fn the_arrows_walk_lists_open_and_kinds_as_drawn_and_left_folds_a_heading() {
         panic!("a heading after the open rows: {walked:?}");
     };
     assert!(matches!(walked[3], Target::ResourceKind(_)), "{walked:?}");
-    ui.hover = Some(walked[2].clone());
     let left = Input::Key {
         key: Key::Left,
         mods: Modifiers::default(),

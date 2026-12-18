@@ -92,7 +92,7 @@ impl Ui {
         if was == now {
             return;
         }
-        (self.session.naming, *self.session.noting) = (None, None);
+        (*self.session.naming, *self.session.noting) = (None, None);
         let session_left = was.0 != now.0;
         if session_left {
             self.session.owed_shell = now.0.clone();

@@ -2,8 +2,8 @@
 
 use groove_controllers::AppState;
 use groove_controllers::agent_service::Agent;
-use groove_types::chat::{Chat, MODELS, model_name, percent, resets, tokens};
-use groove_types::{SessionId, Timestamp};
+use groove_types::SessionId;
+use groove_types::chat::{Chat, MODELS, model_name, percent, tokens};
 use groove_ui_kit::base::style::Role;
 
 use crate::menu::{Gauge, Of, Told};
@@ -46,7 +46,7 @@ pub(crate) fn named(app: &AppState) -> Option<String> {
     current(Read::of(app, session)).map(model_name)
 }
 
-fn gauge_role(share: f32) -> Role {
+pub(super) fn gauge_role(share: f32) -> Role {
     if share >= HIGH {
         Role::Attention
     } else {
@@ -72,7 +72,7 @@ pub(crate) fn models(app: &AppState, session: &SessionId) -> Option<Of> {
 }
 
 /// The context, the five-hour window and the week, as far as each is known.
-pub(super) fn gauges(read: Read, agent: &Agent, now: Timestamp) -> Vec<Gauge> {
+pub(super) fn gauges(read: Read, agent: &Agent) -> Vec<Gauge> {
     let mut gauges: Vec<Gauge> = context(read, agent)
         .into_iter()
         .filter_map(contained)
@@ -88,7 +88,7 @@ pub(super) fn gauges(read: Read, agent: &Agent, now: Timestamp) -> Vec<Gauge> {
         label,
         value: percent(one.used),
         used: one.used,
-        resets: one.resets.map(|at| resets(at, now)),
+        resets: one.resets,
     }));
     gauges
 }
@@ -102,32 +102,4 @@ fn contained((held, size): (u64, Option<u64>)) -> Option<Gauge> {
         used: held as f32 / size as f32,
         resets: None,
     })
-}
-
-pub(super) use menu::gauge;
-
-mod menu {
-    //! The gauges the sidebar draws.
-
-    use groove_gfx::Rect;
-    use groove_ui_kit::base::style::Role;
-    use groove_ui_kit::shape::band;
-    use groove_ui_kit::text::Label;
-    use groove_ui_kit::widgets::meter;
-
-    use crate::ctx::Ctx;
-    use crate::menu::Gauge;
-
-    /// Its label and value, the gauge under, and when it resets beside the value.
-    pub(in crate::views::session::agent_pane) fn gauge(ctx: &mut Ctx, two: Rect, one: &Gauge) {
-        let mut top = band(two, 0.0, ctx.tokens.row);
-        let value = match &one.resets {
-            Some(resets) => format!("{} · {resets}", one.value),
-            None => one.value.clone(),
-        };
-        Label::new(&value, ctx.styles.log(Role::Muted)).right(ctx, &mut top, 0.0);
-        Label::new(one.label, ctx.styles.body(Role::Text)).draw(ctx, top);
-        let under = band(two, ctx.tokens.row, ctx.tokens.sm);
-        meter(ctx, under, one.used, super::gauge_role(one.used));
-    }
 }

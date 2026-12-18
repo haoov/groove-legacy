@@ -1,7 +1,7 @@
 //! The session surface: its bar, the mode in the middle, its sidebar and the terminals.
 
 pub mod agent_pane;
-mod aside;
+pub(crate) mod aside;
 pub(crate) mod cards;
 pub mod diff;
 mod face;

@@ -123,12 +123,10 @@ fn middled(ui: &Ui) -> bool {
     coding(ui) || kubing(ui)
 }
 
-/// What the sidebar holds: the kinds on the Kubernetes tab, else the files.
+/// What the sidebar's body scrolls.
 fn beside(app: &AppState, ui: &Ui) -> Scroller {
-    match middled(ui) {
-        true => crate::views::session::files::moded::listed_by(app, ui),
-        false => Scroller::Aside,
-    }
+    use crate::views::session::aside::{scroller, side};
+    scroller(side(app, ui))
 }
 
 /// The wheel over the code surface, both ways; logs pause above their end and follow at it.

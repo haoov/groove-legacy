@@ -1,112 +1,81 @@
-//! The pipeline in the MR's sidebar: its row tinted in its state, then each stage folding over
+//! The pipeline on the MR's sidebar: its row tinted in its state, then each stage folding over
 //! its jobs, a failed stage open at first.
 
-use groove_controllers::AppState;
-use groove_controllers::delivery_service::Snapshot;
-use groove_gfx::{Edges, Rect};
 use groove_types::{CiJob, CiStage, CiState, CiStatus};
-use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::ground;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{cap, flat_row, fold};
 
+use super::MrAct;
 use super::aside::ci_role;
 use crate::Ui;
-use crate::ctx::Ctx;
 use crate::hit::Target;
+use crate::views::grid::{Field, Fold, Ground, Itemed, Look, Out, Row, Span};
+use crate::views::session::aside::rows::INDENT;
 
-pub(super) fn draw(ctx: &mut Ctx, (app, ui, read): (&AppState, &Ui, &Snapshot), room: &mut Rect) {
-    let Some(ci) = read.ci.as_ref() else {
-        return;
-    };
-    *room = column_in(*room, [Spec::tall(ctx.tokens.md), Spec::fill()])[1];
-    let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-    *room = rest;
-    let mut line = tinted(ctx, line, ci.state);
-    if ci.state == CiState::Failed && read.details.mine {
-        super::fix(ctx, &mut line, super::MrAct::FixCi);
+/// `PIPELINE · #8812`, `FIX` on a failed one of the user's, then each stage and its jobs.
+pub(super) fn items<'a>(ui: &Ui, (ci, mine): (&CiStatus, bool), cols: usize) -> Itemed<'a> {
+    let mut out = Out::new(&());
+    out.item("pipeline");
+    out.push(Row::blank());
+    let mut head = Row::of(vec![Span::sign(named(ci).to_uppercase(), Role::Ghost)]);
+    head.end = vec![Span::thin(ci.state.label(), ci_role(ci.state))];
+    head.ground = tint(ci.state);
+    out.push(head);
+    if ci.state == CiState::Failed && mine {
+        out.push(Field::act("fix", Target::MrAct(MrAct::FixCi)).row());
     }
-    Label::new(ci.state.label(), ctx.styles.body(ci_role(ci.state))).right(
-        ctx,
-        &mut line,
-        ctx.tokens.sm,
-    );
-    cap(ctx, &mut line, &named(ci), Role::Ghost);
-    let held = read_job(ui, app);
     for stage in &ci.stages {
-        staged(ctx, (ui, held), room, stage);
+        let fold = staged(ui, stage);
+        let (shown, back) = (fold.open, fold.back());
+        let mut row = fold.head(cols);
+        row.ground = tint(stage.state);
+        out.item(("stage", &stage.name));
+        out.push(row);
+        for job in stage.jobs.iter().filter(|_| shown) {
+            let mut row = jobbed(job);
+            row.fold = Some(back.clone());
+            out.item(("job", &job.id));
+            out.push(row);
+        }
     }
-}
-
-/// The job whose log the tab shows.
-fn read_job<'a>(ui: &Ui, app: &'a AppState) -> Option<&'a str> {
-    let job = app
-        .delivery
-        .job
-        .as_ref()
-        .filter(|_| ui.session.shows(crate::views::session::View::Job))?;
-    Some(job.id.as_str())
+    out.itemed()
 }
 
 /// Whether the stage stands open: a failed one until folded, any other once opened.
-pub(crate) fn open(ui: &Ui, stage: &CiStage) -> bool {
+fn open(ui: &Ui, stage: &CiStage) -> bool {
     let flipped = ui.session.stages.contains(&stage.name);
     (stage.state == CiState::Failed) != flipped
 }
 
-/// One stage's row, folding, and its jobs under it while open.
-fn staged(ctx: &mut Ctx, (ui, held): (&Ui, Option<&str>), room: &mut Rect, stage: &CiStage) {
-    let shown = open(ui, stage);
-    let [line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-    *room = rest;
+/// A stage's head, tinted in its state, its state at the end.
+fn staged<'a>(ui: &Ui, stage: &CiStage) -> Fold<'a> {
+    let said = vec![Span::named(stage.name.clone(), Role::Text)];
     let target = Target::StageFold(stage.name.clone());
-    let inner = tinted(ctx, line, stage.state);
-    flat_row(ctx, line, target, false);
-    let mut line = inner;
-    fold(ctx, &mut line, shown, Role::Faint);
-    stated(ctx, &mut line, stage.state);
-    Label::new(&stage.name, ctx.styles.body(Role::Text)).draw(ctx, line);
-    if !shown {
-        return;
-    }
-    for job in &stage.jobs {
-        jobbed(ctx, room, (job, held == Some(job.id.as_str())));
-    }
+    let head = Fold::new(Look::Node(0, Role::Faint), said, (target, open(ui, stage)));
+    head.ended(vec![Span::thin(stage.state.label(), ci_role(stage.state))])
 }
 
-/// One job, indented under its stage, its state at the right; a click opens its log.
-fn jobbed(ctx: &mut Ctx, room: &mut Rect, (job, held): (&CiJob, bool)) {
-    let [row, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-    *room = rest;
-    let open = Target::MrAct(super::MrAct::OpenJob(job.id.clone(), job.name.clone()));
-    let tint = matches!(job.state, CiState::Failed | CiState::Running);
-    let mut line = match tint {
-        true => tinted(ctx, row, job.state),
-        false => row.pad(Edges::across(ctx.tokens.md, ctx.tokens.md)),
-    };
-    flat_row(ctx, row, open, held);
-    line = line.pad(Edges {
-        left: ctx.tokens.xl,
-        ..Edges::all(0.0)
-    });
-    stated(ctx, &mut line, job.state);
-    let role = if held { Role::Text } else { Role::Faint };
-    Label::new(&job.name, ctx.styles.body(role)).draw(ctx, line);
-}
-
-/// The row's ground in its state's tint, none for a quiet state; returns its padded room.
-fn tinted(ctx: &mut Ctx, line: Rect, state: CiState) -> Rect {
-    let role = ci_role(state);
-    if role != Role::Faint {
-        ground(ctx, line, Ground::RowTint(role));
+/// One job under its stage, its state at the end; enter opens its log.
+fn jobbed<'a>(job: &CiJob) -> Row<'a> {
+    let mut row = Row::blank();
+    row.to(INDENT + 2);
+    row.push(Span::thin(job.name.clone(), Role::Faint));
+    row.end = vec![Span::thin(job.state.label(), ci_role(job.state))];
+    if matches!(job.state, CiState::Failed | CiState::Running) {
+        row.ground = tint(job.state);
     }
-    line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md))
+    row.target = Some(Target::MrAct(MrAct::OpenJob(
+        job.id.clone(),
+        job.name.clone(),
+    )));
+    row
 }
 
-fn stated(ctx: &mut Ctx, line: &mut Rect, state: CiState) {
-    Label::new(state.label(), ctx.styles.body(ci_role(state))).right(ctx, line, ctx.tokens.sm);
+/// The ground in the state's tint, none for a quiet state.
+fn tint(state: CiState) -> Ground {
+    match ci_role(state) {
+        Role::Faint => Ground::Plain,
+        role => Ground::Tint(role),
+    }
 }
 
 /// `pipeline · #8812` where its page ends on its number.

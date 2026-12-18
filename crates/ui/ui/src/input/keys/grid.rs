@@ -7,7 +7,7 @@ use super::super::Key;
 use crate::Ui;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::grid::{Blocks, Grid, Pane, RowKey, Sight, kept, scrolled, walked};
+use crate::views::grid::{Blocks, Grid, Pane, Row, RowKey, Sight, kept, scrolled, walked};
 
 /// What the key does on the held row, read before the grid lets go of the state.
 enum Then {
@@ -103,8 +103,15 @@ pub(crate) fn held<P: Pane>(ui: &Ui, app: &AppState, hits: &Hits) -> Option<Targ
     grid.line(at)?.0.entered().cloned()
 }
 
-/// The act of a bare key on the rows of Settings or the board.
-pub(super) fn bare(key: Key) -> Option<Normal> {
+/// Pane `P`'s held row.
+pub(crate) fn held_row<P: Pane>(ui: &Ui, app: &AppState, hits: &Hits) -> Option<Row<'static>> {
+    let grid = P::grid(app, ui, P::laid(hits).cols)?;
+    let at = grid.find(P::held(app, ui)?)?;
+    Some(grid.line(at)?.0.clone())
+}
+
+/// The act of a bare key on the rows of Settings, the board or the sidebar.
+pub(crate) fn bare(key: Key) -> Option<Normal> {
     Some(match key {
         Key::Char('j') | Key::Down => Normal::Down,
         Key::Char('k') | Key::Up => Normal::Up,

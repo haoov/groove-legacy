@@ -14,10 +14,10 @@ pub(super) fn in_name(key: Key, mods: Modifiers, ui: &mut Ui) -> Vec<Command> {
         return Vec::new();
     };
     match key {
-        Key::Escape => ui.session.naming = None,
+        Key::Escape => *ui.session.naming = None,
         Key::Enter => {
             let asked = op_of(naming);
-            ui.session.naming = None;
+            *ui.session.naming = None;
             return asked
                 .map(|op| vec![Command::Workspace(workspace::Command::Path(op))])
                 .unwrap_or_default();

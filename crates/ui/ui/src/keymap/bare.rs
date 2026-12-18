@@ -63,7 +63,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, held, planned};
 
-pub const BARE: [Bare; 55] = [
+pub const BARE: [Bare; 54] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -181,12 +181,6 @@ pub const BARE: [Bare; 55] = [
     ),
     held(('p', "p"), &[Table], "pin the list, on its band"),
     bare(
-        (C('['), false, "[ ]"),
-        ("the other list", "Open"),
-        &[Sidebar],
-        N::Own,
-    ),
-    bare(
         (Key::Enter, false, "enter · esc"),
         ("allow or refuse the ask", "Open"),
         &[Chat],
@@ -225,7 +219,9 @@ pub const BARE: [Bare; 55] = [
     bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        &[Rail, Chat, Forge, Overview, Table, Object, Terminal],
+        &[
+            Rail, Sidebar, Chat, Forge, Overview, Table, Object, Terminal,
+        ],
         N::Copy,
     ),
     bare(

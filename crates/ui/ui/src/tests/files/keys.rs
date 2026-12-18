@@ -6,6 +6,7 @@ use super::*;
 use crate::Focus;
 use crate::input::Modifiers;
 use crate::tests::sidebar_ui;
+use crate::views::session::aside::held;
 
 fn key(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     press(key, Modifiers::default(), ui, app)
@@ -16,10 +17,10 @@ fn the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys() {
     let app = with_files(&["a.rs", "b.rs"]);
     let mut ui = sidebar_ui();
     let moved = key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("a.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("a.rs".into())));
     assert!(moved.is_empty(), "the arrows only stand on a file");
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("b.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
     key(Key::Enter, &mut ui, &app);
     assert_eq!(ui.focus, Focus::Middle, "Enter hands the keys to the code");
 }
@@ -29,12 +30,12 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
     let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
     ui.focus = Focus::Sidebar;
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::Dir("src".into())));
+    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
     key(Key::Right, &mut ui, &app);
     assert!(ui.session.opened.contains("src"), "opened");
     key(Key::Down, &mut ui, &app);
     assert_eq!(
-        ui.hover,
+        held(&app, &ui),
         Some(Target::File("src/one.rs".into())),
         "into the folder"
     );
@@ -42,7 +43,7 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
     key(Key::Left, &mut ui, &app);
     assert!(!ui.session.opened.contains("src"), "shut");
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("top.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
     let opened = key(Key::Enter, &mut ui, &app);
     assert!(
         opened.iter().any(|one| one.id() == "workspace.open_file"),
@@ -60,7 +61,39 @@ fn space_opens_the_file_and_the_sidebar_keeps_the_keys() {
     assert!(!opened.is_empty() && opened == entered, "{opened:?}");
     assert_eq!(ui.focus, Focus::Sidebar);
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("b.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
+}
+
+#[test]
+fn j_walks_the_worktree_and_space_folds_the_folder_held() {
+    let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
+    ui.focus = Focus::Sidebar;
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
+    key(Key::Char(' '), &mut ui, &app);
+    assert!(ui.session.opened.contains("src"), "space opens it");
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("src/one.rs".into())));
+    key(Key::Char('k'), &mut ui, &app);
+    key(Key::Char(' '), &mut ui, &app);
+    assert!(!ui.session.opened.contains("src"), "space shuts it");
+    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
+    assert_eq!(ui.focus, Focus::Sidebar, "the keys stay");
+}
+
+#[test]
+fn the_file_held_stays_held_when_files_arrive_above_it() {
+    let app = with_files(&["b.rs", "c.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Char('j'), &mut ui, &app);
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("c.rs".into())));
+    let app = with_files(&["a.rs", "b.rs", "c.rs"]);
+    assert_eq!(held(&app, &ui), Some(Target::File("c.rs".into())));
+    key(Key::Char('k'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
 }
 
 #[test]

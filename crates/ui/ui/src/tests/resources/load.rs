@@ -91,6 +91,6 @@ fn the_kinds_scroll_on_their_own_and_leave_the_file_tree_where_it_was() {
     let sidebar = crate::layout::Layout::of(metrics, &ui).sidebar;
     let at = (sidebar.x + sidebar.w / 2.0, sidebar.y + sidebar.h / 2.0);
     super::fixture::wheel(&app, &mut ui, at, (0.0, -200.0));
-    assert!(ui.session.resources.kinds > 0.0, "the kinds moved");
-    assert_eq!(ui.session.files, 0.0, "the file tree did not");
+    assert!(ui.session.resources.kinds.scroll > 0.0, "the kinds moved");
+    assert_eq!(ui.session.aside.files.scroll, 0.0, "the file tree did not");
 }

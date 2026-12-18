@@ -104,7 +104,7 @@ fn a_folded_sidebar_keeps_its_fields_but_gives_them_no_keys() {
     };
     ui.session.folded = true;
     ui.session.view = View::Files;
-    ui.session.naming = Some(Naming::new(NameFor::File, "src", ""));
+    *ui.session.naming = Some(Naming::new(NameFor::File, "src", ""));
     typed("x", &mut ui, &app);
     let named = ui
         .session

@@ -1,40 +1,23 @@
-//! The Files mode's sidebar: the files open, then the worktree as a tree.
+//! The Files mode's sidebar: the files open, then the worktree as a tree, on the grid.
 
 use groove_controllers::AppState;
 use groove_controllers::workspace_service::Opened;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::FileDiff;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Heading, cap, glass_chosen, glass_hoverable};
+use groove_ui_kit::widgets::Heading;
 
-use super::super::explorer::{self, Row};
+use super::super::explorer;
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
+use crate::hit::Target;
+use crate::views::grid::{Face, Folding, Itemed, Out, Row, Span, key_of};
+use crate::views::session::aside::rows::{cap, closing, said};
 
-/// One row of the sidebar, as drawn and as the arrows walk it.
-pub(crate) enum Line<'a> {
-    Tree(Row<'a>),
-    /// What the tree says while it has no row.
-    Said(&'static str),
-    /// `OPEN · 2` over the files open, `WORKTREE` over the tree once they stand above it.
-    Head(&'static str, usize),
-    Open(&'a Opened),
-}
-
-impl Line<'_> {
-    /// What a click on the row does, if anything.
-    pub(crate) fn target(&self) -> Option<Target> {
-        match self {
-            Line::Tree(row) if row.dir => Some(Target::Dir(row.path.clone())),
-            Line::Tree(row) => Some(Target::File(row.path.clone())),
-            Line::Open(one) => Some(Target::OpenTab(one.path.clone())),
-            Line::Said(_) | Line::Head(..) => None,
-        }
-    }
-}
+/// The blocks: the files open, the worktree.
+const OPEN: u64 = 0x4f50_454e;
+const TREE: u64 = 0x5452_4545;
 
 /// `FILES · groove`: the worktree's repo as its note.
 pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
@@ -47,81 +30,86 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
     }
 }
 
-/// The open files' rows, then the tree's.
-pub(crate) fn lines<'a>(app: &'a AppState, ui: &Ui) -> Vec<Line<'a>> {
-    let mut out: Vec<Line<'a>> = Vec::new();
+/// The stamps of what the rows read.
+pub(crate) fn stamp(app: &AppState, ui: &Ui) -> u64 {
+    let read = (app.workspace.stamp(), app.session.selected_stamp());
+    let held = (ui.session.opened.stamp(), ui.session.naming.stamp());
+    key_of((read, app.delivery.held_stamp(), held))
+}
+
+/// The file shown, in the files open and in the tree.
+pub(crate) fn chosen(app: &AppState) -> Vec<Target> {
+    let Some(active) = app.workspace.active() else {
+        return Vec::new();
+    };
+    let path = active.path.clone();
+    vec![Target::OpenTab(path.clone()), Target::File(path)]
+}
+
+/// The files open, each an item under its path, then the tree.
+pub(crate) fn blocks<'a>(app: &'a AppState, ui: &Ui, cols: usize) -> Vec<(u64, Itemed<'a>)> {
     let open = app.workspace.buffers().map(|one| one.all());
     let open = open.unwrap_or_default();
+    let mut out = Vec::new();
     if !open.is_empty() {
-        out.push(Line::Head("open", open.len()));
-        out.extend(open.iter().map(Line::Open));
-        out.push(Line::Head("worktree", 0));
+        let mut items = vec![(key_of("open"), vec![cap("open", open.len())])];
+        items.extend(
+            open.iter()
+                .map(|one| (key_of(&one.path), vec![opened(app, one)])),
+        );
+        out.push((OPEN, items));
     }
-    let changed: Vec<&FileDiff> = super::super::changed(app).iter().collect();
-    let paths = (app.workspace.paths(), app.workspace.paths_stamp());
-    let tree = explorer::rows(paths, &changed, ui);
-    match tree.is_empty() {
-        true => out.push(Line::Said(super::super::empty(app))),
-        false => out.extend(tree.into_iter().map(Line::Tree)),
-    }
+    out.push((TREE, tree(app, ui, (cols, !open.is_empty()))));
     out
 }
 
-/// The rows in `room`, scrolled; returns how far they scroll.
-pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> f32 {
-    let lines = lines(app, ui);
-    let open = app.workspace.active().map(|one| &one.path);
-    let at = (Scroller::Files, ui.offset(Scroller::Files));
-    let height = ctx.tokens.row;
-    crate::offsets::listed(
-        ctx,
-        room,
-        at,
-        &lines,
-        |_| height,
-        |ctx, line, one| match one {
-            Line::Tree(row) => explorer::one_row(ctx, line, app, row, open, ui),
-            Line::Said(text) => said(ctx, line, text, Role::Faint),
-            Line::Head(name, count) => {
-                let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-                let said = match count {
-                    0 => name.to_string(),
-                    n => format!("{name} · {n}"),
-                };
-                cap(ctx, &mut room, &said, Role::Ghost);
-            }
-            Line::Open(file) => opened(ctx, line, app, file),
-        },
-    )
+/// The worktree's rows under `WORKTREE` when files are open, each folding back to its directory.
+fn tree<'a>(app: &AppState, ui: &Ui, (cols, headed): (usize, bool)) -> Itemed<'a> {
+    let changed: Vec<&FileDiff> = super::super::changed(app).iter().collect();
+    let paths = (app.workspace.paths(), app.workspace.paths_stamp());
+    let rows = explorer::rows(paths, &changed, ui);
+    let mut out = Out::new(&());
+    if headed {
+        out.item("worktree");
+        out.push(cap("worktree", 0));
+    }
+    if rows.is_empty() {
+        out.item("said");
+        out.push(said(super::super::empty(app), Role::Faint));
+    }
+    let mut dirs: Vec<(usize, String)> = Vec::new();
+    for one in &rows {
+        dirs.retain(|(depth, _)| *depth < one.depth);
+        let back = dirs.last().map(|(_, path)| Folding {
+            target: Target::Dir(path.clone()),
+            head: false,
+        });
+        out.item(("path", &one.path));
+        let mut row = explorer::row(app, ui, one, cols);
+        if one.dir && !one.path.is_empty() {
+            dirs.push((one.depth, one.path.clone()));
+        }
+        if row.fold.is_none() {
+            row.fold = back;
+        }
+        out.push(row);
+    }
+    out.itemed()
 }
 
-fn said(ctx: &mut Ctx, line: Rect, text: &str, role: Role) {
-    let room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    Label::new(text, ctx.styles.small(role)).draw(ctx, room);
-}
-
-/// An open file: held while shown, italic as the preview, its dot or its cross at the right.
-fn opened(ctx: &mut Ctx, line: Rect, app: &AppState, file: &Opened) {
+/// An open file: italic as the preview, its dot while unsaved, its cross under the pointer.
+fn opened<'a>(app: &AppState, file: &Opened) -> Row<'a> {
     let path = file.path.as_str();
-    let name = crate::views::name_of(path);
-    if app.workspace.active().is_some_and(|one| one.path == path) {
-        glass_chosen(ctx, line);
+    let preview = app
+        .workspace
+        .buffers()
+        .is_some_and(|all| all.previews(path));
+    let name = Span::named(crate::views::name_of(path).to_string(), Role::Text);
+    let mut row = Row::of(vec![if preview { name.face(Face::Em) } else { name }]);
+    if file.new.dirty() {
+        row.end = vec![Span::icon(Mark::Modified, Role::Faint)];
     }
-    let target = Target::OpenTab(file.path.clone());
-    let on = glass_hoverable(ctx, line, target);
-    let close = Target::CloseTab(file.path.clone());
-    let dirty = file.new.dirty();
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
-    if dirty || on || ctx.hovered(&close) {
-        let mark = match dirty && !ctx.hovered(&close) {
-            true => Mark::Modified,
-            false => Mark::Close,
-        };
-        Button::icon(mark, 0, close, Role::Faint).right(ctx, &mut room, ctx.tokens.sm);
-    }
-    let buffers = app.workspace.buffers();
-    let preview = buffers.is_some_and(|all| all.previews(path));
-    let plain = ctx.styles.body(Role::Text);
-    let style = ctx.styles.emphasised(plain, false, preview);
-    Label::new(name, style).draw(ctx, room);
+    closing(&mut row, Target::CloseTab(file.path.clone()));
+    row.target = Some(Target::OpenTab(file.path.clone()));
+    row
 }

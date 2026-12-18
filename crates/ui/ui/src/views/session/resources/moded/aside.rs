@@ -1,43 +1,24 @@
-//! The Kubernetes sidebar: the lists pinned, the objects open, the kinds.
+//! The Kubernetes sidebar on the grid: the lists pinned, the objects open, the kinds.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
-use groove_types::Pin;
-use groove_ui_kit::base::mark::Mark;
+use groove_gfx::Rect;
+use groove_types::{KubeKind, Pin};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Heading, cap, glass_chosen, glass_hoverable};
+use groove_ui_kit::widgets::Heading;
 
-use super::super::opened::Opened;
-use super::super::sidebar::{self, kind_line};
+use super::super::opened::{Link, Opened};
+use super::super::sidebar::{self, Line};
 use super::super::{list, pins, scope};
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
+use crate::hit::Target;
+use crate::views::grid::{Fold, Folding, Itemed, Look, Out, Row, Span, key_of};
+use crate::views::session::aside::rows::{INDENT, cap, closing};
 
-/// One row of the sidebar, as drawn and as the arrows walk it.
-pub(crate) enum Line<'a> {
-    /// `LISTS · 2`, `OPEN · 1`, `KINDS`.
-    Head(&'static str, usize),
-    Pinned(&'a Pin),
-    Open(usize, &'a Opened),
-    Kind(sidebar::Line),
-}
-
-impl Line<'_> {
-    /// What a click on the row does, if anything.
-    pub(crate) fn target(&self) -> Option<Target> {
-        match self {
-            Line::Head(..) => None,
-            Line::Pinned(pin) => Some(Target::PinnedList(Box::new((*pin).clone()))),
-            Line::Open(at, _) => Some(Target::ResourceTab(*at)),
-            Line::Kind(sidebar::Line::Heading(group, _)) => {
-                Some(Target::ResourceGroup(group.clone()))
-            }
-            Line::Kind(sidebar::Line::Kind(kind)) => Some(Target::ResourceKind(kind.clone())),
-        }
-    }
-}
+/// The blocks: the lists pinned, the objects open, the kinds.
+const LISTS: u64 = 0x4c49_5354;
+const OPEN: u64 = 0x4f50_454e;
+const KINDS: u64 = 0x4b49_4e44;
 
 /// `KUBERNETES · 2 contexts`.
 pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
@@ -55,93 +36,126 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
         .draw(ctx, row);
 }
 
-/// The pinned lists, the objects open, then the kinds under their headings.
-pub(crate) fn lines<'a>(app: &'a AppState, ui: &'a Ui) -> Vec<Line<'a>> {
+/// The stamps of what the rows read.
+pub(crate) fn stamp(app: &AppState, ui: &Ui) -> u64 {
+    let held = &ui.session.resources;
+    let read = (app.session.selected_stamp(), app.cluster.store.discovered);
+    let own = (held.hidden_contexts.stamp(), held.opened.stamp());
+    key_of((read, own, held.folded.stamp()))
+}
+
+/// The list, the object and the kind the middle shows.
+pub(crate) fn chosen(app: &AppState, ui: &Ui) -> Vec<Target> {
+    let held = &ui.session.resources;
+    let Some(open) = app.session.selected() else {
+        return Vec::new();
+    };
+    let kind = scope::kind(app, open, held).map(Target::ResourceKind);
+    let pin = pins::shown(app, open, held).map(|one| Target::PinnedList(Box::new(one)));
+    let tab = held.showing.map(Target::ResourceTab);
+    [kind, pin, tab].into_iter().flatten().collect()
+}
+
+/// What an open object stands for.
+fn linked(link: &Link) -> u64 {
+    key_of((
+        &link.context,
+        &link.kind.group,
+        &link.kind.kind,
+        &link.namespace,
+        &link.name,
+    ))
+}
+
+/// What a kind stands for.
+fn kinded(kind: &KubeKind) -> u64 {
+    key_of((&kind.group, &kind.kind))
+}
+
+pub(crate) fn blocks<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Vec<(u64, Itemed<'a>)> {
     let mut out = Vec::new();
     let pinned = app.session.selected().map(|one| one.pins.as_slice());
     let pinned = pinned.unwrap_or_default();
     if !pinned.is_empty() {
-        out.push(Line::Head("lists", pinned.len()));
-        out.extend(pinned.iter().map(Line::Pinned));
+        let mut items = Out::new(&());
+        items.item("lists");
+        items.push(cap("lists", pinned.len()));
+        for pin in pinned {
+            items.item((kinded(&pin.kind), pins::scope_of(pin)));
+            items.push(pinned_row(pin));
+        }
+        out.push((LISTS, items.itemed()));
     }
     let opened = &ui.session.resources.opened;
     if !opened.is_empty() {
-        out.push(Line::Head("open", opened.len()));
-        out.extend(
-            opened
-                .iter()
-                .enumerate()
-                .map(|(at, one)| Line::Open(at, one)),
-        );
+        let mut items = Out::new(&());
+        items.item("open");
+        items.push(cap("open", opened.len()));
+        for (at, one) in opened.iter().enumerate() {
+            items.item(linked(&one.link));
+            items.push(open_row((at, one)));
+        }
+        out.push((OPEN, items.itemed()));
     }
-    out.push(Line::Head("kinds", 0));
-    out.extend(sidebar::shown(app, ui).into_iter().map(Line::Kind));
+    out.push((KINDS, kinds(app, ui, cols)));
     out
 }
 
-/// The rows in `room`, scrolled; returns how far they scroll.
-pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: Rect) -> f32 {
-    let lines = lines(app, ui);
-    let held = &ui.session.resources;
-    let open = app.session.selected();
-    let kind = open.and_then(|one| scope::kind(app, one, held));
-    let shown = open.and_then(|one| pins::shown(app, one, held));
-    let at = (Scroller::Kinds, held.kinds);
-    let height = ctx.tokens.row;
-    crate::offsets::listed(
-        ctx,
-        room,
-        at,
-        &lines,
-        |_| height,
-        |ctx, line, one| match one {
-            Line::Head(name, count) => {
-                let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-                let said = match count {
-                    0 => name.to_string(),
-                    n => format!("{name} · {n}"),
-                };
-                cap(ctx, &mut room, &said, Role::Ghost);
+/// `KINDS`, then each heading folding over its kinds.
+fn kinds<'a>(app: &AppState, ui: &Ui, cols: usize) -> Itemed<'a> {
+    let mut out = Out::new(&());
+    out.item("kinds");
+    out.push(cap("kinds", 0));
+    let mut back = None;
+    for one in sidebar::shown(app, ui) {
+        match one {
+            Line::Heading(group, open) => {
+                out.item(group.label());
+                let target = Target::ResourceGroup(group.clone());
+                let said = vec![Span::sign(group.label().to_uppercase(), Role::Faint)];
+                let fold = Fold::new(Look::Node(0, Role::Faint), said, (target, open));
+                back = Some(fold.back());
+                out.push(fold.head(cols));
             }
-            Line::Pinned(pin) => pinned(ctx, line, pin, shown.as_ref() == Some(*pin)),
-            Line::Open(at, one) => opened(ctx, line, (*at, one), held.showing == Some(*at)),
-            Line::Kind(one) => kind_line(ctx, line, one, kind.as_ref()),
-        },
-    )
+            Line::Kind(kind) => {
+                out.item(kinded(&kind));
+                out.push(kind_row(&kind, back.clone()));
+            }
+        }
+    }
+    out.itemed()
 }
 
-/// The cross at the right of `room` while the row or the cross is under the pointer.
-fn closing(ctx: &mut Ctx, room: &mut Rect, on: bool, close: Target) {
-    if on || ctx.hovered(&close) {
-        let cross = Button::icon(Mark::Close, 0, close, Role::Faint);
-        cross.right(ctx, room, ctx.tokens.sm);
-    }
+/// A kind under its heading, folding back to it.
+fn kind_row<'a>(kind: &KubeKind, back: Option<Folding>) -> Row<'a> {
+    let mut row = Row::blank();
+    row.to(INDENT)
+        .push(Span::named(list::plural(kind), Role::Muted));
+    row.target = Some(Target::ResourceKind(kind.clone()));
+    row.fold = back;
+    row
 }
 
-/// `Pods  staging / shop`: held while it is the list shown.
-fn pinned(ctx: &mut Ctx, line: Rect, pin: &Pin, held: bool) {
-    if held {
-        glass_chosen(ctx, line);
-    }
-    let on = glass_hoverable(ctx, line, Target::PinnedList(Box::new(pin.clone())));
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
-    closing(ctx, &mut room, on, Target::Unpin(Box::new(pin.clone())));
-    let sm = ctx.tokens.sm;
-    let kind = list::plural(&pin.kind);
-    Label::new(&kind, ctx.styles.body(Role::Text)).left(ctx, &mut room, sm);
-    let scope = pins::scope_of(pin);
-    Label::new(&scope, ctx.styles.small(Role::Ghost)).draw(ctx, room);
+/// `Pods  staging / shop`, its cross under the pointer.
+fn pinned_row<'a>(pin: &Pin) -> Row<'a> {
+    let mut row = Row::of(vec![
+        Span::named(list::plural(&pin.kind), Role::Text),
+        Span::gap(1),
+        Span::thin(pins::scope_of(pin), Role::Ghost),
+    ]);
+    closing(&mut row, Target::Unpin(Box::new(pin.clone())));
+    row.target = Some(Target::PinnedList(Box::new(pin.clone())));
+    row
 }
 
-/// `POD  api-0`: held while it shows.
-fn opened(ctx: &mut Ctx, line: Rect, (at, one): (usize, &Opened), held: bool) {
-    if held {
-        glass_chosen(ctx, line);
-    }
-    let on = glass_hoverable(ctx, line, Target::ResourceTab(at));
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
-    closing(ctx, &mut room, on, Target::ResourceClose(at));
-    cap(ctx, &mut room, &one.link.kind.kind, Role::Ghost);
-    let name = Label::new(&one.link.name, ctx.styles.body(Role::Text));
-    name.draw(ctx, room);
+/// `POD  api-0`, its cross under the pointer.
+fn open_row<'a>((at, one): (usize, &Opened)) -> Row<'a> {
+    let mut row = Row::of(vec![
+        Span::sign(one.link.kind.kind.to_uppercase(), Role::Ghost),
+        Span::gap(1),
+        Span::named(one.link.name.clone(), Role::Text),
+    ]);
+    closing(&mut row, Target::ResourceClose(at));
+    row.target = Some(Target::ResourceTab(at));
+    row
 }

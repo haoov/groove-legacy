@@ -284,8 +284,8 @@ fn the_arrows_walk_the_sidebar_s_rows_as_it_draws_them() {
             mods: Modifiers::default(),
         };
         handle(input, &mut ui, &app, &hits, window());
-        let Some(at) = ui.hover.clone() else {
-            panic!("a row is stood on");
+        let Some(at) = crate::views::session::aside::held(&app, &ui) else {
+            continue;
         };
         assert!(hits.rect_of(&at).is_some(), "a drawn row: {at:?}");
         if walked.last() != Some(&at) {

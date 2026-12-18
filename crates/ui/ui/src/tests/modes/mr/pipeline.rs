@@ -104,6 +104,25 @@ fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
 }
 
 #[test]
+fn enter_on_a_job_held_in_the_sidebar_opens_its_log() {
+    let app = staged();
+    let mut ui = moded();
+    (ui.session.view, ui.focus) = (View::Forge, crate::Focus::Sidebar);
+    let key = |key, ui: &mut crate::Ui| crate::tests::press(key, Default::default(), ui, &app);
+    key(crate::input::Key::Char('G'), &mut ui);
+    let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
+    let held = crate::views::session::aside::held(&app, &ui);
+    assert_eq!(held, Some(open), "G holds the last job");
+    let sent = key(crate::input::Key::Enter, &mut ui);
+    let read = groove_controllers::delivery::Command::ReadJob {
+        id: "test macos".into(),
+        name: "test macos".into(),
+    };
+    assert_eq!(sent, [groove_controllers::Command::Delivery(read)]);
+    assert_eq!(ui.session.view, View::Job, "the log in place of the forge");
+}
+
+#[test]
 fn a_long_log_opens_at_its_last_line_with_a_scrollbar_to_drag() {
     let mut app = staged();
     let mut ui = moded();

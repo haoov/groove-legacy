@@ -5,7 +5,7 @@ mod row;
 use groove_types::{Plan, StepState};
 use groove_ui_kit::widgets::Field;
 
-pub(crate) use row::row;
+pub(crate) use row::{step, typed};
 
 /// What a click on the plan asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

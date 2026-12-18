@@ -65,12 +65,12 @@ fn moves_by_keys(act: Normal, region: Region) -> bool {
         | Region::Object
         | Region::Reading
         | Region::Rail
+        | Region::Sidebar
         | Region::Terminal => false,
         Region::Code => !matches!(
             act,
             Normal::Top | Normal::Bottom | Normal::HalfDown | Normal::HalfUp
         ),
-        _ => true,
     }
 }
 
@@ -130,6 +130,7 @@ fn own(
         Region::Object => super::grid::keyed::<ObjectPane>(act, ui, app, seen),
         Region::Terminal => super::grid::keyed::<TerminalPane>(act, ui, app, seen),
         Region::Rail => super::rail::acted(act, ui, app, seen),
+        Region::Sidebar => super::listed::acted(act, ui, app, seen),
         _ => None,
     }
 }

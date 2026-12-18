@@ -2,16 +2,10 @@
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
 use groove_types::{KindHeading, KubeKind};
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::lit_cut;
-use groove_ui_kit::widgets::{Heading, glass_hoverable};
 
 use super::scope;
 use crate::Ui;
-use crate::ctx::Ctx;
-use crate::hit::Target;
 
 /// One line of the sidebar: a heading, or a kind under it; each a stop of the arrows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,37 +13,6 @@ pub enum Line {
     /// A heading, and whether it stands open.
     Heading(KindHeading, bool),
     Kind(KubeKind),
-}
-
-/// A heading that folds, or a kind on the held ground while it is the one `picked`.
-pub(super) fn kind_line(ctx: &mut Ctx, line: Rect, one: &Line, picked: Option<&KubeKind>) {
-    match one {
-        Line::Heading(group, open) => {
-            glass_hoverable(ctx, line, Target::ResourceGroup(group.clone()));
-            Heading::new(group.label()).fold(*open).draw(ctx, line)
-        }
-        Line::Kind(kind) => named(ctx, line, kind, picked == Some(kind)),
-    }
-}
-
-/// One kind at a file's depth: listed, on the held ground between the rules.
-fn named(ctx: &mut Ctx, line: Rect, kind: &KubeKind, picked: bool) {
-    glass_hoverable(ctx, line, Target::ResourceKind(kind.clone()));
-    if picked {
-        groove_ui_kit::widgets::glass_chosen(ctx, line);
-    }
-    let role = if picked { Role::Text } else { Role::Muted };
-    let style = ctx.styles.body(role);
-    let at = crate::views::session::files::text_at(ctx, ctx.tokens.md * 2.0);
-    let room = line.pad(Edges::across(0.0, ctx.tokens.md));
-    let label = super::list::plural(kind);
-    lit_cut(
-        ctx,
-        (room, at),
-        &label,
-        style,
-        (&[], ctx.styles.body(Role::Accent)),
-    );
 }
 
 /// Every watchable kind of `contexts`, once each.

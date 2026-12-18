@@ -1,104 +1,116 @@
-//! The agent's sidebar: its model, what it uses, the agents it sent, and the session's plan.
+//! The agent's sidebar on the grid: its model, what it uses, the agents it sent, the plan.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
+use groove_types::chat::Chat;
+use groove_types::{Plan, SessionId, StepState};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, stack};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::glass_hoverable;
+use groove_ui_kit::widgets::Bar;
 
 use super::{model, subagent};
-use crate::ctx::Ctx;
 use crate::hit::Target;
-use groove_ui_kit::widgets::cap;
+use crate::menu::Gauge;
+use crate::views::grid::{Itemed, Row, Since, Span, key_of};
+use crate::views::session::aside::rows::{cap, fact, said};
+use crate::views::session::plan;
 
-/// The sidebar's body from the top of `room`: the model, the gauges, the agents sent, the plan.
-pub fn body(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
-    let Some(session) = app.session.selected.as_ref() else {
-        return;
-    };
-    agent(ctx, app, session, room);
-    if let Some(open) = app.session.get(session) {
-        planned(ctx, &open.plan, room);
-    }
+/// The blocks: the model and its usage, the agents sent, the plan.
+const MODEL: u64 = 0x4d4f_4445;
+const AGENTS: u64 = 0x4147_4e54;
+const PLAN: u64 = 0x504c_414e;
+
+/// The stamps of what the rows read.
+pub(crate) fn stamp(app: &AppState) -> u64 {
+    let session = app.session.selected.as_ref();
+    let chat = session.and_then(|one| app.agent.chat(one));
+    let read = (app.agent.stamp(), chat.map_or(0, Chat::revision));
+    key_of((read, model::named(app), app.session.selected_stamp()))
 }
 
-fn agent(ctx: &mut Ctx, app: &AppState, session: &groove_types::SessionId, room: &mut Rect) {
+pub(crate) fn blocks(app: &AppState, cols: usize) -> Vec<(u64, Itemed<'_>)> {
+    let Some(session) = app.session.selected.as_ref() else {
+        return Vec::new();
+    };
+    let mut out = agent(app, session, cols);
+    if let Some(open) = app.session.get(session) {
+        out.extend(planned(&open.plan, cols));
+    }
+    out
+}
+
+/// The model, each gauge, then the agents sent since the user last spoke.
+fn agent<'a>(app: &'a AppState, session: &SessionId, cols: usize) -> Vec<(u64, Itemed<'a>)> {
     let Some(agent) = app.agent.agent(session) else {
-        return;
+        return Vec::new();
     };
     let read = model::Read::of(app, session);
-    let (chat, gauges) = (read.chat, model::gauges(read, agent, ctx.now));
-    let (row, xs) = (ctx.tokens.row, ctx.tokens.xs);
-    let [line, _, rest] = column_in(*room, [Spec::tall(row), Spec::tall(xs), Spec::fill()]);
-    *room = rest;
-    glass_hoverable(ctx, line, Target::ModelButton);
-    let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    cap(ctx, &mut line, "model", Role::Ghost);
     let named = model::named(app).unwrap_or_else(|| "—".into());
-    Label::new(&named, ctx.styles.body(Role::Text)).draw(ctx, line);
-    let side = Edges::across(ctx.tokens.md, ctx.tokens.md);
+    let mut model = fact("model", named, Role::Text);
+    model.target = Some(Target::ModelButton);
+    let mut items = vec![(key_of("model"), vec![model])];
+    let gauges = model::gauges(read, agent);
     if !gauges.is_empty() {
-        heading(ctx, room, "usage");
+        items.push((key_of("usage"), vec![Row::blank(), cap("usage", 0)]));
     }
-    let (laid, rest) = stack(*room, &vec![Spec::tall(row * 2.0); gauges.len()]);
-    *room = rest;
-    for (one, at) in gauges.iter().zip(laid) {
-        model::gauge(ctx, at.pad(side), one);
-    }
-    let sent = subagent::docked(chat);
+    items.extend(
+        gauges
+            .iter()
+            .map(|one| (key_of(one.label), gauged(one, cols))),
+    );
+    let mut out = vec![(MODEL, items)];
+    let sent = subagent::docked(read.chat);
     if !sent.is_empty() {
-        heading(ctx, room, "agents");
+        let mut items = vec![(key_of("agents"), vec![Row::blank(), cap("agents", 0)])];
+        items.extend(sent.into_iter().map(|one| {
+            let (word, role) = subagent::state(one.state);
+            let mut row = said(format!("{} · {}", one.kind, one.task), Role::Text);
+            row.end = vec![Span::thin(word, role)];
+            row.target = Some(Target::Subagent(one.id.clone()));
+            (key_of(&one.id), vec![row])
+        }));
+        out.push((AGENTS, items));
     }
-    let (laid, rest) = stack(*room, &vec![Spec::tall(row); sent.len()]);
-    *room = rest;
-    for (one, line) in sent.into_iter().zip(laid) {
-        let mut line = line.pad(side);
-        glass_hoverable(ctx, line, Target::Subagent(one.id.clone()));
-        let (word, role) = subagent::state(one.state);
-        groove_ui_kit::widgets::cap_right(ctx, &mut line, word, role);
-        let said = format!("{} · {}", one.kind, one.task);
-        Label::new(&said, ctx.styles.body(Role::Text)).draw(ctx, line);
-    }
+    out
 }
 
-/// The plan's progress, then the step at work and the open ones; the done ones counted.
-fn planned(ctx: &mut Ctx, plan: &groove_types::Plan, room: &mut Rect) {
-    let Some(progress) = crate::views::session::plan::progress(plan) else {
-        return;
+/// Its label and value, when it resets beside the value, the bar under.
+fn gauged<'a>(one: &Gauge, cols: usize) -> Vec<Row<'a>> {
+    let mut row = said(one.label, Role::Text);
+    row.end = vec![Span::thin(one.value.clone(), Role::Muted)];
+    if let Some(at) = one.resets {
+        row.end.push(Span::thin(" · ", Role::Muted));
+        row.end.push(Span::since(Since::Resets(at), Role::Muted));
+    }
+    let bar = Bar {
+        fill: Some(one.used),
+        tick: None,
+        role: model::gauge_role(one.used),
     };
-    heading(ctx, room, &format!("plan · {progress}"));
-    let (md, row, xs) = (ctx.tokens.md, ctx.tokens.row, ctx.tokens.xs);
-    let [gauge, _, rest] = column_in(
-        *room,
-        [Spec::tall(ctx.tokens.sm), Spec::tall(xs), Spec::fill()],
-    );
-    *room = rest;
-    let gauge = gauge.pad(Edges::across(md, md));
-    let share = crate::views::session::plan::share(plan);
-    groove_ui_kit::widgets::meter(ctx, gauge, share, Role::Working);
-    let steps = crate::views::session::plan::ahead(plan);
-    let (open, done): (Vec<_>, Vec<_>) = steps
+    vec![row, Row::of(vec![Span::bar(cols, bar)])]
+}
+
+/// `PLAN · 4 of 9`, its bar, the step at work and the open ones, the done ones counted.
+fn planned<'a>(plan: &'a Plan, cols: usize) -> Option<(u64, Itemed<'a>)> {
+    let progress = plan::progress(plan)?;
+    let bar = Bar {
+        fill: Some(plan::share(plan)),
+        tick: None,
+        role: Role::Working,
+    };
+    let head = vec![
+        Row::blank(),
+        cap(&format!("plan · {progress}"), 0),
+        Row::of(vec![Span::bar(cols, bar)]),
+    ];
+    let mut items = vec![(key_of("plan"), head)];
+    let (open, done): (Vec<_>, Vec<_>) = plan::ahead(plan)
         .into_iter()
-        .partition(|one| one.state != groove_types::StepState::Done);
-    let (laid, rest) = stack(*room, &vec![Spec::tall(row); open.len()]);
-    *room = rest;
-    for (step, line) in open.into_iter().zip(laid) {
-        crate::views::session::plan::row(ctx, line, step, (None, false));
+        .partition(|one| one.state != StepState::Done);
+    for one in open {
+        items.push((key_of(("step", one.id)), vec![plan::step(one, None, 0)]));
     }
     if !done.is_empty() {
-        let [line, rest] = column_in(*room, [Spec::tall(row), Spec::fill()]);
-        *room = rest;
-        let line = line.pad(Edges::across(md, md));
-        let said = format!("{} done", done.len());
-        Label::new(&said, ctx.styles.log(Role::Ghost)).draw(ctx, line);
+        let row = said(format!("{} done", done.len()), Role::Ghost);
+        items.push((key_of("done"), vec![row]));
     }
-}
-
-fn heading(ctx: &mut Ctx, room: &mut Rect, word: &str) {
-    let (row, xs) = (ctx.tokens.row, ctx.tokens.xs);
-    let [line, _, rest] = column_in(*room, [Spec::tall(row), Spec::tall(xs), Spec::fill()]);
-    *room = rest;
-    let mut line = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    cap(ctx, &mut line, word, Role::Ghost);
+    Some((PLAN, items))
 }

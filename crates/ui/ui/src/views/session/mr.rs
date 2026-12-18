@@ -4,12 +4,9 @@ use groove_controllers::AppState;
 use groove_controllers::delivery_service::Snapshot;
 use groove_gfx::Rect;
 use groove_types::Worktree;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::Button;
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::Target;
 use crate::views::grid::drawn;
 
 mod act;
@@ -72,16 +69,6 @@ pub(crate) fn read(app: &AppState) -> Option<&Snapshot> {
 /// The MR's rows in sight at the scroll, from the top of the pane.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     _ = drawn::<ForgePane>(ctx, app, ui, area);
-}
-
-/// `FIX` at the right of `room`, as the PLAN card's UPDATE stands, sending its skill.
-pub(crate) fn fix(ctx: &mut Ctx, room: &mut Rect, act: MrAct) {
-    let (tint, edge) = (
-        ctx.styles.band_tint(Role::Accent),
-        ctx.styles.band_edge(Role::Accent),
-    );
-    let button = Button::new("FIX", Target::MrAct(act), Role::Accent, tint).edged(edge);
-    button.right(ctx, room, ctx.tokens.sm);
 }
 
 /// The open job's log, the Change view that stands while one is open.

@@ -1,18 +1,39 @@
-//! The MR's sidebar: its facts, then its pipeline.
+//! The MR's sidebar on the grid: its facts, then its pipeline.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
 use groove_types::{CiState, ReviewState};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, row_in};
 
+use super::MrAct;
 use crate::Ui;
-use crate::ctx::Ctx;
-use crate::views::session::cards;
+use crate::hit::Target;
+use crate::views::grid::{Face, Itemed, Row, Span, key_of};
+use crate::views::session::aside::rows::{NEAR, fact};
 
-pub fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), room: &mut Rect) {
+/// The blocks: the facts, the pipeline.
+const FACTS: u64 = 0x4641_4354;
+const PIPELINE: u64 = 0x5049_5045;
+
+/// The stamps of what the rows read.
+pub(crate) fn stamp(app: &AppState, ui: &Ui) -> u64 {
+    let read = super::read(app).map(|one| one.revision.get());
+    let held = (app.delivery.held_stamp(), app.session.selected_stamp());
+    key_of((read, held, ui.session.stages.stamp()))
+}
+
+/// The job whose log the middle shows.
+pub(crate) fn chosen(app: &AppState, ui: &Ui) -> Vec<Target> {
+    let shown = ui.session.shows(crate::views::session::View::Job);
+    let job = app.delivery.job.as_ref().filter(|_| shown);
+    let open = |one: &groove_controllers::delivery_service::JobLog| {
+        Target::MrAct(MrAct::OpenJob(one.id.clone(), one.name.clone()))
+    };
+    job.map(open).into_iter().collect()
+}
+
+pub(crate) fn blocks<'a>(app: &'a AppState, ui: &Ui, cols: usize) -> Vec<(u64, Itemed<'a>)> {
     let Some(read) = super::read(app) else {
-        return;
+        return Vec::new();
     };
     let details = &read.details;
     let review = details.review().map(said);
@@ -25,29 +46,29 @@ pub fn body(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), room: &mut Rect) {
         Some(("into", details.target_branch.as_str(), Role::Text)),
         review.map(|(word, role)| ("review", word, role)),
     ];
-    let mut side = room.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-    linked(ctx, app, &mut side);
-    for one in facts.into_iter().flatten() {
-        cards::field(ctx, &mut side, one);
+    let mut items: Itemed = linked(app).into_iter().collect();
+    let fact =
+        |(name, value, role): (&str, &'a str, Role)| (key_of(name), vec![fact(name, value, role)]);
+    items.extend(facts.into_iter().flatten().map(fact));
+    let mut out = vec![(FACTS, items)];
+    if let Some(ci) = read.ci.as_ref() {
+        let mine = read.details.mine;
+        out.push((PIPELINE, super::pipeline::items(ui, (ci, mine), cols)));
     }
-    *room = column_in(*room, [Spec::tall(side.y - room.y), Spec::fill()])[1];
-    super::pipeline::draw(ctx, (app, ui, read), room);
+    out
 }
 
-/// `MR  !44`, the number opening the MR's page, as a worktree row's does.
-fn linked(ctx: &mut Ctx, app: &AppState, room: &mut Rect) {
-    let held = super::held(app).and_then(|one| app.delivery.held(&one.id)?.mr.as_ref());
-    let Some(mr) = held else {
-        return;
-    };
-    let [mut line, rest] = column_in(*room, [Spec::tall(ctx.tokens.row), Spec::fill()]);
-    *room = rest;
-    let [first, rest] = row_in(line, [Spec::wide(ctx.tokens.aside_near), Spec::fill()]);
-    line = rest;
-    let mut name = first;
-    groove_ui_kit::widgets::cap(ctx, &mut name, "mr", Role::Ghost);
+/// `MR    !44`, the number opening the MR's page.
+fn linked<'a>(app: &AppState) -> Option<(u64, Vec<Row<'a>>)> {
+    let held = super::held(app)?;
+    let mr = app.delivery.held(&held.id)?.mr.as_ref()?;
+    let mut row = Row::of(vec![Span::sign("MR", Role::Ghost)]);
+    row.to(NEAR);
     let number = format!("{}{}", mr.forge.sigil(), mr.remote_id);
-    crate::components::mr_link(ctx, line, line.x, (&number, &mr.url, Role::Accent));
+    let link = Span::thin(number, Role::Accent).face(Face::Link);
+    row.push(link.on(Target::MrPage(mr.url.clone())));
+    row.enter = Some(Target::MrPage(mr.url.clone()));
+    Some((key_of("mr"), vec![row]))
 }
 
 /// Where its review stands, in its colour.

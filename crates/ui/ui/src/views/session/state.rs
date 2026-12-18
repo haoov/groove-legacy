@@ -39,10 +39,8 @@ pub struct SessionUi {
     ),
     /// The session just entered, which opens a terminal if it holds none.
     pub owed_shell: Option<groove_types::SessionId>,
-    /// How far the sidebar's list is scrolled, in pixels.
-    pub files: f32,
-    /// How far the sidebar itself is scrolled, in pixels.
-    pub aside: f32,
+    /// The sidebar's rows, and where each of its lists stands.
+    pub aside: super::aside::AsideUi,
     pub kept: Kept,
     /// The user folded the sidebar away.
     pub folded: bool,
@@ -92,7 +90,7 @@ pub struct SessionUi {
     /// The blocks folded in each file, by the line that opens them.
     pub folds: std::collections::BTreeMap<String, crate::views::session::diff::blocks::Folds>,
     /// The pipeline's stages the user folded or opened against their default.
-    pub stages: std::collections::BTreeSet<String>,
+    pub stages: groove_types::Stamped<std::collections::BTreeSet<String>>,
     /// What the MR's activity shows.
     pub activity: crate::views::session::mr::Shown,
     pub forge: crate::views::session::mr::ForgeUi,
@@ -108,13 +106,13 @@ pub struct SessionUi {
     /// The bar over the rows, while a search of them is live.
     pub find: Option<Finding>,
     /// The explorer's own directories that stand open.
-    pub opened: std::collections::BTreeSet<String>,
+    pub opened: groove_types::Stamped<std::collections::BTreeSet<String>>,
     /// The changed list's directories folded over their files.
-    pub closed: std::collections::BTreeSet<String>,
+    pub closed: groove_types::Stamped<std::collections::BTreeSet<String>>,
     /// The modes Diff lists the changed files flat rather than as a tree.
     pub flat: bool,
     /// A path being named, where the tree asked for it.
-    pub naming: Option<Naming>,
+    pub naming: groove_types::Stamped<Option<Naming>>,
     /// A reply being typed under a thread.
     pub noting: groove_types::Stamped<Option<Noting>>,
     /// The row NORMAL holds where no line stands, and the caret it was held at.
@@ -161,7 +159,7 @@ impl Naming {
 }
 
 /// What a name typed in the tree is for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NameFor {
     File,
     Folder,

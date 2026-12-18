@@ -128,7 +128,7 @@ pub(super) fn chosen(target: Option<Target>, ui: &mut Ui) -> Vec<Command> {
         ui.ask(ask);
     }
     if picked.naming.is_some() {
-        ui.session.naming = picked.naming;
+        *ui.session.naming = picked.naming;
         ui.focus = Focus::Sidebar;
     }
     if picked.drawer {

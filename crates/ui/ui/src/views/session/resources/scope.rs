@@ -21,7 +21,7 @@ pub struct ResourcesUi {
     /// The view a second pane pins the open object to.
     pub pinned: Option<super::ObjectView>,
     /// What the pickers leave out; nothing left out is everything the session holds.
-    pub hidden_contexts: BTreeSet<String>,
+    pub hidden_contexts: groove_types::Stamped<BTreeSet<String>>,
     /// The namespaces picked; a context with none picked shows all it holds.
     pub picked: BTreeSet<Attached>,
     /// The kind picked in the sidebar; none is the pods.
@@ -32,7 +32,7 @@ pub struct ResourcesUi {
     pub finding: bool,
     pub typing: bool,
     /// The sidebar's headings folded shut.
-    pub folded: BTreeSet<groove_types::KindHeading>,
+    pub folded: groove_types::Stamped<BTreeSet<groove_types::KindHeading>>,
     /// The column the rows are ordered by, and whether downwards.
     pub sort: Option<(String, bool)>,
     /// The widths dragged in the list, by kind, then by column.
@@ -44,15 +44,15 @@ pub struct ResourcesUi {
     /// The list's columns as the last frame fitted them.
     pub(crate) table: super::list::Fitted,
     /// The objects open in tabs beside the list, and the one shown; none is the list.
-    pub opened: Vec<super::opened::Opened>,
+    pub opened: groove_types::Stamped<Vec<super::opened::Opened>>,
     pub showing: Option<usize>,
     /// Where the list stands, and its rows counted.
     pub place: crate::views::grid::Place,
     pub counted: crate::views::grid::Counted,
     /// How far the list is scrolled sideways.
     pub across: f32,
-    /// How far the kinds sidebar is scrolled.
-    pub kinds: f32,
+    /// Where the kinds sidebar stands.
+    pub kinds: crate::views::grid::Place,
 }
 
 /// The contexts the session holds, in the order first attached.

@@ -150,6 +150,7 @@ pub struct Hits {
     fed: chat::Laid,
     stream: chat::Laid,
     job: chat::Laid,
+    aside: chat::Laid,
     /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
     grids: Vec<(u64, (f32, f32), Lifted)>,
     /// When an age drawn next reads differently.

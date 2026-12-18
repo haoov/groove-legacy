@@ -114,4 +114,12 @@ impl super::Hits {
     pub fn job(&self) -> &Laid {
         &self.job
     }
+
+    pub fn aside_mut(&mut self) -> &mut Laid {
+        &mut self.aside
+    }
+
+    pub fn aside(&self) -> &Laid {
+        &self.aside
+    }
 }

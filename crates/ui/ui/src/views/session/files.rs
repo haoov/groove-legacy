@@ -2,19 +2,16 @@
 
 pub(crate) mod explorer;
 pub(crate) mod moded;
-mod rows;
-mod stops;
+pub(crate) mod rows;
 mod tree;
 pub(crate) mod walked;
 
-pub(crate) use stops::{Stop, stops};
 pub(crate) use tree::reads_as;
 
 use groove_controllers::AppState;
 use groove_types::FileDiff;
 
 use crate::Ui;
-use crate::ctx::Ctx;
 
 /// Whether the list is the whole worktree, which a query flattens back to matches.
 pub(crate) fn browsing(ui: &Ui) -> bool {
@@ -55,9 +52,4 @@ pub(super) fn noted(app: &AppState, path: &str) -> bool {
     let threads = read(app).map_or(&[][..], |one| &one.threads[..]);
     let found = draft_of(app).is_some_and(|one| one.findings.iter().any(|at| at.path == path));
     found || threads.iter().any(|one| one.notes.first().is_some_and(on))
-}
-
-/// Where a list row's text starts past the mark that leads it at `indent`.
-pub(crate) fn text_at(ctx: &Ctx, indent: f32) -> f32 {
-    indent + ctx.tokens.icon + ctx.tokens.xs
 }

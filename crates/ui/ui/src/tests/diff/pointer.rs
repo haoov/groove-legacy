@@ -43,7 +43,10 @@ fn the_wheel_over_the_workspace_scrolls_the_file() {
     };
     wheel(-40.0, &mut ui);
     assert_eq!(ui.session.scroll(), 40.0);
-    assert_eq!(ui.session.files, 0.0, "the sidebar stayed where it was");
+    assert_eq!(
+        ui.session.aside.files.scroll, 0.0,
+        "the sidebar stayed where it was"
+    );
 
     wheel(-40_000.0, &mut ui);
     let bottom = ui.session.scroll();

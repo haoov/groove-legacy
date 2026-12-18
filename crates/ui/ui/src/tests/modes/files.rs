@@ -165,7 +165,9 @@ fn the_arrows_walk_the_open_rows_then_the_tree_as_drawn() {
             mods: Modifiers::default(),
         };
         handle(input, &mut ui, &app, &hits, window());
-        let at = ui.hover.clone().expect("a row is stood on");
+        let Some(at) = crate::views::session::aside::held(&app, &ui) else {
+            continue;
+        };
         assert!(hits.rect_of(&at).is_some(), "a drawn row: {at:?}");
         if walked.last() != Some(&at) {
             walked.push(at);

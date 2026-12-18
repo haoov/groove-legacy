@@ -74,7 +74,7 @@ holds the layers of that engine and the rules each layer follows. The engine liv
 
 | Component | Is | Covers |
 |---|---|---|
-| Fold | a head row and a body, a rule or a node | object sections, resource kinds, sync stages, MR cards, steps |
+| Fold | a head row and a body, a rule or a node | object sections, resource kinds, sync stages, MR cards, steps, the sidebar's folders and stages |
 | Table | whole-cell columns under a sticky header that sorts and drags | the Kubernetes list, resources, the board; a list is a table with no header |
 | Field | one row: text, toggle, count, choice, state or pick, maybe secret | filters, tabs, one-line messages, settings |
 | Prose | wrapped text with code, quotes and tables | the conversation, MR bodies, task bodies |

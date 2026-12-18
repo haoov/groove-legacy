@@ -4,7 +4,7 @@ use groove_gfx::Rect;
 use groove_ui_kit::base::ground::Ground as Solid;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::shape::{Panel, band, ground};
-use groove_ui_kit::widgets::{caret_bar, glass_lit, text_band};
+use groove_ui_kit::widgets::{caret_bar, glass_chosen, glass_lit, text_band};
 
 use super::row::{Row, RowKey};
 use crate::components::cells::sized;
@@ -20,6 +20,8 @@ pub(crate) struct Marks {
     pub drop: Option<(Target, bool)>,
     /// The row lit as where a carried row goes.
     pub lit: Option<Target>,
+    /// The rows on the chosen ground: what the middle shows.
+    pub chosen: Vec<Target>,
     /// The rows faded, left behind by the row carried.
     pub ghost: Option<Target>,
     pub cells: Cells,
@@ -47,6 +49,9 @@ pub(crate) fn under(ctx: &mut Ctx, line: Rect, (row, marks): (&Row, &Marks)) {
     }
     if marks.lit.as_ref().is_some_and(|one| stands(row, one)) {
         glass_lit(ctx, line);
+    }
+    if marks.chosen.iter().any(|one| stands(row, one)) {
+        glass_chosen(ctx, line);
     }
 }
 

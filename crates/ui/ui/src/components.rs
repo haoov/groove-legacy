@@ -7,4 +7,4 @@ pub(crate) mod delivery;
 
 pub(crate) use ask::asks_to;
 pub use code::{Block, Gutters, across_extent, chars_of, code_at, height, visible};
-pub use delivery::{mr_link, review_said};
+pub use delivery::review_said;

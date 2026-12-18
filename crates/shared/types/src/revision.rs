@@ -61,6 +61,12 @@ impl<T> Stamped<T> {
     }
 }
 
+impl<A, T: FromIterator<A>> FromIterator<A> for Stamped<T> {
+    fn from_iter<I: IntoIterator<Item = A>>(iter: I) -> Self {
+        Self::new(iter.into_iter().collect())
+    }
+}
+
 impl<T> From<T> for Stamped<T> {
     fn from(value: T) -> Self {
         Self::new(value)
