@@ -1,11 +1,6 @@
 //! Where a click in the rows lands: the caret, the file it names, the lens, a match.
 
-mod composer;
-mod noted;
 mod tabs;
-
-pub(super) use composer::composing;
-pub(super) use noted::noted;
 
 use groove_controllers::workspace_service::column_of;
 use groove_controllers::{AppState, Command, workspace};
@@ -21,21 +16,10 @@ pub(crate) use tabs::middle;
 pub(super) use tabs::{closing, in_files};
 
 /// Changes the view, keeping the line at the top of the old one in view.
-pub(super) fn switch(
-    ui: &mut Ui,
-    app: &AppState,
-    view: DiffView,
-    (hits, metrics): (&Hits, Metrics),
-) {
+pub(super) fn switch(ui: &mut Ui, app: &AppState, view: DiffView, metrics: Metrics) {
     let line = metrics.tokens().line;
     let faces = (Face::Stream(ui.session.layout), Face::Stream(view));
-    ui.session.diff = diff::scrolled(
-        app,
-        ui,
-        faces,
-        (ui.session.diff, line),
-        hits.wrap(ui.session.surface()),
-    );
+    ui.session.diff = diff::scrolled(app, faces, (ui.session.diff, line));
     ui.session.layout = view;
 }
 
@@ -80,7 +64,7 @@ pub(super) fn lensed(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: 
     let Some(rect) = hits.rect_of(&Target::Map) else {
         return;
     };
-    let total = diff::rows_of(app, ui, hits.wrap(ui.session.surface()));
+    let total = diff::rows_of(app, ui);
     if total == 0 {
         return;
     }
@@ -120,12 +104,7 @@ pub(in crate::input) fn at(
     point: (f32, f32),
 ) -> Option<(String, Caret)> {
     let (row, display) = row_at((hits, ui.session.surface()), metrics, point)?;
-    let (path, line, from) = diff::line_at(
-        app,
-        ui,
-        (ui.session.face(), hits.wrap(ui.session.surface())),
-        row,
-    )?;
+    let (path, line, from) = diff::line_at(app, ui, ui.session.face(), row)?;
     let (text, width) = diff::text_at((app, ui), &path, line)?;
     Some((
         path,

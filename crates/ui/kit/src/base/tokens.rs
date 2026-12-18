@@ -5,9 +5,6 @@
 pub const PALETTE_LINES: usize = 14;
 /// The most lines of a tool's command the agent's ask card shows.
 pub const DETAIL_LINES: usize = 12;
-/// The characters a note row holds before the frame has measured, and the fewest.
-pub const NOTE_COLS: usize = 80;
-pub const NOTE_COLS_FEWEST: usize = 20;
 pub const SPINNER_MS: u64 = 120;
 /// How far a text may overrun its width and still stand whole.
 pub const ELIDE_SLACK: f32 = 0.5;

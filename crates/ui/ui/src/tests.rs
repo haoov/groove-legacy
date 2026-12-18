@@ -13,6 +13,7 @@ mod completion;
 mod definition;
 mod diagnostics;
 mod diff;
+mod diff_budget;
 mod editing;
 mod feed;
 mod field;
@@ -39,7 +40,6 @@ mod modes;
 mod motion;
 mod mouse;
 mod overview;
-mod painted;
 mod panels;
 mod pasting;
 mod pending;
@@ -403,10 +403,4 @@ fn set_face(ui: &mut Ui, face: crate::views::session::Face) {
             ui.session.layout = view;
         }
     }
-}
-
-/// Two rects that stand in one place, float rounding aside.
-pub(crate) fn same_rect(a: groove_gfx::Rect, b: groove_gfx::Rect) -> bool {
-    let near = |x: f32, y: f32| (x - y).abs() < 0.01;
-    near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w) && near(a.h, b.h)
 }

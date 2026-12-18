@@ -5,7 +5,6 @@ use groove_controllers::workspace_service::Aligned;
 use groove_gfx::{Edges, Rect};
 use groove_types::{LineMark, RowKind};
 
-use super::notes::Inline;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -13,14 +12,8 @@ use crate::views::session::Face;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::shape::Panel;
 
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    (rect, body): (Rect, Rect),
-    app: &AppState,
-    ui: &Ui,
-    inline: &Inline,
-) {
-    let total = inline.total(super::row::count(app, ui, ui.session.face()));
+pub(super) fn draw(ctx: &mut Ctx, (rect, body): (Rect, Rect), app: &AppState, ui: &Ui) {
+    let total = super::row::count(app, ui, ui.session.face());
     if total == 0 {
         return;
     }
@@ -34,17 +27,16 @@ pub(super) fn draw(
     let starts = super::wrapping::wrap_of(app, ui).map(|(starts, _)| starts);
     let wrapped = Wrapped(starts.as_deref().map(Vec::as_slice));
     match ui.session.face() {
-        Face::File => whole(ctx, (rect, per), app, (inline, wrapped)),
-        _ => change(ctx, (rect, per), app, (inline, wrapped)),
+        Face::File => whole(ctx, (rect, per), app, wrapped),
+        _ => change(ctx, (rect, per), app, wrapped),
     }
     lens(ctx, rect, per, body, ui);
     ctx.hit(rect, Target::Map);
 }
 
-/// What the column stands for: the rows of the view, and the notes in them wrapped to `cols`.
-pub(crate) fn total(app: &AppState, ui: &Ui, cols: usize) -> usize {
-    let view = ui.session.face();
-    Inline::of(app, ui, view, cols).total(super::row::count(app, ui, view))
+/// What the column stands for: the rows of the view.
+pub(crate) fn total(app: &AppState, ui: &Ui) -> usize {
+    super::row::count(app, ui, ui.session.face())
 }
 
 /// The rows each row of the view stands on, while its lines wrap.
@@ -63,27 +55,16 @@ impl Wrapped<'_> {
 }
 
 /// The focused file of the change.
-fn change(
-    ctx: &mut Ctx,
-    (rect, per): (Rect, f32),
-    app: &AppState,
-    (inline, wrapped): (&Inline, Wrapped),
-) {
+fn change(ctx: &mut Ctx, (rect, per): (Rect, f32), app: &AppState, wrapped: Wrapped) {
     let changes = &app.workspace.changes;
     let Some(file) = changes.focused().and_then(|path| changes.get(path)) else {
         return;
     };
-    let run = run(inline, 0, wrapped.spread((0, changes.rows())).1);
+    let run = (0, wrapped.spread((0, changes.rows())).1);
     match super::row::is_read(app, &file.path) {
         true => read(ctx, rect, per, run),
-        false => band(ctx, (rect, per), run, file, (inline, wrapped)),
+        false => band(ctx, (rect, per), run, file, wrapped),
     }
-}
-
-/// Where a run of rows stands and how tall it is, with the notes inside it.
-fn run(inline: &Inline, start: usize, shown: usize) -> (usize, usize) {
-    let top = inline.shifted(start);
-    (top, inline.shifted(start + shown) - top)
 }
 
 /// A file already read: its own ground, and none of its marks.
@@ -95,12 +76,7 @@ fn read(ctx: &mut Ctx, rect: Rect, per: f32, at: (usize, usize)) {
 }
 
 /// The open file alone: what the change did to each of its lines.
-fn whole(
-    ctx: &mut Ctx,
-    (rect, per): (Rect, f32),
-    app: &AppState,
-    (inline, wrapped): (&Inline, Wrapped),
-) {
+fn whole(ctx: &mut Ctx, (rect, per): (Rect, f32), app: &AppState, wrapped: Wrapped) {
     let Some(open) = app.workspace.active() else {
         return;
     };
@@ -110,7 +86,7 @@ fn whole(
     }
     for (at, run, mark) in runs {
         let (at, run) = wrapped.spread((at, run));
-        marked(ctx, rect, per, inline.shifted(at), run, mark);
+        marked(ctx, rect, per, at, run, mark);
     }
 }
 
@@ -120,7 +96,7 @@ fn band(
     (rect, per): (Rect, f32),
     at: (usize, usize),
     file: &Aligned,
-    (inline, wrapped): (&Inline, Wrapped),
+    wrapped: Wrapped,
 ) {
     let (top, high) = at;
     let height = (high as f32 * per).max(ctx.tokens.hairline);
@@ -131,7 +107,7 @@ fn band(
     }
     for (at, run, mark) in runs(file) {
         let (at, run) = wrapped.spread((1 + at, run));
-        marked(ctx, rect, per, inline.shifted(at), run, mark);
+        marked(ctx, rect, per, at, run, mark);
     }
 }
 

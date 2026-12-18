@@ -6,8 +6,5 @@ mod code;
 pub(crate) mod delivery;
 
 pub(crate) use ask::asks_to;
-pub use code::{
-    Acting, Block, Field, Gutters, Header, Line, Noted, Outline, Rows, Tile, across_extent,
-    chars_of, code, code_at, height, label_role, visible,
-};
+pub use code::{Block, Gutters, across_extent, chars_of, code_at, height, visible};
 pub use delivery::{mr_link, review_said};

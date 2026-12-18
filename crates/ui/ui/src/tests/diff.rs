@@ -3,12 +3,10 @@ mod blame;
 mod empty;
 mod gaps;
 mod header;
-mod notes;
 mod noting;
 mod outline;
 mod pinned;
 mod pointer;
-mod prose;
 mod rows;
 mod stream;
 mod views;
@@ -35,16 +33,6 @@ pub(crate) fn opened() -> AppState {
     app
 }
 
-/// A thread `t1` of the MR on `anchor`, with nothing said yet.
-pub(crate) fn thread_on(anchor: &groove_types::Anchor) -> groove_types::Note {
-    groove_types::Note {
-        thread: "t1".into(),
-        anchor: Some(anchor.clone()),
-        resolved: false,
-        said: Vec::new(),
-    }
-}
-
 fn with_files() -> AppState {
     let mut app = full_app();
     let worktree = app
@@ -68,12 +56,6 @@ fn on_diff() -> Ui {
     let mut ui = Ui::default();
     ui.session.view = View::Diff;
     ui
-}
-
-/// How many characters a note row held in the frame `ui` draws.
-fn drawn_cols(app: &AppState, ui: &Ui) -> usize {
-    let hits = view(app, ui, window(), &mut Fonts::embedded()).1;
-    hits.wrap(hits.laid())
 }
 
 /// Every text the open file's rows drew.

@@ -8,7 +8,6 @@ use crate::hit::{Hits, Scroller};
 use crate::input::follow::across_at;
 use crate::keymap::{Action, Keymap};
 use crate::views::session::Face;
-use crate::views::session::diff::Inline;
 use crate::views::session::find::Finding;
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
@@ -110,14 +109,12 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
         crate::views::session::diff::edited(app, ui).is_some_and(|one| one.path == hit.path);
     let caret = hit.line.map(|line| Caret::new(line, hit.range.start));
     let wrapped = caret.filter(|_| holds && find.view == Face::File);
-    let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, hits, one)) {
+    let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, one)) {
         Some(row) => row as usize,
-        None => Inline::of(app, ui, find.view, hits.wrap(ui.session.surface())).shifted(match find
-            .view
-        {
+        None => match find.view {
             Face::File => hit.row,
             _ => crate::views::session::diff::wrapping::first_row(app, ui, hit.row),
-        }),
+        },
     };
     let same = holds || find.view != Face::File;
     let surface = ui.session.surface();

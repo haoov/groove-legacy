@@ -3,18 +3,15 @@
 use std::collections::BTreeMap;
 
 use groove_types::{
-    Mr, MrState, Note, ReviewMr, TimelineKind, Timestamp, WorktreeDelivery, WorktreeId,
-    WorktreeStatus,
+    Mr, MrState, ReviewMr, TimelineKind, Timestamp, WorktreeDelivery, WorktreeId, WorktreeStatus,
 };
 
-use crate::{Delivered, Held, Polling, listed};
+use crate::{Delivered, Held, Polling};
 
 #[derive(Debug, Default)]
 pub struct State {
     held: groove_types::Stamped<BTreeMap<WorktreeId, Held>>,
     pub poll: Polling,
-    /// The selected worktree's threads.
-    pub shown: Vec<Note>,
     /// What the forges ask this user to review.
     pub reviews: groove_types::Stamped<Vec<ReviewMr>>,
     /// Moves on with every answer taken for a worktree.
@@ -160,21 +157,6 @@ impl State {
             (MrAct::Edit | MrAct::Close, false) => Err("this worktree has no open merge request"),
             _ => Ok(()),
         }
-    }
-}
-
-impl State {
-    /// The notes the surface shows: this worktree's threads, and the findings of its draft.
-    pub fn show(
-        &mut self,
-        worktree: Option<&WorktreeId>,
-        draft: Option<&groove_types::ReviewDraft>,
-    ) {
-        let threads = worktree
-            .and_then(|one| self.held(one))
-            .map(Held::threads)
-            .unwrap_or_default();
-        self.shown = listed(threads, draft);
     }
 }
 

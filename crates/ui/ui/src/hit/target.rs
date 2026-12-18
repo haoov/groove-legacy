@@ -4,7 +4,7 @@ use groove_types::{SessionId, WorktreeId};
 
 use groove_types::DiffView;
 
-use super::{Answering, NoteButton, Picks};
+use super::{Answering, Picks};
 use crate::layout::Edge;
 
 /// A thing on screen the pointer can act on.
@@ -247,10 +247,6 @@ pub enum Target {
     Offered(usize),
     /// An agent's row in the sidebar: its card, opened and in sight.
     Subagent(String),
-    /// One button of a thread's own row, by the thread's id.
-    Note(String, NoteButton),
-    /// What the composer of the reply being typed offers.
-    Compose(super::Composing),
     Chart(crate::views::session::graphs::ChartHit),
     /// A container's cell in describe whose metric a click charts.
     ChartThis(String, crate::views::session::graphs::Metric),

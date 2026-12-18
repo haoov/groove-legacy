@@ -99,17 +99,6 @@ pub fn dispatch(
     }
 }
 
-/// The threads the surface shows: the selected worktree's.
-pub(crate) fn show(state: &mut AppState) {
-    let worktree = state.session.selected_worktree().map(|one| one.id.clone());
-    let open = state.session.selected();
-    let draft = worktree
-        .as_ref()
-        .and_then(|one| open?.drafts.get(one))
-        .cloned();
-    state.delivery.show(worktree.as_ref(), draft.as_ref());
-}
-
 /// The session a write belongs to, and the worktree and repo it lands on.
 #[derive(Debug, Clone)]
 pub(crate) struct Whose {

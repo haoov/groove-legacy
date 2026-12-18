@@ -158,7 +158,7 @@ impl<'a, A: App> Ctx<'a, A> {
         self.frame.rounded(rect, color, radius);
     }
 
-    pub(crate) fn hatched(&mut self, rect: Rect, color: Color, gap: f32) {
+    pub fn hatched(&mut self, rect: Rect, color: Color, gap: f32) {
         self.frame.hatched(rect, color, gap);
     }
 

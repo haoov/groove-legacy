@@ -94,6 +94,17 @@ fn a_reply_is_typed_under_its_thread_and_sent_on_enter() {
 }
 
 #[test]
+fn the_reply_takes_a_paste_without_its_carriage_returns() {
+    let (app, mut ui) = (owned(), on_mr());
+    pressed(&app, &mut ui, MrAct::Reply("t1".into()));
+    let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
+    let paste = crate::input::Input::Paste("  one\r\n  two\r\n".into());
+    crate::input::handle(paste, &mut ui, &app, &hits, window());
+    let typed = ui.session.noting.as_ref().map(|one| one.buffer.text());
+    assert_eq!(typed.as_deref(), Some("  one\n  two\n"));
+}
+
+#[test]
 fn resolve_and_delete_ask_the_forge() {
     let (app, mut ui) = (owned(), on_mr());
     let resolve = ThreadAct::Resolve {

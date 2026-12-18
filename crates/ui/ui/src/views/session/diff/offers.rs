@@ -1,14 +1,12 @@
-//! What a row offers the pointer: a file to fold, a gap to open.
+//! What a gap offers the pointer: its lines, from either end.
 
 use groove_gfx::{Align, Rect};
-use groove_types::{DiffView, RowKind};
+use groove_types::DiffView;
 
 use super::row::Side;
 
 use groove_controllers::workspace::Way;
 
-use super::notes::Slot;
-use super::row::Drawn;
 use crate::components::Gutters;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -17,47 +15,13 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::text::row as row_text;
 use groove_ui_kit::widgets::glass_hoverable;
 
-/// What a head row offers (fold, mark read) and what a gap offers (its lines, from either end).
-pub(super) fn marks(
-    ctx: &mut Ctx,
-    drawn: &[Rect],
-    slots: &[Slot],
-    rows: &[Drawn],
-    first: usize,
-    (gutters, view, side, rect): (Gutters, Face, Side, Rect),
-) {
-    ctx.clipped(rect, |ctx| {
-        for (line, slot) in drawn.iter().zip(slots) {
-            marked(ctx, *line, slot, rows, first, (gutters, view, side));
-        }
-    });
-}
-
-/// One row's marks: a gap's arrows, or a head's fold and read box.
-fn marked(
+/// The arrows a gap wears: down where the old line stands, up where the new one does.
+pub(super) fn gap_marks(
     ctx: &mut Ctx,
     line: Rect,
-    slot: &Slot,
-    rows: &[Drawn],
-    first: usize,
-    numbers: (Gutters, Face, Side),
+    row: usize,
+    (gutters, view, side): (Gutters, Face, Side),
 ) {
-    let Slot::Code(at) = slot else {
-        return;
-    };
-    let Some(row) = rows.get(at - first) else {
-        return;
-    };
-    if let Some(column) = row.marks.caret {
-        super::popup::anchor(ctx, line, column);
-    }
-    if let RowKind::Gap(_) = row.kind {
-        gap_marks(ctx, line, *at, numbers.0, numbers.1, numbers.2);
-    }
-}
-
-/// The arrows a gap wears: down where the old line stands, up where the new one does.
-fn gap_marks(ctx: &mut Ctx, line: Rect, row: usize, gutters: Gutters, view: Face, side: Side) {
     ctx.hit(line, Target::Gap { row, way: Way::All });
     for (at, way) in ways(ctx, line, gutters, view, side) {
         let arrow = match way {

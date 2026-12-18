@@ -54,7 +54,6 @@ pub(super) fn act(state: &mut AppState, services: &Services, spawner: &dyn Spawn
         DraftAct::Discard => return discarded(state, services, spawner, &whose),
     }
     let draft = draft.clone();
-    super::show(state);
     kept(services, spawner, &whose, draft);
 }
 
@@ -102,7 +101,6 @@ fn discarded(state: &mut AppState, services: &Services, spawner: &dyn Spawner, w
     if let Some(open) = state.session.get_mut(&whose.session) {
         open.drafts.remove(&whose.worktree.id);
     }
-    super::show(state);
     let (service, worktree) = (services.session.clone(), whose.worktree.id.clone());
     crate::spawn::record(spawner, async move { service.drop_draft(&worktree).await });
 }

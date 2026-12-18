@@ -1,4 +1,4 @@
-//! The file view's marks over its grid text, each on whole cells: gutter, bands, caret, faults, blame.
+//! The marks over the code's grid text, each on whole cells: ground, gutter, bands, caret, faults, blame.
 
 use groove_gfx::Rect;
 use groove_types::{Capture, RowKind};
@@ -15,23 +15,40 @@ use crate::views::session::diff::row::Marks;
 
 /// One row's marks, its number when it starts a line, its text's cells, and who last changed it.
 pub(super) struct Marked<'a> {
-    pub(super) number: Option<&'a str>,
+    /// A number a gutter cell, on a line's first row only.
+    pub(super) numbers: &'a [String],
     pub(super) marks: &'a Marks,
     pub(super) cells: usize,
     pub(super) blame: Option<(&'a str, Option<&'a str>)>,
+    pub(super) kind: RowKind,
+    /// A side of a split row with no line on it.
+    pub(super) empty: bool,
 }
 
 /// Where a row stands: the whole line, its text scrolled across, and the room the text is cut to.
 pub(super) type Placed = (Rect, Rect, Rect);
 
-/// The row's gutter, then the bands under its text.
+/// The row's ground and gutter, then the bands under its text; a blank side hatched, a gap ruled.
 pub(super) fn under(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked, block: Block) {
+    if row.empty {
+        let (color, gap) = (ctx.styles.hatch(), ctx.tokens.hatch);
+        return ctx.hatched(line, color, gap);
+    }
+    if let RowKind::Gap(_) = row.kind {
+        return ruled(ctx, line, ctx.styles.line());
+    }
+    if let Some(color) = ctx.styles.row_ground(row.kind) {
+        Panel::default().ground(color).draw(ctx, line);
+    }
     gutter(ctx, line, row, block);
-    ctx.clipped(room, |ctx| bands(ctx, text, row.marks));
+    ctx.clipped(room, |ctx| bands(ctx, text, row));
 }
 
 /// What stands over the row's text: what a fold hides, faults, the caret, the blame.
 pub(super) fn over(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked) {
+    if row.empty || matches!(row.kind, RowKind::Gap(_)) {
+        return;
+    }
     let marks = row.marks;
     let end = sized(text, ctx.cell.width, (row.cells, 0)).x;
     ctx.clipped(room, |ctx| {
@@ -72,13 +89,13 @@ fn gutter(ctx: &mut Ctx, line: Rect, row: &Marked, block: Block) {
             .ground(ctx.styles.mark(mark))
             .draw(ctx, edge);
     }
-    if let Some(number) = row.number {
-        let mut style = ctx.styles.code(Role::Ghost);
-        let worst = marks.faults.iter().map(|(_, _, severity)| *severity).min();
-        if let Some(severity) = worst {
-            style.color = ctx.styles.fault(severity);
-        }
-        let cell = block.cell(ctx, line, 0);
+    let mut style = ctx.styles.code(Role::Ghost);
+    let worst = marks.faults.iter().map(|(_, _, severity)| *severity).min();
+    if let Some(severity) = worst {
+        style.color = ctx.styles.fault(severity);
+    }
+    for (at, number) in row.numbers.iter().enumerate() {
+        let cell = block.cell(ctx, line, at);
         let wide = ctx.measure(number, &style);
         text_row(ctx, cell, cell.w - wide, number, style);
     }
@@ -91,7 +108,8 @@ fn gutter(ctx: &mut Ctx, line: Rect, row: &Marked, block: Block) {
 }
 
 /// The guides down the indent, the caret's word, the changed words, what a search found, the selection.
-fn bands(ctx: &mut Ctx, text: Rect, marks: &Marks) {
+fn bands(ctx: &mut Ctx, text: Rect, row: &Marked) {
+    let marks = row.marks;
     let (guide, thin) = (ctx.styles.guide(), ctx.tokens.hairline);
     for column in &marks.outline.guides {
         let down = strip(text, at(ctx, *column), thin);
@@ -101,7 +119,7 @@ fn bands(ctx: &mut Ctx, text: Rect, marks: &Marks) {
     for one in &marks.outline.occurs {
         text_band(ctx, text, cells_of(ctx, *one), occurs);
     }
-    if let Some(color) = ctx.styles.word(RowKind::Context, marks.mark) {
+    if let Some(color) = ctx.styles.word(row.kind, marks.mark) {
         for one in &marks.words {
             text_band(ctx, text, cells_of(ctx, *one), color);
         }

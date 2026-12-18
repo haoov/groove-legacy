@@ -42,54 +42,6 @@ pub struct Said {
     pub at: Timestamp,
 }
 
-/// A thread of the merge request to act on; `anchor` is absent on a comment on the MR itself.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Note {
-    /// The forge's id of the thread.
-    pub thread: String,
-    pub anchor: Option<Anchor>,
-    pub resolved: bool,
-    pub said: Vec<Said>,
-}
-
-/// What a draft finding's thread opens with, its place in the draft after it.
-pub const DRAFTED: &str = "draft:";
-
-impl Note {
-    /// The finding's place in the review draft, where the note is one.
-    pub fn drafted(&self) -> Option<usize> {
-        drafted(&self.thread)
-    }
-
-    /// What the list shows first: the words it opens with.
-    pub fn opening(&self) -> Option<&Said> {
-        self.said.first()
-    }
-
-    pub fn at(&self) -> Option<Timestamp> {
-        self.opening().map(|said| said.at)
-    }
-
-    /// How many replies stand under the opening words.
-    pub fn replies(&self) -> usize {
-        self.said.len().saturating_sub(1)
-    }
-
-    /// Whether the note stands on any of these rows of this file.
-    pub fn over(&self, path: &str, lines: (u32, u32)) -> bool {
-        self.anchor.as_ref().is_some_and(|one| {
-            one.path == path && one.start_line <= lines.1 && lines.0 <= one.end_line
-        })
-    }
-
-    /// Whether the note stands on this row of this file.
-    pub fn on(&self, path: &str, line: u32) -> bool {
-        self.anchor
-            .as_ref()
-            .is_some_and(|one| one.path == path && one.rows().contains(&line))
-    }
-}
-
 /// The labels Conventional Comments names.
 pub const LABELS: [&str; 12] = [
     "praise",
@@ -163,9 +115,4 @@ pub fn decorated(body: &str, decoration: &str) -> String {
         Labelled::prefix(held.label, &decorations),
         held.rest
     )
-}
-
-/// The finding's place in the review draft, where `thread` names one.
-pub fn drafted(thread: &str) -> Option<usize> {
-    thread.strip_prefix(DRAFTED)?.parse().ok()
 }

@@ -116,20 +116,6 @@ fn a_field_on_a_mode_not_shown_takes_no_paste() {
 }
 
 #[test]
-fn the_reply_takes_a_paste_without_its_carriage_returns() {
-    let mut app = crate::tests::diff::opened();
-    let mut ui = Ui::default();
-    ui.session.view = View::Diff;
-    let anchor = groove_types::Anchor::line("src/lib.rs", 0);
-    app.delivery.shown = vec![crate::tests::diff::thread_on(&anchor)];
-    *ui.session.noting = Some(crate::views::session::Noting::reply(anchor, "t1".into()));
-    ui.focus = crate::Focus::Middle;
-    paste("  one\r\n  two\r\n", &mut ui, &app);
-    let typed = ui.session.noting.as_ref().map(|one| one.buffer.text());
-    assert_eq!(typed.as_deref(), Some("  one\n  two\n"));
-}
-
-#[test]
 fn on_the_overview_the_hidden_open_file_takes_no_key_and_no_paste() {
     let app = crate::tests::diff::opened();
     let mut ui = Ui {

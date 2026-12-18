@@ -5,7 +5,6 @@ use groove_types::{BlameLine, Timestamp};
 use groove_ui_kit::base::tokens::REST_MS;
 use groove_ui_kit::text::since;
 
-use super::row::Drawn;
 use crate::ctx::Ctx;
 use crate::views::session::View;
 use crate::{Focus, Ui};
@@ -68,12 +67,6 @@ pub(super) fn said(app: &AppState, ui: &Ui, (tick, now): (u64, Timestamp)) -> Op
 /// What a surface says after the caret's line; the old side of a split says nothing.
 pub(super) fn shown(ctx: &Ctx, app: &AppState, ui: &Ui, new_side: bool) -> Option<Said> {
     new_side.then(|| said(app, ui, (ctx.tick, ctx.now)))?
-}
-
-/// The blame the caret's row carries.
-pub(super) fn on<'a>(row: &Drawn, said: Option<&'a Said>) -> Option<(&'a str, Option<&'a str>)> {
-    let said = said.filter(|_| row.marks.caret.is_some())?;
-    Some((said.text.as_str(), said.sha.as_deref()))
 }
 
 /// `Author, 5d ago · a1b2c3d`.

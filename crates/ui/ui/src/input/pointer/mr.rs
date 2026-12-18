@@ -13,7 +13,7 @@ pub(super) fn acted(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
     let thread = |act: ThreadAct| vec![Command::Delivery(delivery::Command::Thread(act))];
     match act {
         MrAct::Show(id) => match anchored(app, &id) {
-            Some((anchor, resolved)) => on_base(ui, (&id, resolved), anchor),
+            Some(anchor) => on_base(ui, anchor),
             None => Vec::new(),
         },
         MrAct::Reply(id) => {
@@ -45,7 +45,7 @@ fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
         MrAct::DropFinding(at) => drafted(DraftAct::Drop(at)),
         MrAct::Post => drafted(DraftAct::Post),
         MrAct::Redraft(part) => redraft(ui, app, part),
-        MrAct::ShowAt(path, line) => on_base(ui, ("", false), Anchor::line(path, line)),
+        MrAct::ShowAt(path, line) => on_base(ui, Anchor::line(path, line)),
         MrAct::Review => fixed(app, "groove:co-review", |read| read.details.web_url.clone()),
         MrAct::Create => created(app),
         MrAct::OpenJob(id, name) => job_opened(ui, (id, name), false),
@@ -66,11 +66,11 @@ fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
 }
 
 /// `DIFF` against the base, where a line of the MR stands whether or not the work is local.
-fn on_base(ui: &mut Ui, thread: (&str, bool), anchor: Anchor) -> Vec<Command> {
+fn on_base(ui: &mut Ui, anchor: Anchor) -> Vec<Command> {
     let base = workspace::Command::SetMode {
         mode: groove_types::DiffMode::Base,
     };
-    let shown = super::sidebar::revealed(ui, thread, anchor);
+    let shown = super::sidebar::revealed(ui, anchor);
     std::iter::once(Command::Workspace(base))
         .chain(shown)
         .collect()
@@ -103,13 +103,13 @@ fn said(app: &AppState, thread: &str, note: &str) -> Option<String> {
 }
 
 /// Where the thread's first note stands in the diff, and whether it is resolved.
-fn anchored(app: &AppState, id: &str) -> Option<(Anchor, bool)> {
+fn anchored(app: &AppState, id: &str) -> Option<Anchor> {
     let thread: &MrThread = read(app)?.threads.iter().find(|one| one.id == id)?;
     let first = thread.notes.first()?;
     let at = first.position.as_ref()?;
     let path = at.new_path.clone().or_else(|| at.old_path.clone())?;
     let line = at.new_line.or(at.old_line).unwrap_or(1);
-    Some((Anchor::line(path, line), first.resolved))
+    Some(Anchor::line(path, line))
 }
 
 /// The skill sent to the session's agent, aimed at what `aimed` names.

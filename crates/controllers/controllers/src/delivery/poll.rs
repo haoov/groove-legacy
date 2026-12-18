@@ -97,7 +97,7 @@ fn answered(
 ) {
     match read {
         Ok(Some(delivered)) if state.delivery.held(&whose.worktree.id).is_some() => {
-            return took(state, services, spawner, whose, delivered);
+            took(state, services, spawner, whose, delivered);
         }
         Ok(Some(delivered)) => {
             state
@@ -110,7 +110,6 @@ fn answered(
             state.failed(e);
         }
     }
-    moved(state);
 }
 
 /// One MR in hand from a write: onto the state, its lines onto its session's log.
@@ -126,10 +125,4 @@ pub(crate) fn took(
         let (kind, at) = (line.kind, &whose.worktree.id);
         crate::timeline::log(services, spawner, &whose.session, kind, &line.subject, at);
     }
-    moved(state);
-}
-
-/// What reads the MRs: the surface's notes.
-fn moved(state: &mut AppState) {
-    super::show(state);
 }

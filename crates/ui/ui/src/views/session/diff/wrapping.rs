@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use groove_controllers::AppState;
 
-use super::row::{Drawn, edited, text_of};
+use super::row::{edited, text_of};
 use crate::Ui;
 use crate::components::cells::Wrap;
 use crate::views::session::Face;
@@ -142,23 +142,6 @@ pub(super) fn parts(text: &str, width: usize, cols: usize) -> usize {
     groove_controllers::workspace_service::breaks(text, width, cols, |_| {})
 }
 
-/// The rows in `window`, each the piece of its line's whole row that it shows.
-pub(super) fn pieced(
-    window: std::ops::Range<usize>,
-    (starts, cols): (&[usize], usize),
-    whole: impl FnOnce(std::ops::Range<usize>) -> Vec<Drawn>,
-) -> Vec<Drawn> {
-    let first = line_of(starts, window.start).0;
-    let last = line_of(starts, window.end.saturating_sub(1)).0;
-    let rows = whole(first..last + 1);
-    window
-        .filter_map(|row| {
-            let (line, part) = line_of(starts, row);
-            Some(piece(rows.get(line - first)?, part, cols))
-        })
-        .collect()
-}
-
 /// The first row a line of the view stands on: itself while nothing wraps.
 pub(crate) fn first_row(app: &AppState, ui: &Ui, line: usize) -> usize {
     match wrap_of(app, ui) {
@@ -173,29 +156,6 @@ pub(crate) fn line_of(starts: &[usize], row: usize) -> (usize, usize) {
         .partition_point(|start| *start <= row)
         .saturating_sub(1);
     (line, row - starts[line])
-}
-
-/// One of a line's rows: its columns from where the row breaks, the numbers on its first row only.
-pub(super) fn piece(whole: &Drawn, part: usize, cols: usize) -> Drawn {
-    let on = crate::components::cells::Wrap::of(&whole.text, 1, cols).cells(part);
-    let (from, to) = (on.start, on.end);
-    let cells = crate::components::cells::width(&whole.text);
-    let (bytes, lead) = groove_controllers::workspace_service::bytes_of(&whole.text, from..to);
-    let mut spans = groove_types::spans_within(&whole.spans, bytes.clone());
-    for span in &mut spans {
-        span.range = span.range.start + lead..span.range.end + lead;
-    }
-    Drawn {
-        text: " ".repeat(lead) + &whole.text[bytes],
-        spans,
-        gutters: match part {
-            0 => whole.gutters.clone(),
-            _ => vec![String::new(); whole.gutters.len()],
-        },
-        kind: whole.kind,
-        empty: whole.empty,
-        marks: whole.marks.piece(part, (from, to), to >= cells),
-    }
 }
 
 /// The row the caret stands on, among the wrapped rows of the file view.

@@ -34,7 +34,7 @@ pub(crate) use counted::Counted;
 use counted::Counts;
 pub(crate) use field::{Choice, Field, Typed};
 pub(crate) use fold::{Fold, Look};
-pub(crate) use ink::Pen;
+pub(crate) use ink::{Ink, Pen};
 pub(crate) use items::{Item, Itemed, whole};
 pub(crate) use out::Out;
 pub(crate) use paint::paint;

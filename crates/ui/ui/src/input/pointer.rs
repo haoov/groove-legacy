@@ -195,8 +195,6 @@ fn acted(
         Some(Target::Against(mode)) => one(workspace::Command::SetMode { mode }),
         Some(Target::Code) => selecting(point, ui, app, hits, metrics),
         Some(Target::Read(path)) => one(workspace::Command::MarkRead { path }),
-        Some(Target::Note(origin, button)) => surface::noted(ui, app, origin, button),
-        Some(Target::Compose(asked)) => surface::composing(ui, asked),
         Some(Target::Gap { row, way }) => one(workspace::Command::OpenGap { row, way }),
         Some(Target::Finding) => finding(ui),
         Some(Target::Map) => mapping(point.1, ui, app, hits, metrics),
@@ -254,7 +252,7 @@ fn opened(ui: &mut Ui, app: &AppState, path: String) -> Vec<Command> {
 }
 
 fn viewing(ui: &mut Ui, app: &AppState, view: DiffView, at: (&Hits, Metrics)) -> Vec<Command> {
-    switch(ui, app, view, at);
+    switch(ui, app, view, at.1);
     Vec::new()
 }
 

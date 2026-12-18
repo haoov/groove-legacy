@@ -117,8 +117,6 @@ pub struct SessionUi {
     pub naming: Option<Naming>,
     /// A reply being typed under a thread.
     pub noting: groove_types::Stamped<Option<Noting>>,
-    /// The resolved threads opened out of their fold.
-    pub unfolded: Vec<String>,
     /// The row NORMAL holds where no line stands, and the caret it was held at.
     pub held_row: Option<(Surface, usize, groove_types::Caret)>,
     /// The display column `j` `k` keep, and the caret they left, until it moves another way.

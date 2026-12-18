@@ -5,7 +5,6 @@ use groove_controllers::AppState;
 use groove_gfx::{Edges, Rect};
 use groove_ui_kit::layout::{Spec, column_in, row_in};
 
-use super::Inline;
 use crate::Ui;
 use crate::ctx::Ctx;
 
@@ -52,11 +51,8 @@ fn mapped(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
         body,
         [Spec::fill(), wide(ctx.tokens.sm), wide(ctx.tokens.map_thin)],
     );
-    let cols = super::surface::note_cols(ctx, body, app, ui);
-    ctx.app.hits.wraps(ui.session.surface(), cols);
-    let inline = Inline::of(app, ui, ui.session.face(), cols);
-    super::map::draw(ctx, (map, body), app, ui, &inline);
-    super::rows(ctx, body, app, ui, &inline);
+    super::map::draw(ctx, (map, body), app, ui);
+    super::rows(ctx, body, app, ui);
 }
 
 /// The band and the file's rows in `column`, which the cluster write's band may stand over.

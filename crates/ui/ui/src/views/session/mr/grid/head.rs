@@ -49,9 +49,9 @@ pub(super) fn replied<'a>(note: &'a MrNote, owner: Owner<'a>) -> Row<'a> {
 /// `■ issue (blocking)  values.yaml:12`: its label in its colour, the line it is about.
 pub(super) fn finding<'a>(one: &'a Finding) -> Row<'a> {
     let labelled = groove_types::labelled(&one.body);
-    let role = labelled.as_ref().map_or(Role::Faint, |said| {
-        crate::components::label_role(said.label)
-    });
+    let role = labelled
+        .as_ref()
+        .map_or(Role::Faint, |said| label_role(said.label));
     let mut row = Row::blank();
     row.to(INSET).push(Span::icon(Mark::Item, role));
     row.to(WORDS);
@@ -76,4 +76,16 @@ pub(super) fn commit<'a>(sha: &'a str, subject: &'a str) -> Row<'a> {
         .push(Span::thin(subject, Role::Text));
     row.target = Some(Target::Commit(sha.to_string()));
     row
+}
+
+/// The colour a Conventional Comments label reads in.
+fn label_role(label: &str) -> Role {
+    match label {
+        "issue" => Role::Bad,
+        "suggestion" => Role::Working,
+        "question" => Role::Attention,
+        "todo" => Role::Warn,
+        "praise" => Role::Ok,
+        _ => Role::Faint,
+    }
 }

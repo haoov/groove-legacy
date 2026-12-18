@@ -7,7 +7,7 @@ use crate::Ui;
 use crate::hit::Target;
 use groove_ui_kit::base::tokens::Tokens;
 
-/// What the band standing over the rows says, its coloured runs joined.
+/// What the band standing over the rows says, its runs joined with no blank.
 fn band(app: &AppState, ui: &Ui) -> String {
     let (frame, hits) = view_of(app, ui);
     let Some(pinned) = hits.rect_of(&Target::Pinned) else {
@@ -19,7 +19,7 @@ fn band(app: &AppState, ui: &Ui) -> String {
         .skip(1)
         .flat_map(|layer| layer.texts.iter())
         .filter(|run| pinned.contains(run.x, run.y))
-        .map(|run| run.text.as_str())
+        .flat_map(|run| run.text.chars().filter(|one| !one.is_whitespace()))
         .collect()
 }
 
@@ -46,7 +46,7 @@ fn the_scopes_above_the_first_row_stand_over_it() {
     let band = band(&app, &ui);
     for scope in ["mod one {", "impl Two {", "fn three() {"] {
         assert!(
-            band.contains(scope.trim()),
+            band.contains(&scope.replace(' ', "")),
             "{scope} stands over the rows: {band}"
         );
     }
@@ -69,7 +69,7 @@ fn a_scope_the_band_covers_is_pinned_at_once_and_not_a_scroll_later() {
     *ui.session.scroll_mut() = 2.0 * line;
     let said = band(&app, &ui);
     assert!(
-        said.contains("fn three()"),
+        said.contains("fnthree()"),
         "the row under the band is named by it: {said}"
     );
 }
@@ -81,5 +81,5 @@ fn a_scope_stands_over_the_rows_as_soon_as_its_line_leaves_the_top() {
     ui.session.view = crate::views::session::View::Files;
     *ui.session.scroll_mut() = Tokens::new(1.0).line / 3.0;
     let said = band(&app, &ui);
-    assert!(said.contains("mod one {"), "not a whole line later: {said}");
+    assert!(said.contains("modone{"), "not a whole line later: {said}");
 }

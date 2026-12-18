@@ -6,7 +6,7 @@ use groove_types::Caret;
 
 use crate::components::cells::Wrap;
 use crate::hit::Hits;
-use crate::views::session::diff::{Inline, text_at};
+use crate::views::session::diff::text_at;
 use crate::views::session::{Face, View};
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
@@ -23,7 +23,7 @@ pub fn follow(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
         return;
     };
     let line = metrics.tokens().line;
-    let Some(row) = row_of(ui, app, hits, caret) else {
+    let Some(row) = row_of(ui, app, caret) else {
         return;
     };
     *ui.session.scroll_mut() = into_view(ui.session.scroll(), row * line, line, rect.h);
@@ -51,10 +51,8 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
             return;
         }
     }
-    let (Some(rect), Some(row)) = (
-        hits.code_rect(ui.session.surface()),
-        row_of(ui, app, hits, *at),
-    ) else {
+    let (Some(rect), Some(row)) = (hits.code_rect(ui.session.surface()), row_of(ui, app, *at))
+    else {
         return;
     };
     let line = metrics.tokens().line;
@@ -63,8 +61,8 @@ pub fn land(ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
     (ui.session.centred, ui.session.followed) = (servers.landings, Some(*at));
 }
 
-/// The surface's row the caret stands on, notes counted.
-pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Option<f32> {
+/// The surface's row the caret stands on.
+pub(super) fn row_of(ui: &Ui, app: &AppState, caret: Caret) -> Option<f32> {
     let face = ui.session.face();
     let line = match face {
         Face::File => Some(caret.line),
@@ -80,7 +78,7 @@ pub(super) fn row_of(ui: &Ui, app: &AppState, hits: &Hits, caret: Caret) -> Opti
         }
         None => line,
     };
-    Some(Inline::of(app, ui, face, hits.wrap(ui.session.surface())).shifted(code?) as f32)
+    Some(code? as f32)
 }
 
 /// Scrolls the surface so its row `row` stands in sight.

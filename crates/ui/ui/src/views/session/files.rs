@@ -45,12 +45,16 @@ pub(crate) fn changed(app: &AppState) -> &[FileDiff] {
     app.workspace.files_of(selected)
 }
 
-/// Whether a note of this session stands on a file.
+/// Whether a thread of the MR, or a finding of its draft, stands on a file.
 pub(super) fn noted(app: &AppState, path: &str) -> bool {
-    app.delivery
-        .shown
-        .iter()
-        .any(|note| note.anchor.as_ref().is_some_and(|one| one.path == path))
+    use crate::views::session::mr::{draft_of, read};
+    let on = |note: &groove_types::MrNote| {
+        let at = note.position.as_ref().filter(|_| note.resolvable);
+        at.and_then(|one| one.new_path.as_deref()) == Some(path)
+    };
+    let threads = read(app).map_or(&[][..], |one| &one.threads[..]);
+    let found = draft_of(app).is_some_and(|one| one.findings.iter().any(|at| at.path == path));
+    found || threads.iter().any(|one| one.notes.first().is_some_and(on))
 }
 
 /// Where a list row's text starts past the mark that leads it at `indent`.

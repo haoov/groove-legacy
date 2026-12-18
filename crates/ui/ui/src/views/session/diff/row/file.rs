@@ -1,12 +1,11 @@
-//! The file view's rows: the buffer's lines as they stand now, wrapped or folded.
+//! The file view's marks: the buffer's lines as they stand now.
 
 use std::ops::Range;
 
 use groove_controllers::AppState;
 use groove_controllers::workspace_service::{Block, display_of};
-use groove_types::RowKind;
 
-use super::{Drawn, Marks, Outline, caret, columns_in, edited, held_in, matched, occurs, standing};
+use super::{Marks, Outline, caret, columns_in, edited, held_in, matched, occurs, standing};
 use crate::Ui;
 use crate::views::session::diff::blocks;
 use crate::views::session::diff::shown::Line;
@@ -16,27 +15,6 @@ pub(in crate::views::session::diff) struct Filed {
     pub(in crate::views::session::diff) line: Line,
     pub(in crate::views::session::diff) at: usize,
     pub(in crate::views::session::diff) marks: Marks,
-}
-
-/// The rows in `window`: the buffer's lines, or their pieces while the lines wrap.
-pub(super) fn whole(app: &AppState, ui: &Ui, window: Range<usize>) -> Vec<Drawn> {
-    let drawn = |rows| filed(app, ui, rows).into_iter().map(owned).collect();
-    let Some((starts, cols)) = super::super::wrapping::wrap_of(app, ui) else {
-        return drawn(window);
-    };
-    super::super::wrapping::pieced(window, (&starts, cols), drawn)
-}
-
-/// A line as a row that owns its text, for the surfaces that draw notes among the lines.
-fn owned(one: Filed) -> Drawn {
-    Drawn {
-        text: one.line.text.clone(),
-        spans: one.line.spans.clone(),
-        gutters: vec![(one.at + 1).to_string()],
-        kind: RowKind::Context,
-        empty: false,
-        marks: one.marks,
-    }
 }
 
 /// The lines of the buffer in `lines`, marked where the file's change touched them; no text copied.

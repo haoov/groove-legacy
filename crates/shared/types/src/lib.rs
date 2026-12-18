@@ -102,7 +102,7 @@ pub use mr::{
 };
 pub use naming::{explorer_branch, is_explorer_branch, names_session};
 pub use narrowing::{fuzzy, occurrences, score};
-pub use note::{Anchor, DRAFTED, LABELS, Labelled, Note, Said, decorated, drafted, labelled};
+pub use note::{Anchor, LABELS, Labelled, Said, decorated, labelled};
 pub use panes::Panes;
 pub use pinned::Pin;
 pub use plan::{Author, Op, Plan, Step, StepState, Summary};

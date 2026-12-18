@@ -9,12 +9,10 @@ use std::ops::Range;
 
 use groove_controllers::AppState;
 use groove_controllers::workspace_service::{Buffer, Opened, display_of};
-use groove_types::{Caret, Highlight, LineMark, RowKind};
+use groove_types::{Caret, LineMark};
 
-use self::file::whole;
 pub(super) use self::file::{Filed, filed};
-use self::stream::streamed;
-pub(super) use self::stream::tall;
+pub(super) use self::stream::{Streamed, blank, kind, marked, source, tall};
 use crate::components::cells::Wrap;
 use crate::editor::{Editing, Editor};
 use crate::views::session::Face;
@@ -25,18 +23,6 @@ use crate::{Focus, Ui};
 pub(super) enum Side {
     Old,
     New,
-}
-
-/// A row as the surface needs it, owned.
-#[derive(Default)]
-pub(super) struct Drawn {
-    pub(super) text: String,
-    pub(super) spans: Vec<Highlight>,
-    pub(super) gutters: Vec<String>,
-    pub(super) kind: RowKind,
-    /// A side of a split row with no line on it.
-    pub(super) empty: bool,
-    pub(super) marks: Marks,
 }
 
 /// What a row draws besides its text, in the columns the row draws.
@@ -72,20 +58,6 @@ impl Outline {
             guides: guides.to_vec(),
             ..self
         }
-    }
-}
-
-/// The rows of one view inside `window`: the open file, or every changed file in turn.
-pub(super) fn drawn(
-    app: &AppState,
-    ui: &Ui,
-    view: Face,
-    side: Side,
-    window: Range<usize>,
-) -> Vec<Drawn> {
-    match view {
-        Face::File => whole(app, ui, window),
-        Face::Stream(view) => streamed(app, ui, view, side, window),
     }
 }
 
@@ -167,17 +139,13 @@ pub(super) fn caret(ui: &Ui, buffer: &Buffer) -> Option<Caret> {
     here.then(|| buffer.caret())
 }
 
-/// The file and new-side line a row shows, and the column its piece starts at; a note's row shows none.
+/// The file and new-side line a row shows, and the column its piece starts at.
 pub(crate) fn line_at(
     app: &AppState,
     ui: &Ui,
-    (view, cols): (Face, usize),
+    view: Face,
     row: usize,
 ) -> Option<(String, usize, usize)> {
-    let super::notes::Slot::Code(row) = super::notes::Inline::of(app, ui, view, cols).slot(row)
-    else {
-        return None;
-    };
     let wrap = super::wrapping::wrap_of(app, ui);
     let (row, part) = match &wrap {
         Some((starts, _)) => super::wrapping::line_of(starts, row),

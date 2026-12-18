@@ -67,9 +67,8 @@ fn a_click_on_a_wrapped_row_lands_along_its_line() {
         "line 30 takes two rows"
     );
     let row = starts[line] + 1;
-    let (path, at, from) =
-        crate::views::session::diff::line_at(&app, &ui, (ui.session.face(), 0), row)
-            .expect("a code row");
+    let (path, at, from) = crate::views::session::diff::line_at(&app, &ui, ui.session.face(), row)
+        .expect("a code row");
     assert_eq!((path.as_str(), at, from), ("src/lib.rs", line, cols));
 }
 
@@ -194,7 +193,7 @@ fn a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it() {
         "nothing to scroll sideways"
     );
     let landed =
-        crate::views::session::diff::line_at(&app, &ui, (ui.session.face(), 0), starts[row] + 1);
+        crate::views::session::diff::line_at(&app, &ui, ui.session.face(), starts[row] + 1);
     assert_eq!(landed, Some(("src/lib.rs".to_string(), 1, cols)));
 }
 

@@ -3,6 +3,7 @@
 mod blame;
 pub(crate) mod blocks;
 pub(crate) mod completion;
+pub(crate) mod diffed;
 pub(crate) mod faults;
 pub(crate) mod finder;
 mod header;
@@ -10,16 +11,13 @@ mod held;
 mod lined;
 mod map;
 pub(crate) mod moded;
-mod notes;
 mod offers;
-pub(crate) mod painted;
 mod pinned;
 pub(crate) mod popup;
 mod row;
 mod scroll;
 pub(crate) mod shown;
 mod surface;
-mod words;
 pub(crate) mod wrap;
 pub(crate) mod wrapping;
 
@@ -37,25 +35,21 @@ pub use blame::Spot;
 pub(crate) use blame::{rested, spot};
 pub(crate) use held::held;
 pub(crate) use map::total as rows_of;
-pub(crate) use notes::{Inline, Slot, noting_drawn};
 pub use popup::Pointed;
 pub(crate) use row::gap_at;
 pub(crate) use row::{edited, is_read, line_at, text_at};
 pub(crate) use scroll::scrolled;
 
 /// The surface's rows with their numbers, the scopes held above them, and the find bar.
-fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) {
-    surface::rows(ctx, body, app, ui, inline);
+fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
+    surface::rows(ctx, body, app, ui);
     let numbers = surface::numbers(app, ui, ui.session.face());
-    pinned::draw(ctx, body, app, ui, (inline, numbers));
+    pinned::draw(ctx, body, app, ui, numbers);
 }
 
 /// The buffer the editor shows, whole, in `body`: what an object's YAML tab draws.
 pub(crate) fn editor(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
-    let cols = surface::note_cols(ctx, body, app, ui);
-    ctx.app.hits.wraps(ui.session.surface(), cols);
-    let inline = Inline::of(app, ui, ui.session.face(), cols);
-    rows(ctx, body, app, ui, &inline);
+    rows(ctx, body, app, ui);
     let code = crate::hit::Scroller::Code(ui.session.surface());
     let extent = ctx.app.hits.extent(code);
     let offset = ui.session.scroll().min(extent);

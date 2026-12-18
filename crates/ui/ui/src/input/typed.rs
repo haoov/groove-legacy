@@ -3,7 +3,6 @@
 use groove_controllers::AppState;
 
 use crate::views::session::View;
-use crate::views::session::diff::noting_drawn;
 use crate::views::session::resources::ObjectView;
 use crate::{Focus, Ui};
 
@@ -24,7 +23,6 @@ pub(super) enum Typed {
 pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
     let session = &ui.session;
     let mode = session.view;
-    let code = matches!(mode, View::Diff | View::Files);
     let resources = mode.kube();
     let side = !session.folded;
     let naming = matches!(ui.focus, Focus::Middle | Focus::Sidebar);
@@ -33,7 +31,6 @@ pub(super) fn keyed(ui: &Ui, app: &AppState) -> Option<Typed> {
         _ if naming && side && session.naming.is_some() && mode == View::Files => {
             Some(Typed::Naming)
         }
-        _ if noting && code && noting_drawn(app, ui) => Some(Typed::Noting),
         _ if noting && mode == View::Forge && crate::views::session::mr::replying(app, ui) => {
             Some(Typed::Noting)
         }

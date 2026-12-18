@@ -57,11 +57,14 @@ holds the layers of that engine and the rules each layer follows. The engine liv
   once for its id, so a keystroke lays its own line and a still frame lays none. Enforced by
   `a_keystroke_lays_its_line_alone_and_a_parse_that_changes_no_colour_lays_none` and
   `a_new_line_lays_the_two_lines_it_made_and_none_after`.
-- **The file view's text is rows of the grid.** Files and an object's YAML lay each line's
-  rows once under its id, by line, never by page. The gutter, the bands under the text and the
-  marks over it are painted around those rows each frame, on whole cells, from the kept line:
-  no line is copied for a frame. A file with notes on it still draws through the code surface
-  until the diff moves.
+- **The code's text is rows of the grid.** `FILES` and an object's YAML lay each line's rows
+  once under its id, by line, never by page. `DIFF` lays the focused file as one block, each of
+  its rows an item named by its side and line, kept while that line's id holds. Split lays the
+  two sides as two grids under one scroll. The grounds, the gutter, the bands and the marks
+  are painted around those rows each frame, on whole cells: no line is copied for a frame. The
+  scopes pinned over `FILES` are its lines as the grid paints them. Enforced by
+  `a_still_frame_of_a_long_diff_lays_no_row` and
+  `a_keystroke_in_a_diffed_line_lays_that_line_s_rows_alone`.
 - **A wrapped row never splits a wide character.** A wide character that would start on a row's
   last cell starts the next row, and the cell it leaves stays blank. Enforced by
   `a_wrapped_line_of_wide_characters_never_splits_one_across_two_rows` and

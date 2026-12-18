@@ -1,13 +1,11 @@
 //! What the pointer can reach: the last rect registered over a point wins.
 
 pub mod chat;
-mod note;
 mod pointing;
 pub mod read;
 mod target;
 mod wake;
 
-pub use note::{Composing, NoteButton};
 pub use pointing::{Answering, Picks};
 pub use target::Target;
 
@@ -118,7 +116,6 @@ const EXTENTS: usize = SCROLLERS + 2 * Surface::ALL.len();
 struct Coded {
     rect: Option<Rect>,
     shown: std::ops::Range<usize>,
-    wrap: usize,
     chars: Chars,
     caret: Option<(f32, f32)>,
 }
@@ -208,15 +205,6 @@ impl Hits {
 
     pub fn shown(&self, surface: Surface) -> std::ops::Range<usize> {
         self.coded[surface.at()].shown.clone()
-    }
-
-    /// How many characters a note row of `surface` holds, as this frame measured it.
-    pub fn wraps(&mut self, surface: Surface, cols: usize) {
-        self.coded[surface.at()].wrap = cols;
-    }
-
-    pub fn wrap(&self, surface: Surface) -> usize {
-        self.coded[surface.at()].wrap
     }
 
     /// Where `surface`'s characters went, for the click that follows.

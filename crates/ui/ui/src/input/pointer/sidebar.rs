@@ -4,15 +4,8 @@ use groove_controllers::Command;
 
 use crate::Ui;
 
-/// `DIFF` on the thread's file at its line, a resolved thread unfolded.
-pub(super) fn revealed(
-    ui: &mut Ui,
-    (thread, resolved): (&str, bool),
-    anchor: groove_types::Anchor,
-) -> Vec<Command> {
-    if resolved && !ui.session.unfolded.iter().any(|one| one == thread) {
-        ui.session.unfolded.push(thread.to_string());
-    }
+/// `DIFF` on the anchor's file at its line.
+pub(super) fn revealed(ui: &mut Ui, anchor: groove_types::Anchor) -> Vec<Command> {
     ui.focus = crate::Focus::Middle;
     ui.session.pick(crate::views::session::View::Diff);
     ui.session.revealing = Some((anchor.path.clone(), anchor.start_line));

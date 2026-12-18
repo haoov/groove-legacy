@@ -1,4 +1,4 @@
-//! The row NORMAL holds where no line of the file stands: a thread's, a gap's, a deleted line's.
+//! The row NORMAL holds where no line of the file stands: a gap's, a deleted line's.
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;

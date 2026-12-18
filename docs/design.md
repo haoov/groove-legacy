@@ -86,7 +86,7 @@ its row.
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
   by row, a click lands along the line, its number stands on its first row only, and nothing
   scrolls sideways. In split, a row takes the rows of its longer side. A cluster write under
-  review always wraps. A thread wraps to the width, and a reply while it is typed. Without wrap,
+  review always wraps. Without wrap,
   the diff and the editor scroll sideways to keep the caret in view.
   Enforced by `down_steps_along_a_wrapped_line_before_the_next_one`,
   `a_long_changed_line_wraps_in_the_diff_and_a_click_lands_along_it` and
@@ -392,14 +392,12 @@ someone else's MR offers no `FIX`. Enforced by
 **Someone else's MR is reviewed from a draft.** Under the MR section FORGE holds `YOUR REVIEW`:
 `a` asks the agent for a draft through the `co-review` skill, aimed at this MR, and again for a
 new one. The draft holds a verdict the user picks from the chips on its rule, what the review
-says, and each finding down the gutter on its line, its `o show` opening that line on `DIFF`,
-where it stands under its line, its `■` in the accent and `drafted · not posted`, its `r edit`
-writing it again and its `x drop` dropping it; `e edit` writes a part again in a box whose `enter` keeps it, `d drop` drops a finding.
+says, and each finding down the gutter on its line, its `o show` opening that line on `DIFF`;
+`e edit` writes a part again in a box whose `enter` keeps it, `d drop` drops a finding.
 `p post the review` sends
 the verdict, its words and the findings as one review, and the draft goes. Enforced by
 `someone_else_s_mr_asks_the_agent_for_a_review_until_one_is_drafted` and
-`the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post` and
-`a_draft_finding_stands_under_its_line_in_the_accent_to_edit_or_drop`.
+`the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post`.
 
 **The pipeline folds in the MR's sidebar.** Its row is tinted in its state, then each stage —
 GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while it failed or runs;
@@ -806,17 +804,11 @@ crossed glowing behind it and fading. When the agent stops, so do they. Enforced
 Each region ends on its status line, a bar across its foot: the rail, each pane of the middle,
 the sidebar and the drawer. A card is headed by its band — a step from its base toward the
 theme's first surface — ruled off under it by a hairline. Enforced by
-`every_region_ends_on_its_status_line`. A
-thread under its line in `DIFF` and `FILES` reads as on `FORGE`, with no card: `■ who label` and
-the lines it is about, its words down a `│`, replies on `└`, then `r reply  x resolve`; a reply
-being written stands in its place on the sunk ground. Enforced by
-`a_thread_s_mark_stands_on_the_code_s_column_and_its_words_and_keys_two_cells_in` and
-`a_thread_takes_a_header_and_a_row_for_every_comment_of_it`.
+`every_region_ends_on_its_status_line`. An MR thread stands on `FORGE` only: `DIFF` and
+`FILES` draw no note among the code, and `o show` on a thread opens its line there.
 In NORMAL, `j` `k` walk the rows as drawn: a line takes the caret, and a row no line stands on, a
-thread's, a gap's or a deleted line's, is held on its band. Through a shorter line the caret comes back to the
-column it left. On a thread's row `r` and `i` reply
-and `x` resolves; `space` folds the scope, opens the gap or the resolved thread. Enforced by
-`j_holds_a_thread_s_rows_where_r_replies_and_then_steps_to_the_next_line` and
+gap's or a deleted line's, is held on its band. Through a shorter line the caret comes back to the
+column it left. `space` folds the scope or opens the gap. Enforced by
 `j_stops_on_a_gap_then_steps_onto_the_line_under_it` and
 `j_through_a_short_line_comes_back_to_the_column_it_left`.
 The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
