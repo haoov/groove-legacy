@@ -7,7 +7,7 @@ use super::proposed::Decided;
 use super::rows::{Row as Block, blocks};
 use crate::Ui;
 use crate::hit::Target;
-use crate::views::grid::{self as shared, Blocks, Folding, Row, key_of};
+use crate::views::grid::{self as shared, Blocks, Folding, Itemed, Row, key_of};
 
 pub(crate) use crate::views::grid::{Said, Sight};
 
@@ -94,6 +94,11 @@ impl<'a> Blocks for Talk<'a> {
     }
 
     fn lines(&self, at: usize) -> Vec<Row<'_>> {
+        let items = self.itemed(at).into_iter();
+        items.flat_map(|(_, rows)| rows).collect()
+    }
+
+    fn itemed(&self, at: usize) -> Itemed<'_> {
         let block = self.shown[at];
         let mut out = Out::new(&self.seen);
         out.fold = folds(block).map(|target| Folding {
@@ -116,7 +121,7 @@ impl<'a> Blocks for Talk<'a> {
         if at + 1 < self.shown.len() {
             out.rows.push(Row::blank());
         }
-        out.rows
+        out.itemed()
     }
 
     fn heads(&self, at: usize) -> bool {

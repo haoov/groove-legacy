@@ -23,6 +23,7 @@ impl Store {
     /// The fields read; a failed read is let go of, for the next to try again.
     pub fn set_schema(&mut self, context: &str, kind: &KubeKind, fields: Option<Vec<SchemaField>>) {
         let key = (context.to_string(), kind.clone());
+        self.discovered = super::stamps::tick();
         match fields {
             Some(fields) => drop(self.schemas.insert(key, Some(fields))),
             None => drop(self.schemas.remove(&key)),

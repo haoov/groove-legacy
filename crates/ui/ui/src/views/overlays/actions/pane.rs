@@ -79,7 +79,16 @@ impl Blocks for Offers<'_> {
     }
 
     fn key(&self, at: usize) -> u64 {
-        key_of((self.menu.opened.get(), at))
+        let opened = self.menu.opened.get();
+        let Some(row) = at.checked_sub(usize::from(self.head.is_some())) else {
+            return key_of((opened, "head"));
+        };
+        let label = &self.rows[row].0;
+        let same = self.rows[..row]
+            .iter()
+            .filter(|one| one.0 == *label)
+            .count();
+        key_of((opened, label, same))
     }
 
     fn revision(&self) -> u64 {

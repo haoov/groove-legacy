@@ -25,7 +25,7 @@ fn clusters() -> (AppState, Ui) {
     let (mut app, mut ui) = opened();
     let config = r#"{ "git": { "worktree_root": "~/code" } }"#;
     app.config.config = Some(serde_json::from_str(config).expect("a config"));
-    app.cluster.found = Some(vec![found("hub"), found("kind")]);
+    *app.cluster.found = Some(vec![found("hub"), found("kind")]);
     app.config.add_cluster("hub");
     let login = Login::SignedIn {
         version: "v1.33.4".into(),
@@ -132,7 +132,7 @@ fn a_context_s_dot_opens_the_hues_and_one_picked_becomes_its_colour() {
 #[test]
 fn a_kubeconfig_that_cannot_be_read_says_why_not_that_it_is_reading() {
     let (mut app, ui) = clusters();
-    app.cluster.found = None;
+    *app.cluster.found = None;
     apply(&mut app.cluster, Event::Unread("bad yaml".into()));
     let (texts, _) = drawn(&app, &ui);
     let said = "could not read the kubeconfig: bad yaml";

@@ -5,6 +5,7 @@ mod note;
 mod pointing;
 pub mod read;
 mod target;
+mod wake;
 
 pub use note::{Composing, NoteButton};
 pub use pointing::{Answering, Picks};
@@ -154,6 +155,8 @@ pub struct Hits {
     job: chat::Laid,
     /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
     grids: Vec<(u64, (f32, f32), Lifted)>,
+    /// When an age drawn next reads differently.
+    wake: Option<groove_types::Timestamp>,
 }
 
 impl Hits {

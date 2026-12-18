@@ -14,7 +14,7 @@ use crate::views::grid::{AGED, Face, Row, Since, Span, Table};
 
 /// One fact of the summary: its key, its value in its colour, the tab it opens.
 pub(super) struct Fact {
-    key: &'static str,
+    pub(super) key: &'static str,
     value: String,
     role: Role,
     open: Option<Link>,

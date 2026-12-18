@@ -25,6 +25,7 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, edits: &'a [Entry]) {
     row.end = changes(written(edits).fold((0, 0), sum));
     out.push(row);
     for edit in written(edits) {
+        out.item(&edit.path);
         let row = file(out, edit);
         out.push(row);
     }

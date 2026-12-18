@@ -33,8 +33,12 @@ fn key(one: &Container) -> String {
     format!("container/{}", one.name)
 }
 
-/// The header, then a row each container, the unfolded ones followed by their lines.
-pub(super) fn rows(tab: &Opened, pod: &PodPart, usage: Option<&Usage>) -> Vec<Row<'static>> {
+/// The header, then a row each container, the unfolded ones followed by their lines; each row's id.
+pub(super) fn rows(
+    tab: &Opened,
+    pod: &PodPart,
+    usage: Option<&Usage>,
+) -> (Vec<u64>, Vec<Row<'static>>) {
     let header = [
         "",
         "NAME",
@@ -54,6 +58,7 @@ pub(super) fn rows(tab: &Opened, pod: &PodPart, usage: Option<&Usage>) -> Vec<Ro
     }
     let mut laid = Table::listed(cells).into_iter();
     let mut out = vec![Row::of(lead(laid.next().unwrap_or_default()))];
+    let mut ids = vec![0];
     for ((one, cells), usage) in pod.containers.iter().zip(laid).zip(metered) {
         let shut = folded(tab, one);
         let target = Target::ResourceFold(key(one), shut);
@@ -62,9 +67,11 @@ pub(super) fn rows(tab: &Opened, pod: &PodPart, usage: Option<&Usage>) -> Vec<Ro
             Vec::new(),
             (target, !shut),
         );
-        out.extend(fold.rows(0, || details(one, usage)));
+        let rows = fold.rows(0, || details(one, usage));
+        ids.extend(rows.iter().map(|_| crate::views::grid::key_of(key(one))));
+        out.extend(rows);
     }
-    out
+    (ids, out)
 }
 
 /// The container's cpu and memory against their request and limit.

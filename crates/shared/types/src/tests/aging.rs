@@ -49,7 +49,6 @@ fn the_age_grows_from_the_creation_and_the_other_time_cells_from_their_arrival()
         since,
         said,
         lead: lead.map(String::from),
-        turn: Timestamp::default(),
     };
     assert_eq!(
         agings(&columns, &cells, Some(created), received),
@@ -62,22 +61,12 @@ fn the_age_grows_from_the_creation_and_the_other_time_cells_from_their_arrival()
 }
 
 #[test]
-fn an_aging_cell_reads_at_now_and_says_when_it_next_turns() {
+fn an_aging_cell_counts_from_the_instant_it_said_its_age_at() {
     let age = Aging {
         cell: 0,
         since: Timestamp::new(1_000),
-        said: 0,
-        lead: None,
-        turn: Timestamp::default(),
-    };
-    let now = Timestamp::new(1_179);
-    assert_eq!(age.at(now), ("2m59s".into(), Timestamp::new(1_180)));
-    let later = Timestamp::new(1_000 + 3_630);
-    assert_eq!(age.at(later), ("60m".into(), Timestamp::new(1_000 + 3_660)));
-    let restarts = Aging {
         said: 300,
-        lead: Some("3".into()),
-        ..age
+        lead: None,
     };
-    assert_eq!(restarts.at(now).0, "3 (7m59s ago)");
+    assert_eq!(age.born(), Timestamp::new(700));
 }

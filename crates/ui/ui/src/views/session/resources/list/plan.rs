@@ -28,24 +28,19 @@ pub(super) fn plan(app: &AppState, keys: &[WatchKey], rows: &[(&WatchKey, &Objec
     let namespaced = keys.iter().any(|key| key.kind.namespaced);
     let in_rows = rows.iter().filter_map(|(_, row)| row.namespace.as_deref());
     let namespaces = namespaced && distinct(in_rows) > 1;
-    let cell = |at: usize| {
-        widest(
-            rows.iter()
-                .map(|(_, row)| row.cells.get(at).map_or("", String::as_str)),
-        )
-    };
+    let cell = |at: usize| widest(rows.iter().map(|(_, row)| sample(row, at)));
     let mut labels = Vec::new();
     let mut samples = Vec::new();
     if clusters {
         labels.push("CLUSTER".to_string());
-        samples.push(widest(keys.iter().map(|key| key.context.as_str())));
+        samples.push(widest(keys.iter().map(|key| key.context.as_str().into())));
     }
     if namespaces {
         labels.push("NAMESPACE".to_string());
-        samples.push(widest(
-            rows.iter()
-                .map(|(_, row)| row.namespace.as_deref().unwrap_or_default()),
-        ));
+        samples
+            .push(widest(rows.iter().map(|(_, row)| {
+                row.namespace.as_deref().unwrap_or_default().into()
+            })));
     }
     let mut reads = Vec::new();
     for at in &shown {
@@ -65,9 +60,21 @@ pub(super) fn plan(app: &AppState, keys: &[WatchKey], rows: &[(&WatchKey, &Objec
 }
 
 /// The longest of the first texts, which a column is fitted to.
-fn widest<'a>(texts: impl Iterator<Item = &'a str>) -> String {
+fn widest<'a>(texts: impl Iterator<Item = std::borrow::Cow<'a, str>>) -> String {
     let longest = texts.take(FITTED).max_by_key(|one| one.chars().count());
-    longest.unwrap_or_default().to_string()
+    longest.unwrap_or_default().into_owned()
+}
+
+/// Cell `at` of `row` as wide as it stands: an age as wide as the longest it tells.
+fn sample(row: &ObjectRow, at: usize) -> std::borrow::Cow<'_, str> {
+    let text = row.cells.get(at).map_or("", String::as_str);
+    match row.aging.iter().find(|one| one.cell == at) {
+        Some(one) => {
+            let lead = one.lead.as_ref().map_or(0, |lead| lead.chars().count() + 7);
+            " ".repeat(lead + crate::views::grid::AGED).into()
+        }
+        None => text.into(),
+    }
 }
 
 /// The columns of the first key whose list carries them.

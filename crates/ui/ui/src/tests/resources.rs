@@ -21,6 +21,7 @@ mod argo_sync;
 mod band;
 mod copy;
 pub(super) mod fixture;
+mod held;
 mod keys;
 mod kinds;
 mod list;
@@ -30,6 +31,7 @@ mod logs_budget;
 mod perf_logs;
 mod sessions;
 mod skilled;
+mod stamps;
 mod tab;
 mod yaml;
 

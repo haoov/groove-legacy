@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::around::lineage;
 use super::super::opened::{Link, Opened, Opens};
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Look, Row, Span};
+use crate::views::grid::{Face, Fold, Look, Row, Span, key_of};
 
 /// One object it stands among: a tag, a name, what it says, the tab it opens; set in by `depth`.
 pub(super) struct Entry {
@@ -18,9 +18,10 @@ pub(super) struct Entry {
     open: Option<Link>,
 }
 
-/// Each group's row, which folds, then its objects; how many they hold; the first owner.
+/// Each group's row, which folds, then its objects, with each row's id; their count; the first owner.
 pub(super) struct Related {
     pub rows: Vec<Row<'static>>,
+    pub ids: Vec<u64>,
     pub total: usize,
     pub owner: Option<String>,
 }
@@ -56,11 +57,19 @@ pub(super) fn related(app: &AppState, tab: &Opened, object: &Described) -> Relat
     let tags = tags.max().unwrap_or(0) + 2;
     let mut related = Related {
         rows: Vec::new(),
+        ids: Vec::new(),
         total: 0,
         owner,
     };
     for (title, entries) in groups {
         related.total += entries.len();
+        let ids = entries
+            .iter()
+            .map(|one| key_of((title, &one.tag, &one.name)));
+        related.ids.push(key_of(title));
+        if !tab.folded(&key(title), false) {
+            related.ids.extend(ids);
+        }
         related.rows.extend(group(tab, (title, entries), tags));
     }
     related

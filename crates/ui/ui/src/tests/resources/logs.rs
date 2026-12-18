@@ -202,7 +202,7 @@ fn k_from_the_first_line_walks_onto_the_rows_over_the_log_and_j_comes_back() {
         "l picks the next view"
     );
     hit(&app, &mut ui, Target::ResourceView(ObjectView::Logs));
-    ui.session.resources.opened[0].place.held = Some((crate::views::session::stream::HEAD, 1));
+    ui.session.resources.opened[0].place.held = Some((crate::views::session::stream::HEAD, 0, 1));
     seen(&app, &ui);
     crate::tests::press(Key::Char('j'), Modifiers::default(), &mut ui, &app);
     assert!(!banded(held(&ui)), "j from the bar goes back to the lines");

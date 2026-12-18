@@ -189,6 +189,11 @@ impl<T> Cached<T> {
         *kept = Some((stamp, value.clone()));
         value
     }
+
+    /// The value last built.
+    pub(crate) fn last(&self) -> Option<Rc<T>> {
+        self.0.borrow().as_ref().map(|(_, value)| value.clone())
+    }
 }
 
 impl<T> Clone for Cached<T> {

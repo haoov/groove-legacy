@@ -34,7 +34,7 @@ fn a_scan_that_cannot_read_keeps_what_the_last_one_found() {
     apply(&mut state, Event::Found(vec![context("kind")]));
     state.begin_scan();
     apply(&mut state, Event::Unread("bad yaml".into()));
-    assert_eq!(state.found, Some(vec![context("kind")]));
+    assert_eq!(*state.found, Some(vec![context("kind")]));
     assert_eq!(state.unread.as_deref(), Some("bad yaml"));
     assert!(!state.scanning);
     apply(&mut state, Event::Found(Vec::new()));
@@ -227,7 +227,7 @@ fn a_row_made_again_under_its_name_outlives_the_late_gone_of_the_one_before() {
 #[test]
 #[ignore]
 #[allow(clippy::print_stdout)]
-fn time_a_reset_of_30k_rows_then_batches_of_500_changes_and_an_age_tick() {
+fn time_a_reset_of_30k_rows_then_batches_of_500_changes() {
     use crate::{Batch, Delta};
     use groove_types::{Aging, Timestamp};
     use std::time::Instant;
@@ -237,7 +237,6 @@ fn time_a_reset_of_30k_rows_then_batches_of_500_changes_and_an_age_tick() {
             since: Timestamp::new(1_000 + at as i64 % 600),
             said: 0,
             lead: None,
-            turn: Timestamp::default(),
         }],
         ..row(
             &format!("u{at}"),
@@ -267,11 +266,6 @@ fn time_a_reset_of_30k_rows_then_batches_of_500_changes_and_an_age_tick() {
         store.apply(&key, Batch::Changes(changes));
         println!("batch of 500 changes: {:?}", started.elapsed());
     }
-    for now in [1_700, 1_701] {
-        let started = Instant::now();
-        store.age(Timestamp::new(now));
-        println!("age tick at {now}: {:?}", started.elapsed());
-    }
 }
 
 #[test]
@@ -297,55 +291,6 @@ fn a_failure_outlasts_a_relist_and_ends_once_a_watch_is_open() {
         store.watched(&key).and_then(|one| one.failed.as_deref()),
         None
     );
-}
-
-#[test]
-fn a_row_with_an_age_is_due_at_once_and_each_tick_writes_it_and_waits_for_its_next_turn() {
-    use crate::{Batch, Delta};
-    use groove_types::{Aging, Timestamp};
-    let mut store = crate::Store::default();
-    let key = pods("shop");
-    store.lease(&key, "list");
-    let aged = |name: &str| groove_types::ObjectRow {
-        aging: vec![Aging {
-            cell: 1,
-            since: Timestamp::new(1_000),
-            said: 0,
-            lead: None,
-            turn: Timestamp::default(),
-        }],
-        ..row(name, name, "40s")
-    };
-    let rows = vec![aged("api")];
-    store.apply(
-        &key,
-        Batch::Reset {
-            columns: Vec::new(),
-            rows,
-        },
-    );
-    assert_eq!(store.due(), Some(Timestamp::default()));
-    store.age(Timestamp::new(1_179));
-    assert_eq!(
-        store.watched(&key).expect("watched").rows[0].cells[1],
-        "2m59s"
-    );
-    assert_eq!(store.due(), Some(Timestamp::new(1_180)));
-    store.apply(&key, Batch::Changes(vec![Delta::Put(aged("worker"))]));
-    assert_eq!(
-        store.due(),
-        Some(Timestamp::default()),
-        "a new row is written at once"
-    );
-    store.age(Timestamp::new(1_180));
-    let cells: Vec<&str> = store
-        .watched(&key)
-        .expect("watched")
-        .rows
-        .iter()
-        .map(|one| one.cells[1].as_str())
-        .collect();
-    assert_eq!(cells, ["3m", "3m"]);
 }
 
 #[test]

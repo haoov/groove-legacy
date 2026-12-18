@@ -13,6 +13,7 @@ pub type Revised = (Named, Option<usize>, String);
 pub struct Revisions {
     /// None while its read runs.
     read: BTreeMap<Revised, Option<Result<RevisionMeta, String>>>,
+    stamps: super::Stamps<String>,
 }
 
 impl Revisions {
@@ -30,11 +31,17 @@ impl Revisions {
         true
     }
 
+    /// The revision of the reads in `context`.
+    pub fn stamp(&self, context: &str) -> u64 {
+        self.stamps.get(context)
+    }
+
     pub fn asked(&self, one: &Revised) -> bool {
         self.read.contains_key(one)
     }
 
     pub fn set(&mut self, one: Revised, read: Result<RevisionMeta, String>) {
+        self.stamps.touch(one.0.0.clone());
         self.read.insert(one, Some(read));
     }
 }

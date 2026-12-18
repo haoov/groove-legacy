@@ -6,6 +6,7 @@ use groove_controllers::cluster::Command as Cluster;
 use super::argo::failing;
 use super::argo_sync::{hit, opened_application};
 use crate::hit::Target;
+use crate::views::grid::key_of;
 use crate::views::session::resources::{ObjectView, Write};
 use crate::{Asking, Overlay};
 
@@ -102,10 +103,13 @@ fn s_on_an_out_of_sync_resource_row_asks_its_sync_alone() {
         "OutOfSync",
         0,
     )];
+    let one = &part.resources[0];
+    let path = groove_types::drift_path(&one.kind, one.namespace.as_deref(), &one.name);
     let (app, mut ui) = opened_application(object);
     ui.focus = crate::Focus::Middle;
     let tab = ui.session.resources.tab_mut().expect("its tab");
-    tab.place.held = Some((crate::views::grid::key_of("Deployment"), 1));
+    let (kind, path) = (key_of("Deployment"), key_of(path));
+    tab.place.held = Some((kind, path, 0));
     let none = crate::input::Modifiers::default();
     crate::tests::press(crate::input::Key::Char('s'), none, &mut ui, &app);
     let Some(Asking::Row(written)) = ui.asking() else {

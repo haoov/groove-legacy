@@ -154,9 +154,14 @@ impl<'a> Blocks for Forge<'a> {
     }
 
     fn lines(&self, at: usize) -> Vec<Row<'_>> {
+        let items = self.itemed(at).into_iter();
+        items.flat_map(|(_, rows)| rows).collect()
+    }
+
+    fn itemed(&self, at: usize) -> shared::Itemed<'_> {
         let block = self.blocks[at];
         if let Block::Absent(held) = block {
-            return vec![absent(held)];
+            return shared::whole(vec![absent(held)]);
         }
         let mut out = Out::new(&self.seen);
         let key = section(block);
@@ -176,7 +181,7 @@ impl<'a> Blocks for Forge<'a> {
             Block::Item(item, last, _) => activity::item(&mut out, &item, last),
             Block::Absent(_) => {}
         }
-        out.rows
+        out.itemed()
     }
 }
 

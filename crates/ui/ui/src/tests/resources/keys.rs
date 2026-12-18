@@ -17,7 +17,10 @@ fn the_list_s_rows_walk_and_open_on_describe_or_logs() {
     let rows = crate::views::session::resources::row_uids(&app, &ui);
     key(Key::Char('j'), Modifiers::default(), &mut ui, &app);
     key(Key::Char('j'), Modifiers::default(), &mut ui, &app);
-    assert_eq!(ui.session.resources.place.held, Some((key_of(&rows[1]), 0)));
+    assert_eq!(
+        ui.session.resources.place.held,
+        Some((key_of(&rows[1]), 0, 0))
+    );
     for (pressed, view) in [
         (Key::Enter, ObjectView::Describe),
         (Key::Char('l'), ObjectView::Logs),
@@ -38,7 +41,7 @@ fn enter_in_the_list_s_search_stands_on_its_first_row() {
     key(Key::Enter, Modifiers::default(), &mut ui, &app);
     assert!(!ui.session.resources.typing);
     let first = key_of("shop/worker-0".to_string());
-    assert_eq!(ui.session.resources.place.held, Some((first, 0)));
+    assert_eq!(ui.session.resources.place.held, Some((first, 0, 0)));
 }
 
 #[test]
@@ -72,7 +75,7 @@ fn y_copies_the_list_s_held_row() {
     ui.focus = Focus::Middle;
     let (_, hits) = drawn(&app, &ui);
     let first = crate::views::session::resources::row_uids(&app, &ui)[0].clone();
-    ui.session.resources.place.held = Some((key_of(&first), 0));
+    ui.session.resources.place.held = Some((key_of(&first), 0, 0));
     let y = crate::input::Input::Key {
         key: Key::Char('y'),
         mods: Modifiers::default(),
@@ -175,7 +178,7 @@ fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
     sent(&[Key::Char('j'), Key::Char(' ')], &mut ui, &app);
     assert!(!open(&ui), "space on containers folds spec");
     let held = ui.session.resources.tab().and_then(|one| one.place.held);
-    assert_eq!(held, Some((key_of("spec"), 0)), "and holds it");
+    assert_eq!(held, Some((key_of("spec"), 0, 0)), "and holds it");
 }
 
 #[test]

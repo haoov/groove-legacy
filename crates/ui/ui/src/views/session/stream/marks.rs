@@ -92,12 +92,8 @@ fn wrap(log: &Log, text: &str, width: usize) -> Wrap {
 
 /// The row of the block column `col` of `line` stands on, and its column in that row.
 fn placed(log: &Log, line: usize, wrap: &Wrap, col: usize) -> (RowKey, usize) {
-    let start = match &log.wrap {
-        Some((starts, _)) => starts.get(line).copied().unwrap_or(line),
-        None => line,
-    };
     let (part, inside) = wrap.at(col);
-    ((log.key, start + part), inside)
+    ((log.key, log.first + line as u64, part), inside)
 }
 
 /// The columns `(from, to)` of `line`, a piece for each row they cross.

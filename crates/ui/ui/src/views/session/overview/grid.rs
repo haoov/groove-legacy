@@ -6,7 +6,7 @@ use groove_types::{Repo, Task, Worktree};
 use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
-use crate::views::grid::{self as shared, Blocks, Fold, Row, Said, Span, key_of, prose};
+use crate::views::grid::{self as shared, Blocks, Fold, Itemed, Row, Said, Span, key_of, prose};
 use crate::views::session::agent_pane::grid::wrap;
 use crate::views::session::cards;
 use crate::views::session::plan::Planning;
@@ -121,6 +121,11 @@ impl<'a> Blocks for Overview<'a> {
     }
 
     fn lines(&self, at: usize) -> Vec<Row<'_>> {
+        let items = self.itemed(at).into_iter();
+        items.flat_map(|(_, rows)| rows).collect()
+    }
+
+    fn itemed(&self, at: usize) -> Itemed<'_> {
         let mut out = Out::new(&self.seen);
         match &self.blocks[at] {
             Block::Head(page) => head::rows(&mut out, *page),
@@ -132,7 +137,7 @@ impl<'a> Blocks for Overview<'a> {
             }
             Block::Repo(repo, held, open) => repo::rows(&mut out, repo, held, *open),
         }
-        out.rows
+        out.itemed()
     }
 }
 
@@ -154,16 +159,19 @@ impl<'a> Out<'a, '_> {
             (TASK, open),
         );
         self.folded(fold, self.seen.cols, |out| {
+            out.item("title");
             for piece in wrap(&task.title, out.seen.cols - INSET) {
                 let mut row = Row::blank();
                 row.to(INSET).push(Span::named(piece, Role::Text));
                 out.push(row);
             }
             if let Some(text) = body {
+                out.item("body");
                 out.push(Row::blank());
                 out.prose(text, Role::Muted);
             }
         });
+        self.item("end");
         self.push(Row::blank());
     }
 }

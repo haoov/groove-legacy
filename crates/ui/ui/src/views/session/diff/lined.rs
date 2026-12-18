@@ -93,6 +93,14 @@ impl Blocks for FileLines<'_> {
         (line as u64, part)
     }
 
+    fn line_row(&self, _at: usize, line: u64) -> Option<usize> {
+        let line = usize::try_from(line).ok()?;
+        match &self.wrap {
+            Some((starts, _)) => starts.get(line).copied(),
+            None => (line < self.buffer.lines()).then_some(line),
+        }
+    }
+
     fn line_rows(&self, _at: usize, line: u64) -> Laid {
         let doc = self.buffer.document();
         self.shown.rows(doc, line as usize, self.cols())

@@ -304,7 +304,6 @@ fn behind_an_object_s_tab_the_list_lets_its_watchers_go_and_its_ages_rest() {
             since: Timestamp::new(1_000),
             said: 0,
             lead: None,
-            turn: Timestamp::default(),
         }],
         ..super::row("young", "shop", "Running")
     };
@@ -320,8 +319,6 @@ fn behind_an_object_s_tab_the_list_lets_its_watchers_go_and_its_ages_rest() {
     assert!(asked.contains(&Command::Cluster(release)), "{asked:?}");
     let watches = |one: &Command| matches!(one, Command::Cluster(Cluster::Watch { .. }));
     assert!(!asked.iter().any(watches), "{asked:?}");
-    let tick = Command::Cluster(Cluster::Age { now });
-    assert!(!asked.contains(&tick), "no tick for rows nobody sees");
     assert_eq!(crate::ages_due(&app, &ui), None, "and no wake for them");
 }
 

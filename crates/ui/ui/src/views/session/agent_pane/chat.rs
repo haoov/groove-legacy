@@ -87,7 +87,7 @@ fn sent(ctx: &mut Ctx, grid: &Grid, sight: Sight) {
             entry: Entry::Subagent(sub),
             ..
         } = one
-            && let Some(at) = grid.find((grid.blocks.key(block), usize::from(one.head())))
+            && let Some(at) = grid.find((grid.blocks.key(block), 0, usize::from(one.head())))
         {
             ctx.app.hits.sent_at(&sub.id, sight.topped(at));
         }

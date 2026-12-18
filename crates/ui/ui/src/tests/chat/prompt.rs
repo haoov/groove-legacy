@@ -58,7 +58,7 @@ fn sending_shows_the_end_and_j_back_in_the_conversation_holds_its_last_row() {
     let app = talking(vec![Heard::You("one".into()), Heard::Said("two".into())]);
     let mut ui = chat_ui();
     ui.agent.place = Place {
-        held: Some((7, 0)),
+        held: Some((7, 0, 0)),
         scroll: 120.0,
     };
     press(Key::Char('a'), ALT, &mut ui, &app);

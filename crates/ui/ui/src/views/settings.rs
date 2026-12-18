@@ -84,7 +84,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         [column, _] = column_in(column, [above, Spec::fill()]);
     }
     let drawn = crate::views::grid::drawn::<SettingsPane>(ctx, app, ui, column);
-    let found = drawn.map(|(grid, _)| grid.blocks.found());
+    let found = drawn
+        .and_then(|_| settings.built.last())
+        .map(|one| one.found());
     if let Some(found) = found.filter(|_| !settings.form.search.is_empty()) {
         finder::count(ctx, field, &format!("{found} found"));
     }

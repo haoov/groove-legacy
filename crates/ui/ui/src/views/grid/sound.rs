@@ -32,6 +32,10 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
             lined(grid, at, lines);
             continue;
         }
+        if let Some(items) = grid.counts.items(at) {
+            itemed(grid, at, items);
+            continue;
+        }
         let size = fresh.starts[at + 1] - fresh.starts[at];
         let laid: Vec<_> = match fresh.paged(at) {
             true => grid.blocks.page(at, 0..size),
@@ -55,6 +59,11 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
             );
         }
     }
+    keyed(grid);
+}
+
+/// Each block has its own key, and each row is found by its key.
+fn keyed<B: Blocks>(grid: &Grid<B>) {
     let mut keys = HashSet::new();
     for key in &grid.counts.keys {
         assert!(keys.insert(key), "two blocks are keyed {key}");
@@ -62,6 +71,27 @@ pub(super) fn sound<B: Blocks>(grid: &Grid<B>) {
     for row in 0..grid.len() {
         let found = grid.key_at(row).and_then(|key| grid.find(key));
         assert_eq!(found, Some(row), "row {row} is not found by its key");
+    }
+}
+
+/// Each item of block `at` has its own id, and every item kept is the item it lays now.
+fn itemed<B: Blocks>(grid: &Grid<B>, at: usize, items: &super::items::Items) {
+    let mut ids = HashSet::new();
+    for id in items.ids() {
+        assert!(ids.insert(id), "two items of block {at} are {id}");
+    }
+    for (no, kept) in items.laid() {
+        let laid: Vec<_> = grid
+            .blocks
+            .item(at, no)
+            .into_iter()
+            .map(super::Row::owned)
+            .collect();
+        assert_eq!(
+            kept,
+            &laid[..],
+            "item {no} of block {at} kept rows its stamp no longer stands for"
+        );
     }
 }
 

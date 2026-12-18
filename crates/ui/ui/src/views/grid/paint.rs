@@ -3,7 +3,6 @@
 use std::borrow::Cow;
 
 use groove_gfx::Rect;
-use groove_types::Timestamp;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::motion::turn as turn_of;
 use groove_ui_kit::base::style::Role;
@@ -34,7 +33,7 @@ pub(crate) fn painted(ctx: &mut Ctx, (line, whole): (Rect, Rect), row: &Row) {
         Some(hovered) if over(ctx, row) => hovered,
         _ => &row.end,
     };
-    let (said, end) = (told(&row.spans, ctx.now), told(end, ctx.now));
+    let (said, end) = (told(ctx, &row.spans), told(ctx, end));
     let wide: usize = end.iter().map(Span::width).sum();
     let from = cols.saturating_sub(wide);
     let room = if end.is_empty() {
@@ -54,11 +53,19 @@ pub(crate) fn painted(ctx: &mut Ctx, (line, whole): (Rect, Rect), row: &Row) {
     }
 }
 
-/// `spans` with each age written at `now`.
-fn told<'r, 'a>(spans: &'r [Span<'a>], now: Timestamp) -> Cow<'r, [Span<'a>]> {
-    match spans.iter().any(|one| one.since.is_some()) {
-        true => spans.iter().map(|one| one.told(now)).collect(),
-        false => Cow::Borrowed(spans),
+/// `spans` with each age written now, the earliest turn kept for the redraw.
+fn told<'r, 'a>(ctx: &mut Ctx, spans: &'r [Span<'a>]) -> Cow<'r, [Span<'a>]> {
+    let now = ctx.now;
+    let turn = spans
+        .iter()
+        .filter_map(|one| Some(one.since?.turn(now)))
+        .min();
+    match turn {
+        Some(at) => {
+            ctx.app.hits.turns(at);
+            spans.iter().map(|one| one.told(now)).collect()
+        }
+        None => Cow::Borrowed(spans),
     }
 }
 

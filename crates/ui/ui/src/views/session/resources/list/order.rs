@@ -88,12 +88,24 @@ pub(super) fn sorted<'a>(
         }
     };
     let texts: Vec<&str> = at.iter().map(text).collect();
-    let values: Vec<Option<f64>> = texts
+    let cell = column.checked_sub(named).map(|one| plan.shown[one]);
+    let values: Vec<Option<f64>> = at
         .iter()
-        .map(|one| groove_types::cell_value(one))
+        .zip(&texts)
+        .map(|((_, row), one)| born(row, cell).or_else(|| groove_types::cell_value(one)))
         .collect();
     let places = groove_ui_kit::widgets::ranked(&texts, &values, descending);
     places.into_iter().map(|at| rows[at]).collect()
+}
+
+/// An age's place in the order: the later it counts from, the younger.
+fn born(row: &ObjectRow, cell: Option<usize>) -> Option<f64> {
+    let cell = cell?;
+    let aged = row
+        .aging
+        .iter()
+        .find(|one| one.cell == cell && one.lead.is_none())?;
+    Some(-(aged.born().seconds() as f64))
 }
 
 /// Every row whose name holds every name word: by the column picked, else the best match first.

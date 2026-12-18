@@ -38,7 +38,7 @@ pub use writes::{
 #[derive(Debug, Default)]
 pub struct State {
     /// What the last scan found; `None` before the first one ends.
-    pub found: Option<Vec<KubeContext>>,
+    pub found: groove_types::Stamped<Option<Vec<KubeContext>>>,
     pub scanning: bool,
     /// Why the last scan could not read the files; `None` once one does.
     pub unread: Option<String>,
@@ -134,7 +134,7 @@ pub enum Event {
 pub fn apply(state: &mut State, event: Event) {
     match event {
         Event::Found(contexts) => {
-            state.found = Some(contexts);
+            *state.found = Some(contexts);
             state.scanning = false;
             state.unread = None;
         }

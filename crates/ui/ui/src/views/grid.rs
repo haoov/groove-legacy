@@ -7,6 +7,8 @@ pub(crate) mod counted;
 pub(crate) mod field;
 pub(crate) mod fold;
 mod ink;
+pub(crate) mod items;
+mod keyed;
 pub(crate) mod lined;
 mod out;
 pub(crate) mod overlay;
@@ -16,6 +18,7 @@ pub(crate) mod prose;
 pub(crate) mod row;
 pub(crate) mod rule;
 mod said;
+pub(crate) mod sheet;
 mod sight;
 mod since;
 #[cfg(test)]
@@ -32,11 +35,13 @@ use counted::Counts;
 pub(crate) use field::{Choice, Field, Typed};
 pub(crate) use fold::{Fold, Look};
 pub(crate) use ink::Pen;
+pub(crate) use items::{Item, Itemed, whole};
 pub(crate) use out::Out;
 pub(crate) use paint::paint;
 pub(crate) use pane::{Drew, Pane, Place, drawn, kept, scrolled};
 pub(crate) use row::{Face, Folding, Ground, Row, RowKey, Span};
 pub(crate) use said::Said;
+pub(crate) use sheet::Sheet;
 pub(crate) use sight::Sight;
 pub(crate) use since::{AGED, PAST, Since};
 pub(crate) use table::{Cached, Table};
@@ -97,6 +102,27 @@ pub(crate) trait Blocks {
     fn line_rows(&self, _at: usize, _id: u64) -> counted::Laid {
         counted::Laid::from([])
     }
+    /// The first row of line `id` of lined block `at`, while the block holds it.
+    fn line_row(&self, _at: usize, id: u64) -> Option<usize> {
+        usize::try_from(id).ok()
+    }
+    /// Block `at`'s items, when it lays them one at a time; else the block is one item.
+    fn items(&self, _at: usize) -> Option<Vec<Item>> {
+        None
+    }
+    /// The rows of item `item` of block `at`.
+    fn item(&self, at: usize, item: usize) -> Vec<Row<'_>> {
+        let mut items = self.itemed(at).into_iter();
+        items.nth(item).map(|(_, rows)| rows).unwrap_or_default()
+    }
+    /// How many rows item `item` of block `at` lays, when it knows without laying them.
+    fn item_size(&self, _at: usize, _item: usize) -> Option<usize> {
+        None
+    }
+    /// Block `at`'s rows split into items by what each stands for, when it lays them together.
+    fn itemed(&self, at: usize) -> Itemed<'_> {
+        whole(self.lines(at))
+    }
 }
 
 /// The blocks, where each one's rows start, and the rows they laid.
@@ -140,17 +166,6 @@ impl<B: Blocks> Grid<B> {
         self.counts.starts.last().copied().unwrap_or_default()
     }
 
-    /// The row `key` names, or the last of its block when the block grew shorter.
-    pub(crate) fn find(&self, (block, row): RowKey) -> Option<usize> {
-        self.row_of((self.counts.find(block)?, row))
-    }
-
-    /// The key of row `row`.
-    pub(crate) fn key_at(&self, row: usize) -> Option<RowKey> {
-        let (block, at) = self.held(row)?;
-        Some((*self.counts.keys.get(block)?, at))
-    }
-
     /// The row `held` names, kept inside its block.
     pub(crate) fn row_of(&self, (block, row): Held) -> Option<usize> {
         let starts = &self.counts.starts;
@@ -175,6 +190,10 @@ impl<B: Blocks> Grid<B> {
 
     /// Row `row` of block `at`.
     fn row_in(&self, at: usize, row: usize) -> Option<&Row<'static>> {
+        if let Some(items) = self.counts.items(at) {
+            let (no, inside) = items.at(row);
+            return items.rows(no, || self.blocks.item(at, no)).get(inside);
+        }
         if let Some(lines) = self.counts.lined(at) {
             let (id, part) = self.blocks.line_at(at, row);
             return lines.line(id, || self.blocks.line_rows(at, id)).get(part);
@@ -246,11 +265,11 @@ impl<B: Blocks> Grid<B> {
                 block = block.checked_sub(1)?;
                 continue;
             }
-            let start = self.counts.starts[block];
-            let rows = self.block(block);
-            let upto = (row + 1 - start).min(rows.len());
-            if let Some(at) = rows[..upto].iter().rposition(heads) {
-                return Some(start + at);
+            let (start, end) = (self.counts.starts[block], self.counts.starts[block + 1]);
+            let over = (start..(row + 1).min(end)).rev();
+            let rows = over.filter_map(|at| Some((at, self.row_in(block, at - start)?)));
+            if let Some((at, _)) = rows.into_iter().find(|(_, one)| heads(one)) {
+                return Some(at);
             }
             block = block.checked_sub(1)?;
         }

@@ -18,7 +18,7 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
 use crate::views::grid::{
-    Blocks, Field, Fold, Grid, Look, Pane, Place, Row, Sight, key_of, scrolled,
+    Blocks, Field, Fold, Grid, Itemed, Look, Pane, Place, Row, Sight, key_of, scrolled, whole,
 };
 
 pub(crate) struct FeedPane;
@@ -46,7 +46,18 @@ impl Blocks for Fed<'_> {
         match self.blocks.get(at) {
             None => vec![Field::state("nothing yet", Role::Ghost).row()],
             Some((_, Block::Job(job))) => vec![line::job(&job.label)],
+            Some((_, Block::Run(run, open))) => self
+                .run(run, *open)
+                .into_iter()
+                .flat_map(|one| one.1)
+                .collect(),
+        }
+    }
+
+    fn itemed(&self, at: usize) -> Itemed<'_> {
+        match self.blocks.get(at) {
             Some((_, Block::Run(run, open))) => self.run(run, *open),
+            _ => whole(self.lines(at)),
         }
     }
 
@@ -60,11 +71,11 @@ impl Blocks for Fed<'_> {
 }
 
 impl<'a> Fed<'a> {
-    /// One event as its own row, or several under the row that folds them.
-    fn run(&self, run: &Run<'a>, open: bool) -> Vec<Row<'a>> {
+    /// One event as its own row, or several under the row that folds them, one item each.
+    fn run(&self, run: &Run<'a>, open: bool) -> Itemed<'a> {
         let newest = run.items[0];
         if run.items.len() == 1 {
-            return vec![line::item(self.app, newest)];
+            return whole(vec![line::item(self.app, newest)]);
         }
         let head = line::head(self.app, run, open);
         let fold = Fold::new(
@@ -73,10 +84,17 @@ impl<'a> Fed<'a> {
             (Target::FeedRun(run.key()), open),
         );
         let last = run.items.len() - 1;
-        fold.rows(self.cols, || {
+        fold.items((self.cols, key_of("head")), || {
+            let mut ids = HashSet::new();
             let under = run.items.iter().enumerate();
             under
-                .map(|(at, one)| line::under(self.app, *one, at == last))
+                .map(|(at, one)| {
+                    let mut id = key_of((one.session(), one.at().seconds()));
+                    while !ids.insert(id) {
+                        id = key_of(id);
+                    }
+                    (id, vec![line::under(self.app, *one, at == last)])
+                })
                 .collect()
         })
     }

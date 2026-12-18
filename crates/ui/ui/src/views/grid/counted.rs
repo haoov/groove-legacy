@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::Blocks;
+use super::items::Items;
 use super::lined::Lines;
 use super::row::Row;
 
@@ -20,6 +21,7 @@ enum Lay {
     Whole(OnceCell<Laid>),
     Paged(Rc<[OnceCell<Laid>]>),
     Lined(Rc<Lines>),
+    Items(Rc<Items>),
 }
 
 /// Where each block's rows start, then the row past the last; each block's key, stamp and rows.
@@ -47,7 +49,7 @@ impl Counts {
     ) -> &[Row<'static>] {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get_or_init(|| owned(lay())),
-            Lay::Paged(_) | Lay::Lined(_) => &[],
+            Lay::Paged(_) | Lay::Lined(_) | Lay::Items(_) => &[],
         }
     }
 
@@ -55,6 +57,14 @@ impl Counts {
     pub(crate) fn lined(&self, at: usize) -> Option<&Lines> {
         match &self.laid[at] {
             Lay::Lined(lines) => Some(lines),
+            _ => None,
+        }
+    }
+
+    /// Block `at`'s items, when it lays an item at a time.
+    pub(crate) fn items(&self, at: usize) -> Option<&Items> {
+        match &self.laid[at] {
+            Lay::Items(items) => Some(items),
             _ => None,
         }
     }
@@ -87,7 +97,7 @@ impl Counts {
         match &self.laid[at] {
             Lay::Whole(laid) => laid.get().map(|one| &one[..]),
             Lay::Paged(pages) => pages.get(page)?.get().map(|one| &one[..]),
-            Lay::Lined(_) => None,
+            Lay::Lined(_) | Lay::Items(_) => None,
         }
     }
 
@@ -119,31 +129,61 @@ pub(crate) fn count<B: Blocks>(blocks: &B, cols: usize, was: Option<&Counts>) ->
     for block in 0..total {
         let (key, stamp) = (blocks.key(block), blocks.stamp(block).unwrap_or(revision));
         let size = blocks.size(block);
-        let lay = match blocks.lined(block) {
-            Some(lined) => Some(Lay::Lined(Rc::new(Lines::of(
-                lined,
-                lines_of(was, (key, cols)),
-            )))),
-            None => was.and_then(|one| one.kept(key, (stamp, cols))),
-        };
-        let lay = lay.unwrap_or_else(|| match (blocks.paged(block), size) {
-            (true, Some(size)) => {
-                Lay::Paged((0..size.div_ceil(PAGE)).map(|_| OnceCell::new()).collect())
-            }
-            _ => Lay::Whole(OnceCell::new()),
-        });
         counts.starts.push(at);
         counts.keys.push(key);
         counts.stamps.push(stamp);
         counts.found.entry(key).or_insert(block);
-        counts.laid.push(lay);
-        at += match size {
-            Some(size) => size,
-            None => counts.laid(block, || blocks.lines(block)).len(),
+        counts
+            .laid
+            .push(lay(blocks, block, (key, stamp, size, cols), was));
+        at += match (counts.items(block), size) {
+            (Some(items), _) => items.starts.last().copied().unwrap_or_default(),
+            (None, Some(size)) => size,
+            (None, None) => counts.laid(block, || blocks.lines(block)).len(),
         };
     }
     counts.starts.push(at);
     counts
+}
+
+/// How block `at` lays: by line, kept from `was`, by item, by page, or whole.
+fn lay<B: Blocks>(
+    blocks: &B,
+    at: usize,
+    (key, stamp, size, cols): (u64, u64, Option<usize>, usize),
+    was: Option<&Counts>,
+) -> Lay {
+    let lay = match blocks.lined(at) {
+        Some(lined) => Some(Lay::Lined(Rc::new(Lines::of(
+            lined,
+            lines_of(was, (key, cols)),
+        )))),
+        None => was.and_then(|one| one.kept(key, (stamp, cols))),
+    };
+    let lay = lay.or_else(|| {
+        let items = blocks.items(at)?;
+        let was = items_of(was, (key, cols));
+        Some(Lay::Items(Rc::new(Items::of(blocks, at, items, was))))
+    });
+    match (lay, blocks.paged(at), size) {
+        (Some(Lay::Whole(one)), _, None) if one.get().is_none() => built(blocks, at, stamp),
+        (Some(lay), _, _) => lay,
+        (None, true, Some(size)) => {
+            Lay::Paged((0..size.div_ceil(PAGE)).map(|_| OnceCell::new()).collect())
+        }
+        (None, _, Some(_)) => Lay::Whole(OnceCell::new()),
+        (None, _, None) => built(blocks, at, stamp),
+    }
+}
+
+/// Block `at` laid whole: one run of rows, or items when it names more than one.
+fn built<B: Blocks>(blocks: &B, at: usize, stamp: u64) -> Lay {
+    let itemed = blocks.itemed(at);
+    if itemed.len() > 1 {
+        return Lay::Items(Rc::new(Items::built(itemed, stamp)));
+    }
+    let rows = itemed.into_iter().flat_map(|(_, rows)| rows).collect();
+    Lay::Whole(OnceCell::from(owned(rows)))
 }
 
 /// The lines block `key` laid in `was`, at the same width.
@@ -152,7 +192,13 @@ fn lines_of(was: Option<&Counts>, (key, cols): (u64, usize)) -> Option<&Lines> {
     was.lined(was.find(key)?)
 }
 
-fn owned(rows: Vec<Row<'_>>) -> Laid {
+/// The items block `key` laid in `was`, at the same width.
+fn items_of(was: Option<&Counts>, (key, cols): (u64, usize)) -> Option<&Items> {
+    let was = was.filter(|one| one.cols == cols)?;
+    was.items(was.find(key)?)
+}
+
+pub(crate) fn owned(rows: Vec<Row<'_>>) -> Laid {
     rows.into_iter().map(Row::owned).collect()
 }
 

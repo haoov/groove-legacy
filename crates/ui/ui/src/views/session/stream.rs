@@ -22,7 +22,7 @@ pub(crate) const HEAD: u64 = 0x5354_5245;
 
 /// Whether the row held stands on the rows pinned over the log.
 pub(crate) fn banded(held: Option<crate::views::grid::RowKey>) -> bool {
-    held.is_some_and(|(block, _)| block == HEAD)
+    held.is_some_and(|(block, _, _)| block == HEAD)
 }
 const SAID: u64 = 0x5341_4944;
 
@@ -191,6 +191,17 @@ impl Blocks for Stream<'_> {
             None => (row, 0),
         };
         (log.first + line as u64, part)
+    }
+
+    fn line_row(&self, at: usize, id: u64) -> Option<usize> {
+        let Part::Lines(log) = self.part(at) else {
+            return None;
+        };
+        let line = usize::try_from(id.checked_sub(log.first)?).ok()?;
+        match &log.wrap {
+            Some((starts, _)) => starts.get(line).copied(),
+            None => (line < log.buffer.lines()).then_some(line),
+        }
     }
 
     fn line_rows(&self, at: usize, id: u64) -> Laid {

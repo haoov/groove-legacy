@@ -20,6 +20,7 @@ pub(super) fn rows(out: &mut Out, open: bool) {
     let plan = &seen.open.plan;
     let fold = Fold::carded(state(plan), Role::Accent, (PLAN, open)).ended(acts(seen.open));
     out.folded(fold, seen.cols, |out| {
+        out.item("summary");
         match &plan.summary {
             Some(one) => {
                 out.prose(&one.text, Role::Text);
@@ -29,11 +30,14 @@ pub(super) fn rows(out: &mut Out, open: bool) {
         }
         out.push(meter(plan, seen.cols));
         for one in &plan.steps {
+            out.item(("step", one.id));
             out.push(step(one, seen.planning));
         }
         let adding = seen.planning.filter(|one| one.step.is_none());
+        out.item("add");
         out.push(add(adding));
     });
+    out.item("end");
     out.push(Row::blank());
 }
 

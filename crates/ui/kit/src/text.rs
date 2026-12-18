@@ -130,20 +130,22 @@ pub fn elide_start<A: App>(
     format!("{ELLIPSIS}{}", &text[cuts[low]..])
 }
 
+/// Each range of `ago`: below which age, counted in what, under which unit.
+const UNITS: [(u64, u64, &str); 5] = [
+    (HOUR, MINUTE, "m"),
+    (DAY, HOUR, "h"),
+    (WEEK, DAY, "d"),
+    (MONTH, WEEK, "w"),
+    (YEAR, MONTH, "mo"),
+];
+
 /// How long ago, in as few characters as it takes: `now`, `2m`, `6h`, `5d`, `3w`, `4mo`, `2y`.
 pub fn ago(age: Duration) -> String {
     let seconds = age.as_secs();
     if seconds < MINUTE {
         return "now".to_string();
     }
-    let units = [
-        (HOUR, MINUTE, "m"),
-        (DAY, HOUR, "h"),
-        (WEEK, DAY, "d"),
-        (MONTH, WEEK, "w"),
-        (YEAR, MONTH, "mo"),
-    ];
-    for (below, each, unit) in units {
+    for (below, each, unit) in UNITS {
         if seconds < below {
             return format!("{}{unit}", seconds / each);
         }
@@ -157,6 +159,22 @@ pub fn since(age: Duration) -> String {
         "now" => "now".to_string(),
         one => format!("{one} ago"),
     }
+}
+
+/// How long until `ago` of `age` reads differently.
+pub fn ago_turn(age: Duration) -> Duration {
+    let seconds = age.as_secs();
+    let (below, each) = std::iter::once((MINUTE, MINUTE))
+        .chain(UNITS.map(|(below, each, _)| (below, each)))
+        .find(|(below, _)| seconds < *below)
+        .unwrap_or((u64::MAX, YEAR));
+    Duration::from_secs((each - seconds % each).min(below - seconds))
+}
+
+/// How long until `lasted` of `took` reads differently.
+pub fn lasted_turn(took: Duration) -> Duration {
+    let each = if took.as_secs() < HOUR { 1 } else { MINUTE };
+    Duration::from_secs(each - took.as_secs() % each)
 }
 
 /// How long something took: `12s`, `1m 05s`, `2h 03m`.

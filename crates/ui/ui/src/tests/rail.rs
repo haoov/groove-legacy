@@ -75,6 +75,33 @@ fn a_row_says_how_long_the_agent_has_waited() {
 }
 
 #[test]
+fn a_frame_that_shows_now_asks_a_redraw_when_it_turns_to_a_minute() {
+    let mut app = full_app();
+    working(&mut app, "a", 0);
+    let mut metrics = window();
+    metrics.now = Timestamp::new(10);
+    let (texts, hits) = render(&app, &Ui::default(), metrics);
+    assert!(texts.iter().any(|t| t == "now"), "{texts:?}");
+    assert_eq!(hits.wake(), Some(Timestamp::new(60)));
+}
+
+#[test]
+fn a_frame_with_no_age_asks_no_redraw() {
+    let (_, hits) = render(&app(), &Ui::default(), window());
+    assert_eq!(hits.wake(), None);
+}
+
+#[test]
+fn an_age_turns_where_its_text_changes() {
+    use groove_ui_kit::text::ago_turn;
+    let turn = |seconds| ago_turn(Duration::from_secs(seconds)).as_secs();
+    assert_eq!(turn(59), 1, "now to 1m");
+    assert_eq!(turn(3_599), 1, "59m to 1h");
+    assert_eq!(turn(29 * 86_400), 86_400, "4w to 1mo");
+    assert_eq!(turn(364 * 86_400), 86_400, "12mo to 1y");
+}
+
+#[test]
 fn a_title_too_long_for_the_rail_is_cut_with_an_ellipsis() {
     let mut app = app();
     let long = "Harden Groove: CI gates, security fixes, defect fixes, typed errors";

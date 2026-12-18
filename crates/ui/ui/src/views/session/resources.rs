@@ -12,6 +12,8 @@ pub(crate) mod scope;
 mod scoping;
 mod sidebar;
 mod tab;
+#[cfg(test)]
+pub(crate) use tab::sheets_laid;
 mod written;
 
 pub use argo::{ArgoUi, Filter};

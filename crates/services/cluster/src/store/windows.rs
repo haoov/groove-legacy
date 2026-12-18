@@ -10,11 +10,17 @@ use super::follows::Named;
 pub struct Windows {
     read: BTreeMap<Named, (Result<SyncWindows, String>, Timestamp)>,
     asking: BTreeSet<Named>,
+    stamps: super::Stamps<String>,
 }
 
 impl Windows {
     pub fn get(&self, app: &Named) -> Option<&(Result<SyncWindows, String>, Timestamp)> {
         self.read.get(app)
+    }
+
+    /// The revision of the reads in `context`.
+    pub fn stamp(&self, context: &str) -> u64 {
+        self.stamps.get(context)
     }
 
     pub fn asking(&self, app: &Named) -> bool {
@@ -28,6 +34,7 @@ impl Windows {
 
     pub fn set(&mut self, app: Named, read: Result<SyncWindows, String>, at: Timestamp) {
         self.asking.remove(&app);
+        self.stamps.touch(app.0.clone());
         self.read.insert(app, (read, at));
     }
 }

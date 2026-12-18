@@ -41,7 +41,7 @@ fn no_kubeconfig_is_no_context_and_no_error() {
         &spawner,
     );
     spawner.drain(&mut state, &services);
-    assert_eq!(state.cluster.found, Some(Vec::new()));
+    assert_eq!(*state.cluster.found, Some(Vec::new()));
     assert!(state.errors.is_empty());
 }
 

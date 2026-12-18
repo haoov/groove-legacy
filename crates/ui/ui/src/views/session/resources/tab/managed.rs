@@ -16,11 +16,16 @@ use super::{destined, syncing};
 use crate::columns::Widths;
 use crate::hit::Target;
 use crate::views::grid::table::by_label;
-use crate::views::grid::{Fold, Look, Row, Span, Table, key_of};
+use crate::views::grid::{Fold, Itemed, Look, Row, Span, Table, key_of, whole};
 use crate::{Asking, Ui};
 
 /// The pinned block's key.
 pub(super) const HEAD: u64 = 0x4845_4144;
+
+/// The items every kind and stage holds besides its rows: its rule, its closing blank, the filters.
+pub(super) const RULE: u64 = 0x5255_4c45;
+pub(super) const BLANK: u64 = 0x424c_414e;
+const STRIP: u64 = 0x5354_5249;
 
 const LABELS: [&str; 6] = ["SYNC", "NAME", "NAMESPACE", "HEALTH", "WAVE", "STATUS"];
 
@@ -46,7 +51,7 @@ pub(super) fn blocks<'a>(
     app: &'a AppState,
     (ui, tab): (&'a Ui, &'a Opened),
     cols: usize,
-) -> Vec<(u64, Vec<Row<'a>>)> {
+) -> Vec<(u64, Itemed<'a>)> {
     let Some((held, _)) = filters::read(app, tab) else {
         return Vec::new();
     };
@@ -72,13 +77,13 @@ pub(super) fn blocks<'a>(
         }
     };
     if let (Some(strip), Some(head)) = (filters::strip(app, tab), out.first_mut()) {
-        head.1.insert(0, strip);
+        head.1.insert(0, (STRIP, vec![strip]));
     }
     out
 }
 
 /// The header, then a block a kind: its rule, its rows unless folded, a blank.
-fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Vec<Row<'a>>)> {
+fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Itemed<'a>)> {
     let (held, tab) = (laying.held, laying.tab);
     let mut groups = groups(held, (laying.filter, &tab.argo));
     for group in &mut groups {
@@ -87,11 +92,11 @@ fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Vec<
     let all = groups.iter().flat_map(|group| &group.rows);
     let cells: Vec<Vec<Span>> = all.map(|one| resource(held, one)).collect();
     let table = Table::over(&LABELS, &cells, (dragged, 2, laying.cols));
-    let mut out = vec![(HEAD, vec![header(&table, tab)])];
+    let mut out = vec![(HEAD, whole(vec![header(&table, tab)]))];
     if groups.is_empty() {
         let said = format!("no resource {}", laying.filter.label());
         let said = Row::of(vec![Span::gap(2), Span::thin(said, Role::Faint)]);
-        out.push((0, vec![said]));
+        out.push((0, whole(vec![said])));
     }
     laying.table = table;
     let mut cells = cells.into_iter();
@@ -103,11 +108,7 @@ fn kinds<'a>(mut laying: Laying<'a>, dragged: Option<&Widths>) -> Vec<(u64, Vec<
 }
 
 /// A kind's counted rule, then its rows unless it is folded, then a blank.
-fn kind<'a>(
-    laying: &Laying<'a>,
-    group: &Mode<'a>,
-    cells: Vec<Vec<Span<'a>>>,
-) -> (u64, Vec<Row<'a>>) {
+fn kind<'a>(laying: &Laying<'a>, group: &Mode<'a>, cells: Vec<Vec<Span<'a>>>) -> (u64, Itemed<'a>) {
     let quiet = laying.filter == Filter::All && quiet(laying.held, group);
     let open = !laying.tab.folded(group.kind, quiet);
     let target = Target::ResourceFold(group.kind.to_string(), !open);
@@ -117,16 +118,14 @@ fn kind<'a>(
         (target, open),
     );
     let body = || {
-        group
-            .rows
-            .iter()
-            .zip(cells)
-            .map(|one| drifting(laying, one))
-            .collect()
+        let rows = group.rows.iter().zip(cells);
+        let item =
+            |one: (&&'a AppResource, _)| (key_of(drifted(one.0)), vec![drifting(laying, one)]);
+        rows.map(item).collect()
     };
-    let mut rows = fold.rows(laying.cols, body);
-    rows.push(Row::blank());
-    (key_of(group.kind), rows)
+    let mut items = fold.items((laying.cols, RULE), body);
+    items.push((BLANK, vec![Row::blank()]));
+    (key_of(group.kind), items)
 }
 
 /// A resource's row: what a click opens, `s` where it drifts.

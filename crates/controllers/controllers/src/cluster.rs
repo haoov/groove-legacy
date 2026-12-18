@@ -9,7 +9,7 @@ mod objects;
 pub(crate) mod writes;
 
 use groove_cluster_service::{Named, Revised};
-use groove_types::{Edit, FollowKey, KubeKind, LogKey, SessionId, Timestamp, WatchKey};
+use groove_types::{Edit, FollowKey, KubeKind, LogKey, SessionId, WatchKey};
 
 use crate::asker::Asker;
 use crate::{AppState, Services, Spawner};
@@ -69,8 +69,6 @@ pub enum Command {
     LogCaret { key: Box<LogKey>, edit: Edit },
     /// `cluster.log_copy`: what the caret holds in a log, to the clipboard.
     LogCopy { key: Box<LogKey> },
-    /// `cluster.age`: the time cells of every row written again for `now`.
-    Age { now: Timestamp },
     /// `cluster.patch`: a merge patch stored on an object of a cluster the session may write to.
     Patch {
         session: SessionId,
@@ -116,7 +114,6 @@ impl Command {
             Command::Release { .. } => "cluster.release",
             Command::ListNamespaces { .. } => "cluster.list_namespaces",
             Command::ReadSchema { .. } => "cluster.read_schema",
-            Command::Age { .. } => "cluster.age",
             Command::Follow { .. } => "cluster.follow",
             Command::Caret { .. } => "cluster.caret",
             Command::Copy { .. } => "cluster.copy",
@@ -172,7 +169,6 @@ pub fn dispatch(
         Command::HelmRevision { release } => follows::helm(state, spawner, release),
         Command::ListNamespaces { context } => objects::namespaces(state, spawner, context),
         Command::ReadSchema { context, kind } => objects::schema(state, spawner, (context, kind)),
-        Command::Age { now } => state.cluster.store.age(now),
         other => written(other, state, spawner),
     }
 }

@@ -74,14 +74,14 @@ pub(crate) fn key(item: &Item) -> u64 {
 
 /// The item held, by its place in the list.
 pub(crate) fn selected(app: &AppState, ui: &Ui) -> Option<usize> {
-    let (held, _) = ui.board.place.held?;
+    let (held, _, _) = ui.board.place.held?;
     items(app, ui).iter().position(|one| key(one) == held)
 }
 
 /// Holds item `at` of the list.
 pub(crate) fn hold(app: &AppState, ui: &mut Ui, at: usize) {
     let held = items(app, ui).get(at).map(key);
-    ui.board.place.held = held.map(|one| (one, 0));
+    ui.board.place.held = held.map(|one| (one, 0, 0));
 }
 
 /// `UP NEXT 8`, `REVIEW 5`: one choice a list, `h` and `l` between them.

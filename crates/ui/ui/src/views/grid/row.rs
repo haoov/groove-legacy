@@ -11,8 +11,8 @@ use super::ink::{Ink, Pen};
 use super::since::Since;
 use crate::hit::Target;
 
-/// A row held: its block's key, and its row in the block.
-pub type RowKey = (u64, usize);
+/// A row held: its block's key, its item's id, and its row in the item.
+pub type RowKey = (u64, u64, usize);
 
 /// How a span's characters are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

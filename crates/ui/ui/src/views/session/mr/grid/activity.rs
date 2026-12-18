@@ -79,6 +79,7 @@ fn pushed<'a>(out: &mut Out<'a, '_>, event: &'a MrEvent) {
         return;
     };
     for one in commits {
+        out.item(("commit", &one.sha));
         out.put(
             head::commit(&one.sha, &one.subject),
             Owner::Commit(&one.sha),
@@ -95,6 +96,7 @@ fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
         false => Role::Muted,
     };
     for (at, note) in thread.notes.iter().enumerate() {
+        out.item(("note", &note.id));
         let owner = Owner::Thread(thread, at);
         if at > 0 {
             let mut fold = lead(true);
@@ -109,6 +111,7 @@ fn threaded<'a>(out: &mut Out<'a, '_>, thread: &'a MrThread) {
         }
     }
     let owner = Owner::Thread(thread, 0);
+    out.item("keys");
     if activity::resolved(thread) {
         out.words("resolved", (Role::Ghost, WORDS), owner);
     }

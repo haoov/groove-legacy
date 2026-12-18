@@ -30,7 +30,7 @@ fn a_resource_opens_on_the_context_whose_server_the_destination_names() {
     assert!(asked(&app, &ui).contains(&read), "the servers read first");
 
     app.config.add_cluster("prod");
-    app.cluster.found = Some(vec![KubeContext {
+    *app.cluster.found = Some(vec![KubeContext {
         name: "prod".into(),
         cluster: "prod".into(),
         server: Some("https://10.0.0.1:6443/".into()),
@@ -66,7 +66,7 @@ fn a_destination_matches_its_server_written_another_way() {
     part.destination.server = Some("https://Kube.Example.com:443".into());
     let (mut app, ui) = opened_application(object);
     app.config.add_cluster("prod");
-    app.cluster.found = Some(vec![KubeContext {
+    *app.cluster.found = Some(vec![KubeContext {
         name: "prod".into(),
         cluster: "prod".into(),
         server: Some("https://kube.example.com/".into()),

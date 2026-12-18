@@ -4,16 +4,19 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use groove_controllers::AppState;
-use groove_types::{Health, ObjectRow, WatchKey};
+use groove_types::{Health, ObjectRow, Timestamp, WatchKey};
 use groove_ui_kit::base::style::Role;
 
 use super::plan::{Plan, Reads};
 use crate::views::grid::rule::cut_end;
-use crate::views::grid::{Row, Span};
+use crate::views::grid::{AGED, Row, Since, Span};
 use crate::views::session::resources::health::colour;
 
-/// A cell's text, its role, and the runs of it the search found.
-pub(super) type Said<'a> = (Cow<'a, str>, Role, Vec<Range<usize>>);
+/// A cell's text, its role, the runs of it the search found, and the age it tells.
+pub(super) type Said<'a> = (Cow<'a, str>, Role, Vec<Range<usize>>, Option<Aged<'a>>);
+
+/// An age painted from the instant it counts from, after the count it follows.
+pub(super) type Aged<'a> = (Timestamp, Option<&'a str>);
 
 /// One object's row: its cluster and namespace when the list spans several, then its cells.
 pub(super) fn one<'a>(
@@ -25,11 +28,11 @@ pub(super) fn one<'a>(
     if plan.clusters {
         let hue = app.config.cluster(&key.context).map(|one| one.hue);
         let role = hue.map_or(Role::Faint, Role::Hue);
-        cells.push((key.context.clone().into(), role, Vec::new()));
+        cells.push((key.context.clone().into(), role, Vec::new(), None));
     }
     if plan.namespaces {
         let namespace = row.namespace.as_deref().unwrap_or_default();
-        cells.push((namespace.into(), Role::Muted, Vec::new()));
+        cells.push((namespace.into(), Role::Muted, Vec::new(), None));
     }
     let cell = |at: usize| row.cells.get(at).map(String::as_str).unwrap_or_default();
     let ended = plan.shown.iter().zip(&plan.reads).any(|(at, reads)| {
@@ -52,13 +55,25 @@ pub(super) fn one<'a>(
             0 => groove_types::spans(text, names),
             _ => Vec::new(),
         };
-        cells.push((text.into(), role, lit));
+        let aged = row.aging.iter().find(|one| one.cell == *at);
+        let aged = aged.map(|one| (one.born(), one.lead.as_deref()));
+        cells.push((text.into(), role, lit, aged));
     }
     cells
 }
 
 /// A cell cut to `cols`, the runs the search found in the accent.
-pub(super) fn put<'a>(row: &mut Row<'a>, (text, role, lit): Said<'a>, cols: usize) {
+pub(super) fn put<'a>(row: &mut Row<'a>, (text, role, lit, aged): Said<'a>, cols: usize) {
+    if let Some((born, lead)) = aged {
+        if let Some(lead) = lead {
+            row.push(Span::thin(format!("{lead} ("), role));
+        }
+        row.push(Span::since_in(Since::Aged(born), role, AGED));
+        if lead.is_some() {
+            row.push(Span::thin(" ago)", role));
+        }
+        return;
+    }
     let shown: Cow<'a, str> = match text.chars().count() <= cols {
         true => text,
         false => cut_end(&text, cols).into(),

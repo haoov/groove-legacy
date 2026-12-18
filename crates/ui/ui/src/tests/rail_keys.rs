@@ -42,6 +42,23 @@ fn j_steps_over_a_session_s_own_lines_and_k_holds_its_section_s_heading_which_sp
 }
 
 #[test]
+fn the_session_held_stays_held_when_one_opens_above_it() {
+    let mut app = four();
+    app.session.selected = Some(SessionId::new("c"));
+    let mut ui = Ui {
+        focus: Focus::Rail,
+        ..Ui::default()
+    };
+    drawn(&app, &ui);
+    app.session
+        .open
+        .push(crate::tests::open("z", "Zeta").into());
+    drawn(&app, &ui);
+    assert_eq!(press(Key::Char('k'), PLAIN, &mut ui, &app), select("d"));
+    assert_eq!(press(Key::Char('j'), PLAIN, &mut ui, &app), select("b"));
+}
+
+#[test]
 fn a_carried_row_fades_and_marks_the_row_it_would_land_over() {
     let app = four();
     let mut ui = Ui::default();

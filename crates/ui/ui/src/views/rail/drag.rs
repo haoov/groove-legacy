@@ -48,7 +48,7 @@ pub(crate) fn top_of(
         pinned: 0,
     };
     let scroll = scrolled::<SessionsPane>(sight, ui.rail.sessions.scroll);
-    let row = grid.find((key(id), 0))?;
+    let row = grid.find((key(id), 0, 0))?;
     Some(laid.room.y + sight.y(row, scroll))
 }
 
@@ -146,7 +146,7 @@ pub(crate) fn lifted<B: Blocks>(ctx: &mut Ctx, ui: &Ui, (grid, rows): (&Grid<B>,
     let (Some((id, at)), Some(_)) = (carried(ui), ui.rail.drop) else {
         return;
     };
-    let Some(first) = grid.find((key(id), 0)) else {
+    let Some(first) = grid.find((key(id), 0, 0)) else {
         return;
     };
     let (chain, line) = (grid.chain(first), ctx.cell.height);

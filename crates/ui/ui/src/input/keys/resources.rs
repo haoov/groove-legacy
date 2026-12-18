@@ -70,7 +70,7 @@ pub(super) fn in_resources(
                 .into_iter()
                 .next();
             let place = &mut ui.session.resources.place;
-            (place.held, place.scroll) = (first.map(|uid| (key_of(&uid), 0)), 0.0);
+            (place.held, place.scroll) = (first.map(|uid| (key_of(&uid), 0, 0)), 0.0);
         }
         Key::Escape => {
             held.finding &= !held.search.is_empty();

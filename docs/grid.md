@@ -11,7 +11,8 @@ holds the layers of that engine and the rules each layer follows. The engine liv
 |---|---|---|
 | L0 Cells | one cell size, the sight over the rows, the place of the caret | one mono size for every grid, terminals included |
 | L1 Row | spans of text on one line, and what the row does | a row is pure: no pointer, no clock, no drag, no held state |
-| L2 Block | the rows of one meaning, under a key and a stamp | a block lays out again only when its stamp or the width changes |
+| L2 Block | the items of one meaning, under a key and a stamp | the block counts its items; only the items in sight are laid |
+| L2a Item | the rows of one thing in a block, under an id and a stamp | an item lays out again only when its stamp or the width changes |
 | L3 Components | Fold, Table, Field, Prose, Slot | a view builds from components, not from rows by hand |
 | L4 Pane | pinned rows, one place, the overlay, the keys | the place is the only state; the overlay paints it each frame |
 | L5 Frame | layout, splitters, popups, columns beside a pane, anchored marks | the frame holds no text a key can reach |
@@ -26,18 +27,27 @@ holds the layers of that engine and the rules each layer follows. The engine liv
   A grid row and a terminal row are the same height.
 - **A width is counted in cells.** A wide character takes two cells. Column widths, drags and
   the caret move in whole cells.
-- **A key is a meaning, never a position.** A block's key and a row's key name what it shows,
-  so the held row stays on its meaning when rows come and go. Keys are unique in a grid.
+- **A key is a meaning, never a position.** A held row is its block's key, its item's id and
+  its row in the item. Each names what it shows, so the held row stays on its meaning when
+  rows come and go. Block keys are unique in a grid, item ids in their block. A block built
+  whole names its items as it writes them. Enforced by
+  `a_resource_held_stays_held_when_one_comes_above_it_in_its_kind` and
+  `a_step_held_stays_held_when_a_step_lands_above_it`.
+- **An item gives its height unlaid.** An item tells its row count at a width; a wrapped item
+  counts it from cell widths. An item that cannot is laid once to count it.
 - **A stamp is a revision counter, never a content hash.** The source of a block counts its
   changes; the block lays out again when the count moves.
 - **Time is resolved at paint.** A row holds the instant; the painter writes `3m` or `now`, so
-  the clock never lays a block out again.
+  the clock never lays a block out again. The painter keeps the earliest instant an age it
+  wrote turns, and the window redraws once then. A store keeps the instant, never the age it
+  reads. Enforced by `a_frame_that_shows_now_asks_a_redraw_when_it_turns_to_a_minute` and
+  `a_listed_age_is_painted_from_its_instant_and_wakes_the_frame_when_it_turns`.
 - **The overlay paints the place.** The held band, the hover, the drop mark, the search hits,
   VISUAL and the asked tint come from the place each frame. A row never carries them.
 - **Only what shows is built.** A block lays out the rows in sight; a fold builds its body
   only while open.
-- **A log lays a line once.** A long text is one lined block: each line is laid alone under
-  its id, counted from the stream's first line, and kept while its stamp and the width hold.
+- **A log lays a line once.** A long text is one lined block, its lines its items: each line
+  is laid alone under its id, counted from the stream's first line, and kept while its stamp and the width hold.
   A line that lands lays only itself; a scroll lays only the lines new to the sight. Enforced
   by `a_still_frame_of_a_long_log_lays_no_line`,
   `a_line_landing_while_the_view_follows_lays_that_line_alone` and
@@ -80,8 +90,8 @@ its cursor stands solid on the shell's cursor. The status line and the agent's l
 ## A frame
 
 1. The frame lays out the boxes. Each pane gets its rows and columns in whole cells.
-2. Each pane counts its blocks. A block whose key, stamp and width did not change keeps its
-   laid rows.
+2. Each pane counts its blocks and their items. An item whose id, stamp and width did not
+   change keeps its laid rows.
 3. The sight takes the rows in view, under the pinned rows.
-4. The painter draws the rows, then the overlay from the place.
+4. The painter draws the rows, then the overlay from the place, and keeps when an age turns.
 5. A key walks the rows of the last frame and answers one change of place or one command.

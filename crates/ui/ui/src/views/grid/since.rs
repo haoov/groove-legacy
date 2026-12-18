@@ -31,4 +31,15 @@ impl Since {
             Self::Aged(at) => groove_types::human_age(at.age_at(now).as_secs()),
         }
     }
+
+    /// When the text written at `now` next reads differently.
+    pub(crate) fn turn(self, now: Timestamp) -> Timestamp {
+        use groove_ui_kit::text::{ago_turn, lasted_turn};
+        let left = match self {
+            Self::Ago(at) | Self::Past(at) => ago_turn(at.age_at(now)).as_secs(),
+            Self::Lasted(at) => lasted_turn(at.age_at(now)).as_secs(),
+            Self::Aged(at) => groove_types::next_turn(at.age_at(now).as_secs()),
+        };
+        Timestamp::new(now.seconds() + left as i64)
+    }
 }

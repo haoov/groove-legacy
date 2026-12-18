@@ -80,7 +80,7 @@ fn cells(shape: &Shape, banded: Option<usize>, solid: bool) -> Cells {
 /// The key of the terminal's row `row`: in its output, or in the prompt under Groove's row.
 pub(crate) fn keyed(row: usize, banded: Option<usize>) -> RowKey {
     match banded {
-        Some(from) if row >= from => (super::lines::PROMPT, row - from),
-        _ => (super::lines::OUTPUT, row),
+        Some(from) if row >= from => (super::lines::PROMPT, 0, row - from),
+        _ => (super::lines::OUTPUT, 0, row),
     }
 }

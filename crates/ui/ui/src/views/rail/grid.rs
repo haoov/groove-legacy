@@ -146,7 +146,7 @@ impl Pane for SessionsPane {
     fn held(app: &AppState, ui: &Ui) -> Option<RowKey> {
         match ui.rail.sessions.held {
             Some(held) if is_heading(held.0) => Some(held),
-            _ => app.session.selected.as_ref().map(|id| (key(id), 0)),
+            _ => app.session.selected.as_ref().map(|id| (key(id), 0, 0)),
         }
     }
 

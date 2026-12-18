@@ -26,10 +26,12 @@ pub(super) fn rows<'a>(out: &mut Out<'a, '_>, repo: &'a Repo, held: &[&'a Worktr
             out.push(row);
         }
         for one in held {
+            out.item(one.id.as_str());
             let row = worktree(out, one);
             out.push(row);
         }
     });
+    out.item("end");
     out.push(Row::blank());
 }
 

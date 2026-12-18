@@ -3,6 +3,7 @@
 use groove_ui_kit::base::style::Role;
 
 use super::field::{Choice, Field};
+use super::items::Itemed;
 use super::row::{Folding, Row, Span};
 use crate::hit::Target;
 
@@ -122,5 +123,24 @@ impl<'a> Fold<'a> {
             }));
         }
         rows
+    }
+
+    /// The head as item `head`, then `body`'s items while open, each row folding back to the head.
+    pub(crate) fn items(
+        self,
+        (cols, head): (usize, u64),
+        body: impl FnOnce() -> Itemed<'a>,
+    ) -> Itemed<'a> {
+        let (open, back) = (self.open, self.back());
+        let mut out = vec![(head, vec![self.head(cols)])];
+        if open {
+            let folded = |mut row: Row<'a>| {
+                row.fold.get_or_insert_with(|| back.clone());
+                row
+            };
+            let body = body().into_iter();
+            out.extend(body.map(|(id, rows)| (id, rows.into_iter().map(folded).collect())));
+        }
+        out
     }
 }

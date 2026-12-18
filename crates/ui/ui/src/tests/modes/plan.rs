@@ -232,3 +232,27 @@ fn a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k() {
     };
     assert_eq!(key('J', &mut ui, &app), changed(&app, vec![down]));
 }
+
+#[test]
+fn a_step_held_stays_held_when_a_step_lands_above_it() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    ui.focus = crate::Focus::Middle;
+    key('g', &mut ui, &app);
+    let tick = changed(&app, vec![Op::Tick(2)]);
+    let held = (0..40).any(|_| {
+        key('j', &mut ui, &app);
+        key('x', &mut ui, &app) == tick
+    });
+    assert!(held, "the second step");
+    let open = app.session.selected.clone().expect("a session");
+    let plan = &mut app.session.get_mut(&open).expect("open").plan;
+    let above = Op::Add {
+        text: "port the rail".into(),
+        before: Some(1),
+    };
+    plan.apply(&[above], Author::Agent, Timestamp::now())
+        .unwrap();
+    assert_eq!(key('x', &mut ui, &app), tick, "still the second step");
+}

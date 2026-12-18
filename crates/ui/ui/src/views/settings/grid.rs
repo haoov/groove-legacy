@@ -12,63 +12,32 @@ use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
 use crate::views::grid::rule::cut_end;
-use crate::views::grid::{Blocks, Choice, Field, Grid, Ground, Pane, Place, Row, Span, key_of};
+use crate::views::grid::{
+    Choice, Field, Grid, Ground, Itemed, Pane, Place, Row, Sheet, Span, key_of, whole,
+};
 
 pub(crate) struct SettingsPane;
 
-/// The pinned block's key.
+/// The pinned block's key, then the items of a group besides its settings: its name, its blank.
 const HEAD: u64 = 0x4845_4144;
+const GROUP: u64 = 0x4752_4f55;
+const END: u64 = 0x454e_4400;
 /// The cell a row's label starts at.
 pub(super) const INSET: usize = 2;
 /// The most cells the labels take.
 const LABELS: usize = 28;
 
-/// The rows laid for one state of what they read: the sections, then each block's key and rows.
+/// The rows laid for one state of what they read: the sections, then a block a group.
 #[derive(Debug, Default)]
 pub(crate) struct Built {
-    head: Row<'static>,
-    blocks: Vec<(u64, Vec<Row<'static>>)>,
+    blocks: Rc<Vec<(u64, Itemed<'static>)>>,
     found: usize,
 }
 
-/// The rows built, and the revision they were built at.
-pub(crate) struct Shown {
-    built: Rc<Built>,
-    revision: u64,
-}
-
-impl Shown {
+impl Built {
     /// How many settings the search found.
     pub(crate) fn found(&self) -> usize {
-        self.built.found
-    }
-}
-
-impl Blocks for Shown {
-    fn count(&self) -> usize {
-        1 + self.built.blocks.len()
-    }
-
-    fn lines(&self, at: usize) -> Vec<Row<'_>> {
-        match at.checked_sub(1) {
-            None => vec![self.built.head.clone()],
-            Some(at) => self.built.blocks[at].1.clone(),
-        }
-    }
-
-    fn size(&self, at: usize) -> Option<usize> {
-        Some(
-            at.checked_sub(1)
-                .map_or(1, |at| self.built.blocks[at].1.len()),
-        )
-    }
-
-    fn key(&self, at: usize) -> u64 {
-        at.checked_sub(1).map_or(HEAD, |at| self.built.blocks[at].0)
-    }
-
-    fn revision(&self) -> u64 {
-        self.revision
+        self.found
     }
 }
 
@@ -80,13 +49,12 @@ fn revision(app: &AppState, settings: &SettingsUi) -> u64 {
 
 fn built(app: &AppState, settings: &SettingsUi, cols: usize) -> Built {
     let form = &settings.form;
-    let head = sections(app, form.section);
+    let mut blocks = vec![(HEAD, whole(vec![sections(app, form.section)]))];
     let query = form.search.text();
     if query.is_empty() && form.section == Section::Clusters {
-        let blocks = clusters::blocks(app, cols);
+        blocks.extend(clusters::blocks(app, cols));
         return Built {
-            head,
-            blocks,
+            blocks: Rc::new(blocks),
             found: 0,
         };
     }
@@ -101,27 +69,27 @@ fn built(app: &AppState, settings: &SettingsUi, cols: usize) -> Built {
         .iter()
         .map(|one| crate::views::grid::width(&one.label));
     let label = INSET + label.max().unwrap_or_default().min(LABELS) + 2;
-    let mut blocks: Vec<(u64, Vec<Row<'static>>)> = Vec::new();
     let mut under = None;
     for one in &shown {
         let group = (one.section, one.group);
         if under != Some(group) {
             under = Some(group);
-            blocks.push((
-                key_of((one.section.label(), one.group)),
-                heading(one, query),
-            ));
+            let key = key_of((one.section.label(), one.group));
+            blocks.push((key, vec![(GROUP, heading(one, query))]));
         }
-        if let Some((_, rows)) = blocks.last_mut() {
-            rows.push(setting(one, label));
+        if let Some((_, items)) = blocks.last_mut() {
+            let mut id = key_of(&one.label);
+            while items.iter().any(|(taken, _)| *taken == id) {
+                id = key_of(id);
+            }
+            items.push((id, vec![setting(one, label)]));
         }
     }
-    for (_, rows) in &mut blocks {
-        rows.push(Row::blank());
+    for (_, items) in blocks.iter_mut().skip(1) {
+        items.push((END, vec![Row::blank()]));
     }
     Built {
-        head,
-        blocks,
+        blocks: Rc::new(blocks),
         found: shown.len(),
     }
 }
@@ -191,17 +159,20 @@ fn setting(one: &rows::Row, label: usize) -> Row<'static> {
 }
 
 impl Pane for SettingsPane {
-    type Blocks<'a> = Shown;
+    type Blocks<'a> = Sheet;
     const SCROLLER: Scroller = Scroller::Settings;
 
-    fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Shown>> {
+    fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Sheet>> {
         let settings = &ui.settings;
         let revision = revision(app, settings);
         let built = settings
             .built
             .of((revision, cols), || built(app, settings, cols));
-        let shown = Shown { built, revision };
-        Some(Grid::kept(shown, &settings.counted, cols).pinning(1))
+        let sheet = Sheet {
+            blocks: built.blocks.clone(),
+            revision,
+        };
+        Some(Grid::kept(sheet, &settings.counted, cols).pinning(1))
     }
 
     fn place(ui: &Ui) -> &Place {

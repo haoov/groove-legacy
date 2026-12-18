@@ -10,7 +10,7 @@ use super::stages::{Stage, State, Step, stages};
 use super::{argo, managed};
 use crate::columns::Widths;
 use crate::hit::Target;
-use crate::views::grid::{Fold, Ground, Look, Row, Span, Table, key_of};
+use crate::views::grid::{Fold, Ground, Itemed, Look, Row, Span, Table, key_of, whole};
 
 const LABELS: [&str; 4] = ["STATE", "KIND", "NAME", "STATUS"];
 /// The cells the progress bar takes.
@@ -24,20 +24,23 @@ pub(super) fn blocks<'a>(
     (tab, part): (&Opened, &'a AppPart),
     cols: usize,
     (dragged, opens): (Option<&Widths>, Opens),
-) -> Vec<(u64, Vec<Row<'a>>)> {
+) -> Vec<(u64, Itemed<'a>)> {
     let mut stages = stages(part);
     for stage in &mut stages {
         managed::order(&mut stage.steps, tab, key);
     }
     let cells: Vec<Vec<Span>> = stages.iter().flat_map(|one| &one.steps).map(step).collect();
     let table = Table::over(&LABELS, &cells, (dragged, 2, cols));
-    let mut out = vec![(managed::HEAD, vec![managed::header(&table, tab)])];
+    let mut out = vec![(managed::HEAD, whole(vec![managed::header(&table, tab)]))];
     let Some(operation) = &part.operation else {
         let said = Span::thin("no sync yet", Role::Faint);
-        out.push((0, vec![Row::of(vec![Span::gap(2), said])]));
+        out.push((0, whole(vec![Row::of(vec![Span::gap(2), said])])));
         return out;
     };
-    out.push((key_of("progress"), progress(part, operation, &stages)));
+    out.push((
+        key_of("progress"),
+        whole(progress(part, operation, &stages)),
+    ));
     let mut cells = cells.into_iter();
     for stage in &stages {
         let said = cells.by_ref().take(stage.steps.len()).collect();
@@ -81,19 +84,25 @@ fn staged<'a>(
     (cols, table): (usize, &Table),
     said: Vec<Vec<Span<'a>>>,
     opens: Opens,
-) -> (u64, Vec<Row<'a>>) {
+) -> (u64, Itemed<'a>) {
     let open = !tab.folded(&stage.title, stage.settled());
     let target = Target::ResourceFold(stage.title.clone(), !open);
     let fold = Fold::new(Look::Rule(Role::Ghost), self::said(stage), (target, open));
-    let step = |(one, said)| {
+    let mut seen = std::collections::HashSet::new();
+    let mut step = |(one, said): (&Step, _)| {
         let mut row = table.row(said);
         row.target = opens(one);
         row.enter = row.target.clone();
-        row
+        let mut id = key_of((&one.kind, &one.name));
+        while !seen.insert(id) {
+            id = key_of(id);
+        }
+        (id, vec![row])
     };
-    let mut rows = fold.rows(cols, || stage.steps.iter().zip(said).map(step).collect());
-    rows.push(Row::blank());
-    (key_of(&stage.title), rows)
+    let body = || stage.steps.iter().zip(said).map(&mut step).collect();
+    let mut items = fold.items((cols, managed::RULE), body);
+    items.push((managed::BLANK, vec![Row::blank()]));
+    (key_of(&stage.title), items)
 }
 
 /// `⟳ wave 0 · 38  16 applied · 2 applying · 20 waiting`, each count in its colour.

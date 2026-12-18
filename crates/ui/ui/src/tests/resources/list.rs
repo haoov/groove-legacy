@@ -8,7 +8,7 @@ use super::{key, listing, on, row};
 use crate::Ui;
 use crate::hit::Target;
 use crate::tests::drawn;
-use crate::tests::{click, window};
+use crate::tests::{click, render, window};
 
 /// Run with `cargo test --release -p groove-ui time_a_frame_of -- --ignored --nocapture`.
 #[test]
@@ -223,11 +223,9 @@ fn a_table_narrower_than_its_columns_shrinks_them_all_and_overflows_nothing() {
 }
 
 #[test]
-fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
-    use groove_controllers::Command;
-    use groove_controllers::cluster::Command as Cluster;
+fn a_listed_age_is_painted_from_its_instant_and_wakes_the_frame_when_it_turns() {
     use groove_types::{Aging, Timestamp};
-    let (mut app, mut ui) = listing();
+    let (mut app, ui) = listing();
     let key = key("staging", Some("shop"));
     let young = ObjectRow {
         aging: vec![Aging {
@@ -235,7 +233,6 @@ fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
             since: Timestamp::new(1_000),
             said: 0,
             lead: None,
-            turn: Timestamp::default(),
         }],
         ..row("young", "shop", "Running")
     };
@@ -243,23 +240,16 @@ fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
         &key,
         Batch::Changes(vec![groove_controllers::cluster_service::Delta::Put(young)]),
     );
-    let now = Timestamp::new(1_179);
-    let at = crate::Metrics { now, ..window() };
-    let tick = Command::Cluster(Cluster::Age { now });
-    assert!(crate::frame_commands(&app, &ui, at).contains(&tick));
-    app.cluster.store.age(now);
-    assert!(
-        !crate::frame_commands(&app, &ui, at).contains(&tick),
-        "not before its next turn"
-    );
-    assert_eq!(crate::ages_due(&app, &ui), Some(Timestamp::new(1_180)));
-    assert!(drawn(&app, &ui).0.iter().any(|one| one == "2m59s"));
-    ui.session.view = crate::View::Diff;
-    assert_eq!(
-        crate::ages_due(&app, &ui),
-        None,
-        "no wake while the list is hidden"
-    );
+    let at = |now| crate::Metrics {
+        now: Timestamp::new(now),
+        ..window()
+    };
+    let (texts, hits) = render(&app, &ui, at(1_179));
+    assert!(texts.iter().any(|one| one.trim() == "2m59s"), "{texts:?}");
+    assert_eq!(hits.wake(), Some(Timestamp::new(1_180)));
+    let (texts, _) = render(&app, &ui, at(1_180));
+    assert!(texts.iter().any(|one| one.trim() == "3m"), "{texts:?}");
+    assert_eq!(crate::ages_due(&app, &ui), None, "the store keeps no clock");
 }
 
 #[test]

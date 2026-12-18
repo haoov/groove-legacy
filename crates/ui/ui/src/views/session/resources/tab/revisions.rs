@@ -8,7 +8,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::{Link, Opened, Opens, Section};
 use super::describe::Part;
 use crate::hit::Target;
-use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, Table};
+use crate::views::grid::{Face, Fold, Ground, Look, PAST, Row, Since, Span, Table, key_of};
 
 /// The section, titled by the sync: `OUT OF SYNC · 3 resources · target moved` on the warning.
 pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static> {
@@ -31,7 +31,8 @@ pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static
     if part.sources.iter().any(moved) {
         said.push("target moved".into());
     }
-    let mut out = Part::new(Section::Sync, rows(app, tab, part));
+    let (ids, rows) = rows(app, tab, part);
+    let mut out = Part::keyed(Section::Sync, ids, rows);
     out.said = vec![Span::named(state, role)];
     if !said.is_empty() {
         out.said
@@ -43,13 +44,13 @@ pub(super) fn part(app: &AppState, tab: &Opened, part: &AppPart) -> Part<'static
     out
 }
 
-/// The header, then each source and its revisions, the revisions' cells set in columns.
-fn rows(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Row<'static>> {
+/// The header, then each source and its revisions, the revisions' cells set in columns; each row's id.
+fn rows(app: &AppState, tab: &Opened, part: &AppPart) -> (Vec<u64>, Vec<Row<'static>>) {
     let mut lines = lines(app, tab, part);
     let header = ["", "REVISION", "AUTHOR", "WHEN", "MESSAGE"];
     let mut cells = vec![header.map(|one| Span::sign(one, Role::Faint)).to_vec()];
-    let revisions = lines.iter_mut().filter(|(revision, _)| *revision);
-    let mut rows: Vec<&mut Row<'static>> = revisions.map(|(_, row)| row).collect();
+    let revisions = lines.iter_mut().filter(|(revision, _, _)| *revision);
+    let mut rows: Vec<&mut Row<'static>> = revisions.map(|(_, _, row)| row).collect();
     cells.extend(rows.iter_mut().map(|row| std::mem::take(&mut row.spans)));
     let mut set = Table::listed(cells)
         .into_iter()
@@ -58,20 +59,28 @@ fn rows(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<Row<'static>> {
     for (row, cells) in rows.into_iter().zip(set) {
         row.spans = cells;
     }
+    let mut ids = vec![key_of("header")];
     let mut out = vec![header];
-    out.extend(lines.into_iter().map(|(_, row)| row));
-    out
+    for (_, id, row) in lines {
+        ids.push(id);
+        out.push(row);
+    }
+    (ids, out)
 }
 
-/// Each source's row, then its revisions' unless it is folded; `true` for a revision.
-fn lines(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<(bool, Row<'static>)> {
+/// Each source's row, then its revisions' unless it is folded; `true` for a revision, then its id.
+fn lines(app: &AppState, tab: &Opened, part: &AppPart) -> Vec<(bool, u64, Row<'static>)> {
     let mut out = Vec::new();
     for (at, one) in part.sources.iter().enumerate() {
         let shut = tab.folded(&key(at), false);
         let fold = source(one, at, (Target::ResourceFold(key(at), shut), !shut));
         let body = || revisions(app, (tab, part), (at, one));
-        let rows = fold.rows(0, body).into_iter().enumerate();
-        out.extend(rows.map(|(n, row)| (n > 0, row)));
+        let stood = stands(one)
+            .into_iter()
+            .map(|(tag, _, sha)| key_of((at, tag, sha)));
+        let ids = std::iter::once(key_of(("source", at, &one.repo))).chain(stood);
+        let rows = fold.rows(0, body).into_iter().zip(ids).enumerate();
+        out.extend(rows.map(|(n, (row, id))| (n > 0, id, row)));
     }
     out
 }

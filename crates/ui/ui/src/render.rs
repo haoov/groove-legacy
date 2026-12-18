@@ -84,17 +84,6 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
     ));
     out.extend(graphed(app, ui, metrics.now));
     out.extend(sought(app, ui));
-    let listed = up && ui.session.resources.tab().is_none();
-    if app
-        .cluster
-        .store
-        .due()
-        .is_some_and(|due| due <= metrics.now)
-        && listed
-    {
-        let age = groove_controllers::cluster::Command::Age { now: metrics.now };
-        out.push(Command::Cluster(age));
-    }
     out
 }
 
@@ -135,10 +124,9 @@ pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
     let up = ui
         .session
         .shows_mode(crate::views::session::Mode::Kubernetes);
-    let held = &ui.session.resources;
-    let listed = held.tab().is_none().then(|| app.cluster.store.due());
-    let due = [listed.flatten(), resources::tab_due(app, held)];
-    let resources = up.then(|| due.into_iter().flatten().min()).flatten();
+    let resources = up
+        .then(|| resources::tab_due(app, &ui.session.resources))
+        .flatten();
     [charts, resources].into_iter().flatten().min()
 }
 

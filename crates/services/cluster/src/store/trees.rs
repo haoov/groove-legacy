@@ -8,12 +8,18 @@ use super::follows::Named;
 #[derive(Debug, Default)]
 pub struct Trees {
     streams: super::leases::Leases<Named, Option<Treed>>,
+    stamps: super::Stamps<Named>,
 }
 
 impl Trees {
     /// The health last read, or what stopped the read; none before the first answer.
     pub fn get(&self, app: &Named) -> Option<&Treed> {
         self.streams.get(app)?.as_ref()
+    }
+
+    /// The revision of `app`'s last read.
+    pub fn stamp(&self, app: &Named) -> u64 {
+        self.stamps.get(app)
     }
 
     pub fn read_by<'a>(&'a self, reader: &'a str) -> impl Iterator<Item = &'a Named> {
@@ -37,6 +43,7 @@ impl Trees {
     pub fn apply(&mut self, app: &Named, read: Treed) {
         if let Some(held) = self.streams.get_mut(app) {
             *held = Some(read);
+            self.stamps.touch(app.clone());
         }
     }
 }

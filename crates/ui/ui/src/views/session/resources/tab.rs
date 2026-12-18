@@ -25,6 +25,8 @@ use groove_ui_kit::layout::{Spec, column_in};
 
 pub(crate) use pane::Kept;
 pub(crate) use pane::ObjectPane;
+#[cfg(test)]
+pub(crate) use pane::sheets_laid;
 pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
 

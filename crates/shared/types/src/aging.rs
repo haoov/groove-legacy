@@ -13,21 +13,12 @@ pub struct Aging {
     pub said: u64,
     /// The text before the age, the count of `3 (5m ago)`.
     pub lead: Option<String>,
-    /// When the cell next reads differently; the epoch until it is first written.
-    pub turn: Timestamp,
 }
 
 impl Aging {
-    /// The cell at `now`, and when it next changes.
-    pub fn at(&self, now: Timestamp) -> (String, Timestamp) {
-        let seconds = self.said + self.since.age_at(now).as_secs();
-        let age = human_age(seconds);
-        let text = match &self.lead {
-            Some(lead) => format!("{lead} ({age} ago)"),
-            None => age,
-        };
-        let next = Timestamp::new(now.seconds() + next_turn(seconds) as i64);
-        (text, next)
+    /// The instant the age counts from.
+    pub fn born(&self) -> Timestamp {
+        Timestamp::new(self.since.seconds() - self.said as i64)
     }
 }
 
@@ -43,7 +34,6 @@ pub fn agings(
         since,
         said,
         lead,
-        turn: Timestamp::default(),
     };
     let mut out = Vec::new();
     for (cell, (column, text)) in columns.iter().zip(cells).enumerate() {
@@ -101,7 +91,7 @@ fn paired(big: u64, unit: &str, small: u64, under: &str) -> String {
 }
 
 /// Seconds until an age of `seconds` reads differently.
-fn next_turn(seconds: u64) -> u64 {
+pub fn next_turn(seconds: u64) -> u64 {
     let unit = match seconds {
         0..600 => 1,
         600..28_800 => 60,

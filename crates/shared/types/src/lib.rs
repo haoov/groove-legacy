@@ -53,7 +53,7 @@ mod toggle;
 mod tests;
 
 pub use activity::{AgentStatus, Ask, AttentionClass, SessionActivity};
-pub use aging::{Aging, agings, human_age, tells_time};
+pub use aging::{Aging, agings, human_age, next_turn, tells_time};
 pub use approval::Approval;
 pub use argo::{
     AppCondition, AppPart, AppResource, AppSource, Destination, Operation, ResourceHealth, Retry,

@@ -7,7 +7,7 @@ use groove_ui_kit::base::style::Role;
 use super::super::opened::Section;
 use super::describe::Part;
 use super::sections::{self, Fact};
-use crate::views::grid::{Ground, Row, Since, Span, Table};
+use crate::views::grid::{Ground, Row, Since, Span, Table, key_of};
 
 /// The operation on its colour, then the conditions where there are some.
 pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {
@@ -23,7 +23,11 @@ pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {
     }
     if !app.conditions.is_empty() {
         let rows = conditions(&app.conditions);
-        out.push(Part::new(Section::Conditions, rows).count(app.conditions.len()));
+        let ids = app
+            .conditions
+            .iter()
+            .map(|one| key_of((&one.kind, &one.message)));
+        out.push(Part::keyed(Section::Conditions, ids, rows).count(app.conditions.len()));
     }
     out
 }
@@ -196,7 +200,8 @@ pub(super) fn policy(
         None => Fact::new("retry", "none".into(), Role::Muted),
     };
     let facts = vec![automated, options, retry, windowed(windows)];
-    Part::new(Section::Policy, sections::facts(facts))
+    let ids: Vec<u64> = facts.iter().map(|one| key_of(one.key)).collect();
+    Part::keyed(Section::Policy, ids, sections::facts(facts))
 }
 
 /// `shut · deny 0 22 * * * for 8h Europe/Paris, by hand passes, active`.

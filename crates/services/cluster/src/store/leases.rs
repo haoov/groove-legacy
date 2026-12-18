@@ -41,10 +41,6 @@ impl<K: Ord + Clone, T> Leases<K, T> {
         self.held.keys()
     }
 
-    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut T> {
-        self.held.values_mut().map(|one| &mut one.held)
-    }
-
     /// Every key `reader` reads.
     pub fn read_by<'a>(&'a self, reader: &'a str) -> impl Iterator<Item = &'a K> {
         let reads =

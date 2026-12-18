@@ -172,7 +172,7 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
     let rule = crate::views::grid::key_of(crate::views::session::mr::MR);
     assert_eq!(
         ui.session.forge.place.held,
-        Some((rule, 0)),
+        Some((rule, 0, 0)),
         "the MR's rule"
     );
     let mut sent = Vec::new();
