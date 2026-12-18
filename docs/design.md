@@ -477,7 +477,8 @@ work and the open ones, whose box ticks them, and how many are done. Enforced by
 the head pinned at its top, `o` on it opening the task at its source, the `▾ TASK` section, the `▾ PLAN` section, then `▾ REPOS` with each repo apart and a
 row for each worktree. A worktree's row holds its branch, its counts as marks, `↑2 •3`, then its
 MR's number, its review and its run as coloured words, `● approved ● ci`, and its open notes. In
-NORMAL, `enter` on it selects the worktree and opens `FORGE` when it has an MR, else `DIFF`. A
+NORMAL, `enter` on it selects the worktree, as a click does, and `o` also opens `FORGE` when it
+has an MR, else `DIFF`. A
 section's rule folds it. Its
 sidebar holds the task's fields, the status in its colour, a missing one left out, or the
 review's MR threads and pipeline, then the clusters, each context in its hue with its
@@ -485,7 +486,8 @@ namespaces. Enforced by
 `the_overview_shows_each_repo_apart_with_its_worktree_in_a_row`,
 `a_card_s_head_folds_the_card_on_the_overview`,
 `a_worktrees_counts_show_as_marks_and_zeros_do_not`,
-`enter_on_a_worktree_opens_forge_with_an_mr_and_diff_without`,
+`o_on_a_worktree_opens_forge_with_an_mr_and_diff_without`,
+`enter_on_a_worktree_selects_it_and_stays_on_the_overview`,
 `the_overview_s_sidebar_heads_on_the_session_s_kind_and_folds`,
 `a_property_the_task_lacks_is_left_out` and
 `the_overview_names_each_context_once_with_its_namespaces_under_it`.
@@ -761,14 +763,17 @@ too far apart, is left to the row's own ground.
 **Keys are modal.** One [key mode](glossary.md#key-mode) holds at a time: the one of the
 region with the keys. In NORMAL a bare key commands and never types: `j`/`k` walk a list or
 move the caret, `g`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, `?` opens the
-region's keys. `i` types where the region types: the code, the terminal, or the agent's line
+region's keys. On a row, `:` opens the menu a right click opens, under the row, and `O` opens
+a file, a job or logs in the other pane. `i` types where the region types: the code, the terminal, or the agent's line
 from the middle. `esc` leaves INSERT in the code, `alt+esc` in a terminal. The code, the rail
 and the sidebar open in NORMAL, a terminal in INSERT; the keys leaving a region take it back
 to its own. Chords with `ctrl` or `alt` run in both. No row, band or action shows a key hint:
 the `?` popup lists the region's keys from the same table that runs them, narrowed as one
 types. Enforced by `the_code_opens_in_normal_and_types_from_i_until_esc`,
 `the_keys_leaving_a_region_take_it_back_to_normal`,
-`a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back` and
+`a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back`,
+`colon_opens_the_held_row_s_menu_under_it_and_esc_closes_it`,
+`shift_o_on_a_changed_file_held_opens_it_in_split_beside_the_diff` and
 `question_mark_lists_the_region_s_keys_narrowed_as_one_types`.
 
 **The Diff's keys edit the file it shows.** While the Diff has the keys, the file it focuses is

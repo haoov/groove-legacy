@@ -1,4 +1,4 @@
-//! A session carried across the rail by hand, or placed from its row's menu; a section folded.
+//! A session carried across the rail by hand, or placed from its row's menu, opened by a right click or `:`; a section folded.
 
 use groove_controllers::{AppState, Command, session};
 use groove_types::{Section, SessionId};
@@ -114,4 +114,34 @@ fn a_section_s_heading_folds_its_sessions_away_and_opens_them_again() {
         hits.rect_of(&Target::Session(SessionId::new("d")))
             .is_some()
     );
+}
+
+#[test]
+fn colon_opens_the_held_row_s_menu_under_it_and_esc_closes_it() {
+    use crate::input::Key;
+    use crate::tests::press;
+    let app = four();
+    let mut ui = Ui {
+        focus: crate::Focus::Rail,
+        ..Ui::default()
+    };
+    for key in [Key::Char('G'), Key::Char(':')] {
+        let (_, hits) = drawn(&app, &ui);
+        let input = crate::input::Input::Key {
+            key,
+            mods: Default::default(),
+        };
+        crate::tests::handle(input, &mut ui, &app, &hits, crate::tests::window());
+    }
+    let Some(Overlay::Menu(menu)) = &ui.overlay else {
+        panic!("a menu: {:?}", ui.overlay);
+    };
+    let alpha = SessionId::new("a");
+    assert!(matches!(&menu.of, crate::Of::Session { session, .. } if *session == alpha));
+    let (_, hits) = drawn(&app, &ui);
+    let at = row(&hits, "a");
+    let under = (menu.at.1 - at.bottom()).abs() < 1.0;
+    assert!(under, "under the row: {:?} {at:?}", menu.at);
+    press(Key::Escape, Default::default(), &mut ui, &app);
+    assert!(ui.overlay.is_none());
 }

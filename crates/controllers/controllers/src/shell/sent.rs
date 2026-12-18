@@ -36,13 +36,17 @@ fn shown(run: groove_shell_service::Run) -> ShellRun {
     }
 }
 
-/// The cluster the terminal's `KUBECONFIG` makes current, read again once it moved.
+/// The cluster the terminal's `KUBECONFIG` makes current, read again once it moved or a command ended.
 fn named(state: &mut AppState, spawner: &dyn Spawner, (session, id): (&SessionId, u64)) {
     let Some(kubeconfig) = state.shell.unnamed(session, id) else {
         return;
     };
-    state.shell.named(session, id, (kubeconfig.clone(), None));
-    let set = (!kubeconfig.is_empty()).then(|| std::ffi::OsString::from(&kubeconfig));
+    let was = state
+        .shell
+        .shell(session)
+        .and_then(|one| one.context.clone());
+    state.shell.named(session, id, (kubeconfig.clone(), was));
+    let set = (!kubeconfig.0.is_empty()).then(|| std::ffi::OsString::from(&kubeconfig.0));
     let paths = groove_cluster_service::paths(set.as_deref(), &state.env.home);
     let session = session.clone();
     spawner.spawn(Box::pin(async move {

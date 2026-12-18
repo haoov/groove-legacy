@@ -29,10 +29,11 @@ impl State {
         }
     }
 
-    /// The terminal's `KUBECONFIG` when its cluster was not read from that one yet.
-    pub fn unnamed(&self, session: &SessionId, id: u64) -> Option<String> {
+    /// The terminal's `KUBECONFIG` when it moved or a command ended since its cluster was read.
+    pub fn unnamed(&self, session: &SessionId, id: u64) -> Option<(String, u64)> {
         let shell = self.shell(session).filter(|one| one.id == id)?;
-        let now = shell.terminal.as_ref()?.kubeconfig()?;
+        let terminal = shell.terminal.as_ref()?;
+        let now = (terminal.kubeconfig()?, terminal.runs());
         (shell.kubeconfig.as_ref() != Some(&now)).then_some(now)
     }
 
@@ -41,7 +42,7 @@ impl State {
         &mut self,
         session: &SessionId,
         id: u64,
-        (kubeconfig, context): (String, Option<String>),
+        (kubeconfig, context): ((String, u64), Option<String>),
     ) {
         if let Some(shell) = self.shell_mut(session, id) {
             (shell.kubeconfig, shell.context) = (Some(kubeconfig), context);

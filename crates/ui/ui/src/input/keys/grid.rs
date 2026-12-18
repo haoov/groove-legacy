@@ -14,6 +14,8 @@ enum Then {
     Press(Target, Option<RowKey>),
     Copy(String),
     Walk(Option<RowKey>, f32),
+    Menu(Option<Target>, (f32, f32)),
+    Split(Option<Target>),
 }
 
 /// What a NORMAL key does on pane `P`; `None` when it is none of the pane's keys.
@@ -36,6 +38,11 @@ pub(crate) fn keyed<P: Pane>(
             P::place_mut(ui).scroll = scroll;
             P::hold(ui, app, held)
         }
+        Then::Menu(target, at) => {
+            super::super::pointer::menu::opened_at(target, at, ui, app, seen);
+            Vec::new()
+        }
+        Then::Split(target) => super::super::pointer::menu::split(target, ui).unwrap_or_default(),
     })
 }
 
@@ -55,6 +62,12 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
     let held = now.and_then(|at| grid.line(at)).map(|(row, _)| row);
     Some(match act {
         Normal::Copy => Then::Copy(held?.text(seen.1.now)),
+        Normal::Split => Then::Split(held?.target.clone()),
+        Normal::Menu => {
+            let last = now? + grid.chain(now?).max(1) - 1;
+            let y = laid.room.y + sight.y(last, scroll) + sight.line;
+            Then::Menu(held?.target.clone(), (laid.room.x, y))
+        }
         Normal::Fold => folded(&grid, now?, held?.fold.clone()?.target),
         Normal::Open => {
             let held = held?;
@@ -124,6 +137,8 @@ pub(crate) fn bare(key: Key) -> Option<Normal> {
         Key::Char('g') => Normal::Top,
         Key::Char('G') => Normal::Bottom,
         Key::Char('y') => Normal::Copy,
+        Key::Char(':') => Normal::Menu,
+        Key::Char('O') => Normal::Split,
         Key::Enter | Key::Char(' ') => Normal::Open,
         _ => return None,
     })

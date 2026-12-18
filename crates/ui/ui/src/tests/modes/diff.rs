@@ -332,3 +332,31 @@ fn a_changed_file_s_menu_opens_it_in_split_beside_the_diff() {
         "the diff, then its file"
     );
 }
+
+#[test]
+fn shift_o_on_a_changed_file_held_opens_it_in_split_beside_the_diff() {
+    use crate::input::{Key, Modifiers};
+    let mut app = two();
+    let mut ui = diffing(&mut app);
+    ui.focus = crate::Focus::Sidebar;
+    let alpha = Target::File("src/a/alpha.rs".into());
+    let key = |key| Input::Key {
+        key,
+        mods: Modifiers::default(),
+    };
+    for _ in 0..6 {
+        if crate::views::session::aside::held(&app, &ui).as_ref() == Some(&alpha) {
+            break;
+        }
+        let (_, hits) = texts(&app, &ui);
+        handle(key(Key::Down), &mut ui, &app, &hits, window());
+    }
+    let (_, hits) = texts(&app, &ui);
+    let sent = handle(key(Key::Char('O')), &mut ui, &app, &hits, window());
+    let open = workspace::Command::OpenFile {
+        path: "src/a/alpha.rs".into(),
+        at: None,
+    };
+    assert_eq!(sent, [Command::Workspace(open)]);
+    assert_eq!(ui.session.shown(), [View::Diff, View::Files]);
+}

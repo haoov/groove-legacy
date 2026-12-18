@@ -28,6 +28,10 @@ pub enum Normal {
     Fold,
     Open,
     Copy,
+    /// The menu a right click on the held row opens.
+    Menu,
+    /// The held row opened in the other pane.
+    Split,
     Proposal(ProposedAct),
     /// A key the row held on FORGE or the Overview answers.
     Act(char),
@@ -63,7 +67,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, held, planned};
 
-pub const BARE: [Bare; 54] = [
+pub const BARE: [Bare; 56] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -168,6 +172,18 @@ pub const BARE: [Bare; 54] = [
         &[Object],
         N::Open,
     ),
+    bare(
+        (C(':'), false, ":"),
+        ("the row's menu, as a right click", "Open"),
+        &[Rail, Sidebar, Table, Chat, Forge, Overview, Object],
+        N::Menu,
+    ),
+    bare(
+        (C('O'), false, "O"),
+        ("open it in split: a file, a job, logs", "Open"),
+        &[Sidebar, Forge, Object],
+        N::Split,
+    ),
     held(('l', "l"), &[Table], "its logs, on pods"),
     held(
         ('s', "s"),
@@ -270,7 +286,7 @@ pub const BARE: [Bare; 54] = [
     planned(('J', "J"), "move the step down"),
     planned(('K', "K"), "move the step up"),
     planned(('a', "a"), "add a step"),
-    planned(('o', "o"), "open the task at its source"),
+    planned(('o', "o"), "open the task at its source, or the worktree"),
 ];
 
 /// What the key does in NORMAL in `region`, if it is one of its keys.

@@ -10,7 +10,17 @@ use groove_ui_kit::base::ctx::Metrics;
 
 /// The right button on a file's row opens its actions; anywhere else closes them.
 pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
-    let target = hits.at(x, y);
+    opened_at(hits.at(x, y), (x, y), ui, app, (hits, metrics));
+}
+
+/// The menu of `target` opened at `(x, y)`; none when it has none.
+pub(crate) fn opened_at(
+    target: Option<Target>,
+    (x, y): (f32, f32),
+    ui: &mut Ui,
+    app: &AppState,
+    (hits, metrics): (&Hits, Metrics),
+) {
     if let Some(
         target @ (Target::ResourceRow(_) | Target::ResourceOpen(_) | Target::ResourceDrift(..)),
     ) = target
@@ -187,6 +197,15 @@ fn splitting(target: Option<Target>, ui: &Ui) -> Option<Of> {
         Target::MrAct(MrAct::OpenJob(id, name)) => Some(Of::Job { id, name }),
         _ => None,
     }
+}
+
+/// `target` opened in the other pane, as its menu's first row does; none when it has no split.
+pub(crate) fn split(target: Option<Target>, ui: &mut Ui) -> Option<Vec<Command>> {
+    let of = match target {
+        Some(Target::File(path)) if browsing(ui) => Of::Path { path, dir: false },
+        target => splitting(target, ui)?,
+    };
+    split_chosen(&of, 0, ui)
 }
 
 /// A row of a menu that opens a view in split, or of a file's menu: what it does.

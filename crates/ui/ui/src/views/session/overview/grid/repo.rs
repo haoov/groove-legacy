@@ -47,7 +47,7 @@ fn worktree<'a>(out: &Out<'a, '_>, one: &'a Worktree) -> Row<'a> {
         .push(Span::thin(cut_end(&one.branch, room), Role::Muted));
     row.spans.extend(told);
     row.target = Some(Target::Worktree(one.id.clone()));
-    row.enter = Some(Target::WorktreeOpened(one.id.clone()));
+    row.acts.push(('o', Target::WorktreeOpened(one.id.clone())));
     row
 }
 

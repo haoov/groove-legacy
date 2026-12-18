@@ -49,6 +49,7 @@ struct Spot {
 pub(crate) struct Commands {
     pub told: Told,
     pub kubeconfig: Option<String>,
+    pub runs: u64,
     began: Option<Instant>,
     /// Where the prompt starts, while the shell waits on a line.
     prompt: Option<Spot>,
@@ -119,6 +120,7 @@ impl Commands {
             return;
         };
         let took = self.began.take().map(|at| at.elapsed());
+        self.runs += 1;
         self.told.last = Some((exit, took.unwrap_or_default()));
         let Some(line) = self.sending.take() else {
             return;

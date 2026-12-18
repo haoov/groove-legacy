@@ -10,7 +10,7 @@ mod followed;
 mod graphs;
 mod halved;
 mod lifted;
-mod menu;
+pub(crate) mod menu;
 mod mr;
 mod plan;
 pub(super) mod proposed;

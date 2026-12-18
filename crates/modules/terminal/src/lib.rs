@@ -148,6 +148,11 @@ impl Terminal {
         lock(&self.commands).kubeconfig.clone()
     }
 
+    /// The commands that ended so far.
+    pub fn runs(&self) -> u64 {
+        lock(&self.commands).runs
+    }
+
     /// A marked command runs.
     pub fn running(&self) -> bool {
         lock(&self.commands).running()

@@ -327,9 +327,10 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
     assert_eq!(icons, 0, "so does every mark");
 }
 
-/// The view `enter` opens on the last worktree row, walked up from the foot.
+/// The view and commands `key` gives on the last worktree row, walked up from the foot.
 fn entered(
     app: &AppState,
+    key: crate::input::Key,
 ) -> (
     crate::views::session::View,
     Vec<groove_controllers::Command>,
@@ -347,8 +348,8 @@ fn entered(
     };
     press(crate::input::Key::Char('G'), &mut ui);
     for _ in 0..3 {
-        let sent = press(crate::input::Key::Enter, &mut ui);
-        if ui.session.view != crate::views::session::View::Overview {
+        let sent = press(key, &mut ui);
+        if ui.session.view != crate::views::session::View::Overview || sent.iter().any(selects) {
             return (ui.session.view, sent);
         }
         press(crate::input::Key::Char('k'), &mut ui);
@@ -357,19 +358,28 @@ fn entered(
 }
 
 #[test]
-fn enter_on_a_worktree_opens_forge_with_an_mr_and_diff_without() {
+fn o_on_a_worktree_opens_forge_with_an_mr_and_diff_without() {
+    use crate::input::Key;
     use crate::views::session::View;
     let app = open_with(None);
-    let (view, sent) = entered(&app);
+    let (view, sent) = entered(&app, Key::Char('o'));
     assert_eq!(view, View::Forge);
-    let picked = |one: &groove_controllers::Command| {
-        matches!(
-            one,
-            groove_controllers::Command::Session(
-                groove_controllers::session::Command::SelectWorktree { .. }
-            )
+    assert!(sent.iter().any(selects), "{sent:?}");
+    assert_eq!(entered(&full_app(), Key::Char('o')).0, View::Diff);
+}
+
+#[test]
+fn enter_on_a_worktree_selects_it_and_stays_on_the_overview() {
+    let (view, sent) = entered(&open_with(None), crate::input::Key::Enter);
+    assert!(sent.iter().any(selects), "{sent:?}");
+    assert_eq!(view, crate::views::session::View::Overview);
+}
+
+fn selects(one: &groove_controllers::Command) -> bool {
+    matches!(
+        one,
+        groove_controllers::Command::Session(
+            groove_controllers::session::Command::SelectWorktree { .. }
         )
-    };
-    assert!(sent.iter().any(picked), "{sent:?}");
-    assert_eq!(entered(&full_app()).0, View::Diff);
+    )
 }

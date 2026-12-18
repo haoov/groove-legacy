@@ -20,8 +20,8 @@ pub struct Shell {
     pub exited: Option<u32>,
     /// The cluster its `KUBECONFIG` points at, `context/namespace`.
     pub context: Option<String>,
-    /// The `KUBECONFIG` the cluster was read from.
-    pub kubeconfig: Option<String>,
+    /// The `KUBECONFIG` the cluster was read from, and the commands ended by then.
+    pub kubeconfig: Option<(String, u64)>,
     /// A line Groove types at its next prompt.
     pub queued: Option<String>,
 }

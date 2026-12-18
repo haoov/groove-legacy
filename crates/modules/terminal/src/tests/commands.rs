@@ -25,6 +25,7 @@ fn a_tagged_command_is_sent_once_with_its_line_output_and_exit_code() {
         Some(Some(3)),
         "the last run's exit"
     );
+    assert_eq!(term.runs(), 1, "the runs that ended, counted");
     assert!(!term.running());
 }
 
