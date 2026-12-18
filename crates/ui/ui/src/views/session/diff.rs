@@ -12,7 +12,6 @@ mod lined;
 mod map;
 pub(crate) mod moded;
 mod offers;
-mod pinned;
 pub(crate) mod popup;
 mod row;
 mod scroll;
@@ -40,11 +39,9 @@ pub(crate) use row::gap_at;
 pub(crate) use row::{edited, is_read, line_at, text_at};
 pub(crate) use scroll::scrolled;
 
-/// The surface's rows with their numbers, the scopes held above them, and the find bar.
+/// The surface's rows with their numbers, and the find bar.
 fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
     surface::rows(ctx, body, app, ui);
-    let numbers = surface::numbers(app, ui, ui.session.face());
-    pinned::draw(ctx, body, app, ui, numbers);
 }
 
 /// The buffer the editor shows, whole, in `body`: what an object's YAML tab draws.

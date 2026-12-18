@@ -83,3 +83,28 @@ fn a_task_s_title_is_followed_by_what_opens_its_page() {
     let browse = groove_controllers::task::Command::Browse { url };
     assert_eq!(commands, [groove_controllers::Command::Task(browse)]);
 }
+
+#[test]
+fn o_on_the_title_held_opens_the_task_at_its_source() {
+    let mut app = working_a_task();
+    let url = "https://github.com/haoov/groove/issues/50".to_string();
+    app.task.tasks[0].url = Some(url.clone());
+    let mut ui = super::overviewed();
+    ui.focus = crate::Focus::Middle;
+    let window = metrics(1280, 800, 1.0);
+    let key = |key: crate::input::Key, ui: &mut crate::Ui| {
+        let (_, hits) = view(&app, ui, window, &mut groove_gfx::Fonts::embedded());
+        let mods = Default::default();
+        crate::input::handle(
+            crate::input::Input::Key { key, mods },
+            ui,
+            &app,
+            &hits,
+            window,
+        )
+    };
+    key(crate::input::Key::Char('g'), &mut ui);
+    let opened = key(crate::input::Key::Char('o'), &mut ui);
+    let browse = groove_controllers::task::Command::Browse { url };
+    assert_eq!(opened, [groove_controllers::Command::Task(browse)]);
+}

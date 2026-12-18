@@ -86,7 +86,7 @@ fn enter_presses_what_a_click_on_the_row_presses() {
 }
 
 #[test]
-fn the_plan_s_rule_stays_on_top_while_its_steps_scroll_under_it_and_a_click_on_it_folds() {
+fn the_plan_s_rule_stays_under_the_title_while_its_steps_scroll_under_it_and_a_click_on_it_folds() {
     use groove_types::{Author, Op, Plan};
     let mut app = talking(Vec::new());
     let mut plan = Plan::default();
@@ -105,8 +105,8 @@ fn the_plan_s_rule_stays_on_top_while_its_steps_scroll_under_it_and_a_click_on_i
     let at = hits.rect_of(&rule).expect("the plan's rule is drawn");
     let room = hits.overview().room;
     assert!(
-        (at.y - room.y).abs() < 1.0,
-        "at the pane's top: {at:?} in {room:?}"
+        (at.y - room.y - at.h).abs() < 1.0,
+        "under the pinned title: {at:?} in {room:?}"
     );
     crate::tests::click(at, &mut ui, &app, &hits);
     assert!(

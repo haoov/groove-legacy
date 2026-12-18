@@ -63,7 +63,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, held, planned};
 
-pub const BARE: [Bare; 56] = [
+pub const BARE: [Bare; 55] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -255,24 +255,9 @@ pub const BARE: [Bare; 56] = [
     act(('a', "a"), "ask the agent to review"),
     bare(
         (C(' '), false, "space"),
-        (
-            "fold the scope, open the gap or the resolved thread",
-            "Open",
-        ),
+        ("fold the scope or open the gap", "Open"),
         &[Code],
         N::Fold,
-    ),
-    bare(
-        (C('r'), false, "r"),
-        ("reply to the thread held", "Act"),
-        &[Code],
-        N::Act('r'),
-    ),
-    bare(
-        (C('x'), false, "x"),
-        ("resolve or reopen the thread held", "Act"),
-        &[Code],
-        N::Act('x'),
     ),
     bare(
         (Key::Enter, false, "enter"),
@@ -289,6 +274,7 @@ pub const BARE: [Bare; 56] = [
     planned(('J', "J"), "move the step down"),
     planned(('K', "K"), "move the step up"),
     planned(('a', "a"), "add a step"),
+    planned(('o', "o"), "open the task at its source"),
 ];
 
 /// What the key does in NORMAL in `region`, if it is one of its keys.

@@ -5,7 +5,6 @@ mod gaps;
 mod header;
 mod noting;
 mod outline;
-mod pinned;
 mod pointer;
 mod rows;
 mod stream;

@@ -11,7 +11,6 @@ impl Target {
             Target::Agent
             | Target::Chat
             | Target::Shell(_)
-            | Target::Pinned
             | Target::Overview
             | Target::Listing => Cursor::Default,
             Target::Map | Target::PaneRule(_, false) => Cursor::RowResize,

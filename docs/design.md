@@ -468,7 +468,7 @@ work and the open ones, whose box ticks them, and how many are done. Enforced by
 `the_agents_sent_stand_in_the_sidebar_and_no_dock_over_the_foot`.
 
 **`OVERVIEW` shows the session's task, or the MR under review, on the conversation's grid**:
-the head, the `▾ TASK` section, the `▾ PLAN` section, then `▾ REPOS` with each repo apart and a
+the head pinned at its top, `o` on it opening the task at its source, the `▾ TASK` section, the `▾ PLAN` section, then `▾ REPOS` with each repo apart and a
 row for each worktree. A worktree's row holds its branch, its counts as marks, `↑2 •3`, then its
 MR's number, its review and its run as coloured words, `● approved ● ci`, and its open notes. In
 NORMAL, `enter` on it selects the worktree and opens `FORGE` when it has an MR, else `DIFF`. A
@@ -781,12 +781,10 @@ it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+
 Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
 `alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_gives_the_middle_the_keys`.
 
-**Finding your way in a big change.** Three answers, and none of them is a bigger tree:
+**Finding your way in a big change.** Two answers, and none of them is a bigger tree:
 
 - **One file at a time.** The Diff shows the focused file alone; the sidebar's tree, or its
   flat list, picks the next.
-- **Where am I.** In the file view, the scopes the visible rows sit in pin at the top, stacked
-  as they nest, read from the syntax tree.
 - **What is left.** One column down the edge holds the focused file: its band, its hunks as
   marks, the viewport as a lens that drags. A file marked read dims.
   Enforced by `the_map_holds_the_focused_file_s_band_and_a_lens_over_the_rows`.
@@ -817,7 +815,7 @@ and a changed row says so by its ground alone, its numbers left quiet.
 
 **Every pane is glass.** One kit `Pane` draws every panel and card. Raised on the lattice, it
 shows the hex blurred under a see-through tint of the theme's base. Floating over the work, as
-every menu and the pinned scopes, it takes the denser glass. Set into a
+every menu, it takes the denser glass. Set into a
 pane, it takes the band's ground. Its origin sets its colours: Groove's grey for the rail, the
 sidebar, the terminals and Groove's own cards; the accent for what the agent writes, as RESUME and the review draft; orange for what the forge holds, as the MR and its
 threads. Nothing bends, magnifies or lights a pane. A menu is ringed by the panels' hairline, and its rows run its whole width with no gap

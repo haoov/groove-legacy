@@ -53,9 +53,6 @@ pub const BADGE_GROUND: u8 = 25;
 pub const BADGE_EDGE: u8 = 90;
 /// A line of prose against its type size.
 pub const LEADING: f32 = 1.5;
-/// How many scopes stand over the rows, and the share of the surface they may take.
-pub const PINNED_DEEP: usize = 3;
-pub const PINNED_SHARE: f32 = 4.0;
 /// How soon and how near a press counts as the same click, in milliseconds and logical pixels.
 pub const CLICK_MS: u64 = 400;
 pub const CLICK_SLOP: f32 = 4.0;

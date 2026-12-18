@@ -61,8 +61,8 @@ holds the layers of that engine and the rules each layer follows. The engine liv
   once under its id, by line, never by page. `DIFF` lays the focused file as one block, each of
   its rows an item named by its side and line, kept while that line's id holds. Split lays the
   two sides as two grids under one scroll. The grounds, the gutter, the bands and the marks
-  are painted around those rows each frame, on whole cells: no line is copied for a frame. The
-  scopes pinned over `FILES` are its lines as the grid paints them. Enforced by
+  are painted around those rows each frame, on whole cells: no line is copied for a frame.
+  Enforced by
   `a_still_frame_of_a_long_diff_lays_no_row` and
   `a_keystroke_in_a_diffed_line_lays_that_line_s_rows_alone`.
 - **A wrapped row never splits a wide character.** A wide character that would start on a row's

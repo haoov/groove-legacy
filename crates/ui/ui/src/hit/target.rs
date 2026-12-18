@@ -183,8 +183,6 @@ pub enum Target {
     MenuRow(usize),
     /// The open file's rows.
     Code,
-    /// The lines standing above them.
-    Pinned,
     /// The column holding the whole change.
     Map,
     /// What marks a file read, at the end of its head row.

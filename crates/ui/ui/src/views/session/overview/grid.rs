@@ -68,7 +68,7 @@ pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<
         revision: revision(app, ui),
     };
     let counted = &ui.session.overview_ui.counted;
-    Some(shared::Grid::kept(overview, counted, cols))
+    Some(shared::Grid::kept(overview, counted, cols).pinning(1))
 }
 
 /// The stamps of what the rows read.

@@ -23,7 +23,8 @@ pub(super) fn rows(out: &mut Out, page: Option<&str>) {
         let target = Target::TaskPage(url.to_string());
         row.push(Span::gap(1));
         row.push(Span::thin("↗", Role::Faint).on(target.clone()));
-        row.enter = Some(target);
+        row.enter = Some(target.clone());
+        row.acts.push(('o', target));
     }
     out.push(row);
     out.push(Row::blank());
