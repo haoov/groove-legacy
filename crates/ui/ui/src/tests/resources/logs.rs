@@ -107,11 +107,12 @@ fn lines_draw_by_level_follow_the_end_pause_under_the_wheel_and_find_through_the
             .tab()
             .is_some_and(|one| one.logs.following)
     );
-    let ctrl = crate::input::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    crate::tests::press(crate::input::Key::Char('f'), ctrl, &mut ui, &app);
+    crate::tests::press(
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+        &mut ui,
+        &app,
+    );
     let asked = typed("unreachable", &mut ui, &app);
     let found = ui.session.find.as_ref().map_or(0, |find| find.hits.len());
     assert_eq!(found, 1);

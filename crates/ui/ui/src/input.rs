@@ -27,6 +27,7 @@ pub use rest::{hovering, pointed, rest, resting, shelled, word};
 pub use reveal::reveal;
 
 /// Whether a session field holds the keys and types.
+pub(crate) use keys::slash::typed as slashed;
 pub(crate) use typed::input_of;
 
 pub(crate) fn field_typed(ui: &Ui, app: &AppState) -> bool {

@@ -45,6 +45,7 @@ mod perf_chat;
 mod perf_editor;
 mod perf_moves;
 mod perf_servers;
+mod perf_slash;
 mod rail;
 mod rail_drag;
 mod rail_fold;
@@ -54,6 +55,7 @@ mod resources;
 mod reviews;
 mod scoping;
 mod settings;
+mod slash;
 mod structure;
 mod terminal;
 

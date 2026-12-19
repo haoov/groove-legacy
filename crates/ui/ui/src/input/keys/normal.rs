@@ -40,6 +40,11 @@ pub(super) fn keyed(
     let Some(act) = act else {
         return (!mods.ctrl && region.holds_back(key)).then(Vec::new);
     };
+    if matches!(region, Region::Code | Region::Reading)
+        && let Some(done) = super::bar::slashed(act, ui, app, seen)
+    {
+        return Some(done);
+    }
     if region == Region::Code
         && let Some(done) = super::stream::acted(act, ui, app, seen)
     {

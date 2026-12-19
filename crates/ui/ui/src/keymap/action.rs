@@ -62,8 +62,6 @@ pub enum Action {
     Cut,
     Paste,
     Find,
-    FindNext,
-    FindPrevious,
     TerminalCopy,
     TerminalPaste,
 }

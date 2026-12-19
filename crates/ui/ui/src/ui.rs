@@ -33,6 +33,8 @@ pub struct Ui {
     pub motion: crate::Motion,
     /// What the finder's sources had picked lately.
     pub recent: crate::finder::Recent,
+    /// What `/` searches on the pane that has the keys.
+    pub slash: Option<crate::grid::Slash>,
 }
 
 /// What stands over the surface, one at a time.

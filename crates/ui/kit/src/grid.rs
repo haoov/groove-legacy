@@ -16,6 +16,7 @@ pub mod prose;
 pub mod row;
 pub mod rule;
 pub mod said;
+pub mod search;
 pub mod sheet;
 pub mod sight;
 pub mod since;
@@ -27,7 +28,7 @@ pub mod table;
 use std::rc::Rc;
 
 pub use cells::width;
-pub use column::here;
+pub use column::{here, here_ground, here_rules};
 pub use counted::Counted;
 use counted::Counts;
 pub use field::{Choice, Field, Typed};

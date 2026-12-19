@@ -10,7 +10,7 @@ use super::spec::{code, general, opened, pane, spec};
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 64] = [
+pub const TABLE: [Spec; 62] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -225,17 +225,7 @@ pub const TABLE: [Spec; 64] = [
     code(A::Copy, ("editor.copy", "copy"), &["ctrl+c"]),
     code(A::Cut, ("editor.cut", "cut"), &["ctrl+x"]),
     code(A::Paste, ("editor.paste", "paste"), &["ctrl+v"]),
-    code(
-        A::Find,
-        ("find.open", "find in the file or the list"),
-        &["ctrl+f"],
-    ),
-    code(A::FindNext, ("find.next", "next match"), &["enter"]),
-    code(
-        A::FindPrevious,
-        ("find.previous", "previous match"),
-        &["shift+enter"],
-    ),
+    code(A::Find, ("find.open", "filter the list"), &["ctrl+f"]),
     spec(
         A::TerminalCopy,
         ("terminal.copy", "copy", "Terminals"),

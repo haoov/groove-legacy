@@ -12,12 +12,14 @@ use groove_ui_kit::grid::ink::cell_row;
 
 use super::overlay::{self, Marks};
 use super::paint::painted;
-use super::{Blocks, Grid, Row, RowKey, Sight, here};
+use super::slash;
+use super::{Blocks, Grid, Row, RowKey, Sight};
 use crate::Ui;
 use crate::components::cells::cell;
 use crate::ctx::Ctx;
 use crate::hit::{Hits, Scroller, chat::Laid};
 use crate::views::session::cards;
+use groove_ui_kit::grid::{here_ground, here_rules};
 
 /// Where a pane stands: the row held, its scroll from the top, or from the end if `ENDED`.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -27,7 +29,7 @@ pub struct Place {
 }
 
 /// What a view gives its pane: its rows at a width, where it keeps its place and its room.
-pub(crate) trait Pane {
+pub(crate) trait Pane: 'static {
     type Blocks<'a>: Blocks<Target = crate::hit::Target>;
     const SCROLLER: Scroller;
     /// Whether it rests on its last row, its scroll kept from the end.
@@ -92,11 +94,14 @@ pub(crate) fn drawn<'a, P: Pane>(
     ui: &'a Ui,
     area: Rect,
 ) -> Option<(Grid<P::Blocks<'a>>, Sight)> {
+    let (area, foot) = slash::footed::<P>(ctx, ui, area);
     let (body, grid, sight) = sighted::<P>(ctx, (app, ui), area)?;
     let scroll = scrolled::<P>(sight, P::scroll(ui));
     let held = P::held(app, ui).and_then(|one| grid.find(one));
     let seen = sight.seen(scroll);
-    let marks = P::marks_in(app, ui, &grid, seen.clone());
+    let mut marks = P::marks_in(app, ui, &grid, seen.clone());
+    let laid = (P::laid(ctx.app.hits).cols, ctx.now);
+    slash::marked::<P>(ui, (&grid, seen.clone()), laid, &mut marks);
     let stuck = grid.stuck(sight, scroll);
     let top = sight.head() + stuck.map_or(0.0, |_| sight.line);
     let [_, under] = column_in(area, [Spec::default().height(top), Spec::fill()]);
@@ -127,6 +132,9 @@ pub(crate) fn drawn<'a, P: Pane>(
         scroll: kept::<P>(sight, scroll),
     };
     P::drew(ctx, app, ui, drew);
+    if let Some(foot) = foot {
+        slash::typed_at::<P>(ctx, ui, Rect::new(body.x, foot.y, body.w, foot.h));
+    }
     Some((grid, sight))
 }
 
@@ -154,23 +162,29 @@ fn sighted<'a, P: Pane>(
 
 /// Each row on its line; the rows a terminal printed painted together as its cells.
 fn laid_rows(ctx: &mut Ctx, body: Rect, placed: Vec<Placed>, marks: &Marks) {
-    let (mut inked, mut ghost) = (Vec::new(), false);
+    let (mut inked, mut ghost, mut held_ink) = (Vec::new(), false, None);
     for (line, row, (chain, held, key)) in placed {
         let whole = band(line, 0.0, line.h * chain as f32);
         if chain > 0 {
             ghost = overlay::ghosted(row, marks);
         }
         match row.inked() {
-            true if held => here(ctx, whole),
+            true if held => {
+                here_ground(ctx, whole);
+                held_ink = Some(whole);
+            }
             true => {}
             false => lay(ctx, (line, whole), (row, held, ghost), (key, marks)),
         }
         if row.inked() {
-            inked.push(cell_row(line, (row, key), &marks.cells));
+            inked.push(cell_row(line, (row, key), marks));
         }
     }
     if !inked.is_empty() {
         cell_rows(ctx, body, &inked);
+    }
+    if let Some(whole) = held_ink {
+        here_rules(ctx, whole);
     }
 }
 
@@ -189,9 +203,12 @@ fn lay(
         overlay::under(ctx, whole, (row, marks));
     }
     if held {
-        here(ctx, whole);
+        here_ground(ctx, whole);
     }
     overlay::found(ctx, line, key, marks);
+    if held {
+        here_rules(ctx, whole);
+    }
     if ghost {
         ctx.fading(groove_ui_kit::base::tokens::GHOST);
     }

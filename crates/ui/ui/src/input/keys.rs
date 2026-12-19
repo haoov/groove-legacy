@@ -29,6 +29,7 @@ pub(crate) mod prompt;
 mod rail;
 mod resources;
 mod settings;
+pub(crate) mod slash;
 mod stream;
 mod tabbed;
 mod worded;
@@ -117,6 +118,9 @@ fn in_session(
         None => {}
     }
     if let Some(commands) = asked::answered((key, mods), ui, app) {
+        return commands;
+    }
+    if let Some(commands) = slash::keyed((key, mods), ui, app, (keymap, seen)) {
         return commands;
     }
     if let Some(commands) = finding((key, mods), ui, app, keymap, seen) {

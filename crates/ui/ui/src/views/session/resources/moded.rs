@@ -91,7 +91,7 @@ fn chip(row: &mut Row<'static>, app: &AppState, context: &str, pairs: &[Attached
 fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened) {
     let view = ui.session.object_view().unwrap_or(one.view);
     if view.edits() {
-        crate::views::session::diff::finder::above(ctx, &mut column, ui);
+        crate::views::session::diff::finder::below(ctx, &mut column, ui);
     }
     let argo = &one.argo;
     if view == ObjectView::Resources && (argo.finding || !argo.search.is_empty()) {

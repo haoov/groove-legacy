@@ -159,11 +159,12 @@ fn a_job_s_log_is_searched_as_a_pod_s_is() {
     log.read("$ cargo test\nerror: unreachable branch\nok");
     app.delivery.job = Some(log);
     ui.settle(&app);
-    let ctrl = crate::input::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    crate::tests::press(crate::input::Key::Char('f'), ctrl, &mut ui, &app);
+    crate::tests::press(
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+        &mut ui,
+        &app,
+    );
     let asked = crate::tests::typed("unreachable", &mut ui, &app);
     let found = ui.session.find.as_ref().map_or(0, |find| find.hits.len());
     assert_eq!(found, 1);
@@ -201,11 +202,11 @@ fn a_match_on_a_wrapped_log_line_lands_in_sight() {
     app.delivery.job = Some(log);
     ui.settle(&app);
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
-    let ctrl = crate::input::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    let keys = std::iter::once((crate::input::Key::Char('f'), ctrl)).chain(
+    let keys = std::iter::once((
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+    ))
+    .chain(
         "needle"
             .chars()
             .map(|c| (crate::input::Key::Char(c), Default::default())),

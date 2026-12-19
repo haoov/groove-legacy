@@ -2,6 +2,7 @@
 
 mod out;
 mod pane;
+pub(crate) mod slash;
 mod walk;
 
 use groove_ui_kit::grid as kit;
@@ -16,6 +17,7 @@ pub(crate) use kit::{
 };
 pub(crate) use out::Out;
 pub(crate) use pane::{Drew, Pane, Place, drawn, kept, scrolled};
+pub(crate) use slash::Slash;
 pub(crate) use walk::walked;
 
 pub(crate) type Row<'a> = kit::Row<'a, Target>;

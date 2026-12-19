@@ -409,7 +409,7 @@ GitLab's own, GitHub's workflows — folds over its jobs, each row tinted while 
 a failed stage stands open at first. A job opens its log in the tab in place of the MR: a band
 names the job, its stage and its state, `FIX` while it failed on one's own MR, and `← MR` back;
 the lines stand under it on the grid, read-only, coloured by their levels as a pod's log is, from
-its last line, a scrollbar to drag up; opening it gives the middle the keys, and `ctrl+f` finds in
+its last line, a scrollbar to drag up; opening it gives the middle the keys, and `/` finds in
 it as in a pod's log; its sections, GitLab's or GitHub's step groups, are a pinned row of choices
 under the band. Enforced by
 `a_failed_stage_stands_open_on_its_jobs_and_a_passed_one_folded`,
@@ -571,9 +571,9 @@ as drawn, and an object opened from elsewhere brings `KUBERNETES` up. Enforced b
 `the_logs_second_row_holds_the_containers_the_run_and_the_range_under_the_band` and
 `the_wheel_over_the_middle_scrolls_the_list_and_over_the_sidebar_its_rows`.
 
-On `DIFF` and `FILES` a thin rule stands under the band, and `ctrl+f` opens the search in a row
-over it, as wide as it; on `KUBERNETES` it opens the list's find row there. Enforced by
-`ctrl_f_opens_the_search_in_a_row_over_the_file_s_band_as_wide_as_it`.
+On `DIFF` and `FILES` a thin rule stands under the band, and `/` opens the search in a row at
+the foot of the rows, as wide as them; on `KUBERNETES` `ctrl+f` opens the list's find row over the
+band. Enforced by `slash_opens_the_search_in_a_row_at_the_file_s_foot_as_wide_as_it`.
 
 **The agent pane draws the conversation.** Every agent runs headless: Claude Code's
 stream-json on its pipes, no pty. A message, a skill, an interrupt and a model switch go over
@@ -790,7 +790,7 @@ move, shift holds, `ctrl+c/x/v` carry, `ctrl+z` undoes, `ctrl+s` writes. Enter o
 next line at the indent of the one it left. Tab writes what the language's own formatter
 writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
-**Every typed field edits as the code does.** A field, a search bar, a note box, the `?`
+**Every typed field edits as the code does.** A field, a filter row, a note box, the `?`
 popup's filter and the `›`, `:` and `?` lines are one input with its caret and selection; only
 a terminal edits in its shell. An input opens in INSERT. `esc` stops
 typing and leaves the input in NORMAL, where the code's NORMAL keys move in it; a second `esc`
@@ -799,10 +799,16 @@ from both modes, and shift+Enter breaks the line of a box. Enforced by
 `a_field_edits_with_the_code_s_keys` and
 `esc_stops_typing_in_a_field_and_a_second_esc_leaves_it`.
 
-**Search.** In the surface, `ctrl+f` opens a row over the band with the count at its end; it
-finds in the file shown. Enter and shift+enter step to the next and the previous match, a second esc ends
-it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+f` gives the keys back to the middle.
-Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
+**Search.** `/` opens a query row at the foot of the pane that has the keys, the code's rows and
+every pane of the grid alike. Each hit is marked as the query is typed, and the pane holds the
+next one from where it stood; the hits are counted only on Enter, as vim counts them. Enter keeps
+the hits and the row, `3/12` at its end, and gives the keys back to the rows, where `n` and `N`
+step to the next and the previous hit around the ends. One esc closes the search; while it is
+typed, the pane goes back to where it stood. A jump to a label on what is in sight is not part of
+`/`. `alt+f` opens `? file`, and a second `alt+f` gives the keys back to the middle. Enforced by
+`slash_types_at_the_foot_holds_the_first_hit_and_one_esc_goes_back`,
+`enter_counts_the_hits_and_n_and_shift_n_step_them_around_the_ends`,
+`n_and_shift_n_step_the_matches_and_wrap` and
 `alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_gives_the_middle_the_keys`.
 
 **Finding your way in a big change.** Two answers, and none of them is a bigger tree:

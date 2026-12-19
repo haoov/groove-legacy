@@ -94,11 +94,12 @@ fn a_click_on_another_pane_takes_the_keys_from_the_find_bar() {
     let app = full_app();
     let (mut ui, hits) = on_diff(&app);
     ui.focus = Focus::Middle;
-    let ctrl = crate::input::Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    press(Key::Char('f'), ctrl, &mut ui, &app);
+    press(
+        Key::Char('/'),
+        crate::input::Modifiers::default(),
+        &mut ui,
+        &app,
+    );
     assert!(ui.session.find.as_ref().is_some_and(|find| find.typing));
     let rail = hits
         .rect_of(&Target::Session(SessionId::new("a")))

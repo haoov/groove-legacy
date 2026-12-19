@@ -77,7 +77,8 @@ impl Ui {
 
     /// INSERT while a field types; else the region's own, or the one it was switched to.
     pub fn key_mode(&self, app: &AppState) -> KeyMode {
-        let finding = self.session.find.as_ref().is_some_and(|one| one.typing);
+        let finding = self.session.find.as_ref().is_some_and(|one| one.typing)
+            || crate::input::slashed(self, app).is_some();
         let field = crate::input::field_typed(self, app);
         let lined = self.on_line();
         if lined || finding || field {

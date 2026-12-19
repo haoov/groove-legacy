@@ -230,28 +230,21 @@ fn a_fault_s_popup_heads_on_its_kind_and_line() {
 }
 
 #[test]
-fn ctrl_f_opens_the_search_in_a_row_over_the_file_s_band_as_wide_as_it() {
+fn slash_opens_the_search_in_a_row_at_the_file_s_foot_as_wide_as_it() {
     let app = opened();
     let mut ui = filing(&app);
     ui.focus = crate::Focus::Middle;
-    let ctrl = Modifiers {
-        ctrl: true,
-        ..Default::default()
-    };
-    press(Key::Char('f'), ctrl, &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     assert!(ui.session.find.is_some());
     let (frame, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let bar = hits.rect_of(&Target::Finding).expect("the search's row");
     let middle = Layout::of(window(), &ui).agent;
     let column = middle.w - window().tokens().xl * 2.0;
-    assert!(
-        bar.w > column / 2.0,
-        "as wide as the band, not a floating box"
-    );
+    assert!(bar.w > column / 2.0, "as wide as the file's rows");
     let runs = frame.layers().iter().flat_map(|one| one.texts.iter());
     let mut path = runs.filter(|run| run.text == "b.md" && middle.contains(run.clip.x, run.clip.y));
     let band = path.next().expect("the band's path");
-    assert!(bar.bottom() <= band.clip.y, "over the band: {bar:?}");
+    assert!(bar.y > band.clip.y, "under the band, at the foot: {bar:?}");
 }
 
 #[test]

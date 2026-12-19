@@ -48,16 +48,17 @@ fn a_folded_sidebar_lets_go_of_the_keys() {
 
 #[test]
 fn find_matches_follow_an_edit_of_the_file() {
-    use crate::input::{Key, Modifiers};
+    use crate::input::Key;
     let mut app = full_app();
     crate::tests::shows(&mut app, "src/a.rs", "let one = 1;\n", "let one = 1;\n");
     let mut ui = Ui::default();
     (ui.session.view, ui.focus) = (View::Files, crate::Focus::Middle);
-    let ctrl = Modifiers {
-        ctrl: true,
-        ..Modifiers::default()
-    };
-    crate::tests::press(Key::Char('f'), ctrl, &mut ui, &app);
+    crate::tests::press(
+        Key::Char('/'),
+        crate::input::Modifiers::default(),
+        &mut ui,
+        &app,
+    );
     typed("one", &mut ui, &app);
     let rows = |ui: &Ui| {
         ui.session

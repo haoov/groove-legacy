@@ -5,41 +5,7 @@ use crate::keymode::Region::{
     self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
 use crate::views::session::agent_pane::proposed::ProposedAct;
-
-/// What a NORMAL key does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Normal {
-    Down,
-    Up,
-    Left,
-    Right,
-    LineStart,
-    LineEnd,
-    Top,
-    Bottom,
-    HalfDown,
-    HalfUp,
-    Insert,
-    Keys,
-    /// The command line on the agent's line.
-    Line,
-    TurnBack,
-    TurnOn,
-    Fold,
-    Open,
-    Copy,
-    /// The menu a right click on the held row opens.
-    Menu,
-    /// The held row opened in the other pane.
-    Split,
-    Proposal(ProposedAct),
-    /// A key the row held on FORGE or the Overview answers.
-    Act(char),
-    /// The region's own handler takes the key as it is.
-    Own,
-    /// Listed in the keys popup, run elsewhere.
-    Listed,
-}
+pub use normal::Normal;
 
 /// One NORMAL key.
 pub struct Bare {
@@ -62,12 +28,13 @@ const PAGES: &[Region] = &[
 const ROWS: &[Region] = &[Rail, Chat, Forge, Overview, Object];
 
 mod made;
+mod normal;
 
 use Key::Char as C;
 use Normal as N;
 use made::{act, bare, held, planned};
 
-pub const BARE: [Bare; 56] = [
+pub const BARE: [Bare; 59] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -93,6 +60,14 @@ pub const BARE: [Bare; 56] = [
         N::Listed,
     ),
     bare((C('?'), false, "?"), ("these keys", "Mode"), ALL, N::Keys),
+    bare((C('/'), false, "/"), ("search", "Search"), ALL, N::Search),
+    bare((C('n'), false, "n"), ("next hit", "Search"), ALL, N::Next),
+    bare(
+        (C('N'), false, "N"),
+        ("hit before", "Search"),
+        ALL,
+        N::Previous,
+    ),
     bare((C('j'), false, "j"), ("down", "Move"), ALL, N::Down),
     bare((C('k'), false, "k"), ("up", "Move"), ALL, N::Up),
     bare((C('h'), false, "h"), ("left", "Move"), &[Code], N::Left),

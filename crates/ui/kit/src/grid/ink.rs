@@ -6,7 +6,7 @@ use groove_gfx::Rect;
 use groove_types::{Rgb, ScreenCell};
 use unicode_width::UnicodeWidthChar;
 
-use super::overlay::Cells;
+use super::overlay::Marks;
 use super::row::{Row, RowKey};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -35,12 +35,34 @@ pub struct Pen {
     pub bold: bool,
 }
 
-/// The cells `row`'s pens print, at `line`, with the cursor and the selection `cells` marks on `key`.
+/// The cells `row`'s pens print, at `line`, with what `all` marks on `key`.
 pub fn cell_row<T: Clone>(
     line: Rect,
     (row, key): (&Row<T>, Option<RowKey>),
-    marks: &Cells,
+    all: &Marks<T>,
 ) -> CellRow {
+    let marks = &all.cells;
+    let mut cells = pens(row);
+    let on = |one: &RowKey| Some(*one) == key;
+    let cursor = marks.cursor.filter(|(at, ..)| on(at));
+    if let Some((_, col, _)) = cursor {
+        padded(&mut cells, col + 1);
+    }
+    let selected = marks.selected.iter().find(|(at, _)| on(at));
+    let found = all.found.iter().filter(|(at, ..)| on(at));
+    CellRow {
+        at: (line.x, line.y),
+        cells,
+        selected: selected.map(|(_, cols)| *cols),
+        cursor: cursor.map(|(_, col, solid)| (col, solid)),
+        found: found
+            .map(|(_, cols, standing)| (*cols, *standing))
+            .collect(),
+    }
+}
+
+/// The cells `row`'s pens print, a wide letter followed by its spacer.
+fn pens<T>(row: &Row<T>) -> Vec<ScreenCell> {
     let mut cells = Vec::new();
     for span in &row.spans {
         let Ink::Pen(pen) = span.ink else {
@@ -64,22 +86,19 @@ pub fn cell_row<T: Clone>(
             }
         }
     }
-    let on = |one: &RowKey| Some(*one) == key;
-    let cursor = marks.cursor.filter(|(at, ..)| on(at));
-    if let (Some((_, col, _)), Some(last)) = (cursor, cells.last().copied()) {
-        let blank = ScreenCell {
-            ch: ' ',
-            bg: None,
-            spacer: false,
-            ..last
-        };
-        cells.resize(cells.len().max(col + 1), blank);
-    }
-    let selected = marks.selected.iter().find(|(at, _)| on(at));
-    CellRow {
-        at: (line.x, line.y),
-        cells,
-        selected: selected.map(|(_, cols)| *cols),
-        cursor: cursor.map(|(_, col, solid)| (col, solid)),
-    }
+    cells
+}
+
+/// `cells` grown with blanks in the last cell's pen to at least `wide`.
+fn padded(cells: &mut Vec<ScreenCell>, wide: usize) {
+    let Some(last) = cells.last().copied().filter(|_| wide > cells.len()) else {
+        return;
+    };
+    let blank = ScreenCell {
+        ch: ' ',
+        bg: None,
+        spacer: false,
+        ..last
+    };
+    cells.resize(wide, blank);
 }

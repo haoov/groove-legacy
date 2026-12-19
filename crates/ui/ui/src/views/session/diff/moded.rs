@@ -29,7 +29,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
 /// The Files mode: the open file's band over its rows, the thin map beside them.
 pub fn file(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
     let mut column = area.pad(Edges::xy(ctx.tokens.xl, ctx.tokens.sm));
-    super::finder::above(ctx, &mut column, ui);
+    super::finder::below(ctx, &mut column, ui);
     let tall = |height: f32| Spec::default().height(height);
     let [band, _, body] = column_in(
         column,
@@ -57,7 +57,7 @@ fn mapped(ctx: &mut Ctx, app: &AppState, ui: &Ui, body: Rect) {
 
 /// The band and the file's rows in `column`, which the cluster write's band may stand over.
 pub fn body(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
-    super::finder::above(ctx, &mut column, ui);
+    super::finder::below(ctx, &mut column, ui);
     let tall = |height: f32| Spec::default().height(height);
     let [band, _, body] = column_in(
         column,

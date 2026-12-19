@@ -153,11 +153,12 @@ fn a_diagnostic_on_a_wrapped_line_s_first_row_leaves_its_later_rows_alone() {
 fn a_match_on_a_wrapped_line_s_first_row_leaves_its_later_rows_alone() {
     let (app, mut ui) = wrapping();
     at_the_end(&app, &mut ui);
-    let ctrl = Modifiers {
-        ctrl: true,
-        ..Modifiers::default()
-    };
-    crate::tests::press(Key::Char('f'), ctrl, &mut ui, &app);
+    crate::tests::press(
+        Key::Char('/'),
+        crate::input::Modifiers::default(),
+        &mut ui,
+        &app,
+    );
     crate::tests::typed("abab", &mut ui, &app);
     let _ = view(&app, &ui, window(), &mut Fonts::embedded());
 }

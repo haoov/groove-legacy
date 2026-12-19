@@ -52,6 +52,8 @@ pub struct CellRow {
     pub cells: Vec<ScreenCell>,
     pub selected: Option<(usize, usize)>,
     pub cursor: Option<(usize, bool)>,
+    /// What a search found, the hit it stands on `true`.
+    pub found: Vec<((usize, usize), bool)>,
 }
 
 /// Rows of cells clipped to `rect`, each painted as a terminal paints its own.
@@ -70,6 +72,7 @@ pub fn cell_rows<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, rows: &[CellRow]) {
             for (i, one) in row.cells.iter().enumerate() {
                 grid.cells[i] = cell_of(one);
             }
+            marked(&mut grid, row, &ctx.styles);
             if let Some((from, to)) = row.selected {
                 let one = Selected { row: 0, from, to };
                 ctx.quad(selected(&one, row.at, cell), held);
@@ -169,4 +172,16 @@ fn lit(grid: &mut CellGrid, (col, row): (usize, usize), (accent, ground): (Color
 
 fn color(rgb: Rgb) -> Color {
     Color::rgb(rgb.r, rgb.g, rgb.b)
+}
+
+/// The hits a search found on the row's cells, on their ground.
+fn marked(grid: &mut CellGrid, row: &CellRow, styles: &crate::base::style::Styles) {
+    let wide = grid.cells.len();
+    for ((from, to), standing) in &row.found {
+        let bg = match standing {
+            true => styles.standing(),
+            false => styles.found(),
+        };
+        (*from..(*to).min(wide)).for_each(|at| grid.cells[at].bg = bg);
+    }
 }

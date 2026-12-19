@@ -15,13 +15,6 @@ const FILES: [(&str, &str, &str); 2] = [
     ("src/b.rs", "let two = 2;\n", "let one = 22;\n"),
 ];
 
-fn ctrl() -> Modifiers {
-    Modifiers {
-        ctrl: true,
-        ..Modifiers::default()
-    }
-}
-
 fn app() -> AppState {
     let mut app = full_app();
     changed_files(&mut app, &FILES);
@@ -39,7 +32,7 @@ fn on_code() -> Ui {
 fn the_bar_opens_on_the_chord_and_finds_as_it_is_typed() {
     let app = app();
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     let find = ui.session.find.as_ref().expect("the bar stands");
     assert!(find.typing, "the keyboard is in it");
     assert_eq!(find.count(), "", "nothing is typed yet");
@@ -51,35 +44,32 @@ fn the_bar_opens_on_the_chord_and_finds_as_it_is_typed() {
 }
 
 #[test]
-fn enter_and_shift_enter_step_the_matches_and_wrap() {
+fn n_and_shift_n_step_the_matches_and_wrap() {
     let app = app();
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("one", &mut ui, &app);
-    let at = |ui: &Ui| ui.session.find.as_ref().expect("the bar").at;
-    let shift = Modifiers {
-        shift: true,
-        ..Modifiers::default()
-    };
     press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    let at = |ui: &Ui| ui.session.find.as_ref().expect("the find").at;
+    let plain = Modifiers::default();
+    press(Key::Char('n'), plain, &mut ui, &app);
     assert_eq!(at(&ui), 1);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    press(Key::Char('n'), plain, &mut ui, &app);
     assert_eq!(at(&ui), 0, "the last match wraps to the first");
-    press(Key::Enter, shift, &mut ui, &app);
+    press(Key::Char('N'), plain, &mut ui, &app);
     assert_eq!(at(&ui), 1, "and back the other way");
-    let find = ui.session.find.as_ref().expect("the bar stays up");
-    assert!(find.typing, "and keeps the keys");
+    let find = ui.session.find.as_ref().expect("the hits stay marked");
+    assert!(!find.typing, "enter gave the keys back to the rows");
 }
 
 #[test]
 fn escape_takes_the_bar_and_its_marks_away() {
     let app = app();
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("one", &mut ui, &app);
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    assert!(ui.session.find.is_none());
+    assert!(ui.session.find.is_none(), "one esc closes it");
 }
 
 #[test]
@@ -89,7 +79,7 @@ fn a_match_on_a_line_that_went_takes_no_caret() {
     changed_files(&mut app, &FILES);
     app.workspace.own.changes.focus(Some(FILES[1].0.into()));
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("two", &mut ui, &app);
     let find = ui.session.find.as_ref().expect("the bar");
     assert_eq!(
@@ -110,9 +100,10 @@ fn a_match_in_the_open_file_is_held_by_the_caret() {
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("one", &mut ui, &app);
-    let commands = press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    let commands = press(Key::Char('n'), Modifiers::default(), &mut ui, &app);
     let ids: Vec<&str> = commands.iter().map(|command| command.id()).collect();
     assert_eq!(
         ids,
@@ -128,7 +119,7 @@ fn the_file_view_searches_only_the_file_it_shows() {
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
     ui.session.view = crate::views::session::View::Files;
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("one", &mut ui, &app);
     let find = ui.session.find.as_ref().expect("the bar");
     assert_eq!(
@@ -151,7 +142,7 @@ fn the_match_stands_in_the_middle_of_the_rows_at_the_window_s_scale() {
     ui.session.view = crate::views::session::View::Files;
     let window = crate::tests::metrics(2560, 1600, 2.0);
     let (_, hits) = view(&app, &ui, window, &mut Fonts::embedded());
-    let keys = std::iter::once((Key::Char('f'), ctrl())).chain(
+    let keys = std::iter::once((Key::Char('/'), Modifiers::default())).chain(
         "value_60"
             .chars()
             .map(|c| (Key::Char(c), Modifiers::default())),
@@ -177,7 +168,7 @@ fn the_match_it_stands_on_reads_as_a_selection_even_on_a_line_that_went() {
     changed_files(&mut app, &FILES);
     app.workspace.own.changes.focus(Some(FILES[1].0.into()));
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("two", &mut ui, &app);
     let find = ui.session.find.as_ref().expect("the bar");
     assert_eq!(
@@ -203,7 +194,7 @@ fn split_marks_a_match_on_the_side_that_shows_it_and_not_the_other() {
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
     ui.session.layout = DiffView::Split;
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("= 11", &mut ui, &app);
     assert_eq!(ui.session.find.as_ref().expect("the bar").count(), "1 / 1");
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
@@ -245,7 +236,7 @@ fn only_the_bar_shows_a_caret_while_it_has_the_keyboard() {
     };
     assert_eq!(carets(&ui), 1, "the code carries it at rest");
 
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     assert_eq!(
         carets(&ui),
         0,
@@ -264,7 +255,7 @@ fn every_match_is_marked_under_the_text() {
     shows(&mut app, FILES[0].0, FILES[0].1, FILES[0].2);
     changed_files(&mut app, &FILES);
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     typed("one", &mut ui, &app);
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
@@ -283,27 +274,10 @@ fn every_match_is_marked_under_the_text() {
 }
 
 #[test]
-fn a_click_on_the_find_bar_takes_the_keyboard_back() {
-    let app = app();
-    let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
-    typed("one", &mut ui, &app);
-    press(Key::Enter, Modifiers::default(), &mut ui, &app);
-    let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let bar = hits
-        .rect_of(&crate::hit::Target::Finding)
-        .expect("the bar over the rows");
-    crate::tests::click(bar, &mut ui, &app, &hits);
-    let find = ui.session.find.as_ref().expect("still there");
-    assert!(find.typing, "the keyboard is in it again");
-    assert_eq!(find.query.text(), "one", "with what it held");
-}
-
-#[test]
 fn a_paste_in_the_bar_finds_as_typing_does() {
     let app = app();
     let mut ui = on_code();
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     crate::input::handle(
         crate::input::Input::Paste("one".into()),
@@ -321,7 +295,7 @@ fn a_find_bar_not_drawn_takes_no_key_and_no_paste() {
     let app = app();
     let mut ui = on_code();
     ui.settle(&app);
-    press(Key::Char('f'), ctrl(), &mut ui, &app);
+    press(Key::Char('/'), Modifiers::default(), &mut ui, &app);
     ui.session.view = View::Overview;
     typed("x", &mut ui, &app);
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());

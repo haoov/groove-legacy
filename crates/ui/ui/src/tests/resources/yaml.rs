@@ -117,7 +117,11 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
             key: Box::new(key.clone())
         })]
     );
-    press(&mut ui, crate::input::Key::Char('f'), ctrl());
+    press(
+        &mut ui,
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+    );
     assert!(
         ui.session.resources.tab().is_some()
             && ui.session.find.as_ref().is_some_and(|find| find.typing)
@@ -232,7 +236,11 @@ fn a_search_matching_often_in_a_long_line_draws_at_once() {
         .expect("yaml");
     click(yaml, &mut ui, &app, &hits);
     let press = |ui: &mut Ui, key, mods| crate::tests::press(key, mods, ui, &app);
-    press(&mut ui, crate::input::Key::Char('f'), ctrl());
+    press(
+        &mut ui,
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+    );
     for c in "annota".chars() {
         press(&mut ui, crate::input::Key::Char(c), Default::default());
     }

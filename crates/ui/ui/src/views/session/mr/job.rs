@@ -12,7 +12,7 @@ use crate::views::session::stream::{JobPane, job};
 /// The job's log in place of the MR, while one is open.
 pub(super) fn draw(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), area: Rect) {
     let mut area = area;
-    crate::views::session::diff::finder::above(ctx, &mut area, ui);
+    crate::views::session::diff::finder::below(ctx, &mut area, ui);
     _ = drawn::<JobPane>(ctx, app, ui, area);
 }
 

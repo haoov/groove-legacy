@@ -25,6 +25,9 @@ pub(crate) fn keyed<P: Pane>(
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
+    if let Some(sent) = super::slash::acted::<P>(act, ui, app, seen) {
+        return Some(sent);
+    }
     Some(match then::<P>(act, ui, app, seen)? {
         Then::Copy(text) => vec![Command::Workspace(workspace::Command::CopyText { text })],
         Then::Press(target, head) => {

@@ -1,19 +1,19 @@
-//! The keys of the two search bars: the sidebar's terms and the bar over the rows.
+//! The keys of a code view's find: `/` opens it, `n` and `N` step through its hits.
 
 use groove_controllers::{AppState, Command, workspace};
 use groove_types::{Caret, Edit, Motion, Selection};
 
 use super::super::{Key, Modifiers};
-use super::inputs::{escaped, typing};
+use super::inputs::typing;
 use crate::hit::{Hits, Scroller};
 use crate::input::follow::across_at;
-use crate::keymap::{Action, Keymap};
+use crate::keymap::{Keymap, Normal};
 use crate::views::session::Face;
 use crate::views::session::find::Finding;
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
-/// The find bar's keys: it takes what is typed until `Enter`, and the chords step either way.
+/// The find's keys while it is typed or its hits are marked: one `Escape` closes it.
 pub(super) fn finding(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
@@ -27,24 +27,13 @@ pub(super) fn finding(
     if !ui.session.finds() {
         return None;
     }
-    let view = ui.session.face();
-    if keymap.is(Action::Find, key, mods) && ui.focus == Focus::Middle {
-        let find = ui.session.find.get_or_insert_with(|| Finding::open(view));
-        find.typing = true;
-        return Some(Vec::new());
-    }
     let find = ui.session.find.as_mut()?;
     if ui.focus != Focus::Middle && !find.typing {
         return None;
     }
     match key {
-        Key::Escape if find.typing && escaped(&mut find.query) => return Some(Vec::new()),
-        Key::Escape => {
-            ui.session.find = None;
-            return Some(Vec::new());
-        }
-        key if find.typing && keymap.is(Action::FindNext, key, mods) => find.step(true),
-        key if find.typing && keymap.is(Action::FindPrevious, key, mods) => find.step(false),
+        Key::Escape => ui.session.find = None,
+        Key::Enter if find.typing => find.typing = false,
         key if find.typing => {
             let took = typing((key, mods), &mut find.query, keymap);
             let mut sent = took.sent;
@@ -55,7 +44,28 @@ pub(super) fn finding(
         }
         _ => return None,
     }
-    Some(reached(ui, app, seen))
+    Some(Vec::new())
+}
+
+/// `/` and `n` or `N` on a code view: the find opened, or stepped to its next hit.
+pub(super) fn slashed(
+    act: Normal,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Option<Vec<Command>> {
+    if !ui.session.finds() {
+        return None;
+    }
+    match act {
+        Normal::Search => ui.session.find = Some(Finding::open(ui.session.face())),
+        Normal::Next | Normal::Previous => {
+            ui.session.find.as_mut()?.step(act == Normal::Next);
+            return Some(reached(ui, app, seen));
+        }
+        _ => return None,
+    }
+    Some(Vec::new())
 }
 
 /// The find bar's text changed: its matches read again, the first one reached.

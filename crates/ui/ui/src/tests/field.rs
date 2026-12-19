@@ -11,28 +11,29 @@ const CTRL: Modifiers = Modifiers {
     alt: false,
 };
 
-/// The Diff with the keys, its find bar open.
-fn finding() -> (AppState, crate::Ui) {
+/// The Files tree with the keys, a new file's name asked.
+fn naming() -> (AppState, crate::Ui) {
+    use crate::views::session::{NameFor, Naming};
     let mut app = full_app();
     changed_files(
         &mut app,
         &[("src/a.rs", "let one = 1;\n", "let one = 2;\n")],
     );
     let mut ui = crate::Ui::default();
-    ui.session.view = crate::views::session::View::Diff;
-    ui.focus = crate::Focus::Middle;
-    press(Key::Char('f'), CTRL, &mut ui, &app);
+    ui.session.view = crate::views::session::View::Files;
+    ui.focus = crate::Focus::Sidebar;
+    *ui.session.naming = Some(Naming::new(NameFor::File, "src", ""));
     (app, ui)
 }
 
 fn query(ui: &crate::Ui) -> Option<String> {
-    let find = ui.session.find.as_ref()?;
-    Some(find.query.text().to_string())
+    let naming = ui.session.naming.as_ref()?;
+    Some(naming.field.text().to_string())
 }
 
 #[test]
 fn a_field_edits_with_the_code_s_keys() {
-    let (app, mut ui) = finding();
+    let (app, mut ui) = naming();
     crate::tests::typed("one two", &mut ui, &app);
     press(Key::Char('a'), CTRL, &mut ui, &app);
     crate::tests::typed("x", &mut ui, &app);
@@ -47,7 +48,7 @@ fn a_field_edits_with_the_code_s_keys() {
 
 #[test]
 fn esc_stops_typing_in_a_field_and_a_second_esc_leaves_it() {
-    let (app, mut ui) = finding();
+    let (app, mut ui) = naming();
     crate::tests::typed("one", &mut ui, &app);
     let plain = Modifiers::default();
     press(Key::Escape, plain, &mut ui, &app);
@@ -72,7 +73,7 @@ fn a_field_draws_its_caret_as_a_bar_and_its_text_alone() {
     use groove_ui_kit::base::style::{Role, Styles};
     use groove_ui_kit::base::tokens::Tokens;
 
-    let (app, mut ui) = finding();
+    let (app, mut ui) = naming();
     crate::tests::typed("one", &mut ui, &app);
     let (frame, _) = crate::view(&app, &ui, window(), &mut groove_gfx::Fonts::embedded());
     let texts: Vec<&str> = frame

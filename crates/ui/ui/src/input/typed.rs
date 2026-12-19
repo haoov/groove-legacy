@@ -57,6 +57,9 @@ pub(crate) fn input_of<'a>(ui: &'a Ui, app: &AppState) -> Option<&'a crate::comp
     if let Some(find) = ui.session.find.as_ref().filter(|one| one.typing) {
         return Some(&find.query);
     }
+    if let Some(slash) = super::slashed(ui, app) {
+        return Some(&slash.query);
+    }
     let session = &ui.session;
     match keyed(ui, app)? {
         Typed::Naming => session.naming.as_ref().map(|one| &one.field),
