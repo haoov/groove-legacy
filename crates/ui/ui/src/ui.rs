@@ -43,7 +43,7 @@ pub enum Overlay {
     /// A change about to be thrown away, or a cluster written to, asking first.
     Asking(Asking),
     /// The keys of the region that has them, narrowed to what is typed.
-    Keys(String),
+    Keys(Box<crate::components::Input>),
 }
 
 /// What the pointer's button holds while it is down.
@@ -161,6 +161,12 @@ impl Ui {
             Some(Overlay::Menu(one)) => Some(one),
             _ => None,
         }
+    }
+
+    /// The `?` popup open on its top row, nothing typed.
+    pub(crate) fn open_keys(&mut self) {
+        self.overlay = Some(Overlay::Keys(Default::default()));
+        self.popup.place = Default::default();
     }
 
     /// `ask` asked in the popup.

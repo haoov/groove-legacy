@@ -56,11 +56,13 @@ fn a_field_walked_to_takes_the_keys_and_a_secret_one_shows_only_dots() {
         "{texts:?}"
     );
     key(Key::Escape, &mut ui, &app);
+    key(Key::Escape, &mut ui, &app);
     let database = (0..4).any(|_| {
         key(Key::Char('j'), &mut ui, &app);
         key(Key::Enter, &mut ui, &app);
         let at = ui.settings.form.draft.as_ref().and_then(|one| one.at);
         if at != Some(1) {
+            key(Key::Escape, &mut ui, &app);
             key(Key::Escape, &mut ui, &app);
         }
         at == Some(1)

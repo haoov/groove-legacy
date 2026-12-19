@@ -4,7 +4,7 @@ use groove_controllers::{AppState, Command};
 use groove_types::Edit;
 
 use super::super::{Key, Modifiers};
-use super::worded::asked_of_note;
+use super::inputs::{escaped, typing};
 use crate::Ui;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
@@ -33,14 +33,15 @@ pub(super) fn typed(
             }
         }
         Key::Enter => return entered(ui, app, &text, chosen),
+        Key::Escape if escaped(&mut ui.agent.command.input) => {}
         Key::Escape => super::prompt::closed(ui),
         key => {
-            let asked = asked_of_note(&ui.agent.command.buffer, keymap, key, mods);
-            if let Some(edit) = asked.edit.filter(|one| *one != Edit::Newline) {
-                ui.agent.command.edit(&edit);
+            let took = typing((key, mods), &mut ui.agent.command.input, keymap);
+            if took.changed {
+                (ui.agent.command.follow, ui.agent.command.recalled) = (true, None);
                 ui.agent.offered = 0;
             }
-            let mut out: Vec<Command> = asked.copied.into_iter().collect();
+            let mut out = took.sent;
             out.extend(refreshed(ui, app));
             return out;
         }

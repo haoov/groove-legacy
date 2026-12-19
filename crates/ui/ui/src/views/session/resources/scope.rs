@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::components::Input;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, cluster};
 use groove_types::{Attached, KubeKind, Timestamp, WatchKey};
-use groove_ui_kit::widgets::Field;
 
 /// The whole cluster, where a namespace would stand in a short label.
 pub const WHOLE_MARK: &str = "*";
@@ -27,7 +27,7 @@ pub struct ResourcesUi {
     /// The kind picked in the sidebar; none is the pods.
     pub kind: Option<KubeKind>,
     /// The list's find bar: words narrow by name, a word with `=` is a label selector.
-    pub search: Field,
+    pub search: Input,
     /// The find bar stands over the list, and has the keys.
     pub finding: bool,
     pub typing: bool,

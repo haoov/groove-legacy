@@ -34,6 +34,7 @@ fn the_find_key_opens_the_bar_and_its_words_narrow_the_rows_by_name() {
         "a filter counts what it holds, the bar aside: {shown:?}"
     );
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     let argo = &ui.session.resources.tab().expect("its tab").argo;
     assert!(argo.finding && !argo.typing, "a bar with words stays");
 }

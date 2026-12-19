@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use groove_ui_kit::widgets::{Field, sort_clicked};
+use groove_ui_kit::widgets::sort_clicked;
+
+use crate::components::Input;
 
 use groove_types::Stamped;
 
@@ -32,7 +34,7 @@ pub struct BoardUi {
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Find {
-    pub query: Field,
+    pub query: Input,
     pub typing: bool,
 }
 

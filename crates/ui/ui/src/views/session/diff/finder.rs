@@ -16,7 +16,7 @@ pub(crate) fn above(ctx: &mut Ctx, column: &mut Rect, ui: &Ui) {
     let Some(find) = ui.session.find.as_ref() else {
         return;
     };
-    let search = Search::new(&find.query, Target::Finding, find.typing);
+    let search = Search::new(find.query.typing(), Target::Finding, find.typing);
     row_over(ctx, column, search, Some(&find.count()));
 }
 

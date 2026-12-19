@@ -8,6 +8,7 @@ use groove_gfx::{Edges, Rect};
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::finder;
+use crate::grid::{Row, Span, paint};
 use crate::hit::read::Typed;
 use crate::hit::{Scroller, Target};
 use crate::palette::line;
@@ -18,8 +19,7 @@ use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in, row_in};
 use groove_ui_kit::shape::band;
-use groove_ui_kit::text::row;
-use groove_ui_kit::widgets::{Offer, typed_line};
+use groove_ui_kit::widgets::Offer;
 
 use self::commands::Listed;
 
@@ -71,15 +71,15 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
     let (sign, empty) = marks(ui);
     let mark = Spec::wide(ctx.cell.width * 2.0);
     let [glyph, room] = row_in(inside, [mark, Spec::fill()]);
-    let accent = ctx.styles.shell(Role::Accent, ctx.tokens.text);
-    row(ctx, band(glyph, 0.0, line), 0.0, sign, accent);
+    let mark = Row::of(vec![Span::thin(sign, Role::Accent)]);
+    paint(ctx, band(glyph, 0.0, line), &mark);
     let prompt = ui.agent.line();
     let cols = columns(&ctx.tokens, ctx.cell.width, rect.w);
     let rows = pieces(&prompt.text(), cols);
     let shown = ((room.h / line).floor() as usize).max(1);
     if prompt.is_empty() {
-        let faint = ctx.styles.shell(Role::Faint, ctx.tokens.text);
-        row(ctx, band(room, 0.0, line), 0.0, empty, faint);
+        let hint = Row::of(vec![Span::thin(empty, Role::Faint)]);
+        paint(ctx, band(room, 0.0, line), &hint);
     }
     let scroll = scrolled(prompt, &rows, (shown.min(rows.len()), line));
     let typed = typed(ctx, prompt, (room, scroll), (&rows, focused));
@@ -149,7 +149,7 @@ fn scrolled(prompt: &Prompt, rows: &[(usize, usize, usize)], (shown, line): (usi
     let extent = rows.len().saturating_sub(shown) as f32 * line;
     let mut scroll = prompt.scroll;
     if prompt.follow {
-        let caret = prompt.buffer.caret();
+        let caret = prompt.input.caret();
         let at = rows
             .iter()
             .rposition(|&(on, start, _)| on == caret.line && start <= caret.column)
@@ -167,10 +167,7 @@ fn typed(
     (inside, scroll): (Rect, f32),
     (rows, focused): (&[(usize, usize, usize)], bool),
 ) -> Typed {
-    let (line, style) = (
-        ctx.cell.height,
-        ctx.styles.shell(Role::Text, ctx.tokens.text),
-    );
+    let line = ctx.cell.height;
     let mut drawn = Vec::new();
     ctx.clipped(inside, |ctx| {
         for (at, &piece) in rows.iter().enumerate() {
@@ -179,9 +176,11 @@ fn typed(
                 continue;
             }
             let span = band(inside, top, line);
-            let (body, caret, held) = marked(&prompt.buffer, piece);
-            let caret = caret.filter(|_| focused);
-            typed_line(ctx, span, (&body, style), (caret, held));
+            let (body, caret, held) = marked(prompt.input.buffer(), piece);
+            let mut typed = Row::of(vec![Span::thin(body, Role::Text)]);
+            typed.caret = caret.filter(|_| focused);
+            typed.selected = held.map(|(from, to, past)| (from, to + usize::from(past)));
+            paint(ctx, span, &typed);
             drawn.push((span, piece));
         }
     });

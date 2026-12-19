@@ -7,7 +7,7 @@ use crate::base::motion::turn as turn_of;
 use crate::base::style::Role;
 use crate::shape::{Panel, square, strip, underline};
 use crate::text::row as text_row;
-use crate::widgets::{caret_bar, flat_row, glass_hoverable, turned};
+use crate::widgets::{caret_bar, flat_row, glass_hoverable, text_band, turned};
 use groove_gfx::Rect;
 
 use super::cells::{cell, cells, sized};
@@ -26,6 +26,10 @@ pub fn painted<A: App>(ctx: &mut Ctx<'_, A>, (line, whole): (Rect, Rect), row: &
     grounded(ctx, ground, row.ground);
     if let Some(target) = &row.target {
         flat_row(ctx, whole, target.clone(), false);
+    }
+    if let Some((from, to)) = row.selected {
+        let held = ctx.styles.held();
+        text_band(ctx, line, (from as f32 * cell, to as f32 * cell), held);
     }
     let cols = (line.w / cell).floor() as usize;
     let end = match &row.hovered {

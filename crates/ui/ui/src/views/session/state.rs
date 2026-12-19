@@ -13,7 +13,7 @@ mod noting;
 mod prompt;
 
 use super::find::Finding;
-use groove_ui_kit::widgets::Field;
+use crate::components::Input;
 
 /// What the session surface remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -136,13 +136,13 @@ pub struct Naming {
     pub asked: NameFor,
     /// The directory a new path goes in, or the path being renamed or copied.
     pub at: String,
-    pub field: Field,
+    pub field: Input,
 }
 
 impl Naming {
     /// A name asked for at this path, prefilled with what it starts from.
     pub fn new(asked: NameFor, at: &str, from: &str) -> Self {
-        let mut field = Field::default();
+        let mut field = Input::default();
         field.set(from);
         Self {
             asked,

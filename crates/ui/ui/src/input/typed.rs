@@ -51,3 +51,22 @@ fn argo_typing(ui: &Ui) -> bool {
     let tab = ui.session.resources.tab();
     tab.is_some_and(|one| one.view == ObjectView::Resources && one.argo.typing)
 }
+
+/// The input that has the keys: the command line's, the find bar's, or a field's.
+pub(crate) fn input_of<'a>(ui: &'a Ui, app: &AppState) -> Option<&'a crate::components::Input> {
+    if ui.on_line() {
+        return Some(&ui.agent.line().input);
+    }
+    if let Some(find) = ui.session.find.as_ref().filter(|one| one.typing) {
+        return Some(&find.query);
+    }
+    let session = &ui.session;
+    match keyed(ui, app)? {
+        Typed::Naming => session.naming.as_ref().map(|one| &one.field),
+        Typed::Noting => session.noting.as_ref().map(|one| &one.input),
+        Typed::Search => Some(&session.resources.search),
+        Typed::Planning => session.planning.as_ref().map(|one| &one.field),
+        Typed::ArgoSearch => session.resources.tab().map(|tab| &tab.argo.search),
+        Typed::Chart => None,
+    }
+}

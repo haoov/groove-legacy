@@ -188,6 +188,7 @@ fn ctrl_f_opens_the_find_row_and_its_words_narrow_the_rows_by_title() {
     assert!(!texts.iter().any(|t| t == "waiting one"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "1 of 3"), "{texts:?}");
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert!(
         ui.board.find.is_none() && ui.board.open,
         "Escape lets the find go first"

@@ -155,7 +155,7 @@ fn click(
         return Vec::new();
     }
     if target == Some(Target::KeysPopup) {
-        ui.overlay = Some(crate::Overlay::Keys(String::new()));
+        ui.open_keys();
         return Vec::new();
     }
     if let Some(closed) = settings::outside(ui, hits, (&target, x, y)) {

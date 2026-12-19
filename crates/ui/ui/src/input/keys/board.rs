@@ -3,9 +3,10 @@
 use groove_controllers::{AppState, Command, task};
 
 use super::super::{Key, Modifiers};
+use super::inputs::escaped;
 use crate::Ui;
 use crate::hit::Hits;
-use crate::keymap::Action;
+use crate::keymap::{Action, Keymap};
 use crate::views::board::{self, BoardPane, Find, Item};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -22,7 +23,8 @@ pub(super) fn in_board(
     seen: (&Hits, Metrics),
 ) -> Vec<Command> {
     let typing = ui.board.find.as_ref().is_some_and(|one| one.typing);
-    if typing && let Some(commands) = found((key, mods), ui) {
+    let keymap = Keymap::of(app.config.config.as_ref());
+    if typing && let Some(commands) = found((key, mods), ui, &keymap) {
         return commands;
     }
     match key {
@@ -48,16 +50,19 @@ pub(super) fn in_board(
 }
 
 /// The find row typed in: Escape closes it, Enter hands the keys back, the rest edits it.
-fn found((key, mods): (Key, Modifiers), ui: &mut Ui) -> Option<Vec<Command>> {
+fn found((key, mods): (Key, Modifiers), ui: &mut Ui, keymap: &Keymap) -> Option<Vec<Command>> {
     let find = ui.board.find.as_mut()?;
     match key {
+        Key::Escape if escaped(&mut find.query) => {}
         Key::Escape => *ui.board.find = None,
         Key::Enter => find.typing = false,
         Key::Up | Key::Down | Key::Tab => return None,
         key => {
-            if super::typing(key, mods, &mut find.query) {
+            let took = super::inputs::typing((key, mods), &mut find.query, keymap);
+            if took.changed {
                 ui.board.let_go();
             }
+            return Some(took.sent);
         }
     }
     Some(Vec::new())

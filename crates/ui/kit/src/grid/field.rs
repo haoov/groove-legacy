@@ -38,6 +38,8 @@ pub struct Typed<T> {
     pub secret: bool,
     /// The characters before the caret, while it has the keys.
     pub caret: Option<usize>,
+    /// The characters selected, from the first to past the last.
+    pub selected: Option<(usize, usize)>,
     pub target: T,
 }
 
@@ -133,6 +135,19 @@ impl<'a, T: Clone> Field<'a, T> {
         };
         let before: String = text.text.chars().take(text.caret?).collect();
         Some(super::width(&masked(&before, text.secret)))
+    }
+
+    /// The cells selected from the field's first, while it has the keys.
+    pub fn selected(&self) -> Option<(usize, usize)> {
+        let Field::Text(text) = self else {
+            return None;
+        };
+        let (from, to) = text.selected?;
+        let cells = |at: usize| {
+            let before: String = text.text.chars().take(at).collect();
+            super::width(&masked(&before, text.secret))
+        };
+        Some((cells(from), cells(to)))
     }
 
     pub fn spans(self) -> Vec<Span<'a, T>> {

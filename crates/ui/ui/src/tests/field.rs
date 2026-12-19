@@ -1,78 +1,18 @@
-//! What a one-line field does with a keystroke.
+//! A one-line field: it edits with the code's keys, and is modal as the code is.
 
-use groove_ui_kit::widgets::Field;
+use groove_controllers::AppState;
 
-fn typed(text: &str) -> Field {
-    let mut field = Field::default();
-    for c in text.chars() {
-        field.insert(c);
-    }
-    field
-}
+use crate::input::{Key, Modifiers};
+use crate::tests::{changed_files, full_app, press};
 
-#[test]
-fn the_caret_moves_through_what_was_typed() {
-    let mut field = typed("src/lib");
-    assert_eq!(field.before(), "src/lib", "it types at the end");
+const CTRL: Modifiers = Modifiers {
+    ctrl: true,
+    shift: false,
+    alt: false,
+};
 
-    field.left();
-    field.left();
-    field.insert('X');
-    assert_eq!(field.text(), "src/lXib", "and puts a character where it is");
-    assert_eq!(field.before(), "src/lX");
-
-    field.home();
-    field.insert('.');
-    assert_eq!(field.text(), ".src/lXib");
-    field.end();
-    field.insert('!');
-    assert_eq!(field.text(), ".src/lXib!");
-}
-
-#[test]
-fn backspace_takes_what_is_behind_and_delete_what_is_ahead() {
-    let mut field = typed("abc");
-    field.left();
-    field.backspace();
-    assert_eq!(field.text(), "ac", "b went, the caret stayed before c");
-    field.delete();
-    assert_eq!(field.text(), "a");
-    field.delete();
-    assert_eq!(field.text(), "a", "nothing ahead to take");
-    field.backspace();
-    assert!(field.is_empty());
-    field.backspace();
-    assert!(field.is_empty(), "nothing behind either");
-}
-
-#[test]
-fn a_caret_never_lands_inside_a_character() {
-    let mut field = typed("héllo");
-    field.home();
-    field.right();
-    field.insert('-');
-    assert_eq!(field.text(), "h-éllo", "counted in characters, not bytes");
-    field.end();
-    field.backspace();
-    assert_eq!(field.text(), "h-éll");
-}
-
-#[test]
-fn the_text_before_the_caret_moves_with_it() {
-    let mut field = typed("staging");
-    assert_eq!(field.before(), "staging");
-    field.left();
-    field.left();
-    assert_eq!(field.before(), "stagi");
-}
-
-#[test]
-fn a_field_draws_its_caret_as_a_bar_and_its_text_alone() {
-    use crate::input::{Key, Modifiers};
-    use crate::tests::{changed_files, full_app, press, window};
-    use groove_ui_kit::base::style::{Role, Styles};
-    use groove_ui_kit::base::tokens::Tokens;
-
+/// The Diff with the keys, its find bar open.
+fn finding() -> (AppState, crate::Ui) {
     let mut app = full_app();
     changed_files(
         &mut app,
@@ -81,11 +21,58 @@ fn a_field_draws_its_caret_as_a_bar_and_its_text_alone() {
     let mut ui = crate::Ui::default();
     ui.session.view = crate::views::session::View::Diff;
     ui.focus = crate::Focus::Middle;
-    let ctrl = Modifiers {
-        ctrl: true,
-        ..Modifiers::default()
-    };
-    press(Key::Char('f'), ctrl, &mut ui, &app);
+    press(Key::Char('f'), CTRL, &mut ui, &app);
+    (app, ui)
+}
+
+fn query(ui: &crate::Ui) -> Option<String> {
+    let find = ui.session.find.as_ref()?;
+    Some(find.query.text().to_string())
+}
+
+#[test]
+fn a_field_edits_with_the_code_s_keys() {
+    let (app, mut ui) = finding();
+    crate::tests::typed("one two", &mut ui, &app);
+    press(Key::Char('a'), CTRL, &mut ui, &app);
+    crate::tests::typed("x", &mut ui, &app);
+    assert_eq!(
+        query(&ui).as_deref(),
+        Some("x"),
+        "all selected, then typed over"
+    );
+    press(Key::Char('z'), CTRL, &mut ui, &app);
+    assert_eq!(query(&ui).as_deref(), Some("one two"), "and undone");
+}
+
+#[test]
+fn esc_stops_typing_in_a_field_and_a_second_esc_leaves_it() {
+    let (app, mut ui) = finding();
+    crate::tests::typed("one", &mut ui, &app);
+    let plain = Modifiers::default();
+    press(Key::Escape, plain, &mut ui, &app);
+    assert_eq!(query(&ui).as_deref(), Some("one"), "still open, in NORMAL");
+    for key in [
+        Key::Char('x'),
+        Key::Char('h'),
+        Key::Char('i'),
+        Key::Char('X'),
+    ] {
+        press(key, plain, &mut ui, &app);
+    }
+    assert_eq!(query(&ui).as_deref(), Some("onXe"), "h moved, i typed");
+    press(Key::Escape, plain, &mut ui, &app);
+    press(Key::Escape, plain, &mut ui, &app);
+    assert_eq!(query(&ui), None, "the second esc leaves");
+}
+
+#[test]
+fn a_field_draws_its_caret_as_a_bar_and_its_text_alone() {
+    use crate::tests::window;
+    use groove_ui_kit::base::style::{Role, Styles};
+    use groove_ui_kit::base::tokens::Tokens;
+
+    let (app, mut ui) = finding();
     crate::tests::typed("one", &mut ui, &app);
     let (frame, _) = crate::view(&app, &ui, window(), &mut groove_gfx::Fonts::embedded());
     let texts: Vec<&str> = frame

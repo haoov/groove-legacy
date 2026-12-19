@@ -94,6 +94,7 @@ fn add_opens_a_field_whose_enter_adds_the_step_and_stays_open_for_the_next() {
     assert_eq!(sent, changed(&app, vec![add]));
     assert!(ui.session.planning.is_some(), "open for the next step");
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert!(ui.session.planning.is_none());
 }
 

@@ -376,7 +376,7 @@ and `COMMITS` filter it. Enforced by `the_activity_runs_oldest_first_whatever_ea
 `a_pushed_commit_opens_its_change_on_diff`.
 
 **A thread acts from where it stands.** Its keys stand under it, each a click: `o show` opens its
-line on `DIFF`; `r reply` opens a box under it, a row a line on the sunk ground, whose `enter`
+line on `DIFF`; `r reply` opens a box under it, a row a line on the sunk ground, wrapped to the pane, whose `enter`
 sends; `x resolve` or `x reopen` asks the forge. The user's own note, first or reply, adds
 `e edit`, which puts its words in that box in its place, and `d delete`. In NORMAL, `j` `k` hold a
 row, `{` `}` the next item, `space` folds the section, `enter` opens the line or the commit, and
@@ -645,7 +645,7 @@ scrolls to it. Enforced by
 `a_finished_agent_leaves_the_sidebar_once_the_user_speaks_again`.
 
 **The agent's line stands at the command line's foot.** There is no other prompt: the
-transcript runs to the middle's foot. It is the command line's first input: escape on the `:` or
+transcript runs to the middle's foot. It is the command line's first input: a second escape on the `:` or
 `?` line, a command run or a pick made, and escape in a terminal's NORMAL come back to it. `alt+a` gives the drawer the keys with the agent's line in
 place of the shell's prompt band, and opens a terminal when the session has none; `alt+a`
 again gives the keys back to the middle, and `alt+t` to the shell. Entering a session that holds
@@ -791,8 +791,17 @@ move, shift holds, `ctrl+c/x/v` carry, `ctrl+z` undoes, `ctrl+s` writes. Enter o
 next line at the indent of the one it left. Tab writes what the language's own formatter
 writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
+**Every typed field edits as the code does.** A field, a search bar, a note box, the `?`
+popup's filter and the `›`, `:` and `?` lines are one input with its caret and selection. A
+terminal edits in its shell, and the charts' form keeps its own field. An input opens in INSERT. `esc` stops
+typing and leaves the input in NORMAL, where the code's NORMAL keys move in it; a second `esc`
+leaves it, cancelling a name or a search and keeping a line's or a box's text. Enter submits
+from both modes, and shift+Enter breaks the line of a box. Enforced by
+`a_field_edits_with_the_code_s_keys` and
+`esc_stops_typing_in_a_field_and_a_second_esc_leaves_it`.
+
 **Search.** In the surface, `ctrl+f` opens a row over the band with the count at its end; it
-finds in the file shown. Enter and shift+enter step to the next and the previous match, esc ends
+finds in the file shown. Enter and shift+enter step to the next and the previous match, a second esc ends
 it and leaves the caret on the match. `alt+f` opens `? file`, and a second `alt+f` gives the keys back to the middle.
 Enforced by `enter_and_shift_enter_step_the_matches_and_wrap` and
 `alt_f_opens_the_find_line_on_the_worktree_s_files_and_a_second_gives_the_middle_the_keys`.

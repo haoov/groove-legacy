@@ -96,7 +96,7 @@ fn the_draft_s_verdict_words_and_findings_are_the_user_s_to_change_then_post() {
 
     pressed(&app, &mut ui, MrAct::Redraft(Drafted::Says));
     let draft = ui.session.noting.as_ref().expect("the box");
-    assert_eq!(draft.buffer.text(), "The pool change undoes the fix.");
+    assert_eq!(draft.input.text(), "The pool change undoes the fix.");
     typed(" Keep 64.", &mut ui, &app);
     let sent = press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
     let says = "The pool change undoes the fix. Keep 64.".to_string();

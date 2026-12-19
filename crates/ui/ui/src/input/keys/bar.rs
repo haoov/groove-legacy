@@ -4,6 +4,7 @@ use groove_controllers::{AppState, Command, workspace};
 use groove_types::{Caret, Edit, Motion, Selection};
 
 use super::super::{Key, Modifiers};
+use super::inputs::{escaped, typing};
 use crate::hit::{Hits, Scroller};
 use crate::input::follow::across_at;
 use crate::keymap::{Action, Keymap};
@@ -11,7 +12,6 @@ use crate::views::session::Face;
 use crate::views::session::find::Finding;
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::widgets::Field;
 
 /// The find bar's keys: it takes what is typed until `Enter`, and the chords step either way.
 pub(super) fn finding(
@@ -38,39 +38,24 @@ pub(super) fn finding(
         return None;
     }
     match key {
+        Key::Escape if find.typing && escaped(&mut find.query) => return Some(Vec::new()),
         Key::Escape => {
             ui.session.find = None;
             return Some(Vec::new());
         }
         key if find.typing && keymap.is(Action::FindNext, key, mods) => find.step(true),
         key if find.typing && keymap.is(Action::FindPrevious, key, mods) => find.step(false),
-        key if find.typing => match typing(key, mods, &mut find.query) {
-            true => return Some(refound(ui, app, seen)),
-            false => return Some(Vec::new()),
-        },
+        key if find.typing => {
+            let took = typing((key, mods), &mut find.query, keymap);
+            let mut sent = took.sent;
+            if took.changed {
+                sent.extend(refound(ui, app, seen));
+            }
+            return Some(sent);
+        }
         _ => return None,
     }
     Some(reached(ui, app, seen))
-}
-
-/// One keystroke in a field. True when what it holds changed, which a motion does not.
-pub(super) fn typing(key: Key, mods: Modifiers, field: &mut Field) -> bool {
-    match key {
-        Key::Left => field.left(),
-        Key::Right => field.right(),
-        Key::Home => field.home(),
-        Key::End => field.end(),
-        Key::Backspace => return took(field, Field::backspace),
-        Key::Delete => return took(field, Field::delete),
-        Key::Char(c) if !mods.ctrl && !mods.alt => return took(field, |field| field.insert(c)),
-        _ => {}
-    }
-    false
-}
-
-fn took(field: &mut Field, act: impl FnOnce(&mut Field)) -> bool {
-    act(field);
-    true
 }
 
 /// The find bar's text changed: its matches read again, the first one reached.

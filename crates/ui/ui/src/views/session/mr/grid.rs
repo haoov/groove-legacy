@@ -264,15 +264,18 @@ impl<'a> Out<'a, '_> {
         }
     }
 
-    /// The box being typed, a row a line, from cell `inset` on the sunk ground.
+    /// The box being typed, wrapped, from cell `inset` on the sunk ground.
     pub(super) fn typing(&mut self, noting: &'a Noting, inset: usize, owner: Owner<'a>) {
-        let caret = noting.buffer.caret();
-        for at in 0..noting.buffer.lines().max(1) {
-            let text = noting.buffer.line(at).unwrap_or_default();
+        use crate::views::session::diff::wrap::{marked, pieces};
+        let buffer = noting.input.buffer();
+        let room = self.seen.cols.saturating_sub(inset + 1);
+        for piece in pieces(noting.input.text(), room) {
+            let (text, caret, held) = marked(buffer, piece);
             let mut row = lead(inset > INSET);
-            let text = text.trim_end_matches('\n').to_string();
             row.to(inset).push(Span::thin(text, Role::Text));
-            row.caret = (caret.line == at).then_some(inset + caret.column);
+            row.caret = caret.map(|column| inset + column);
+            row.selected =
+                held.map(|(from, to, past)| (inset + from, inset + to + usize::from(past)));
             (row.ground, row.inset) = (Ground::Well, inset);
             self.put(row, owner);
         }

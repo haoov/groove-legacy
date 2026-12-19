@@ -178,6 +178,7 @@ fn escape_takes_the_name_back_and_asks_nothing() {
     menu(&app, &mut ui, &Target::Dir("src".into()));
     pick(&app, &mut ui, "new directory");
     typed("deep", &mut ui, &app);
+    crate::tests::press(Key::Escape, Modifiers::default(), &mut ui, &app);
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let asked = crate::input::handle(
         Input::Key {

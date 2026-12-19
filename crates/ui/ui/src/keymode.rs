@@ -81,7 +81,12 @@ impl Ui {
         let field = crate::input::field_typed(self, app);
         let lined = self.on_line();
         if lined || finding || field {
-            return KeyMode::Insert;
+            let normal = crate::input::input_of(self, app).is_some_and(|one| one.normal());
+            return if normal {
+                KeyMode::Normal
+            } else {
+                KeyMode::Insert
+            };
         }
         let here = (self.focus, self.region(app));
         match self.switched {

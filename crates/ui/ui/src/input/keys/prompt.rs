@@ -6,7 +6,7 @@ use groove_types::Edit;
 use groove_types::chat::Entry;
 
 use super::super::{Key, Modifiers, answer};
-use super::worded::asked_of_note;
+use super::inputs::{escaped, typing};
 use crate::Ui;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
@@ -95,14 +95,15 @@ pub(super) fn typed(
         }
         Key::Enter if mods.shift => prompt.edit(&Edit::Newline),
         Key::Enter => return said(ui, app),
-        Key::Escape => {}
+        Key::Escape if escaped(&mut prompt.input) => {}
+        Key::Escape => ui.focus = crate::Focus::Middle,
         key => {
-            let asked = asked_of_note(&prompt.buffer, keymap, key, mods);
-            if let Some(edit) = asked.edit {
-                prompt.edit(&edit);
+            let took = typing((key, mods), &mut prompt.input, keymap);
+            if took.changed {
+                (prompt.follow, prompt.recalled) = (true, None);
                 (ui.agent.offered, ui.agent.hushed) = (0, false);
             }
-            return asked.copied.into_iter().collect();
+            return took.sent;
         }
     }
     Vec::new()

@@ -78,6 +78,7 @@ fn escape_takes_the_bar_and_its_marks_away() {
     press(Key::Char('f'), ctrl(), &mut ui, &app);
     typed("one", &mut ui, &app);
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert!(ui.session.find.is_none());
 }
 
@@ -252,6 +253,7 @@ fn only_the_bar_shows_a_caret_while_it_has_the_keyboard() {
     );
 
     typed("one", &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
     assert_eq!(carets(&ui), 1, "escape hands it back");
 }

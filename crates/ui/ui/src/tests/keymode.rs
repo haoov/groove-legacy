@@ -117,7 +117,7 @@ fn question_mark_lists_the_region_s_keys_narrowed_as_one_types() {
         ..Ui::default()
     };
     press(Key::Char('?'), PLAIN, &mut ui, &app);
-    assert_eq!(ui.overlay, Some(Overlay::Keys(String::new())));
+    assert_eq!(ui.overlay, Some(Overlay::Keys(Default::default())));
     let shown = |ui: &Ui| {
         let (frame, _) = crate::view(
             &app,
@@ -138,6 +138,8 @@ fn question_mark_lists_the_region_s_keys_narrowed_as_one_types() {
         "{narrowed:?}"
     );
     assert!(!narrowed.iter().any(|one| one == "down"), "{narrowed:?}");
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert!(matches!(ui.overlay, Some(Overlay::Keys(_))));
     press(Key::Escape, PLAIN, &mut ui, &app);
     assert_eq!(ui.overlay, None);
 }

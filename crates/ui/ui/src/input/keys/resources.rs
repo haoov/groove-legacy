@@ -3,6 +3,7 @@
 use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
+use super::inputs::{escaped, typing};
 use crate::grid::key_of;
 use crate::keymap::{Action, Keymap};
 use crate::views::session::resources::ObjectView;
@@ -37,20 +38,24 @@ pub(super) fn chord(
 }
 
 /// An Application's find bar has the keys: Enter gives them back; Esc too, and shuts an empty bar.
-pub(super) fn in_argo((key, mods): (Key, Modifiers), ui: &mut Ui) -> Vec<Command> {
+pub(super) fn in_argo((key, mods): (Key, Modifiers), ui: &mut Ui, keymap: &Keymap) -> Vec<Command> {
     let Some(tab) = ui.session.resources.tab_mut() else {
         return Vec::new();
     };
     let argo = &mut tab.argo;
     match key {
         Key::Enter => argo.typing = false,
+        Key::Escape if escaped(&mut argo.search) => {}
         Key::Escape => {
             argo.finding &= !argo.search.is_empty();
             argo.typing = false;
         }
         key => {
-            super::bar::typing(key, mods, &mut argo.search);
-            tab.place = Default::default();
+            let took = typing((key, mods), &mut argo.search, keymap);
+            if took.changed {
+                tab.place = Default::default();
+            }
+            return took.sent;
         }
     }
     Vec::new()
@@ -61,6 +66,7 @@ pub(super) fn in_resources(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
+    keymap: &Keymap,
 ) -> Vec<Command> {
     let held = &mut ui.session.resources;
     match key {
@@ -72,13 +78,17 @@ pub(super) fn in_resources(
             let place = &mut ui.session.resources.place;
             (place.held, place.scroll) = (first.map(|uid| (key_of(&uid), 0, 0)), 0.0);
         }
+        Key::Escape if escaped(&mut held.search) => {}
         Key::Escape => {
             held.finding &= !held.search.is_empty();
             held.typing = false;
         }
         key => {
-            super::bar::typing(key, mods, &mut held.search);
-            search_changed(ui);
+            let took = typing((key, mods), &mut held.search, keymap);
+            if took.changed {
+                search_changed(ui);
+            }
+            return took.sent;
         }
     }
     Vec::new()

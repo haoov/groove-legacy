@@ -67,7 +67,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     focus_ring(ctx, paned.rect);
     let mut column = paned.room.pad(Edges::all(ctx.tokens.sm));
     if let Some(find) = &*ui.board.find {
-        let search = Search::new(&find.query, Target::BoardFind, find.typing).hint("title");
+        let search = Search::new(find.query.typing(), Target::BoardFind, find.typing).hint("title");
         let total = count(app, ui.board.list);
         let said = format!("{} of {total}", items(app, ui).len());
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, Some(&said));

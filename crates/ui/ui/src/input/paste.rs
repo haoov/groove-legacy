@@ -116,7 +116,7 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
         }
         Typed::Noting => {
             if let Some(noting) = session.noting.as_mut() {
-                noting.buffer.edit(&lines(text));
+                noting.input.paste(text);
             }
         }
         Typed::Search => {

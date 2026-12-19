@@ -14,6 +14,7 @@ mod forge;
 pub(crate) mod found;
 mod graphs;
 mod grid;
+mod inputs;
 mod listed;
 mod menu;
 mod moves;
@@ -42,8 +43,8 @@ use crate::{Focus, Ui};
 
 pub use agent::encode;
 use agent::to_shell;
+use bar::finding;
 pub(in crate::input) use bar::refound;
-use bar::{finding, typing};
 use naming::in_name;
 use noting::in_note;
 use panes::{in_file, in_sidebar};
@@ -64,10 +65,11 @@ pub(super) fn key_input(
         return super::pointer::keyed((key, mods), ui);
     }
     if let Some(crate::Overlay::Keys(filter)) = ui.overlay.as_mut() {
-        if keys_closed((key, mods), filter) {
+        let (closed, sent) = keys_closed((key, mods), filter, &keymap);
+        if closed {
             ui.overlay = None;
         }
-        return Vec::new();
+        return sent;
     }
     if let Some(sent) = menu::in_menu((key, mods), ui, app, seen) {
         return sent;
@@ -106,13 +108,13 @@ fn in_session(
     seen: (&crate::hit::Hits, groove_ui_kit::base::ctx::Metrics),
 ) -> Vec<Command> {
     match super::typed::keyed(ui, app) {
-        Some(Typed::Naming) => return in_name(key, mods, ui),
+        Some(Typed::Naming) => return in_name((key, mods), ui, keymap),
         Some(Typed::Noting) => return in_note(key, mods, ui, keymap),
         Some(Typed::Search) => {
-            return resources::in_resources((key, mods), ui, app);
+            return resources::in_resources((key, mods), ui, app, keymap);
         }
-        Some(Typed::ArgoSearch) => return resources::in_argo((key, mods), ui),
-        Some(Typed::Planning) => return plan::in_plan((key, mods), ui, app),
+        Some(Typed::ArgoSearch) => return resources::in_argo((key, mods), ui, keymap),
+        Some(Typed::Planning) => return plan::in_plan((key, mods), ui, app, keymap),
         Some(Typed::Chart) => return graphs::in_form(key, mods, ui, app),
         None => {}
     }
@@ -204,19 +206,41 @@ fn bound(action: Action, key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState)
     )]
 }
 
-/// A key in the `?` popup; true when it closes it.
-fn keys_closed((key, mods): (Key, Modifiers), filter: &mut String) -> bool {
+/// A key in the `?` popup: whether it closes it, and what it sends.
+fn keys_closed(
+    (key, mods): (Key, Modifiers),
+    filter: &mut crate::components::Input,
+    keymap: &Keymap,
+) -> (bool, Vec<Command>) {
     match key {
-        Key::Escape => return true,
-        Key::Char('?') if filter.is_empty() => return true,
-        Key::Backspace => _ = filter.pop(),
-        Key::Char(c) if !mods.ctrl && !mods.alt => filter.push(c),
-        _ => {}
+        Key::Escape => (!inputs::escaped(filter), Vec::new()),
+        Key::Char('?') if filter.is_empty() => (true, Vec::new()),
+        Key::Enter => (false, Vec::new()),
+        key => (false, inputs::typing((key, mods), filter, keymap).sent),
     }
-    false
 }
 
 /// What a keymap action does, as its chord does it.
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     app::run(action, ui, app)
+}
+
+/// One keystroke in the chart form's field. True when what it holds changed.
+pub(super) fn typing(key: Key, mods: Modifiers, field: &mut groove_ui_kit::widgets::Field) -> bool {
+    match key {
+        Key::Left => field.left(),
+        Key::Right => field.right(),
+        Key::Home => field.home(),
+        Key::End => field.end(),
+        Key::Backspace => return took(field, groove_ui_kit::widgets::Field::backspace),
+        Key::Delete => return took(field, groove_ui_kit::widgets::Field::delete),
+        Key::Char(c) if !mods.ctrl && !mods.alt => return took(field, |field| field.insert(c)),
+        _ => {}
+    }
+    false
+}
+
+fn took<F>(field: &mut F, act: impl FnOnce(&mut F)) -> bool {
+    act(field);
+    true
 }

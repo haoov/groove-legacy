@@ -236,9 +236,11 @@ fn the_find_key_opens_the_list_s_bar_and_esc_shuts_it_while_empty() {
     let (texts, _) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "PODS · 1"), "{texts:?}");
     press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
+    press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     assert!(ui.session.resources.finding, "a bar with words stays");
     ui.session.resources.search.clear();
     ui.session.resources.typing = true;
+    press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     assert!(!ui.session.resources.finding);
 }

@@ -139,6 +139,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
         ]
     );
     press(&mut ui, crate::input::Key::Escape, Default::default());
+    press(&mut ui, crate::input::Key::Escape, Default::default());
     assert!(ui.session.resources.tab().is_some() && ui.session.find.is_none());
 }
 

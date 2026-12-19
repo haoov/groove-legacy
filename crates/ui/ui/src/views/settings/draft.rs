@@ -1,8 +1,8 @@
 //! A task source being turned on: the fields it asks for, as they are typed.
 
+use crate::components::Input;
 use groove_controllers::{Command, config};
 use groove_types::{ProviderId, Secret};
-use groove_ui_kit::widgets::Field;
 
 /// One field a source asks for: its label, what it shows empty, and whether it is secret.
 pub struct Ask {
@@ -58,7 +58,7 @@ pub enum Drafted {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Draft {
     pub source: Drafted,
-    pub fields: Vec<Field>,
+    pub fields: Vec<Input>,
     /// The field the keys go to.
     pub at: Option<usize>,
 }
@@ -81,7 +81,7 @@ impl Draft {
     fn empty(source: Drafted) -> Self {
         Self {
             source,
-            fields: asks(source).iter().map(|_| Field::default()).collect(),
+            fields: asks(source).iter().map(|_| Input::default()).collect(),
             at: Some(0),
         }
     }
@@ -92,7 +92,7 @@ impl Draft {
         self.at = (count > 0).then(|| self.at.map_or(0, |at| (at + 1) % count));
     }
 
-    pub fn focused(&mut self) -> Option<&mut Field> {
+    pub fn focused(&mut self) -> Option<&mut Input> {
         self.fields.get_mut(self.at?)
     }
 

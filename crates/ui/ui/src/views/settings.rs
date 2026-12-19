@@ -22,7 +22,9 @@ use crate::views::session::diff::finder;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::widgets::{Corner, Depth, Field, Pane, Search, focus_ring, panel_at, screen};
+use groove_ui_kit::widgets::{Corner, Depth, Pane, Search, focus_ring, panel_at, screen};
+
+use crate::components::Input;
 
 /// What Settings remembers while it stands open.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -42,7 +44,7 @@ pub struct SettingsUi {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Form {
     pub section: Section,
-    pub search: Field,
+    pub search: Input,
     /// A source being turned on.
     pub draft: Option<Draft>,
     /// The action whose new chord the next key is.
@@ -69,7 +71,7 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let mut column = paned.room.pad(Edges::all(ctx.tokens.sm));
     let settings = &ui.settings;
     let search = Search::new(
-        &settings.form.search,
+        settings.form.search.typing(),
         Target::SettingsSearch,
         settings.typing,
     );

@@ -2,8 +2,8 @@
 
 mod row;
 
+use crate::components::Input;
 use groove_types::{Plan, StepState};
-use groove_ui_kit::widgets::Field;
 
 pub(crate) use row::{step, typed};
 
@@ -26,7 +26,7 @@ pub enum Act {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Planning {
     pub step: Option<u32>,
-    pub field: Field,
+    pub field: Input,
 }
 
 /// `4 of 9`, or nothing on a plan with no steps.

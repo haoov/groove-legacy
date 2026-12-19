@@ -1,14 +1,13 @@
 //! A reply being typed under a thread of the MR, and what its words become.
 
 use groove_controllers::delivery::{self, DraftAct, ThreadAct};
-use groove_controllers::workspace_service::Buffer;
 use groove_types::Anchor;
 
 /// A reply being typed: the lines its thread hangs on in the surface, if any, the thread, its words.
 #[derive(Debug, Clone)]
 pub struct Noting {
     pub anchor: Option<Anchor>,
-    pub buffer: Buffer,
+    pub input: crate::components::Input,
     pub thread: String,
     /// The user's own note written again, in place of a new reply.
     pub editing: Option<String>,
@@ -25,10 +24,9 @@ pub enum Drafted {
 
 impl PartialEq for Noting {
     fn eq(&self, other: &Self) -> bool {
-        let held = |one: &Self| (one.buffer.text(), one.buffer.selections().to_vec());
         let whose = (&self.anchor, &self.thread, &self.editing, self.drafted);
         let theirs = (&other.anchor, &other.thread, &other.editing, other.drafted);
-        whose == theirs && held(self) == held(other)
+        whose == theirs && self.input == other.input
     }
 }
 
@@ -39,7 +37,7 @@ impl Noting {
     pub fn reply(anchor: Anchor, thread: String) -> Self {
         Self {
             anchor: Some(anchor),
-            buffer: Buffer::default(),
+            input: crate::components::Input::lines(""),
             thread,
             editing: None,
             drafted: None,
@@ -50,7 +48,7 @@ impl Noting {
     pub fn under(thread: String) -> Self {
         Self {
             anchor: None,
-            buffer: Buffer::default(),
+            input: crate::components::Input::lines(""),
             thread,
             editing: None,
             drafted: None,
@@ -59,11 +57,9 @@ impl Noting {
 
     /// A part of the review draft, its words ready to be written again.
     pub fn drafting(part: Drafted, said: &str) -> Self {
-        let mut buffer = Buffer::default();
-        buffer.edit(&groove_types::Edit::Insert(said.to_string()));
         Self {
             anchor: None,
-            buffer,
+            input: crate::components::Input::lines(said),
             thread: String::new(),
             editing: None,
             drafted: Some(part),
@@ -72,11 +68,9 @@ impl Noting {
 
     /// The user's own note `note` of `thread`, its words ready to be written again.
     pub fn edit(thread: String, note: String, body: &str) -> Self {
-        let mut buffer = Buffer::default();
-        buffer.edit(&groove_types::Edit::Insert(body.to_string()));
         Self {
             anchor: None,
-            buffer,
+            input: crate::components::Input::lines(body),
             thread,
             editing: Some(note),
             drafted: None,
@@ -85,7 +79,7 @@ impl Noting {
 
     /// What the reply says, with nothing around it.
     pub fn said(&self) -> String {
-        self.buffer.text().trim().to_string()
+        self.input.text().trim().to_string()
     }
 
     /// The reply sent under its thread, or nothing while it says nothing.

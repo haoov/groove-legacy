@@ -44,7 +44,7 @@ pub struct ArgoUi {
     /// None opens on the sync running, else the first of degraded and out of sync to hold any.
     pub filter: Option<Filter>,
     /// The resources' find bar: its words narrow the rows by name.
-    pub search: groove_ui_kit::widgets::Field,
+    pub search: crate::components::Input,
     pub finding: bool,
     pub typing: bool,
     /// The file of the drift the diff view scrolls to, once the drift holds it.

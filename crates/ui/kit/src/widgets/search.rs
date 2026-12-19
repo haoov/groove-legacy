@@ -5,12 +5,30 @@ use groove_gfx::{Edges, Rect};
 use crate::base::ctx::{App, Ctx};
 use crate::base::mark::Mark;
 use crate::base::style::Role;
+use crate::grid::width;
 use crate::shape::square;
 use crate::text::row;
-use crate::widgets::{Field, caret_after};
+use crate::widgets::{caret_after, text_band};
+
+/// What a field holds: its text, the caret after `before`, the characters selected.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Typing<'a> {
+    pub text: &'a str,
+    pub before: String,
+    pub selected: Option<(usize, usize)>,
+}
+
+impl Typing<'_> {
+    /// The caret's cell and the selected cells, from the text's first.
+    pub fn cells(&self) -> (usize, Option<(usize, usize)>) {
+        let cells = |at: usize| width(&self.text.chars().take(at).collect::<String>());
+        let selected = self.selected.map(|(from, to)| (cells(from), cells(to)));
+        (width(&self.before), selected)
+    }
+}
 
 pub struct Search<'a, T> {
-    pub field: &'a Field,
+    pub field: Typing<'a>,
     pub target: T,
     pub typing: bool,
     pub hint: &'a str,
@@ -23,7 +41,7 @@ pub struct Search<'a, T> {
 }
 
 impl<'a, T: Clone + PartialEq> Search<'a, T> {
-    pub fn new(field: &'a Field, target: T, typing: bool) -> Self {
+    pub fn new(field: Typing<'a>, target: T, typing: bool) -> Self {
         Self {
             field,
             target,
@@ -69,18 +87,25 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
             let role = if self.typing { Role::Text } else { self.quiet };
             ctx.icon(glass, Mark::Search, 0, ctx.styles.color(role));
         }
-        let (text, role) = match (self.typing, self.field.is_empty()) {
-            (true, _) => (self.field.text().to_string(), Role::Text),
+        let (text, role) = match (self.typing, self.field.text.is_empty()) {
+            (true, _) => (self.field.text.to_string(), Role::Text),
             (false, true) => (self.hint.to_string(), self.quiet),
-            (false, false) => (self.field.text().to_string(), self.rest),
+            (false, false) => (self.field.text.to_string(), self.rest),
         };
         let style = match self.code {
             true => ctx.styles.code(role),
             false => ctx.styles.body(role),
         };
+        if let Some((from, to)) = self.field.selected.filter(|_| self.typing) {
+            let head: String = text.chars().take(from).collect();
+            let span: String = text.chars().take(to).collect();
+            let band = (ctx.measure(&head, &style), ctx.measure(&span, &style));
+            let held = ctx.styles.held();
+            text_band(ctx, room, band, held);
+        }
         row(ctx, room, 0.0, &text, style);
         if self.typing {
-            caret_after(ctx, room, 0.0, self.field.before(), style);
+            caret_after(ctx, room, 0.0, &self.field.before, style);
         }
         room.take_left(ctx.measure(&text, &style));
         room

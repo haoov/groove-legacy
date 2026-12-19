@@ -132,12 +132,12 @@ fn typing(ui: &mut Ui, hits: &Hits, point: (f32, f32), metrics: Metrics) -> Vec<
         return Vec::new();
     };
     let prompt = ui.agent.line_mut();
-    prompt.buffer.follow(caret);
+    prompt.input.follow(caret);
     prompt.scroll = hits.typed().scroll;
     match ui.clicked.map_or(1, |click| click.count) {
         1 => ui.held = Some(Held::Prompt),
-        2 => _ = prompt.buffer.edit(&Edit::SelectWord),
-        _ => _ = prompt.buffer.edit(&Edit::SelectLine),
+        2 => _ = prompt.input.edit(&Edit::SelectWord),
+        _ => _ = prompt.input.edit(&Edit::SelectLine),
     }
     Vec::new()
 }
@@ -155,9 +155,10 @@ pub(super) fn dragged(ui: &mut Ui, hits: &Hits, point: (f32, f32), metrics: Metr
             let Some(head) = caret_at(hits, point, metrics) else {
                 return;
             };
-            let buffer = &mut ui.agent.line_mut().buffer;
-            let anchor = buffer.selections().first().map_or(head, |one| one.anchor);
-            buffer.holding(Selection { anchor, head });
+            let input = &mut ui.agent.line_mut().input;
+            let anchor = input.buffer().selections().first();
+            let anchor = anchor.map_or(head, |one| one.anchor);
+            input.holding(Selection { anchor, head });
         }
         _ => {}
     }

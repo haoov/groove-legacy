@@ -54,7 +54,7 @@ pub use pane::{Depth, Origin, Pane, Paned, Side};
 pub use plot::{Drawn, Plot, cursor_tip, moment, plot, short};
 pub use popup::{Piece, Said, highlighted, popup};
 pub use scrolled::{flowed, scrollbar, scrolled, thumb_height};
-pub use search::Search;
+pub use search::{Search, Typing};
 pub use sort::{ranked, sort_clicked};
 pub use status::{status_line, status_tabs};
 pub use tabs::{Tab, marked_glass_tabs, tab_group};

@@ -100,7 +100,11 @@ fn the_reply_takes_a_paste_without_its_carriage_returns() {
     let (_, hits) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     let paste = crate::input::Input::Paste("  one\r\n  two\r\n".into());
     crate::input::handle(paste, &mut ui, &app, &hits, window());
-    let typed = ui.session.noting.as_ref().map(|one| one.buffer.text());
+    let typed = ui
+        .session
+        .noting
+        .as_ref()
+        .map(|one| one.input.text().to_string());
     assert_eq!(typed.as_deref(), Some("  one\n  two\n"));
 }
 
@@ -154,7 +158,7 @@ fn one_s_own_reply_is_written_again_in_its_place() {
     let (app, mut ui) = (owned(), on_mr());
     pressed(&app, &mut ui, MrAct::Edit("t1".into(), "n2".into()));
     let draft = ui.session.noting.as_ref().expect("the box");
-    assert_eq!(draft.buffer.text(), "fixed in the last push");
+    assert_eq!(draft.input.text(), "fixed in the last push");
     typed(" today", &mut ui, &app);
     let sent = press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
     let edit = ThreadAct::Edit {

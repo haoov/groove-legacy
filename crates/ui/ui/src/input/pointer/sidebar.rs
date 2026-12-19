@@ -38,7 +38,7 @@ pub(super) fn twisty(ui: &mut Ui, target: crate::hit::Target) -> Vec<Command> {
 pub(super) fn finding(ui: &mut Ui) -> Vec<Command> {
     if let Some(find) = ui.session.find.as_mut() {
         find.typing = true;
-        find.query.end();
+        find.query.entered();
     }
     Vec::new()
 }

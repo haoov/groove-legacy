@@ -1,9 +1,9 @@
 //! The scope pickers' panel: the contexts held and those to attach, or every `context/namespace`.
 
+use crate::components::Input;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, session};
 use groove_types::{Attached, fuzzy};
-use groove_ui_kit::widgets::Field;
 
 use super::scope::{ResourcesUi, WHOLE_MARK, contexts, focus, toggle};
 use crate::hit::Picks;
@@ -12,7 +12,7 @@ use crate::hit::Picks;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scoping {
     pub which: Picks,
-    pub query: Field,
+    pub query: Input,
     /// None stands on the first line that acts.
     pub cursor: Option<usize>,
 }
@@ -50,7 +50,7 @@ impl Scoping {
     pub fn new(which: Picks) -> Self {
         Self {
             which,
-            query: Field::default(),
+            query: Input::default(),
             cursor: None,
         }
     }
@@ -150,7 +150,7 @@ pub fn choose(
                 held.hidden_contexts = contexts(open).into_iter().map(String::from).collect();
             }
             held.picked.retain(|one| one.context != *context);
-            (scoping.query, scoping.cursor) = (Field::default(), None);
+            (scoping.query, scoping.cursor) = (Input::default(), None);
             let attach = session::Command::AttachCluster {
                 session: open.session.id.clone(),
                 attached: Attached {

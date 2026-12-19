@@ -4,16 +4,24 @@ use groove_controllers::{AppState, Command, plan};
 use groove_types::Op;
 
 use super::super::{Key, Modifiers};
+use super::inputs::escaped;
 use crate::Ui;
+use crate::keymap::Keymap;
 
-pub(super) fn in_plan((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) -> Vec<Command> {
+pub(super) fn in_plan(
+    (key, mods): (Key, Modifiers),
+    ui: &mut Ui,
+    app: &AppState,
+    keymap: &Keymap,
+) -> Vec<Command> {
     let Some(typing) = ui.session.planning.as_mut() else {
         return Vec::new();
     };
     match key {
+        Key::Escape if escaped(&mut typing.field) => {}
         Key::Escape => *ui.session.planning = None,
         Key::Enter => return kept(ui, app),
-        key => drop(super::bar::typing(key, mods, &mut typing.field)),
+        key => return super::inputs::typing((key, mods), &mut typing.field, keymap).sent,
     }
     Vec::new()
 }

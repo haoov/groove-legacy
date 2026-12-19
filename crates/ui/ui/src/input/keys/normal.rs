@@ -12,7 +12,7 @@ use crate::layout::Layout;
 use crate::views::session::TerminalPane;
 use crate::views::session::agent_pane::Band;
 use crate::views::session::resources::{ListPane, ObjectPane};
-use crate::{KeyMode, Overlay, Region, Ui};
+use crate::{KeyMode, Region, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// What a key does in NORMAL; `None` hands it to the region's own handler.
@@ -94,7 +94,7 @@ fn acted(
         return commands;
     }
     match (act, region) {
-        (Normal::Keys, _) => ui.overlay = Some(Overlay::Keys(String::new())),
+        (Normal::Keys, _) => ui.open_keys(),
         (Normal::Insert, Region::Chat | Region::Forge | Region::Overview | Region::Reading) => {
             return super::prompt::opened(ui, app, Band::Agent);
         }

@@ -41,7 +41,7 @@ fn banded(ctx: &mut Ctx, column: Rect) -> (Rect, Rect) {
 fn listed(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect) {
     let held = &ui.session.resources;
     if held.finding || !held.search.is_empty() {
-        let search = Search::new(&held.search, Target::ResourceSearch, held.typing);
+        let search = Search::new(held.search.typing(), Target::ResourceSearch, held.typing);
         let search = search.hint("name, or label=value");
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, None);
     }
@@ -95,7 +95,8 @@ fn object(ctx: &mut Ctx, app: &AppState, ui: &Ui, mut column: Rect, one: &Opened
     }
     let argo = &one.argo;
     if view == ObjectView::Resources && (argo.finding || !argo.search.is_empty()) {
-        let search = Search::new(&argo.search, Target::ArgoSearch, argo.typing).hint("name");
+        let search =
+            Search::new(argo.search.typing(), Target::ArgoSearch, argo.typing).hint("name");
         crate::views::session::diff::finder::row_over(ctx, &mut column, search, None);
     }
     if tab::gridded(app, ui) {
