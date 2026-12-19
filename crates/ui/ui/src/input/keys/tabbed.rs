@@ -18,7 +18,6 @@ pub(super) fn tabbed(action: Action, ui: &mut Ui, app: &AppState) {
         },
         Action::Files => View::Files,
         Action::MrTab => View::Forge,
-        Action::GraphsTab => View::Graphs,
         _ => View::KUBERNETES,
     };
     if !view.stands(&offered) {

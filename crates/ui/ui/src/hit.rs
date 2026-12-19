@@ -71,8 +71,6 @@ pub enum Scroller {
     Board,
     /// The sidebar, on a mode whose body is not a list.
     Aside,
-    /// The Graphs mode's cards.
-    Graphs,
     /// The command the agent asks leave to run, on its card.
     Asked,
     /// The drawer's terminal, from its end.
@@ -98,7 +96,6 @@ impl Scroller {
             Scroller::Prompt => 9,
             Scroller::Aside => 10,
             Scroller::Board => 11,
-            Scroller::Graphs => 12,
             Scroller::Asked => 13,
             Scroller::Terminal => 14,
             Scroller::Popup => 15,

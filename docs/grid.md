@@ -88,7 +88,7 @@ and the rows aimed at the app's `Target`.
 | Table | whole-cell columns under a sticky header that sorts and drags | the Kubernetes list, resources, the board; a list is a table with no header |
 | Field | one row: text, toggle, count, choice, state or pick, maybe secret | filters, tabs, one-line messages, settings |
 | Prose | wrapped text with code, quotes and tables | the conversation, MR bodies, task bodies |
-| Slot | pixels in a box of whole cells | charts and images |
+| Slot | pixels in a box of whole cells | images |
 
 A tab strip is a choice field. A menu is a popup pane whose held row is the pick.
 

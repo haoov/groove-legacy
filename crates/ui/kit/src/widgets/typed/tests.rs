@@ -1,8 +1,7 @@
 use groove_gfx::{Color, Rect};
 
-use crate::base::style::Role;
 use crate::tests::drawn::drawn;
-use crate::widgets::{caret_bar, text_band, typed_line};
+use crate::widgets::{caret_bar, text_band};
 
 const ROOM: Rect = Rect::new(100.0, 40.0, 300.0, 24.0);
 
@@ -38,26 +37,4 @@ fn a_band_runs_from_its_start_to_its_end_and_never_vanishes() {
     let quads = &frame.layers()[0].quads;
     assert_eq!(quads[0].rect, Rect::new(110.0, 40.0, 40.0, 24.0));
     assert_eq!(quads[1].rect.w, 1.0, "an empty span still shows");
-}
-
-#[test]
-fn a_selection_carried_past_a_line_s_end_adds_a_space_of_the_line_s_own_font() {
-    let ((held, wide), frame) = drawn(|ctx| {
-        let style = ctx.styles.body(Role::Text);
-        typed_line(ctx, ROOM, ("ab", style), (None, Some((0, 2, true))));
-        (
-            ctx.styles.held(),
-            ctx.measure("ab", &style) + ctx.measure(" ", &style),
-        )
-    });
-    let quads = &frame.layers()[0].quads;
-    let band = quads
-        .iter()
-        .find(|quad| quad.color == held)
-        .expect("a band");
-    assert!(
-        (band.rect.w - wide).abs() < 0.01,
-        "{} against {wide}",
-        band.rect.w
-    );
 }

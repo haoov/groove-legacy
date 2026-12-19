@@ -1,6 +1,6 @@
 //! A search field: its glass, what is typed with the caret while the keys are in it, or its hint.
 
-use groove_gfx::{Edges, Rect};
+use groove_gfx::{Edges, Rect, TextStyle};
 
 use crate::base::ctx::{App, Ctx};
 use crate::base::mark::Mark;
@@ -8,7 +8,7 @@ use crate::base::style::Role;
 use crate::grid::width;
 use crate::shape::square;
 use crate::text::row;
-use crate::widgets::{caret_after, text_band};
+use crate::widgets::{caret_bar, text_band};
 
 /// What a field holds: its text, the caret after `before`, the characters selected.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -110,4 +110,23 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
         room.take_left(ctx.measure(&text, &style));
         room
     }
+}
+
+/// The caret of a line typed in `style` into `rect`, after `before`.
+fn caret_after<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    rect: Rect,
+    indent: f32,
+    before: &str,
+    style: TextStyle,
+) {
+    let width = ctx.measure(before, &style);
+    let span = Rect::new(
+        rect.x,
+        rect.y + (rect.h - style.size) / 2.0,
+        rect.w,
+        style.size,
+    );
+    let color = ctx.styles.color(Role::Accent);
+    caret_bar(ctx, rect.x + indent + width, span, color);
 }

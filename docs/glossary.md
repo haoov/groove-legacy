@@ -34,13 +34,13 @@ Where MRs live: GitLab or GitHub. Its host decides which one.
 One of the five top-level parts of Groove: Tasks, Agent, Sessions, Workspace, Config.
 
 ### Tool set
-A feature of a capability the user can name, such as Diff or Graphs. Never a surface, never a module.
+A feature of a capability the user can name, such as Diff or Kubernetes. Never a surface, never a module.
 
 ### Surface
 A region the user sees: the board, the rail, the session, settings.
 
 ### Mode
-What a pane of the middle shows, picked from its status line's tabs: Overview, Agent, Change, Kubernetes or Graphs.
+What a pane of the middle shows, picked from its status line's tabs: Overview, Agent, Change or Kubernetes.
 
 ### Pane
 One view in the middle; the middle is a tree of panes, each cut beside or under, no view shown twice.
@@ -50,9 +50,6 @@ NORMAL, where a bare key commands, or INSERT, where it types; the region with th
 
 ### Ask
 A cluster write from the agent that waits for the user to review, then approve or refuse it.
-
-### Chart
-One PromQL query a session reads on one or more of its contexts, drawn over the range all its charts share.
 
 ### Feed
 The rail's log of what the open sessions did, newest first.

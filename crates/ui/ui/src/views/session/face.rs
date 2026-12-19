@@ -76,7 +76,7 @@ impl SessionUi {
             View::Diff | View::Files => true,
             View::Kubernetes(_) => self.edits_object() || self.shows_drift(),
             View::Job => true,
-            View::Forge | View::Overview | View::Agent | View::Graphs | View::Ask => false,
+            View::Forge | View::Overview | View::Agent | View::Ask => false,
         }
     }
 

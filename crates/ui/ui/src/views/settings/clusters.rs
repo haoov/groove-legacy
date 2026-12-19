@@ -72,23 +72,14 @@ fn table(labels: &[&str], cells: Vec<Cells>, (fill, cols): (usize, usize)) -> It
     out
 }
 
-/// One row an added context: its hue and name, its switches, its metrics, its login, its removal.
+/// One row an added context: its hue and name, its switches, its login, its removal.
 fn known(app: &AppState, added: &[ClusterConfig], cols: usize) -> Itemed<'static> {
-    let labels = [
-        "",
-        "context",
-        "read-only",
-        "argo hub",
-        "metrics",
-        "",
-        "login",
-        "",
-    ];
+    let labels = ["", "context", "read-only", "argo hub", "login", ""];
     let cells = added.iter().map(|one| {
         let target = Target::ClusterRow(one.context.clone());
         (one.context.clone(), target, context(app, one))
     });
-    table(&labels, cells.collect(), (6, cols))
+    table(&labels, cells.collect(), (4, cols))
 }
 
 fn context(app: &AppState, one: &ClusterConfig) -> Vec<Span<'static>> {
@@ -96,14 +87,11 @@ fn context(app: &AppState, one: &ClusterConfig) -> Vec<Span<'static>> {
     let switch = |on, change| Field::switch(on, Target::ClusterSet(name.clone(), change)).cell();
     let (said, role) = login(app, &one.context);
     let hue = Role::Hue(one.hue);
-    let [metrics, access] = super::metrics::cells(app, one);
     vec![
         Span::icon(Mark::Context, hue).on(Target::ClusterHue(name.clone())),
         Span::named(name.clone(), hue),
         switch(one.read_only, ClusterChange::ReadOnly(!one.read_only)),
         switch(one.argo_hub, ClusterChange::ArgoHub(!one.argo_hub)),
-        metrics,
-        access,
         Span::thin(said, role),
         Field::act("remove", Target::ClusterRemove(name)).cell(),
     ]

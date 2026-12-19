@@ -1,6 +1,5 @@
 mod discovery;
 mod follows;
-mod graphs;
 mod logs;
 mod objects;
 mod writes;

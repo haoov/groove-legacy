@@ -119,10 +119,6 @@ pub struct SessionUi {
     /// The display column `j` `k` keep, and the caret they left, until it moves another way.
     pub wanted: Option<(Surface, usize, groove_types::Caret)>,
     pub resources: crate::views::session::resources::ResourcesUi,
-    /// The Graphs mode's cursor and form.
-    pub graphs: crate::views::session::graphs::GraphsUi,
-    /// How far the Graphs mode is scrolled, in pixels.
-    pub graphs_scroll: f32,
     /// The Kubernetes mode of each other session, as it was left.
     pub resources_of: std::collections::BTreeMap<
         groove_types::SessionId,

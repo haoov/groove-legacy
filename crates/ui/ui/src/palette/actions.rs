@@ -53,9 +53,6 @@ fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     if open.holds_clusters() {
         out.push(act("kube", "Kubernetes", Act::Key(Action::Resources)));
     }
-    if crate::views::session::View::offered(app).contains(&crate::views::session::View::Graphs) {
-        out.push(act("graphs", "Graphs", Act::Key(Action::GraphsTab)));
-    }
     out.extend([act(
         "worktree reload",
         "Reload the worktree",

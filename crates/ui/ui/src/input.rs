@@ -189,10 +189,6 @@ pub fn cursor(ui: &Ui, hits: &Hits, x: f32, y: f32) -> Cursor {
         Some(Held::Column(_)) => Cursor::ColResize,
         Some(Held::PaneRule(_, true)) => Cursor::ColResize,
         Some(Held::PaneRule(_, false)) => Cursor::RowResize,
-        Some(Held::Chart) => match ui.session.graphs.drag.is_some_and(|one| one.sizing) {
-            true => Cursor::Resize,
-            false => Cursor::Grabbing,
-        },
         _ => hits.cursor_at(x, y),
     }
 }

@@ -1,7 +1,6 @@
 //! The rows of every watcher something reads, who reads each, and the kinds of each context.
 
 mod follows;
-mod graphs;
 mod leases;
 mod logs;
 mod related;
@@ -13,7 +12,6 @@ mod windows;
 mod yamls;
 
 pub use follows::{Follow, Follows, Named};
-pub use graphs::{Graphs, Plot, Plotted, REFRESH, Sought};
 pub use logs::{CAP, Log, Logs, Streaming};
 pub use related::Up;
 pub use revisions::{Revised, Revisions};
@@ -64,7 +62,6 @@ pub struct Store {
     pub trees: Trees,
     pub revisions: Revisions,
     pub windows: Windows,
-    pub graphs: Graphs,
 }
 
 impl Store {

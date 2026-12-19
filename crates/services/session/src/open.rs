@@ -24,9 +24,6 @@ pub struct Open {
     pub resuming: bool,
     /// The review its agent drafted on each worktree holding someone else's MR.
     pub drafts: groove_types::Stamped<BTreeMap<WorktreeId, groove_types::ReviewDraft>>,
-    /// Its graphs panel, in the order the charts were added.
-    pub charts: Vec<groove_types::Chart>,
-    pub chart_range: groove_types::ChartRange,
 }
 
 impl Open {
@@ -61,10 +58,6 @@ impl Open {
     /// Whether it holds `context`, on a namespace or whole.
     pub fn holds(&self, context: &str) -> bool {
         self.clusters.iter().any(|one| one.context == context)
-    }
-
-    pub fn chart(&self, id: i64) -> Option<&groove_types::Chart> {
-        self.charts.iter().find(|one| one.id == id)
     }
 
     pub fn detach(&mut self, attached: &groove_types::Attached) {

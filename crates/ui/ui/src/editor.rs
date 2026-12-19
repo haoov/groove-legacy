@@ -45,7 +45,7 @@ impl Editing {
                     .and_then(|one| one.buffer.as_ref());
                 read.map(|_| Editing::Job)
             }
-            View::Overview | View::Agent | View::Graphs | View::Forge | View::Ask => None,
+            View::Overview | View::Agent | View::Forge | View::Ask => None,
             View::Kubernetes(_) => {
                 let tab = ui.session.resources.tab()?;
                 match ui.session.object_view()? {

@@ -82,52 +82,16 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
         &ui.session.resources,
         metrics.now,
     ));
-    out.extend(graphed(app, ui, metrics.now));
-    out.extend(sought(app, ui));
     out
 }
 
-/// The reads the Graphs mode wants while it shows: each chart on each context, when due.
-fn graphed(app: &AppState, ui: &Ui, now: groove_types::Timestamp) -> Vec<Command> {
-    let up = charting(ui);
-    let session = app.session.selected.as_ref().filter(|_| up);
-    let wanted = session.map(|one| groove_controllers::chart::wanted(app, one, now));
-    wanted.into_iter().flatten().map(Command::Chart).collect()
-}
-
-/// Settings › Clusters looks once for each context's metrics services.
-fn sought(app: &AppState, ui: &Ui) -> Vec<Command> {
-    let shown =
-        ui.settings.open && ui.settings.form.section == crate::views::settings::Section::Clusters;
-    let graphs = &app.cluster.store.graphs;
-    let unsought = |one: &&groove_types::ClusterConfig| {
-        graphs.sought(&one.context).is_none() && !graphs.seeking(&one.context)
-    };
-    let added = app
-        .config
-        .clusters()
-        .iter()
-        .filter(|_| shown)
-        .filter(unsought);
-    let ask = |one: &groove_types::ClusterConfig| groove_controllers::chart::Command::Services {
-        context: one.context.clone(),
-    };
-    added.map(|one| Command::Chart(ask(one))).collect()
-}
-
-/// When the Resources or the charts next change on their own: a time cell turns, a read is due.
+/// When the Resources next change on their own: a time cell turns.
 pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
-    let session = app.session.selected.as_ref();
-    let charts = session
-        .filter(|_| charting(ui))
-        .and_then(|one| groove_controllers::chart::due(app, one));
     let up = ui
         .session
         .shows_mode(crate::views::session::Mode::Kubernetes);
-    let resources = up
-        .then(|| resources::tab_due(app, &ui.session.resources))
-        .flatten();
-    [charts, resources].into_iter().flatten().min()
+    up.then(|| resources::tab_due(app, &ui.session.resources))
+        .flatten()
 }
 
 /// Whether the object's tab shown holds an Application syncing, whose mark turns.
@@ -239,11 +203,6 @@ fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
         rows,
     };
     vec![Command::Shell(resize)]
-}
-
-/// The Graphs mode in sight, no settings or board over it.
-fn charting(ui: &Ui) -> bool {
-    ui.session.shows(View::Graphs) && !ui.settings.open && !ui.board.open
 }
 
 /// The band grown by the rows it lists, the command line grown up into the middle to hold it.

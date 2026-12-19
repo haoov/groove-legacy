@@ -68,7 +68,6 @@ fn shown(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), (view, middle): (View, Rect
         View::Forge => super::mr::draw(ctx, app, ui, middle),
         View::Job => super::mr::job_pane(ctx, app, ui, middle),
         View::Kubernetes(_) => super::resources::moded::draw(ctx, app, ui, middle),
-        View::Graphs => super::graphs::draw(ctx, app, ui, middle),
         View::Ask => {
             let gutter = Edges::xy(ctx.tokens.xl, ctx.tokens.sm);
             super::review::draw(ctx, app, ui, middle.pad(gutter))

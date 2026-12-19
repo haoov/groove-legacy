@@ -40,7 +40,6 @@ pub(crate) enum Side {
     Forge,
     #[default]
     Overview,
-    Graphs,
 }
 
 /// The body the mode shown asks for.
@@ -52,7 +51,6 @@ pub(crate) fn side(app: &AppState, ui: &Ui) -> Side {
         View::Kubernetes(_) => Side::Kinds,
         View::Agent => Side::Agent,
         View::Forge | View::Job => Side::Forge,
-        View::Graphs => Side::Graphs,
         _ => Side::Overview,
     }
 }
@@ -75,7 +73,6 @@ fn revision(app: &AppState, ui: &Ui, side: Side) -> u64 {
         Side::Agent => agent_pane::aside::stamp(app),
         Side::Forge => mr::aside::stamp(app, ui),
         Side::Overview => overview::moded::aside::stamp(app),
-        Side::Graphs => 0,
     };
     key_of((side, read))
 }
@@ -89,7 +86,6 @@ fn laid(app: &AppState, ui: &Ui, (side, cols): (Side, usize)) -> Blocks {
         Side::Agent => agent_pane::aside::blocks(app, cols),
         Side::Forge => mr::aside::blocks(app, ui, cols),
         Side::Overview => overview::moded::aside::blocks(app, cols),
-        Side::Graphs => Vec::new(),
     };
     let owned = |(id, rows): (u64, Vec<Row>)| (id, rows.into_iter().map(Row::owned).collect());
     let block = |(key, items): (u64, Itemed)| (key, items.into_iter().map(owned).collect());
@@ -115,9 +111,6 @@ impl Pane for AsidePane {
         let side = side(app, ui);
         let held = &ui.session.aside;
         held.side.set(side);
-        if side == Side::Graphs {
-            return None;
-        }
         let stamp = revision(app, ui, side);
         let blocks = held.sheet.of((stamp, cols), || laid(app, ui, (side, cols)));
         let sheet = Sheet::new(blocks, stamp);

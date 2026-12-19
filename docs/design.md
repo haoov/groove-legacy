@@ -66,7 +66,7 @@ its row.
   the rows of the band at the command line's foot included, as the arrows do. Enforced by
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
   `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. The sidebar's body is a
-  pane of the grid, but on Graphs: `j` `k`, the arrows, `g` `G`, `ctrl+d` `ctrl+u` walk its rows
+  pane of the grid: `j` `k`, the arrows, `g` `G`, `ctrl+d` `ctrl+u` walk its rows
   and `y` copies one. Enter does what a click does and hands a file the keys; space does it and
   keeps them, so space on a folder folds it. Left shuts the folder held or the one it stands in,
   and Right opens the one held. The held row is an item, so it stays on its file as rows come.
@@ -306,12 +306,11 @@ window's top, the sidebar at the right and the command line at the middle's foot
 | **Command line** | a drawer docked under the middle: the grids as tall as their rows, the agent's line, the status line at its foot |
 
 **A pane's status line picks the mode.** Each pane's line holds the tabs: `OVERVIEW`, `AGENT`, `CHANGE`,
-`KUBERNETES` while the session holds a cluster, and `GRAPHS` while it holds a chart or a
-cluster with a metrics service, then where the caret stands. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
+`KUBERNETES` while the session holds a cluster, then where the caret stands. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
 `FILES`, which follow its tab; its tab brings back the view last shown. A pane
 names its own mode and view; the other modes and views show by their
 first letter.
-`alt+1` to `alt+5` pick the tabs, give the middle the keys and refuse a tab not offered; `alt+]` and `alt+[` step through
+`alt+1` to `alt+4` pick the tabs, give the middle the keys and refuse a tab not offered; `alt+]` and `alt+[` step through
 the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
 `KUBERNETES`. The Overview's head holds the session's title, cut when long, and what opens its
 task's page. Change's line holds the worktree every mode follows, `repo · branch`, which a
@@ -792,8 +791,8 @@ next line at the indent of the one it left. Tab writes what the language's own f
 writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
 **Every typed field edits as the code does.** A field, a search bar, a note box, the `?`
-popup's filter and the `›`, `:` and `?` lines are one input with its caret and selection. A
-terminal edits in its shell, and the charts' form keeps its own field. An input opens in INSERT. `esc` stops
+popup's filter and the `›`, `:` and `?` lines are one input with its caret and selection; only
+a terminal edits in its shell. An input opens in INSERT. `esc` stops
 typing and leaves the input in NORMAL, where the code's NORMAL keys move in it; a second `esc`
 leaves it, cancelling a name or a search and keeping a line's or a box's text. Enter submits
 from both modes, and shift+Enter breaks the line of a box. Enforced by
@@ -1012,41 +1011,6 @@ picks it, a click picks the row under it. Enforced by
   `the_kind_listed_stands_on_a_square_held_ground` and
   `the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight`.
 
-### Graphs mode
-
-- **Band.** The range every chart shows: `last` 15m to 7d as glass tabs, or `From–to`, a
-  fixed window in UTC. Then the window, live or fixed, the marks' legend, and `+ Chart`.
-- **Grid.** The cards stand on 12 columns and rows one line tall, and rise to fill any gap
-  above them. A card's head moves it and its corner's grip resizes it, both snapped to the
-  cells; a card it lands on moves above or below it. A card is at least 3 columns and 8 rows.
-  Too narrow for two abreast, the cards stand one under another, full width, and do not move.
-- **Cards.** Each a pane on the ground: its title, its contexts each in
-  its hue, its unit, its last value and trend, then edit and remove. Under them its lines,
-  its values up the left and its times along the foot, then who added it and its query, or
-  why its read failed. One context draws its series through the hues; several draw each in its own hue.
-- **Marks.** The session's pushes and cluster writes stand on every time axis, dashed.
-- **Cursor.** The pointer over any chart moves one cursor across all of them; only the chart
-  under the pointer shows its tip on glass, reading its ten highest lines at it, highest
-  first, then how many more.
-- **Selection.** A click on a chart, or on its head without moving it, selects it: an accent
-  ring around it.
-- **Form.** `+ Chart`, the pencil and `From–to` open a form over the cards. Tab steps
-  through its fields, Enter sends it, Esc closes it.
-- **Chart this.** A click on a container's CPU, memory or restarts in describe charts it,
-  and the Graphs mode shows.
-- **Sidebar.** `GRAPHS · n`: the selected chart's lines, each valued at the cursor or else
-  its last point, highest first as the tip reads them, a line hovered there lit on the chart and the others dimmed; then the
-  session's pushes and cluster writes in the range.
-
-Enforced by `the_graphs_tab_draws_each_chart_under_the_range_they_share`,
-`a_preset_sets_the_one_range_of_every_chart`,
-`a_chart_is_typed_in_its_form_and_sent_once_whole`,
-`the_pointer_over_a_chart_moves_the_one_cursor_and_its_tip_reads_the_series`,
-`the_tip_reads_its_ten_highest_lines_over_every_card_and_the_sidebar_reads_them_in_the_same_order`,
-`a_card_carried_by_its_head_or_its_corner_lands_on_the_cells_under_the_pointer`,
-`a_click_selects_a_chart_whose_lines_the_sidebar_reads_and_a_line_hovered_there_is_lit`,
-`cards_rise_to_fill_the_gap_above_them` and
-`a_card_dropped_on_another_takes_its_place_and_the_other_moves_aside`.
 
 ### Cluster write
 

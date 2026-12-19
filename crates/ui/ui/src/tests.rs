@@ -26,7 +26,6 @@ mod first_run;
 mod focus;
 mod focus_line;
 mod frame;
-mod graphs;
 mod grounds;
 mod hover;
 mod keymap;
@@ -298,8 +297,6 @@ fn open(id: &str, title: &str) -> Open {
         plan: Default::default(),
         resuming: false,
         drafts: Default::default(),
-        charts: vec![],
-        chart_range: Default::default(),
     }
 }
 

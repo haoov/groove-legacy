@@ -1,7 +1,6 @@
 //! What the agent asks Groove for, answered where the state is.
 
 pub(crate) mod argo;
-mod charts;
 mod commands;
 mod files;
 mod forge;
@@ -46,10 +45,6 @@ pub fn answer(state: &mut AppState, services: &Services, spawner: &dyn Spawner, 
         "write_review" => review::write(state, services, spawner, call),
         "argo_health" => argo::health(state, services, spawner, call),
         "argo_diff" => argo::diff(state, services, spawner, call),
-        "chart_add" => charts::add(state, services, spawner, call),
-        "chart_read" => charts::read(state, spawner, call),
-        "chart_remove" => charts::remove(state, services, spawner, call),
-        "chart_range" => charts::range(state, services, spawner, call),
         "propose_command" => commands::propose(state, call),
         tool => match groove_agent_service::tools::named(tool) {
             Some(one) if one.writes => write::asked(state, services, spawner, call),

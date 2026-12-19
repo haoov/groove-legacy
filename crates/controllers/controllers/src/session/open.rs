@@ -150,7 +150,6 @@ pub fn close(state: &mut AppState, services: &Services, spawner: &dyn Spawner, i
     }
     agent::end(state, id);
     crate::shell::end(state, id);
-    state.cluster.store.graphs.forget_session(id);
     state.session.close(id);
     crate::workspace::follow(state, spawner);
     let (service, at) = (services.session.clone(), id.clone());

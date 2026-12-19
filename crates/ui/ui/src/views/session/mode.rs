@@ -11,7 +11,6 @@ pub enum Mode {
     Agent,
     Change,
     Kubernetes,
-    Graphs,
 }
 
 /// What a pane shows: one view of one mode.
@@ -28,19 +27,12 @@ pub enum View {
     Job,
     /// The cluster's list or the open object; on the object's own view, or on the one pinned.
     Kubernetes(Option<ObjectView>),
-    Graphs,
     /// The cluster write or pod command the session waits on, while it waits.
     Ask,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 5] = [
-        Mode::Overview,
-        Mode::Agent,
-        Mode::Change,
-        Mode::Kubernetes,
-        Mode::Graphs,
-    ];
+    pub const ALL: [Mode; 4] = [Mode::Overview, Mode::Agent, Mode::Change, Mode::Kubernetes];
 
     pub fn at(self) -> usize {
         match self {
@@ -48,7 +40,6 @@ impl Mode {
             Mode::Agent => 1,
             Mode::Change => 2,
             Mode::Kubernetes => 3,
-            Mode::Graphs => 4,
         }
     }
 
@@ -58,7 +49,6 @@ impl Mode {
             Mode::Agent => "Agent",
             Mode::Change => "Change",
             Mode::Kubernetes => "Kubernetes",
-            Mode::Graphs => "Graphs",
         }
     }
 
@@ -77,7 +67,6 @@ impl Mode {
             Mode::Agent => &[View::Agent],
             Mode::Change => &[View::Forge, View::Diff, View::Files, View::Job],
             Mode::Kubernetes => &[View::KUBERNETES],
-            Mode::Graphs => &[View::Graphs],
         }
     }
 }
@@ -86,7 +75,7 @@ impl View {
     /// The cluster's list, or the open object on its own view.
     pub const KUBERNETES: View = View::Kubernetes(None);
 
-    pub const ALL: [View; 9] = [
+    pub const ALL: [View; 8] = [
         View::Overview,
         View::Agent,
         View::Forge,
@@ -94,7 +83,6 @@ impl View {
         View::Files,
         View::Job,
         View::KUBERNETES,
-        View::Graphs,
         View::Ask,
     ];
 
@@ -104,7 +92,6 @@ impl View {
             View::Agent => Mode::Agent,
             View::Forge | View::Diff | View::Files | View::Job => Mode::Change,
             View::Kubernetes(_) | View::Ask => Mode::Kubernetes,
-            View::Graphs => Mode::Graphs,
         }
     }
 
@@ -117,7 +104,6 @@ impl View {
             View::Files => "Files",
             View::Job => "Job log",
             View::Kubernetes(_) => "Kubernetes",
-            View::Graphs => "Graphs",
             View::Ask => "Ask",
         }
     }
@@ -133,16 +119,13 @@ impl View {
     }
 
     /// The views offered: the forge with a worktree, a job's log while one is open, Kubernetes
-    /// with a cluster held, Graphs with a chart or a held cluster that has metrics, the ask while
-    /// a cluster write waits.
+    /// with a cluster held, the ask while a cluster write waits.
     pub fn offered(app: &AppState) -> Vec<View> {
         let open = app.session.selected();
         let clusters = open.is_some_and(|one| one.holds_clusters());
-        let graphs = open.is_some_and(|one| charted(app, one));
         let forge = app.session.selected_worktree().is_some();
         let up = |one: &View| match one {
             View::Kubernetes(_) => clusters,
-            View::Graphs => graphs,
             View::Forge => forge,
             View::Job => app.delivery.job.is_some(),
             View::Ask => super::review::waiting(app).is_some(),
@@ -150,16 +133,4 @@ impl View {
         };
         View::ALL.into_iter().filter(up).collect()
     }
-}
-
-fn charted(app: &AppState, open: &groove_controllers::session_service::Open) -> bool {
-    let metered = |context: &str| {
-        let config = app
-            .config
-            .clusters()
-            .iter()
-            .find(|one| one.context == context);
-        config.is_some_and(|one| one.metrics.is_some())
-    };
-    !open.charts.is_empty() || open.clusters.iter().any(|one| metered(&one.context))
 }

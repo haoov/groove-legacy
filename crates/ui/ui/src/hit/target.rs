@@ -245,9 +245,6 @@ pub enum Target {
     Offered(usize),
     /// An agent's row in the sidebar: its card, opened and in sight.
     Subagent(String),
-    Chart(crate::views::session::graphs::ChartHit),
-    /// A container's cell in describe whose metric a click charts.
-    ChartThis(String, crate::views::session::graphs::Metric),
     /// A card of a command the agent proposed, by its tool call.
     Proposed(
         String,

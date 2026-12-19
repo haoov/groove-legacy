@@ -1,7 +1,6 @@
 mod activity;
 mod aging;
 mod argo;
-mod charts;
 mod chat;
 mod chord;
 mod clusters;

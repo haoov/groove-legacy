@@ -1,7 +1,6 @@
 //! Sessions on disk: the `sessions` row, its `session_state` leaf, its repos.
 
 mod bind;
-mod charts;
 mod clusters;
 mod drafts;
 mod error;

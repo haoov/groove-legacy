@@ -72,7 +72,7 @@ impl SessionUi {
     /// `alt+-` or `alt+|`: the pane with the keys cut in two, the new one on a view not shown.
     pub fn split(&mut self, beside: bool, offered: &[View]) {
         let shown = self.shown();
-        let wanted = [View::Agent, View::Overview, View::Graphs];
+        let wanted = [View::Agent, View::Overview];
         let other = wanted
             .into_iter()
             .chain(offered.iter().copied())

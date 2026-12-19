@@ -10,7 +10,7 @@ use super::spec::{code, general, opened, pane, spec};
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 65] = [
+pub const TABLE: [Spec; 64] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -153,7 +153,6 @@ pub const TABLE: [Spec; 65] = [
         ("tab.resources", "kubernetes tab"),
         &["alt+4"],
     ),
-    pane(A::GraphsTab, ("tab.graphs", "graphs tab"), &["alt+5"]),
     pane(
         A::SelectNamespace,
         ("resources.select_namespace", "find a cluster"),

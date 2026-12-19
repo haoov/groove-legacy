@@ -8,7 +8,6 @@ use groove_ui_kit::widgets::Bar;
 use super::super::opened::Opened;
 use crate::grid::{AGED, Fold, Look, Row, Since, Span, Table};
 use crate::hit::Target;
-use crate::views::session::graphs::Metric;
 
 /// How many cells a usage bar takes.
 const BAR: usize = 8;
@@ -105,15 +104,12 @@ fn row(tab: &Opened, one: &Container, (cpu, memory): &(Metered, Metered)) -> Vec
         0 => Role::Muted,
         _ => Role::Bad,
     };
-    let charted = Target::ChartThis(one.name.clone(), Metric::Restarts);
     let mut out = vec![
         Span::folded(!folded(tab, one), Role::Ghost),
         name,
         Span::thin(said, role),
         ready,
-        Span::thin(one.restarts.to_string(), restarts)
-            .on(charted)
-            .lit(),
+        Span::thin(one.restarts.to_string(), restarts),
         ended(one),
         aged(one),
     ];

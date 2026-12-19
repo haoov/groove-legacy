@@ -109,11 +109,6 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
                 naming.field.paste(text);
             }
         }
-        Typed::Chart => {
-            if let Some(form) = session.graphs.form.as_mut() {
-                form.field().paste(text);
-            }
-        }
         Typed::Noting => {
             if let Some(noting) = session.noting.as_mut() {
                 noting.input.paste(text);

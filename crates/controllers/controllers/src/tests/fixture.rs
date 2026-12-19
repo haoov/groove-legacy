@@ -104,8 +104,6 @@ pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
             plan: Default::default(),
             resuming: false,
             drafts: Default::default(),
-            charts: vec![],
-            chart_range: Default::default(),
         }
         .into(),
     );

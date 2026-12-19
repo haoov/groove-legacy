@@ -68,13 +68,6 @@ a secret's data. Attaching or letting go of a cluster is a write.
 on and refuses to start without it. A command reads nothing under `~/.kube`,
 `~/.config/argocd` or `~/.aws`, and reaches only GitHub, crates.io, npm and the hosts the config lists in `sandbox_hosts`. Enforced by `the_agent_s_commands_run_sandboxed_away_from_cluster_credentials`.
 
-**The agent charts metrics through Groove, and asks nobody.** `chart_add`, `chart_read`,
-`chart_remove` and `chart_range` are reads. `chart_read` answers numbers, not pixels: each
-series' min, max, last value and trend, then the session's pushes and cluster writes in the
-range. A context with no metrics service is refused. Enforced by
-`the_agent_adds_a_chart_and_reads_it_back_without_asking_the_user` and
-`a_chart_on_a_context_with_no_metrics_service_is_refused`.
-
 **The agent writes to a cluster only through `kube_patch`, `kube_delete`, `kube_exec` and `argo_sync`.** Groove reads
 the object, tries the patch or the delete on that version with a server dry run, and queues
 it with the diff of the object's YAML; a delete shows the whole object going. It waits for

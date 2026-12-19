@@ -12,7 +12,6 @@ pub(crate) mod commanded;
 mod copy;
 mod forge;
 pub(crate) mod found;
-mod graphs;
 mod grid;
 mod inputs;
 mod listed;
@@ -115,7 +114,6 @@ fn in_session(
         }
         Some(Typed::ArgoSearch) => return resources::in_argo((key, mods), ui, keymap),
         Some(Typed::Planning) => return plan::in_plan((key, mods), ui, app, keymap),
-        Some(Typed::Chart) => return graphs::in_form(key, mods, ui, app),
         None => {}
     }
     if let Some(commands) = asked::answered((key, mods), ui, app) {
@@ -223,24 +221,4 @@ fn keys_closed(
 /// What a keymap action does, as its chord does it.
 pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     app::run(action, ui, app)
-}
-
-/// One keystroke in the chart form's field. True when what it holds changed.
-pub(super) fn typing(key: Key, mods: Modifiers, field: &mut groove_ui_kit::widgets::Field) -> bool {
-    match key {
-        Key::Left => field.left(),
-        Key::Right => field.right(),
-        Key::Home => field.home(),
-        Key::End => field.end(),
-        Key::Backspace => return took(field, groove_ui_kit::widgets::Field::backspace),
-        Key::Delete => return took(field, groove_ui_kit::widgets::Field::delete),
-        Key::Char(c) if !mods.ctrl && !mods.alt => return took(field, |field| field.insert(c)),
-        _ => {}
-    }
-    false
-}
-
-fn took<F>(field: &mut F, act: impl FnOnce(&mut F)) -> bool {
-    act(field);
-    true
 }

@@ -9,7 +9,7 @@ use super::super::Key;
 use crate::grid::{Pane, Row};
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
-use crate::views::session::aside::{AsidePane, Side, chosen_row, side};
+use crate::views::session::aside::{AsidePane, chosen_row};
 use crate::{Focus, Ui};
 
 /// A key that reaches the sidebar as itself.
@@ -32,17 +32,14 @@ pub(super) fn in_list(
         .unwrap_or_default()
 }
 
-/// What a NORMAL act does on the sidebar's rows; none on the Graphs' own body. A first step
-/// with no row held stands on what the middle shows.
+/// What a NORMAL act does on the sidebar's rows. A first step with no row held stands on what
+/// the middle shows.
 pub(super) fn acted(
     act: Normal,
     ui: &mut Ui,
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
-    if side(app, ui) == Side::Graphs {
-        return None;
-    }
     let walks = matches!(act, Normal::Up | Normal::Down);
     if walks && AsidePane::place(ui).held.is_none() {
         let cols = AsidePane::laid(seen.0).cols;

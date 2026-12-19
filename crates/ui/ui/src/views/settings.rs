@@ -3,7 +3,6 @@
 mod clusters;
 pub mod draft;
 mod grid;
-mod metrics;
 pub mod rows;
 
 use groove_controllers::AppState;

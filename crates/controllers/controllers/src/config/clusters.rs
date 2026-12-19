@@ -32,9 +32,6 @@ pub(super) fn change(
     spawner: &dyn Spawner,
     (context, change): (&str, ClusterChange),
 ) {
-    let metrics = matches!(change, ClusterChange::Metrics(_));
     let config = state.config.change_cluster(context, change).cloned();
-    if super::written(state, services, spawner, config) && metrics {
-        crate::chart::seek(state, spawner, context.to_string());
-    }
+    super::written(state, services, spawner, config);
 }

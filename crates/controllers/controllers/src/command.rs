@@ -1,6 +1,6 @@
 use crate::{
-    AppState, Services, Spawner, agent, chart, cluster, config, delivery, plan, session, shell,
-    task, workspace,
+    AppState, Services, Spawner, agent, cluster, config, delivery, plan, session, shell, task,
+    workspace,
 };
 
 /// One variant per controller function, grouped by controller.
@@ -15,7 +15,6 @@ pub enum Command {
     Config(config::Command),
     Cluster(cluster::Command),
     Plan(plan::Command),
-    Chart(chart::Command),
 }
 
 impl Command {
@@ -31,7 +30,6 @@ impl Command {
             Command::Config(c) => c.id(),
             Command::Cluster(c) => c.id(),
             Command::Plan(c) => c.id(),
-            Command::Chart(c) => c.id(),
         }
     }
 }
@@ -53,6 +51,5 @@ pub fn dispatch(
         Command::Config(c) => config::dispatch(c, state, services, spawner),
         Command::Cluster(c) => cluster::dispatch(c, state, services, spawner),
         Command::Plan(c) => plan::dispatch(c, state, services, spawner),
-        Command::Chart(c) => chart::dispatch(c, state, services, spawner),
     }
 }

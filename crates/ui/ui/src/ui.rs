@@ -79,8 +79,6 @@ pub enum Held {
     Column(crate::columns::Dragged),
     /// Text of the agent's conversation, being selected.
     Reading,
-    /// A chart card moved or resized; the Graphs mode holds where it lands.
-    Chart,
     /// A cut's hairline in the middle, by its number; true while its panes stand beside.
     PaneRule(usize, bool),
     /// Text of Groove's own prompt, being selected.
