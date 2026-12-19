@@ -46,10 +46,11 @@ fn every_region_ends_on_its_status_line() {
 }
 
 #[test]
-fn a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_reads_in_brackets() {
+fn a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_stands_on_its_own_ground() {
     let app = full_app();
     let mut ui = Ui::default();
     ui.session.view = View::Diff;
+    ui.focus = crate::Focus::Middle;
     let (frame, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     use crate::views::session::Mode;
     let at = |group: Mode| hits.rect_of(&Target::ModeTab(group)).expect("a tab");
@@ -65,10 +66,15 @@ fn a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_reads_in_brackets() {
         .filter(|one| change.contains(one.x + 0.5, one.y + one.height / 2.0))
         .map(|one| one.text.clone())
         .collect();
-    assert!(
-        held == ["CHANGE", "[", "]"],
-        "the chosen tab in brackets, its word in capitals: {held:?}"
-    );
+    assert_eq!(held, ["CHANGE"], "the chosen tab's word in capitals alone");
+    let grounds = |tab: Rect| {
+        let mut quads = frame.layers().iter().flat_map(|one| one.quads.iter());
+        let middle = (tab.x + tab.w / 2.0, tab.y + tab.h / 2.0);
+        let within = |one: Rect| one.w <= tab.w + 0.5 && one.contains(middle.0, middle.1);
+        quads.any(|one| within(one.rect))
+    };
+    assert!(grounds(change), "the chosen tab stands on its own ground");
+    assert!(!grounds(agent), "another tab stands on none");
 }
 
 #[test]
@@ -99,7 +105,7 @@ fn the_defense_themes_lay_a_hex_lattice_on_the_deep_ground_and_the_others_none()
             "{theme:?}: the lattice runs behind the agent's screen too"
         );
     }
-    let (none, _) = lattice_in(groove_types::ThemeName::Mocha);
+    let (none, _) = lattice_in(groove_types::ThemeName::Retro);
     assert!(none.is_empty(), "no other theme lays one");
 }
 
@@ -169,7 +175,7 @@ fn signals_fire_across_the_lattice_only_while_the_session_s_agent_works() {
         "idle: still"
     );
     assert_eq!(
-        lit(ThemeName::Mocha, AgentStatus::Working),
+        lit(ThemeName::Retro, AgentStatus::Working),
         (false, false),
         "no lattice"
     );

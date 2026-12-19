@@ -19,15 +19,16 @@ use groove_gfx::{Edges, Rect};
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use crate::grid::{Counted, Place, drawn};
+use crate::grid::{Counted, Place, Row, Span, drawn};
 use crate::hit::Target;
+use crate::views::session::status::tinted;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
+use groove_ui_kit::grid::{status, tab};
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, Pane, Tab, flat_row, ground_under, status_line, status_tabs};
+use groove_ui_kit::widgets::{Pane, ground_under};
 
 /// What the rail remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -78,8 +79,7 @@ pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     let focused = ui.focus == crate::Focus::Rail;
     let mut room = Pane::new().edged(focused).draw(ctx, layout.sessions).room;
-    let head = status_line(ctx, &mut room);
-    header(ctx, app, ui, head);
+    header(ctx, app, ui, &mut room);
     let rows = rows_of(&ctx.tokens, layout.sessions);
     if ui.rail.feeding {
         if let Some(laid) = drawn::<FeedPane>(ctx, app, ui, rows) {
@@ -100,24 +100,31 @@ pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
 
 /// The two tabs, how many sessions ask, and the `+` that opens a new explorer; a click
 /// elsewhere on it folds the panel to it.
-fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
-    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
-    let row = flat_row(ctx, line, Target::RailFold, false);
-    let mut room = row.pad(Edges::across(sm, md));
-    let plus = Button::icon(Mark::Add, 0, Target::NewExplorer, Role::Faint);
-    plus.right(ctx, &mut room, 0.0);
-    let asking = ask_count(app);
-    if asking > 0 {
-        let asks = format!("{asking} ask");
-        Label::new(&asks, ctx.styles.tab(Role::Attention)).right(ctx, &mut room, sm);
+fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: &mut Rect) {
+    let mut row = Row::blank();
+    row.target = Some(Target::RailFold);
+    if ui.focus == crate::Focus::Rail {
+        tinted(&mut row, app, ui);
     }
     let sessions = format!("SESSIONS \u{b7} {}", app.session.open.len());
     let feeding = ui.rail.feeding;
-    let tabs = vec![
-        Tab::new(sessions.as_str(), Target::RailTab(false), !feeding),
-        Tab::new("feed", Target::RailTab(true), feeding),
-    ];
-    status_tabs(ctx, &mut room, tabs, true);
+    row.spans
+        .extend(tab(sessions, (!feeding, Target::RailTab(false))));
+    row.spans
+        .extend(tab("FEED", (feeding, Target::RailTab(true))));
+    let asking = ask_count(app);
+    if asking > 0 {
+        row.end.extend([
+            Span::named(format!("{asking} ASK"), Role::Attention),
+            Span::gap(2),
+        ]);
+    }
+    row.end.push(
+        Span::icon(Mark::Add, Role::Faint)
+            .on(Target::NewExplorer)
+            .lit(),
+    );
+    status(ctx, room, row);
 }
 
 /// How many of the rail's sessions ask the user.

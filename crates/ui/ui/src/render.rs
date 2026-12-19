@@ -18,6 +18,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
     let tokens = metrics.tokens();
     let styles = Styles::new(app.config.theme(), tokens);
     let mut frame = Frame::new(metrics.size, styles.ground());
+    frame.tube = app.config.theme() == groove_types::ThemeName::Retro;
     let mut hits = Hits::default();
     {
         let drawn = Drawn {

@@ -7,7 +7,7 @@ use groove_ui_kit::shape::{band, hairline};
 use groove_ui_kit::widgets::Offer;
 
 use crate::ctx::Ctx;
-use crate::grid::{Row, Span, here, paint, width};
+use crate::grid::{Row, Span, here_ground, paint, width};
 use crate::hit::Target;
 
 /// The rows listed: `own` of them the agent's, each name after `sign`; heads only after `/`.
@@ -59,7 +59,7 @@ pub(super) fn draw(ctx: &mut Ctx, (rect, row): (Rect, f32), listed: &Listed, cho
     for (at, (one, held)) in shown(listed, chosen).into_iter().enumerate() {
         let line = band(rect, at as f32 * row, row);
         if held {
-            here(ctx, line);
+            here_ground(ctx, line);
         }
         paint(ctx, line, &one);
     }

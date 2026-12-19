@@ -8,18 +8,6 @@ use crate::shape::{Panel, from_left, from_right};
 use crate::text::Label;
 use crate::widgets::Button;
 
-/// `word` in small capitals at the left of `room`.
-pub fn cap<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, word: &str, role: Role) -> Rect {
-    let word = word.to_uppercase();
-    Label::new(&word, ctx.styles.tag(role)).left(ctx, room, ctx.tokens.sm)
-}
-
-/// `word` in small capitals at the right of `room`.
-pub fn cap_right<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, word: &str, role: Role) -> Rect {
-    let word = word.to_uppercase();
-    Label::new(&word, ctx.styles.tag(role)).right(ctx, room, ctx.tokens.sm)
-}
-
 /// A key's name on a hairline cap at the right of `room`.
 pub fn keycap<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, key: &str) {
     capped(ctx, room, key, false);

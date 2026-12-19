@@ -27,16 +27,19 @@ its row.
   action. The mouse is a shortcut.
 - **Selection is a background**: a ground one step above the hover's, neutral wherever it
   stands.
-- **Tabs are terminal words.** A set of tabs stands edge to edge, with no box and no ground.
-  The selected one reads `[DIFF]`, its brackets in the accent; the others keep a blank cell on
+- **Tabs are terminal words.** A set of tabs stands edge to edge, with no box. The selected one
+  stands on a tint of the accent, its label in the accent; on the status line of the region with
+  the keys, both take the key mode's colour, and on another status line it is the text's colour
+  alone. The others keep a blank cell on
   each side and their labels are faint; the one under the pointer is lit. A label is mono at the
   label's size, on the grid a cell a character, a word in capitals — `DIFF`, `ALL` — and a name as it is given: a file, a terminal, an
   object, a container. Enforced by
-  `a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_reads_in_brackets`.
+  `a_set_of_tabs_stands_edge_to_edge_and_the_chosen_one_stands_on_its_own_ground`.
 - **Focus is an edge in the accent.** The region that has the keys — the rail, the pane of the
   middle, the sidebar or the drawer — has its edge in the accent; every other edge is neutral.
-  The status line of a pane or the drawer with the keys leads with the
-  [key mode](glossary.md#key-mode) on a badge, `NORMAL` in the accent and `INSERT` in green.
+  The status line of the region with the keys takes a dim tint of the
+  [key mode](glossary.md#key-mode)'s colour, the accent in `NORMAL` and green in `INSERT`. A
+  pane's or the drawer's leads with the key mode's word, dark on a block of that colour.
   A terminal shows the keys by a solid cursor. Enforced by
   `only_the_region_with_the_keys_has_its_edge_in_the_accent`,
   `in_a_split_only_the_pane_with_the_keys_says_the_key_mode` and
@@ -307,9 +310,8 @@ window's top, the sidebar at the right and the command line at the middle's foot
 
 **A pane's status line picks the mode.** Each pane's line holds the tabs: `OVERVIEW`, `AGENT`, `CHANGE`,
 `KUBERNETES` while the session holds a cluster, then where the caret stands. `CHANGE` holds three views, `FORGE` (the MR), `DIFF` and
-`FILES`, which follow its tab; its tab brings back the view last shown. A pane
-names its own mode and view; the other modes and views show by their
-first letter.
+`FILES`, which follow its tab; its tab brings back the view last shown. Every tab
+shows its whole word.
 `alt+1` to `alt+4` pick the tabs, give the middle the keys and refuse a tab not offered; `alt+]` and `alt+[` step through
 the views of the tab shown: `FORGE`, `DIFF` and `FILES` on `CHANGE`, the open object's views on
 `KUBERNETES`. The Overview's head holds the session's title, cut when long, and what opens its
@@ -590,7 +592,7 @@ by `the_conversation_shows_in_the_agent_pane`, `the_agent_speaks_under_its_name_
 
 **The conversation has its own keys.** In NORMAL, `j` and `k` hold the next row of the grid,
 and the column scrolls to show it; `ctrl+d` and `ctrl+u` move the row held and the column half a
-pane. The row held stands between two rules on a faint ground, as the caret's row does in the
+pane. The row held stands on the selected ground, as the caret's row does in the
 code. `g` and `G` hold the first and the last row. `{` and `}` hold
 the rule of a turn and stand it at the column's top, or as high as the end lets it. On the row
 held, space folds steps or an agent's answer, enter opens them or an edit's hunk, `y` copies the
@@ -757,8 +759,8 @@ the code; a run of unchanged lines stands between two rules, its arrows icon but
 
 The new side is editable in every mode. A caret lives in the document, never in a row, so
 it stays where the user left it while the rows move under it. A removed line belongs to the
-old document and takes no caret. **Where the caret is** is two rules, above its row and
-below it, across the surface — never a ground.
+old document and takes no caret. **Where the caret is** is its row on the selected
+ground, across the surface, while the code has the keys.
 
 **Word diff.** A run of removed rows and a run of added rows of the same length pair one
 for one, and each row shades the words its pair does not have. A line too long, or a pair
@@ -829,8 +831,8 @@ While the session's agent works, signals fire across the session's lattice: each
 anywhere on the ground, runs the hexes' edges down, fires the corner it reaches and branches on, the edges it
 crossed glowing behind it and fading. When the agent stops, so do they. Enforced by
 `signals_fire_across_the_lattice_only_while_the_session_s_agent_works`.
-Each region ends on its status line, a bar across its foot: the rail, each pane of the middle,
-the sidebar and the drawer. A card is headed by its band — a step from its base toward the
+Each region ends on its status line, one row of the grid on a bar across its foot: the rail,
+each pane of the middle, the sidebar and the drawer. Its tabs are the grid's tabs. A card is headed by its band — a step from its base toward the
 theme's first surface — ruled off under it by a hairline. Enforced by
 `every_region_ends_on_its_status_line`. An MR thread stands on `FORGE` only: `DIFF` and
 `FILES` draw no note among the code, and `o show` on a thread opens its line there.
@@ -842,6 +844,11 @@ column it left. `space` folds the scope or opens the gap. Enforced by
 The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
 keys. The diff's map runs the column's whole height, square-cornered, its lens too,
 and a changed row says so by its ground alone, its numbers left quiet.
+
+**The retro theme shows the window through a colour tube.** Text and ink glow faintly past
+their edge, every third pixel row is dimmed, and the corners are shaded. Nothing else changes:
+the same rows, the same hues by meaning. Enforced by
+`the_tube_glows_faintly_past_ink_and_dims_every_third_row`.
 
 **Every pane is glass.** One kit `Pane` draws every panel and card. Raised on the lattice, it
 shows the hex blurred under a see-through tint of the theme's base. Floating over the work, as
@@ -862,10 +869,9 @@ by `a_fault_s_popup_heads_on_its_kind_and_line` and
 `a_diagnostic_heads_on_its_kind_and_line_in_its_colour_then_its_title_details_and_source`.
 
 **Three grounds a row can take, and they never share a value.** Under the pointer is the
-quietest, a selected row is stronger, and what a click acts on is stronger again. Where the
-caret is, two rules stand instead of a ground: a place is not a state. The row a list stands
-on — the open file, the shown commit, the kind listed — has the two rules over the held
-ground, the accent dimmed into it. The rail is the exception: see below.
+quietest, a selected row is stronger, and what a click acts on is stronger again. The row
+the caret is on, and the row a list stands on — the open file, the shown commit, the kind
+listed — take the selected ground. The rail is the exception: see below.
 
 **The `?` line finds; the `:` line acts.** `alt+?` opens Groove's `?` line in the band at the
 command line's foot. Its first word names a source: `file`, `grep`, `commit`, `session`,
@@ -1123,7 +1129,7 @@ count beside its name. Enforced by `setup_opens_once_when_the_first_check_finds_
 | Providers | each task source, Notion or GitHub: its toggle with its gaps counted, where it is read from, then its fields, its status values and its priority values under their own headings, each a picker with what its gap costs beside it · forge tokens, gh and glab, present or missing |
 | Clusters | a table, not rows: each added context with its hue and name, its read-only and Argo hub toggles, its login and remove; only the toggles and buttons act · then the kubeconfig's other contexts, each with add |
 | Agent | the shared repo, by URL and branch · the skills — core, the user's own, shared — each with its toggle |
-| Appearance | theme — Latte, Frappé, Macchiato, Mocha, Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red) · font, mono everywhere: IBM Plex Mono, JetBrains Mono, Lilex · one size for all · reduce motion |
+| Appearance | theme — Defense (teal-black and steel, cyan for what is live and for focus, amber for what asks, coral for what fails; its terminals in the same colours), Defense light (the same by day: pale steel, deep cyan, burnt amber, red), Retro (a colour tube: warm white on near black, the defense hues a step brighter) · Lilex everywhere · one size for all · reduce motion |
 | Language servers | each server the config names: its switch, the languages it serves, its program and what the check found it to be |
 | Preferences | the forge poll's interval and its stale threshold |
 | Keymap | every action with its chords; a chord is rebound by pressing it |

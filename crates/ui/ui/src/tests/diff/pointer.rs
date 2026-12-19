@@ -162,40 +162,36 @@ fn the_caret_shows_only_where_the_keyboard_is() {
     let mut ui = on_diff();
     ui.focus = crate::Focus::Middle;
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let rules = |ui: &Ui| {
+    let grounds = |ui: &Ui| {
         let (frame, hits) = view_of(&app, ui);
         let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
         frame.layers()[0]
             .quads
             .iter()
-            .filter(|quad| quad.color == styles.here() && quad.rect.h == Tokens::new(1.0).hairline)
+            .filter(|quad| {
+                quad.color == styles.here_ground() && quad.rect.h == Tokens::new(1.0).line
+            })
             .filter(|quad| code.contains(quad.rect.x + 1.0, quad.rect.y))
             .count()
     };
-    assert_eq!(rules(&ui), 2, "a rule above the caret's row and one below");
+    assert_eq!(
+        grounds(&ui),
+        1,
+        "the caret's row stands on the selected ground"
+    );
     ui.focus = crate::Focus::Rail;
-    assert_eq!(rules(&ui), 0, "and none once the keyboard leaves");
+    assert_eq!(grounds(&ui), 0, "and on none once the keyboard leaves");
 }
 
 #[test]
 fn what_is_held_reads_apart_from_the_row_the_caret_is_on() {
     let app = opened();
-    let ui = on_diff();
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let tokens = Tokens::new(1.0);
     assert_ne!(
         styles.held(),
-        styles.here(),
+        styles.here_ground(),
         "a selection and a caret row are told apart by colour"
     );
-    let (frame, _) = view_of(&app, &ui);
-    let rows = frame.layers()[0]
-        .quads
-        .iter()
-        .filter(|quad| quad.rect.h == tokens.line && quad.rect.w > tokens.line)
-        .filter(|quad| quad.color == styles.here())
-        .count();
-    assert_eq!(rows, 0, "the caret's row carries no ground of its own");
 }
 
 #[test]

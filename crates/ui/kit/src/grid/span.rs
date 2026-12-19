@@ -9,7 +9,7 @@ use crate::base::style::Role;
 use crate::widgets::Bar;
 
 use super::ink::{Ink, Pen};
-use super::row::Face;
+use super::row::{Face, Ground};
 use super::since::Since;
 
 /// Characters on consecutive cells, in one face and ink, a click where it has a target.
@@ -29,6 +29,8 @@ pub struct Span<'a, T> {
     pub bar: Option<Bar>,
     /// The age it tells in place of its text.
     pub since: Option<Since>,
+    /// What stands under its cells.
+    pub ground: Ground,
 }
 
 impl<'a, T: Clone> Span<'a, T> {
@@ -43,6 +45,7 @@ impl<'a, T: Clone> Span<'a, T> {
             lit: false,
             bar: None,
             since: None,
+            ground: Ground::Plain,
         }
     }
 
@@ -156,6 +159,11 @@ impl<'a, T: Clone> Span<'a, T> {
 
     pub fn face(mut self, face: Face) -> Self {
         self.face = face;
+        self
+    }
+
+    pub fn ground(mut self, ground: Ground) -> Self {
+        self.ground = ground;
         self
     }
 

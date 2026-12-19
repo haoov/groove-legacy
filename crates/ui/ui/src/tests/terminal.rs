@@ -27,7 +27,7 @@ fn sized(script: &str, (cols, rows): (u16, u16), ready: impl Fn(&Terminal) -> bo
         on_exit: Box::new(|_| {}),
     };
     let runtime = groove_controllers::SyncSpawner::new().expect("a runtime");
-    let palette = groove_types::AnsiPalette::MOCHA;
+    let palette = groove_types::AnsiPalette::DEFENSE;
     let terminal = runtime
         .block_on(Terminal::spawn(spec, palette, hooks))
         .expect("a terminal");

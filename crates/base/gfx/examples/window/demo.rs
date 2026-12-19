@@ -4,7 +4,7 @@ use groove_gfx::{
     CellGrid, CellSize, Color, Font, Frame, Palette, Rect, Renderer, Size, TextStyle, Weight,
 };
 
-const P: Palette = Palette::MOCHA;
+const P: Palette = Palette::DEFENSE;
 
 /// The demo's own type scale. The app's lives in the ui crate.
 struct Theme {
@@ -60,7 +60,7 @@ pub fn frame(renderer: &mut Renderer, size: Size, scale: f32, palette: bool) -> 
 
 fn sans(size: f32, weight: Weight, color: Color) -> TextStyle {
     TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight,
         size,
         color,

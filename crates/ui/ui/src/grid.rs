@@ -13,7 +13,7 @@ use crate::hit::Target;
 pub(crate) use kit::sound;
 pub(crate) use kit::{
     AGED, Aim, Blocks, Cached, Face, Grid, Ground, Ink, Item, PAST, Pen, RowKey, Said, Sight,
-    Since, Table, here, key_of, paint, prose, sheet, table, whole, width,
+    Since, Table, here_ground, key_of, paint, prose, sheet, table, whole, width,
 };
 pub(crate) use out::Out;
 pub(crate) use pane::{Drew, Pane, Place, drawn, kept, scrolled};

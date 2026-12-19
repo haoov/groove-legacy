@@ -143,7 +143,7 @@ fn the_agent_runs_at_the_worktree_root_never_in_a_session_directory() {
     std::fs::create_dir_all(home.path().join("wt")).unwrap();
     let mut config: groove_types::Config =
         serde_json::from_str(r#"{ "git": { "worktree_root": "~/wt" } }"#).unwrap();
-    config.ui.theme = groove_types::ThemeName::Mocha;
+    config.ui.theme = groove_types::ThemeName::Retro;
     state.config.config = Some(config);
     assert_eq!(
         state.config.worktree_root(home.path()),

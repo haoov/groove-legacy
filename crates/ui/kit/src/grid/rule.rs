@@ -1,4 +1,4 @@
-//! Characters on the grid's cells: pieces, tabs, keys, ends cut to fit.
+//! Characters on the grid's cells: pieces, keys, ends cut to fit.
 
 use crate::base::style::Role;
 use crate::text::row;
@@ -50,18 +50,6 @@ pub fn put<A: App>(
         false => ctx.styles.thin(role),
     };
     row(ctx, room, 0.0, text, style);
-}
-
-/// One tab: `[WORD]` when chosen, ` WORD ` otherwise, the whole of it a click.
-pub fn tab<T: Clone>(end: &mut Vec<Piece<T>>, label: &str, (chosen, target): (bool, T)) {
-    let (open, close, role) = match chosen {
-        true => ("[", "]", Role::Text),
-        false => (" ", " ", Role::Faint),
-    };
-    let hit = Some(target);
-    end.push((open.to_string(), Role::Accent, hit.clone()));
-    end.push((label.to_string(), role, hit.clone()));
-    end.push((close.to_string(), Role::Accent, hit));
 }
 
 /// `text` cut to `cols` cells from its end, `…` where a character was lost.

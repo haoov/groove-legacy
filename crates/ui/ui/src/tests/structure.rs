@@ -215,7 +215,6 @@ fn grounds(theme: groove_types::ThemeName) -> Vec<(&'static str, groove_gfx::Col
         ("held", styles.held()),
         ("occurs", styles.occurs()),
         ("noted", styles.noted()),
-        ("here", styles.here()),
         ("band", styles.band()),
         ("deep", styles.deep()),
         ("ground", styles.ground()),
@@ -224,12 +223,7 @@ fn grounds(theme: groove_types::ThemeName) -> Vec<(&'static str, groove_gfx::Col
 
 #[test]
 fn no_two_grounds_a_row_can_take_share_a_value() {
-    for theme in [
-        groove_types::ThemeName::Latte,
-        groove_types::ThemeName::Frappe,
-        groove_types::ThemeName::Macchiato,
-        groove_types::ThemeName::Mocha,
-    ] {
+    for theme in groove_types::ThemeName::ALL {
         let grounds = grounds(theme);
         for (at, (name, color)) in grounds.iter().enumerate() {
             let same = grounds
@@ -267,12 +261,7 @@ const UNDER_CODE: [&str; 7] = ["held", "occurs", "noted", "hover", "band", "deep
 
 #[test]
 fn code_stays_readable_on_every_ground_it_is_drawn_on() {
-    for theme in [
-        groove_types::ThemeName::Latte,
-        groove_types::ThemeName::Frappe,
-        groove_types::ThemeName::Macchiato,
-        groove_types::ThemeName::Mocha,
-    ] {
+    for theme in groove_types::ThemeName::ALL {
         let styles = groove_ui_kit::base::style::Styles::new(
             theme,
             groove_ui_kit::base::tokens::Tokens::new(1.0),

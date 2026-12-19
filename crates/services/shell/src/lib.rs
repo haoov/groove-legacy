@@ -164,11 +164,8 @@ pub async fn spawn(spec: PtySpec, palette: AnsiPalette, hooks: Hooks) -> Result<
 /// The terminal colours that go with the theme.
 pub fn palette(theme: ThemeName) -> AnsiPalette {
     match theme {
-        ThemeName::Latte => AnsiPalette::LATTE,
-        ThemeName::Frappe => AnsiPalette::FRAPPE,
-        ThemeName::Macchiato => AnsiPalette::MACCHIATO,
-        ThemeName::Mocha => AnsiPalette::MOCHA,
         ThemeName::Defense => AnsiPalette::DEFENSE,
         ThemeName::DefenseLight => AnsiPalette::DEFENSE_LIGHT,
+        ThemeName::Retro => AnsiPalette::RETRO,
     }
 }

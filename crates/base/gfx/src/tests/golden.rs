@@ -17,7 +17,7 @@ pub(super) fn renderer(size: Size) -> Headless {
 
 fn style(size: f32, weight: Weight, color: Color) -> TextStyle {
     TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight,
         size,
         color,
@@ -27,11 +27,11 @@ fn style(size: f32, weight: Weight, color: Color) -> TextStyle {
 #[test]
 fn a_quad_lands_on_its_hex_value() {
     let mut r = renderer(Size::new(16, 16));
-    let mut frame = Frame::new(Size::new(16, 16), Palette::MOCHA.base);
-    frame.quad(Rect::new(4.0, 4.0, 8.0, 8.0), Palette::MOCHA.peach);
+    let mut frame = Frame::new(Size::new(16, 16), Palette::DEFENSE.base);
+    frame.quad(Rect::new(4.0, 4.0, 8.0, 8.0), Palette::DEFENSE.peach);
     let image = r.snapshot(&frame).expect("snapshot");
-    assert_close(image.pixel(0, 0), [0x1e, 0x1e, 0x2e, 255]);
-    assert_close(image.pixel(8, 8), [0xfa, 0xb3, 0x87, 255]);
+    assert_close(image.pixel(0, 0), [0x0b, 0x12, 0x16, 255]);
+    assert_close(image.pixel(8, 8), [0xf2, 0xa6, 0x5a, 255]);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn text_renders_glyphs() {
 #[test]
 fn icons_match_golden() {
     let size = Size::new(240, 84);
-    let p = Palette::MOCHA;
+    let p = Palette::DEFENSE;
     let mut frame = Frame::new(size, p.base);
     let icons = [
         Icon::Flag,
@@ -119,7 +119,7 @@ fn icons_match_golden() {
 #[test]
 fn chrome_matches_golden() {
     let size = Size::new(320, 120);
-    let p = Palette::MOCHA;
+    let p = Palette::DEFENSE;
     let mut frame = Frame::new(size, p.base);
     frame.quad(Rect::new(0.0, 0.0, 320.0, 28.0), p.mantle);
     frame.quad(Rect::new(0.0, 28.0, 320.0, 1.0), p.surface0);
@@ -172,7 +172,7 @@ fn chrome_matches_golden() {
 #[test]
 fn grid_matches_golden() {
     let size = Size::new(240, 100);
-    let p = Palette::MOCHA;
+    let p = Palette::DEFENSE;
     let mut frame = Frame::new(size, p.base);
     let mut grid = CellGrid::new(8.0, 8.0, 28, 5, 12.5, super::cell_of(12.5));
     grid.write(0, 0, "┏━━━━━━━━━━━━━━━━━━━━━━━━━━┓", p.blue, false);

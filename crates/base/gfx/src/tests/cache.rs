@@ -1,7 +1,7 @@
 //! What the text pass keeps between frames, so a still window shapes nothing twice.
 
 use super::readback::{Headless, headless};
-use crate::{Cell, CellGrid, Color, Family, Font, Fonts, Frame, Palette, Size, TextStyle, Weight};
+use crate::{Cell, CellGrid, Color, Font, Fonts, Frame, Palette, Size, TextStyle, Weight};
 
 const WINDOW: Size = Size {
     width: 400,
@@ -17,13 +17,13 @@ fn style() -> TextStyle {
         font: Font::Mono,
         weight: Weight::Regular,
         size: 13.0,
-        color: Palette::MOCHA.text,
+        color: Palette::DEFENSE.text,
     }
 }
 
 /// Lines of chrome text and a small terminal grid, the same every frame.
 fn frame() -> Frame {
-    let mut frame = Frame::new(WINDOW, Palette::MOCHA.base);
+    let mut frame = Frame::new(WINDOW, Palette::DEFENSE.base);
     for row in 0..8 {
         let text = format!("fn name_{row}(value: usize) -> usize");
         frame.text(text, 4.0, row as f32 * 18.0, 18.0, style());
@@ -74,22 +74,9 @@ fn text_the_frame_has_not_drawn_before_is_shaped_once() {
     assert_eq!(after.shaped, first.shaped + 1, "shaped once, and only it");
 }
 
-#[test]
-fn a_mono_family_changed_shapes_the_frame_again_in_it() {
-    let mut renderer = renderer();
-    renderer.render(&frame()).expect("the first frame");
-    let first = renderer.cached();
-    renderer.set_mono(Family::Lilex);
-    renderer
-        .render(&frame())
-        .expect("the frame in the new family");
-    let after = renderer.cached();
-    assert_eq!(after.shaped, first.shaped * 2, "everything shaped again");
-}
-
 /// One screen of a long file, scrolled `at` rows down.
 fn scrolled(at: usize) -> Frame {
-    let mut frame = Frame::new(WINDOW, Palette::MOCHA.base);
+    let mut frame = Frame::new(WINDOW, Palette::DEFENSE.base);
     for row in 0..64 {
         let text = format!("let line_{} = {};", at + row, row);
         frame.text(text, 4.0, row as f32 * 3.0, 18.0, style());
@@ -115,7 +102,7 @@ fn measuring_past_the_cache_keeps_what_is_still_measured() {
     let mut fonts = Fonts::embedded();
     let hot: Vec<String> = (0..32).map(|at| format!("label {at}")).collect();
     let measure = |fonts: &mut Fonts, text: &str| {
-        fonts.measure(text, Font::Sans, Weight::Regular, 13.0);
+        fonts.measure(text, Font::Mono, Weight::Regular, 13.0);
     };
     for one in &hot {
         measure(&mut fonts, one);

@@ -2,17 +2,15 @@
 
 use groove_controllers::AppState;
 use groove_controllers::workspace_service::Opened;
-use groove_gfx::Rect;
 use groove_types::FileDiff;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::Heading;
 
 use super::super::explorer;
 use crate::Ui;
-use crate::ctx::Ctx;
 use crate::grid::{Face, Folding, Itemed, Out, Row, Span, key_of};
 use crate::hit::Target;
+use crate::views::session::aside::headed;
 use crate::views::session::aside::rows::{cap, closing, said};
 
 /// The blocks: the files open, the worktree.
@@ -20,14 +18,10 @@ const OPEN: u64 = 0x4f50_454e;
 const TREE: u64 = 0x5452_4545;
 
 /// `FILES · groove`: the worktree's repo as its note.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
+pub fn head(app: &AppState) -> Row<'static> {
     let worktree = app.session.selected_worktree();
     let repo = worktree.map(|one| crate::views::name_of(one.repo.as_str()).to_string());
-    let heading = Heading::new("files").fold(true);
-    match &repo {
-        Some(repo) => heading.note(repo).draw(ctx, row),
-        None => heading.draw(ctx, row),
-    }
+    headed("files", repo)
 }
 
 /// The stamps of what the rows read.

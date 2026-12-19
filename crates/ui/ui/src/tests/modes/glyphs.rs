@@ -1,6 +1,6 @@
 //! A grid row draws only characters every mono face carries.
 
-use groove_gfx::{Family, Font, Fonts, Frame, Rect, Weight};
+use groove_gfx::{Font, Fonts, Frame, Rect, Weight};
 use groove_types::chat::Heard;
 
 use super::mr::acts::{on_mr, owned};
@@ -85,14 +85,11 @@ fn a_grid_row_draws_only_characters_the_mono_faces_carry() {
     assert!(seen.contains('─'), "the panes drew their rules: {seen}");
     let mut fonts = Fonts::embedded();
     let mut missing = Vec::new();
-    for family in [Family::Plex, Family::JetBrainsMono, Family::Lilex] {
-        fonts.set_mono(family);
-        for weight in [Weight::Light, Weight::Regular] {
-            let lacks = seen
-                .chars()
-                .filter(|one| !fonts.covers(&one.to_string(), weight));
-            missing.extend(lacks.map(|one| (family, weight, one)));
-        }
+    for weight in [Weight::Light, Weight::Regular] {
+        let lacks = seen
+            .chars()
+            .filter(|one| !fonts.covers(&one.to_string(), weight));
+        missing.extend(lacks.map(|one| (weight, one)));
     }
     assert!(missing.is_empty(), "{missing:?}");
 }

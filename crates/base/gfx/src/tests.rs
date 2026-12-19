@@ -6,6 +6,7 @@ mod pure;
 mod readback;
 mod rounded;
 mod runs;
+mod tube;
 
 /// The mono cell at `size`, on whole pixels.
 fn cell_of(size: f32) -> crate::CellSize {

@@ -12,7 +12,7 @@ const RUNS: u32 = 20;
 fn grid((cols, rows): (usize, usize), at: usize, inked: usize) -> CellGrid {
     let mut grid = CellGrid::new(0.0, 0.0, cols, rows, 13.0, super::advance_cell(13.0));
     let text = "the agent said something about a file and then said it again";
-    let p = Palette::MOCHA;
+    let p = Palette::DEFENSE;
     let inks = [
         p.text, p.red, p.green, p.yellow, p.blue, p.peach, p.teal, p.subtext0,
     ];
@@ -34,14 +34,14 @@ fn time_a_terminal_grid() {
     let mut renderer = Renderer::headless(size, Fonts::embedded()).expect("a GPU adapter");
     for (cols, rows, inked) in [(80, 24, 400), (120, 40, 400), (200, 60, 400), (200, 60, 10)] {
         let steady = || {
-            let mut frame = Frame::new(size, Palette::MOCHA.base);
+            let mut frame = Frame::new(size, Palette::DEFENSE.base);
             frame.grid(grid((cols, rows), 0, inked));
             frame
         };
         renderer.render(&steady()).expect("the first frame");
         let started = Instant::now();
         for at in 0..RUNS {
-            let mut frame = Frame::new(size, Palette::MOCHA.base);
+            let mut frame = Frame::new(size, Palette::DEFENSE.base);
             frame.grid(grid((cols, rows), at as usize, inked));
             renderer.render(&frame).expect("a frame of output");
         }
@@ -74,7 +74,7 @@ fn time_preparing_a_terminal_grid() {
             ("runs", super::advance_cell(13.0)),
             ("a character an area", super::cell_of(13.0)),
         ] {
-            let mut frame = Frame::new(size, Palette::MOCHA.base);
+            let mut frame = Frame::new(size, Palette::DEFENSE.base);
             let mut one = grid((cols, rows), 0, inked);
             one.cell = cell;
             frame.grid(one);

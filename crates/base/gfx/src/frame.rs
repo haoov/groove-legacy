@@ -4,7 +4,6 @@ use crate::{CellGrid, Color, Icon, Rect, Size};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Font {
-    Sans,
     /// The mono face, slanted.
     Italic,
     Mono,
@@ -89,6 +88,8 @@ pub struct Layer {
 pub struct Frame {
     pub size: Size,
     pub background: Color,
+    /// Shown through a colour tube: glow, scanlines, a vignette.
+    pub tube: bool,
     pub(crate) layers: Vec<Layer>,
     clips: Vec<Rect>,
 }
@@ -98,6 +99,7 @@ impl Frame {
         Self {
             size,
             background,
+            tube: false,
             layers: vec![Layer::default()],
             clips: Vec::new(),
         }

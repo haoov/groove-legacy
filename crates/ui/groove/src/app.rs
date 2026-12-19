@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use groove_controllers::{
     AppState, Command, Env, Event, Services, TokioSpawner, agent, apply, dispatch, workspace,
 };
-use groove_gfx::{Family, Renderer, Size};
-use groove_types::{Config, FontFamily, Panes, Timestamp};
+use groove_gfx::{Renderer, Size};
+use groove_types::{Config, Panes, Timestamp};
 use groove_ui::input::Input;
 use groove_ui::{Cursor, Hits, Metrics, Split, Ui};
 use winit::keyboard::ModifiersState;
@@ -186,7 +186,6 @@ impl App {
         let scale = window.scale_factor() as f32;
         let config = &self.state.config;
         let text = config.text_size();
-        renderer.set_mono(family(config.mono_family()));
         Some(Metrics {
             size: size_of(window),
             scale,
@@ -253,13 +252,5 @@ fn icon_of(cursor: Cursor) -> CursorIcon {
         Cursor::Grab => CursorIcon::Grab,
         Cursor::Grabbing => CursorIcon::Grabbing,
         Cursor::Resize => CursorIcon::NwseResize,
-    }
-}
-
-fn family(family: FontFamily) -> Family {
-    match family {
-        FontFamily::Plex => Family::Plex,
-        FontFamily::JetBrainsMono => Family::JetBrainsMono,
-        FontFamily::Lilex => Family::Lilex,
     }
 }

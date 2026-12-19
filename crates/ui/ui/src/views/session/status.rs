@@ -2,15 +2,14 @@
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, row_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Badge, Tab, status_line, status_tabs};
+use groove_ui_kit::grid::{Ground, badge, status, tab};
 
 use super::{Mode, View, header};
 use crate::ctx::Ctx;
 use crate::editor::Editing;
+use crate::grid::{Row, Span};
 use crate::hit::Target;
 use crate::{Focus, KeyMode, Ui};
 
@@ -22,37 +21,48 @@ pub(super) fn draw(
     view: View,
 ) {
     let on = ui.focus == Focus::Middle && view == ui.session.view;
-    let line = status_line(ctx, room);
-    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
-    let mut line = line.pad(Edges::across(sm, md));
+    let mut row = Row::blank();
     if on {
-        chip(ctx, &mut line, app, ui);
+        badged(&mut row, app, ui);
     }
-    status_tabs(ctx, &mut line, tabs(app, ui, view), false);
-    if let Some(caret) = caret(app, ui) {
-        let style = ctx.styles.log(if on { Role::Text } else { Role::Faint });
-        Label::new(&caret, style).right(ctx, &mut line, md);
+    for (label, chosen, target) in tabs(app, ui, view) {
+        row.spans
+            .extend(tab(label.to_uppercase(), (chosen, target)));
     }
     if view.mode() == Mode::Change {
-        let wide = header::worktree_wide(ctx, open);
-        if wide <= line.w {
-            let [_, chip] = row_in(line, [Spec::fill(), Spec::wide(wide)]);
-            header::worktree_of(ctx, chip, open);
-        }
+        row.end.push(header::worktree(open));
+    }
+    if let Some(caret) = caret(app, ui) {
+        let role = if on { Role::Text } else { Role::Faint };
+        row.end.extend([Span::gap(2), Span::named(caret, role)]);
+    }
+    status(ctx, room, row);
+}
+
+fn mode(app: &AppState, ui: &Ui) -> (&'static str, Role) {
+    match ui.key_mode(app) {
+        KeyMode::Normal => ("NORMAL", Role::Accent),
+        KeyMode::Insert => ("INSERT", Role::Ok),
     }
 }
 
-/// The key mode on a badge at the left of `line`.
-pub(super) fn chip(ctx: &mut Ctx, line: &mut Rect, app: &AppState, ui: &Ui) {
-    let (word, role) = match ui.key_mode(app) {
-        KeyMode::Normal => ("NORMAL", Role::Accent),
-        KeyMode::Insert => ("INSERT", Role::Ok),
-    };
-    Badge::new(word, role).left(ctx, line, ctx.tokens.md);
+/// Tints `row` in the key mode's colour.
+pub(crate) fn tinted(row: &mut Row, app: &AppState, ui: &Ui) {
+    row.ground = Ground::Tint(mode(app, ui).1);
+}
+
+/// Tints `row` and puts the key mode's badge first.
+pub(crate) fn badged(row: &mut Row, app: &AppState, ui: &Ui) {
+    let (word, role) = mode(app, ui);
+    row.ground = Ground::Tint(role);
+    let mut spans: Vec<Span> = badge(word, role).into();
+    spans.push(Span::gap(1));
+    spans.append(&mut row.spans);
+    row.spans = spans;
 }
 
 /// A tab each mode the session brings; the pane's own mode followed by its views.
-fn tabs(app: &AppState, ui: &Ui, view: View) -> Vec<Tab<'static, Target>> {
+fn tabs(app: &AppState, ui: &Ui, view: View) -> Vec<(&'static str, bool, Target)> {
     let offered = View::offered(app);
     let mut tabs = Vec::new();
     for mode in Mode::ALL {
@@ -60,7 +70,7 @@ fn tabs(app: &AppState, ui: &Ui, view: View) -> Vec<Tab<'static, Target>> {
             continue;
         }
         let here = mode == view.mode();
-        tabs.push(Tab::new(mode.label(), Target::ModeTab(mode), here));
+        tabs.push((mode.label(), here, Target::ModeTab(mode)));
         if !here {
             continue;
         }
@@ -69,7 +79,7 @@ fn tabs(app: &AppState, ui: &Ui, view: View) -> Vec<Tab<'static, Target>> {
         if views.len() > 1 {
             let each = views
                 .into_iter()
-                .map(|one| Tab::new(one.label(), Target::ViewTab(one), one == view));
+                .map(|one| (one.label(), one == view, Target::ViewTab(one)));
             tabs.extend(each);
         }
     }

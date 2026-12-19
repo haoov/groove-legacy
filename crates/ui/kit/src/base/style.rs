@@ -30,8 +30,6 @@ pub enum Role {
     /// An MR that landed.
     Merged,
     Accent,
-    /// On an accent ground.
-    Inverse,
     /// The colour a cluster context was given.
     Hue(groove_types::Hue),
 }
@@ -68,7 +66,6 @@ impl Styles {
             Role::Bad => p.red,
             Role::Merged => p.mauve,
             Role::Accent => p.rosewater,
-            Role::Inverse => p.crust,
             Role::Hue(hue) => crate::base::palette::hue(p, hue),
         }
     }

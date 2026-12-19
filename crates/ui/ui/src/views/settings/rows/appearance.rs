@@ -1,8 +1,8 @@
-//! The Appearance section's rows: the theme to pick, the mono family, a size per font.
+//! The Appearance section's rows: the theme to pick and the type size.
 
 use groove_controllers::AppState;
 use groove_controllers::config_service::{MIN_FONT, Preference};
-use groove_types::{FontFamily, ThemeName};
+use groove_types::ThemeName;
 
 use super::preferences::count;
 use super::{Row, Section, choice, grouped, toggle};
@@ -16,19 +16,10 @@ pub(super) fn appearance(app: &AppState) -> Vec<Row> {
         .unwrap_or_default();
     let section = Section::Appearance;
     let themes = ThemeName::ALL.map(|one| (one.label(), one == ui.theme, Preference::Theme(one)));
-    let words = "latte frappe macchiato mocha colour dark light";
+    let words = "defense retro tube colour dark light";
     let theme = Row::new(section, "theme", words, choice(&themes));
-    let held = app.config.mono_family();
-    let mono = |one: FontFamily| (one.label(), one == held, Preference::MonoFamily(one));
-    let mut fonts = vec![Row::new(
-        section,
-        "font",
-        "family type mono code diff agent terminal shell plex jetbrains lilex",
-        choice(&FontFamily::ALL.map(mono)),
-    )];
-    fonts.extend(sizes(app));
     let mut out = grouped("Theme", vec![theme]);
-    out.extend(grouped("Fonts", fonts));
+    out.extend(grouped("Fonts", sizes(app)));
     out.extend(switches(&ui));
     out
 }

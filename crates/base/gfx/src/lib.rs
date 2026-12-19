@@ -19,6 +19,7 @@ mod quads;
 mod renderer;
 mod text;
 mod theme;
+mod tube;
 
 #[cfg(test)]
 mod tests;
@@ -26,7 +27,7 @@ mod tests;
 pub use cell::{Cell, CellGrid, WIDE_SPACER};
 pub use color::Color;
 pub use error::{Error, Result};
-pub use fonts::{CellSize, Family, Fonts};
+pub use fonts::{CellSize, Fonts};
 pub use frame::{Font, Frame, Glass, Quad, Shape, TextRun, TextStyle, Weight};
 pub use geom::{Align, Edges, Rect, Size};
 pub use icons::Icon;

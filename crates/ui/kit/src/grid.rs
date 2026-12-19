@@ -23,12 +23,13 @@ pub mod since;
 #[cfg(any(test, feature = "sound"))]
 pub mod sound;
 mod span;
+pub mod status;
 pub mod table;
 
 use std::rc::Rc;
 
 pub use cells::width;
-pub use column::{here, here_ground, here_rules};
+pub use column::here_ground;
 pub use counted::Counted;
 use counted::Counts;
 pub use field::{Choice, Field, Typed};
@@ -41,6 +42,7 @@ pub use said::Said;
 pub use sheet::Sheet;
 pub use sight::Sight;
 pub use since::{AGED, PAST, Since};
+pub use status::{badge, status, tab};
 pub use table::{Cached, Table, Widths};
 
 /// The targets the grid's parts make: a card's fold, a link, a column's sort and its edge.

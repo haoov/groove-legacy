@@ -63,11 +63,11 @@ The shared repo; the skills with their switches, as [../shared.md](../shared.md)
 
 ## Appearance
 
-**The theme repaints everything at once**, the shell terminals included.
+**The theme repaints everything at once**, the shell terminals included: Defense, Defense
+light or Retro. A file naming a theme Groove no longer has loads as Defense.
 
-**The UI font is Inter.** The mono font is IBM Plex Mono, JetBrains Mono or Lilex,
-all vendored, and draws code, the diff, the agent and the shells. Mono draws no
-ligatures. An empty or unknown family is IBM Plex Mono. A change redraws at once.
+**Every text is Lilex**, vendored: the interface, code, the diff, the agent and the shells.
+It draws no ligatures. A file that still names a font family loads, and the field is ignored.
 
 **One size**, stepped by one point, draws the interface, code, the diff, the agent and the
 terminal. Every grid and the terminal stand on one cell of the mono font at that size. A

@@ -26,6 +26,8 @@ pub const ROW_TINT_ALPHA: (u8, u8) = (6, 64);
 /// A band's tint over a pane, dark then light, then its edge and what stands in its colour.
 pub const BAND_TINT_ALPHA: (u8, u8) = (8, 32);
 pub const BAND_EDGE_ALPHA: u8 = 140;
+/// A chosen tab's tint, dark then light.
+pub const TAB_TINT_ALPHA: (u8, u8) = (18, 64);
 /// A coloured pane's body under its head, dark then light.
 pub const BODY_TINT_ALPHA: (u8, u8) = (3, 12);
 /// Grounds on glass, dark then light; the dark ones set for what they read as in linear blending.
@@ -86,8 +88,6 @@ pub const HEX: f32 = 18.0;
 pub const LATTICE_ALPHA: (u8, u8) = (1, 30);
 pub const NEURON: (f32, f32) = (3.0, 12.0);
 pub const OCCURS: f32 = 0.4;
-/// The current row's ground, barely off the work's.
-pub const HERE: f32 = 0.5;
 /// How much of the comment colour a scope's guide takes, and of the accent under a search match.
 pub const GUIDE: f32 = 0.55;
 pub const FOUND: f32 = 0.25;
@@ -185,7 +185,7 @@ const LOGICAL: Tokens = Tokens {
     sidebar: 260.0,
     line: 18.0,
     feed_row: 20.0,
-    bar: 36.0,
+    bar: 22.0,
     hairline: 1.0,
     corner: 4.0,
     round: 2.0,

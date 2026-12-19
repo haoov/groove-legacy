@@ -49,6 +49,10 @@ pub enum Ground {
     Tint(Role),
     /// A terminal's chip: the deep ground `n` cells wide, edged.
     Boxed(usize),
+    /// A chosen tab: its role's colour, tinted.
+    Chosen(Role),
+    /// A role's own colour, its text dark on it: the key mode's badge.
+    Solid(Role),
 }
 
 #[derive(Debug, Clone, PartialEq)]

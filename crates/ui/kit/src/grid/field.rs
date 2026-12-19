@@ -201,14 +201,14 @@ impl<'a, T: Clone> Field<'a, T> {
     }
 }
 
-/// `[WORD]` when `on`, ` WORD ` in `role` otherwise, the whole of it a click.
+/// ` WORD `: a tab when `on`, in `role` otherwise; the whole of it a click.
 fn boxed<'a, T: Clone>(
     out: &mut Vec<Span<'a, T>>,
     label: String,
     (on, role, target): (bool, Role, T),
 ) {
     match on {
-        true => framed(out, label, (Role::Text, target)),
+        true => out.extend(super::status::tab(label, (true, target))),
         false => {
             out.push(Span::sign(" ", role).on(target.clone()));
             out.push(Span::named(label, role).on(target.clone()));

@@ -1,4 +1,4 @@
-use crate::{Config, ConfigView, FontFamily, ThemeName};
+use crate::{Config, ConfigView, ThemeName};
 
 const FILE: &str = r#"{
   "notion": {
@@ -11,13 +11,13 @@ const FILE: &str = r#"{
     "filters": { "exclude_statuses": ["Done"] }
   },
   "git": { "worktree_root": "/home/me/worktrees" },
-  "ui": { "font_size": 15, "theme": "latte", "font_family": "", "agent_font_family": "" }
+  "ui": { "font_size": 15, "theme": "retro", "font_family": "", "agent_font_family": "" }
 }"#;
 
 #[test]
 fn a_file_loads_with_defaults_for_everything_it_leaves_out() {
     let config: Config = serde_json::from_str(FILE).unwrap();
-    assert_eq!(config.ui.theme, ThemeName::Latte);
+    assert_eq!(config.ui.theme, ThemeName::Retro);
     assert_eq!(config.ui.font_size, 15.0);
     assert_eq!(config.preferences.poll_interval_secs, 60);
     assert!(config.github.is_none());
@@ -35,9 +35,13 @@ fn a_file_loads_with_defaults_for_everything_it_leaves_out() {
     );
     assert_eq!(notion.priority_map.level("P1"), Some(crate::Priority::High));
     assert_eq!(notion.priority_map.level("P9"), None);
-    for name in ["latte", "frappe", "macchiato", "mocha"] {
+    for name in ["latte", "mocha", "solarized"] {
         let read = serde_json::from_str::<ThemeName>(&format!("\"{name}\""));
-        assert!(read.is_ok(), "{name} reads as a theme");
+        assert_eq!(
+            read.ok(),
+            Some(ThemeName::Defense),
+            "{name} reads as defense"
+        );
     }
 }
 
@@ -64,21 +68,6 @@ fn the_token_never_reaches_debug_or_the_view() {
     assert!(!view.contains("secret_abc"));
     let disk = serde_json::to_string(&config).unwrap();
     assert!(disk.contains("secret_abc"));
-}
-
-#[test]
-fn a_family_reads_back_from_what_it_stores_and_any_other_name_reads_as_plex() {
-    for one in FontFamily::ALL {
-        assert_eq!(FontFamily::named(one.stored()), one);
-    }
-    assert_eq!(FontFamily::named("Fira Code"), FontFamily::Plex);
-}
-
-#[test]
-fn a_file_naming_the_agent_font_reads_it_as_the_mono_font() {
-    let file = r#"{ "font_family": "", "agent_font_family": "Lilex" }"#;
-    let ui: crate::UiConfig = serde_json::from_str(file).unwrap();
-    assert_eq!(ui.mono_font_family, "Lilex");
 }
 
 #[test]

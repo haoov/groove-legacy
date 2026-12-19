@@ -2,7 +2,7 @@
 
 use groove_controllers::AppState;
 use groove_gfx::Rect;
-use groove_ui_kit::shape::{Panel, band, ruled};
+use groove_ui_kit::shape::{Panel, band};
 
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -29,5 +29,4 @@ pub(super) fn banded(
     Panel::default()
         .ground(ctx.styles.here_ground())
         .draw(ctx, at);
-    ruled(ctx, at, ctx.styles.here());
 }

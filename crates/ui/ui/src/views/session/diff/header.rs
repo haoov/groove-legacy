@@ -10,15 +10,18 @@ use groove_ui_kit::base::style::Role;
 use crate::Ui;
 use crate::components::cells::cell;
 use crate::ctx::Ctx;
-use crate::grid::rule::{Piece, ends, pieces, tab};
+use crate::grid::rule::{Piece, ends, pieces};
+use crate::grid::{Row, Span, paint};
 use crate::hit::Target;
+use groove_ui_kit::grid::tab;
 
-/// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then `[INLINE] SPLIT  [LOCAL] BASE  [x]` at the right.
+/// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then the views, what it is read against and `[x]` at the right.
 pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
     let path = super::diffed(app, ui).changes.focused().map(str::to_string);
-    let mut end = switches(app, ui);
+    let mut row = Row::blank();
+    row.end = switches(app, ui);
     let Some(path) = path else {
-        return ends(ctx, line, (Vec::new(), end));
+        return paint(ctx, line, &row);
     };
     let read = super::row::is_read(app, &path);
     let (mark, role) = if read {
@@ -26,8 +29,9 @@ pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
     } else {
         ("[ ]", Role::Faint)
     };
-    end.push(("  ".into(), Role::Faint, None));
-    end.push((mark.into(), role, Some(Target::Read(path.clone()))));
+    row.end.push(Span::gap(2));
+    row.end
+        .push(Span::named(mark, role).on(Target::Read(path.clone())));
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
     let name_role = if read { Role::Faint } else { Role::Text };
     let mut start = vec![(name.to_string(), name_role, None)];
@@ -35,7 +39,17 @@ pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
         start.push((format!("  {folder}"), Role::Faint, None));
     }
     start.extend(counts((app, ui.session.slot()), &path));
-    ends(ctx, line, (start, end));
+    row.spans = start.into_iter().map(spanned).collect();
+    paint(ctx, line, &row);
+}
+
+/// A piece of the line as a span on the grid.
+fn spanned((text, role, target): Piece) -> Span<'static> {
+    let span = Span::named(text, role);
+    match target {
+        Some(target) => span.on(target),
+        None => span,
+    }
 }
 
 /// `src/a/alpha.rs ● +2 -1 ✗1 ⚠2  ● rust-analyzer`: the open file, its path cut from the left.
@@ -82,19 +96,19 @@ pub(super) fn committed(ctx: &mut Ctx, line: Rect, one: &CommitEntry) {
 }
 
 /// The views, then what the change is read against unless it is read-only.
-fn switches(app: &AppState, ui: &Ui) -> Vec<Piece> {
+fn switches(app: &AppState, ui: &Ui) -> Vec<Span<'static>> {
     let mut end = Vec::new();
     let view = ui.session.layout;
     for one in DiffView::ALL {
         let label = one.label().to_uppercase();
-        tab(&mut end, &label, (one == view, Target::Layout(one)));
+        end.extend(tab(label, (one == view, Target::Layout(one))));
     }
     if !super::readonly(app, ui) {
-        end.push((" ".into(), Role::Faint, None));
+        end.push(Span::gap(1));
         let mode = app.workspace.mode;
         for one in DiffMode::ALL {
             let label = one.label().to_uppercase();
-            tab(&mut end, &label, (one == mode, Target::Against(one)));
+            end.extend(tab(label, (one == mode, Target::Against(one))));
         }
     }
     end

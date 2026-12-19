@@ -2,7 +2,7 @@ use groove_types::{ErrorKind, ThemeName};
 
 use crate::{Error, load, path};
 
-const FILE: &str = r#"{ "git": { "worktree_root": "~/worktrees" }, "ui": { "theme": "mocha" } }"#;
+const FILE: &str = r#"{ "git": { "worktree_root": "~/worktrees" }, "ui": { "theme": "retro" } }"#;
 
 #[test]
 fn the_path_is_the_file_under_the_config_dir() {
@@ -25,7 +25,7 @@ async fn a_file_loads_with_its_defaults() {
     std::fs::write(&file, FILE).unwrap();
     let config = load(&file).await.unwrap().unwrap();
     assert_eq!(config.git.worktree_root, "~/worktrees");
-    assert_eq!(config.ui.theme, ThemeName::Mocha);
+    assert_eq!(config.ui.theme, ThemeName::Retro);
     assert_eq!(config.ui.font_size, 13.0, "the design's own size");
     assert_eq!(config.preferences.poll_interval_secs, 60);
 }

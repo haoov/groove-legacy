@@ -17,7 +17,7 @@ pub(crate) mod plan;
 pub mod resources;
 pub(crate) mod review;
 mod state;
-mod status;
+pub(crate) mod status;
 pub(crate) mod stream;
 
 pub(crate) use manual::{TerminalPane, foot_band, rows_tall, rows_used, told};

@@ -11,34 +11,52 @@ pub(crate) use pane::{AsidePane, AsideUi, Side, chosen_row, scroller, side};
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
 use groove_gfx::Rect;
-use groove_ui_kit::widgets::{Heading, Pane, flat_row, scrollbar, status_line};
+use groove_ui_kit::base::style::Role;
+use groove_ui_kit::grid::status;
+use groove_ui_kit::widgets::{Pane, scrollbar};
 
 use super::{files, resources};
 use crate::Ui;
 use crate::ctx::Ctx;
+use crate::grid::{Row, Span};
 use crate::hit::Target;
+use crate::views::session::status::tinted;
 
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, open: &Open, rect: Rect) {
     let focused = ui.focus == crate::Focus::Sidebar;
     let mut room = Pane::new().edged(focused).draw(ctx, rect).room;
-    let foot = status_line(ctx, &mut room);
-    let row = flat_row(ctx, foot, Target::AsideFold, false);
-    head(ctx, (app, ui), open, row);
+    let mut row = head(app, ui, open);
+    row.target = Some(Target::AsideFold);
+    if focused {
+        tinted(&mut row, app, ui);
+    }
+    status(ctx, &mut room, row);
     body(ctx, (app, ui), room);
 }
 
-/// The head's words for the mode shown.
-fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), open: &Open, row: Rect) {
+fn head(app: &AppState, ui: &Ui, open: &Open) -> Row<'static> {
     match side(app, ui) {
-        Side::Changed => files::moded::head(ctx, (app, ui), row),
-        Side::Browsed => files::moded::browsed::head(ctx, app, row),
-        Side::Kinds => resources::moded::aside::head(ctx, app, row),
-        Side::Agent => Heading::new("agent").fold(true).draw(ctx, row),
-        Side::Forge => Heading::new("mr").fold(true).draw(ctx, row),
-        Side::Overview => Heading::new(crate::about::about(app, open).name())
-            .fold(true)
-            .draw(ctx, row),
+        Side::Changed => files::moded::head(app, ui),
+        Side::Browsed => files::moded::browsed::head(app),
+        Side::Kinds => resources::moded::aside::head(app),
+        Side::Agent => headed("agent", None),
+        Side::Forge => headed("mr", None),
+        Side::Overview => headed(crate::about::about(app, open).name(), None),
     }
+}
+
+/// `▾ NAME · note`.
+pub(crate) fn headed(name: &str, note: Option<String>) -> Row<'static> {
+    let name = name.to_uppercase();
+    let text = match note.filter(|one| !one.is_empty()) {
+        Some(note) => format!("{name} \u{b7} {note}"),
+        None => name,
+    };
+    Row::of(vec![
+        Span::folded(true, Role::Faint),
+        Span::gap(1),
+        Span::named(text, Role::Faint),
+    ])
 }
 
 /// The body on the grid.

@@ -51,10 +51,10 @@ fn glass_blurs_what_lies_below_it_and_nothing_beside_it() {
 #[test]
 fn glass_matches_golden() {
     let size = Size::new(240, 120);
-    let p = Palette::MOCHA;
+    let p = Palette::DEFENSE;
     let mut frame = striped(size, 6.0, p.base, p.surface1);
     let style = TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight: Weight::Bold,
         size: 16.0,
         color: p.peach,

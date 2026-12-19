@@ -40,12 +40,17 @@ pub(super) fn under(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked, blo
     if let Some(color) = ctx.styles.row_ground(row.kind) {
         Panel::default().ground(color).draw(ctx, line);
     }
+    if row.marks.caret.is_some() {
+        Panel::default()
+            .ground(ctx.styles.here_ground())
+            .draw(ctx, line);
+    }
     gutter(ctx, line, row, block);
     ctx.clipped(room, |ctx| bands(ctx, text, row));
 }
 
 /// What stands over the row's text: what a fold hides, faults, the caret, the blame.
-pub(super) fn over(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked) {
+pub(super) fn over(ctx: &mut Ctx, (_, text, room): Placed, row: &Marked) {
     if row.empty || matches!(row.kind, RowKind::Gap(_)) {
         return;
     }
@@ -74,10 +79,6 @@ pub(super) fn over(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked) {
             blamed(ctx, (text, room), row.cells, said);
         }
     });
-    if marks.caret.is_some() {
-        let color = ctx.styles.here();
-        ruled(ctx, line, color);
-    }
 }
 
 /// The change bar at the line's edge, its number, and the caret that folds the block it opens.

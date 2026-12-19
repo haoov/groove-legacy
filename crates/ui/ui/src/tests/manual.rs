@@ -161,7 +161,7 @@ fn mouse_reader() -> groove_controllers::shell_service::Terminal {
     let terminal = runtime
         .block_on(Terminal::spawn(
             spec,
-            groove_types::AnsiPalette::MOCHA,
+            groove_types::AnsiPalette::DEFENSE,
             hooks,
         ))
         .expect("a terminal");

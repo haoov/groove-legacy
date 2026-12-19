@@ -66,10 +66,9 @@ pub use cluster::{
     TableColumn, Target, WatchKey, object_name, object_path,
 };
 pub use config::{
-    ClusterChange, ClusterConfig, Config, ConfigView, EstimateUnit, FilterConfig, FontFamily,
-    GitConfig, GithubConfig, GithubView, Hue, LanguageServer, NotionConfig, NotionView,
-    Preferences, PriorityMap, PropertyNames, REDACTED, SharedConfig, StatusMap, ThemeName,
-    UiConfig,
+    ClusterChange, ClusterConfig, Config, ConfigView, EstimateUnit, FilterConfig, GitConfig,
+    GithubConfig, GithubView, Hue, LanguageServer, NotionConfig, NotionView, Preferences,
+    PriorityMap, PropertyNames, REDACTED, SharedConfig, StatusMap, ThemeName, UiConfig,
 };
 pub use delivery::{MrDelivery, WorktreeDelivery};
 pub use described::{

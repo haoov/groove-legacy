@@ -1,7 +1,6 @@
 //! The config capability: the parsed config file, the preferences and the last environment check.
 
 mod clusters;
-mod families;
 mod keeper;
 mod login;
 mod plugins;
@@ -16,7 +15,7 @@ pub use keeper::Keeper;
 pub use login::{SignIn, claude_bin, login};
 pub use sources::Source;
 
-use groove_types::{Config, Error, FontFamily, Preferences, ThemeName, Tool, UiConfig};
+use groove_types::{Config, Error, Preferences, ThemeName, Tool, UiConfig};
 
 /// What a font size may be, whatever the file says.
 pub const MIN_FONT: f32 = 8.0;
@@ -31,7 +30,6 @@ pub enum Preference {
     Theme(ThemeName),
     /// In points; the file keeps it inside what a font can read as.
     FontSize(f32),
-    MonoFamily(FontFamily),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
     WrapCode(bool),
@@ -128,7 +126,6 @@ impl State {
         match one {
             Preference::Theme(theme) => ui.theme = theme,
             Preference::FontSize(size) => ui.font_size = size.clamp(MIN_FONT, MAX_FONT),
-            Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
             Preference::WrapCode(on) => ui.wrap_code = on,

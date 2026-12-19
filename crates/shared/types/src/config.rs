@@ -56,39 +56,31 @@ pub struct SharedConfig {
     pub enabled: Vec<String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeName {
-    #[default]
-    Latte,
-    Frappe,
-    Macchiato,
-    Mocha,
     /// Cyber defense: teal-black and steel, cyan for what is live.
+    #[default]
     Defense,
     /// Cyber defense by day: pale steel, deep cyan for what is live.
     #[serde(rename = "defense-light")]
     DefenseLight,
+    /// A colour tube: warm white phosphor, glow, scanlines.
+    Retro,
 }
 
 impl ThemeName {
-    pub const ALL: [ThemeName; 6] = [
-        ThemeName::Latte,
-        ThemeName::Frappe,
-        ThemeName::Macchiato,
-        ThemeName::Mocha,
+    pub const ALL: [ThemeName; 3] = [
         ThemeName::Defense,
         ThemeName::DefenseLight,
+        ThemeName::Retro,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
-            ThemeName::Latte => "latte",
-            ThemeName::Frappe => "frappé",
-            ThemeName::Macchiato => "macchiato",
-            ThemeName::Mocha => "mocha",
             ThemeName::Defense => "defense",
             ThemeName::DefenseLight => "defense light",
+            ThemeName::Retro => "retro",
         }
     }
 
@@ -98,44 +90,15 @@ impl ThemeName {
     }
 }
 
-/// A vendored mono family; the file holds `stored`, empty for IBM Plex Mono.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FontFamily {
-    #[default]
-    Plex,
-    JetBrainsMono,
-    Lilex,
-}
-
-impl FontFamily {
-    pub const ALL: [FontFamily; 3] = [
-        FontFamily::Plex,
-        FontFamily::JetBrainsMono,
-        FontFamily::Lilex,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            FontFamily::Plex => "ibm plex",
-            FontFamily::JetBrainsMono => "jetbrains mono",
-            FontFamily::Lilex => "lilex",
-        }
-    }
-
-    pub fn stored(self) -> &'static str {
-        match self {
-            FontFamily::Plex => "",
-            FontFamily::JetBrainsMono => "JetBrains Mono",
-            FontFamily::Lilex => "Lilex",
-        }
-    }
-
-    /// A name no vendored family stores reads as IBM Plex Mono.
-    pub fn named(name: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|one| one.stored() == name)
-            .unwrap_or_default()
+/// A name no theme has reads as defense.
+impl<'de> serde::Deserialize<'de> for ThemeName {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(from)?;
+        Ok(match name.as_str() {
+            "defense-light" => ThemeName::DefenseLight,
+            "retro" => ThemeName::Retro,
+            _ => ThemeName::Defense,
+        })
     }
 }
 
@@ -146,12 +109,6 @@ pub struct UiConfig {
     pub font_size: f32,
     #[serde(default)]
     pub theme: ThemeName,
-    /// Empty means the bundled font.
-    #[serde(default)]
-    pub font_family: String,
-    /// Code, the agent and the terminals.
-    #[serde(default, alias = "agent_font_family")]
-    pub mono_font_family: String,
     /// Long lines of code wrap to the editor's width.
     #[serde(default)]
     pub wrap_code: bool,
@@ -165,8 +122,6 @@ impl Default for UiConfig {
         Self {
             font_size: default_font_size(),
             theme: ThemeName::default(),
-            font_family: String::new(),
-            mono_font_family: String::new(),
             wrap_code: false,
             reduce_motion: false,
         }

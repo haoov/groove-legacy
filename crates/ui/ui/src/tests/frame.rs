@@ -88,14 +88,14 @@ fn a_screen_becomes_a_grid_with_a_swapped_cursor_cell() {
         &screen,
         (10.0, 20.0),
         (12.5, crate::tests::window().cell),
-        Palette::MOCHA.base,
+        Palette::DEFENSE.base,
     );
     assert_eq!((grid.cols, grid.rows), (3, 2));
     assert_eq!(grid.cell(0, 0).ch, 'a');
     assert_eq!(grid.cell(2, 0).ch, groove_gfx::WIDE_SPACER);
     let cursor = grid.cell(0, 1);
     assert_eq!(cursor.bg, groove_gfx::Color::hex(0xcdd6f4));
-    assert_eq!(cursor.fg, Palette::MOCHA.base);
+    assert_eq!(cursor.fg, Palette::DEFENSE.base);
 }
 
 #[test]

@@ -95,6 +95,11 @@ impl Styles {
         self.color(role).with_alpha(alpha)
     }
 
+    pub fn tab_tint(&self, role: Role) -> Color {
+        let alpha = self.alpha(crate::base::tokens::TAB_TINT_ALPHA);
+        self.color(role).with_alpha(alpha)
+    }
+
     /// Over the window, under a glass modal.
     pub fn glass_dim(&self) -> Color {
         let dim = match self.light() {

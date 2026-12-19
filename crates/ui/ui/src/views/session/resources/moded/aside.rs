@@ -1,18 +1,16 @@
 //! The Kubernetes sidebar on the grid: the lists pinned, the objects open, the kinds.
 
 use groove_controllers::AppState;
-use groove_gfx::Rect;
 use groove_types::{KubeKind, Pin};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::Heading;
 
 use super::super::opened::{Link, Opened};
 use super::super::sidebar::{self, Line};
 use super::super::{list, pins, scope};
 use crate::Ui;
-use crate::ctx::Ctx;
 use crate::grid::{Fold, Folding, Itemed, Look, Out, Row, Span, key_of};
 use crate::hit::Target;
+use crate::views::session::aside::headed;
 use crate::views::session::aside::rows::{INDENT, cap, closing};
 
 /// The blocks: the lists pinned, the objects open, the kinds.
@@ -21,7 +19,7 @@ const OPEN: u64 = 0x4f50_454e;
 const KINDS: u64 = 0x4b49_4e44;
 
 /// `KUBERNETES · 2 contexts`.
-pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
+pub fn head(app: &AppState) -> Row<'static> {
     let count = app
         .session
         .selected()
@@ -30,10 +28,7 @@ pub fn head(ctx: &mut Ctx, app: &AppState, row: Rect) {
         1 => "1 context".to_string(),
         many => format!("{many} contexts"),
     };
-    Heading::new("kubernetes")
-        .note(&said)
-        .fold(true)
-        .draw(ctx, row);
+    headed("kubernetes", Some(said))
 }
 
 /// The stamps of what the rows read.

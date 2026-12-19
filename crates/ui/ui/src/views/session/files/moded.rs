@@ -2,34 +2,29 @@
 
 use groove_controllers::AppState;
 use groove_controllers::workspace::Slot;
-use groove_gfx::{Edges, Rect};
 use groove_types::FileDiff;
-use groove_ui_kit::widgets::{Heading, changes};
 
 use crate::Ui;
-use crate::ctx::Ctx;
+use crate::grid::Row;
+use crate::views::session::agent_pane::parts::changes;
+use crate::views::session::aside::headed;
 
 pub(crate) mod browsed;
 pub(crate) mod changed;
 pub(crate) mod tree;
 
 /// The head's words: `DIFF · 3 files`, the change's counts at the right.
-pub fn head(ctx: &mut Ctx, (app, ui): (&AppState, &Ui), row: Rect) {
+pub fn head(app: &AppState, ui: &Ui) -> Row<'static> {
     let files = super::changed(app, ui.session.slot());
     let added: u32 = files.iter().map(|one| one.added).sum();
     let deleted: u32 = files.iter().map(|one| one.deleted).sum();
-    let mut inner = row.pad(Edges::across(ctx.tokens.md, 0.0));
-    changes(ctx, &mut inner, (added, deleted), |ctx, role| {
-        ctx.styles.small(role)
-    });
     let said = match files.len() {
         1 => "1 file".to_string(),
         many => format!("{many} files"),
     };
-    Heading::new("diff")
-        .note(&said)
-        .fold(true)
-        .within(ctx, row, inner);
+    let mut row = headed("diff", Some(said));
+    row.end = changes((added, deleted));
+    row
 }
 
 /// The focus the change needs: the file revealed, the chosen, the first; a change no worktree

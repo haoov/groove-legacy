@@ -104,11 +104,6 @@ impl TextPass {
         }
     }
 
-    pub fn forget(&mut self) {
-        self.lines.clear();
-        self.index.clear();
-    }
-
     /// What it has shaped so far and kept.
     pub fn cached(&self) -> Cached {
         Cached {

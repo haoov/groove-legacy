@@ -5,7 +5,7 @@ use groove_types::{AnsiPalette, Rgb};
 
 use crate::{Hooks, PtySpec, Terminal};
 
-pub(super) const P: AnsiPalette = AnsiPalette::MOCHA;
+pub(super) const P: AnsiPalette = AnsiPalette::DEFENSE;
 
 /// `sh -c script` on a terminal; the receiver gets the exit code.
 pub(super) fn run(script: &str, cols: u16, rows: u16) -> (Terminal, mpsc::Receiver<u32>) {
@@ -97,11 +97,11 @@ fn ansi_colours_resolve_through_the_palette() {
 fn a_new_palette_recolours_what_is_already_on_the_grid() {
     let (term, rx) = run("printf '\\033[31mr\\033[0mp'", 20, 2);
     wait(&rx);
-    let latte = AnsiPalette::LATTE;
-    term.recolor(latte);
+    let retro = AnsiPalette::RETRO;
+    term.recolor(retro);
     let s = term.screen();
-    assert_eq!(s.cell(0, 0).fg, latte.colors[1]);
-    assert_eq!(s.cell(1, 0).fg, latte.foreground);
+    assert_eq!(s.cell(0, 0).fg, retro.colors[1]);
+    assert_eq!(s.cell(1, 0).fg, retro.foreground);
 }
 
 #[test]

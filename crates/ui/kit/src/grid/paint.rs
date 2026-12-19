@@ -110,8 +110,9 @@ fn hit<A: App>(
     }
 }
 
-/// `span` on its `wide` cells, cut to them.
+/// `span` on its ground and its `wide` cells, cut to them.
 fn spanned<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (wide, span): (usize, &Span<A::Target>)) {
+    grounded(ctx, rect, span.ground);
     if let Some(bar) = span.bar {
         bar.draw(ctx, rect);
     } else if let Some((mark, turn)) = span.mark {
@@ -134,10 +135,13 @@ fn spanned<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (wide, span): (usize, &Span
             Face::Code => ctx.styles.prose_code(span.ink.role()),
             Face::Link => ctx.styles.thin(span.ink.role()),
         };
-        let style = match span.ink {
+        let mut style = match span.ink {
             super::ink::Ink::Capture(capture) => ctx.styles.captured(capture),
             _ => style,
         };
+        if let Ground::Solid(_) = span.ground {
+            style.color = ctx.styles.deep();
+        }
         if span.face == Face::Link {
             underline(ctx, rect, style.size, ctx.styles.color(span.ink.role()));
         }
@@ -160,9 +164,11 @@ fn over<A: App>(ctx: &Ctx<'_, A>, row: &Row<A::Target>) -> bool {
     on(&row.target) || spans.chain(hovered).any(|one| on(&one.target))
 }
 
-fn grounded<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, kind: Ground) {
+pub(super) fn grounded<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, kind: Ground) {
     let color = match kind {
         Ground::Plain => return,
+        Ground::Chosen(role) => ctx.styles.tab_tint(role),
+        Ground::Solid(role) => ctx.styles.color(role),
         Ground::Well => ctx.styles.well(),
         Ground::Code => ctx.styles.prose_code_ground(),
         Ground::Deep => ctx.styles.deep(),

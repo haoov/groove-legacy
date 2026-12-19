@@ -2,64 +2,73 @@
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::AgentStatus;
 use groove_types::chat::{Chat, Entry, Glance};
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::text::{Label, lasted};
-use groove_ui_kit::widgets::{Button, Tab, cap, glass_hoverable, status_line, status_tabs};
+use groove_ui_kit::grid::{status, tab};
 
 use crate::ctx::Ctx;
+use crate::grid::{Face, Row, Since, Span};
 use crate::hit::Target;
 use crate::views::session::View;
 use crate::views::session::agent_pane::Band;
+use crate::views::session::status::badged;
 use crate::{Focus, Ui};
 
 /// The line at the foot of `room`; `room` keeps what stands above.
 pub(super) fn draw(ctx: &mut Ctx, room: &mut Rect, (app, ui, open): (&AppState, &Ui, &Open)) {
-    let on = ui.focus == Focus::Drawer;
-    let line = status_line(ctx, room);
-    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
-    let mut line = line.pad(Edges::across(sm, md));
-    if on {
-        crate::views::session::status::chip(ctx, &mut line, app, ui);
+    let mut row = Row::blank();
+    if ui.focus == Focus::Drawer {
+        badged(&mut row, app, ui);
     }
-    status_tabs(ctx, &mut line, inputs(ui), true);
-    keys(ctx, &mut line);
-    let mut line = line.pad(Edges::across(md, 0.0));
+    row.spans.extend(inputs(ui));
+    row.spans.push(Span::gap(2));
     match glance(app, open) {
-        Some(glance) => working(ctx, line, &glance),
+        Some(glance) => working(&mut row, &glance),
         None => {
             let (word, role) = state(app, open);
-            let wide = ctx.measure(&word.to_uppercase(), &ctx.styles.tag(role));
-            if wide <= line.w {
-                cap(ctx, &mut line, word, role);
-            }
+            row.spans.push(Span::named(word.to_uppercase(), role));
         }
     }
+    row.end.push(
+        Span::named("? keys", Role::Faint)
+            .on(Target::KeysPopup)
+            .lit(),
+    );
+    status(ctx, room, row);
 }
 
 /// A tab each input the drawer takes: its terminal, the agent's line, `:` and `?`.
-fn inputs(ui: &Ui) -> Vec<Tab<'static, Target>> {
+fn inputs(ui: &Ui) -> Vec<Span<'static>> {
     let shown = ui.input();
     let each = [
-        ("terminal", None),
-        ("agent", Some(Band::Agent)),
+        ("TERMINAL", None),
+        ("AGENT", Some(Band::Agent)),
         (":", Some(Band::Command)),
         ("?", Some(Band::Find)),
     ];
     each.into_iter()
-        .map(|(label, band)| Tab::new(label, Target::DrawerInput(band), band == shown))
+        .flat_map(|(label, band)| tab(label, (band == shown, Target::DrawerInput(band))))
         .collect()
 }
 
-/// `? keys` at the right of `room`, while it fits.
-fn keys(ctx: &mut Ctx, room: &mut Rect) {
-    let (ground, hover) = (ctx.styles.ground(), ctx.styles.glass_hover());
-    let keys = Button::new("? keys", Target::KeysPopup, Role::Faint, ground);
-    let keys = keys.flat().hover(hover);
-    if keys.width(ctx) <= room.w {
-        keys.right(ctx, room, ctx.tokens.md);
+/// `RUNNING`, what the agent does, and how long; a click brings `AGENT` up.
+fn working(row: &mut Row<'static>, glance: &Glance) {
+    row.target = Some(Target::ViewTab(View::Agent));
+    let word = if glance.running { "RUNNING" } else { "WORKING" };
+    let doing = glance.doing.clone().unwrap_or_default();
+    row.spans.extend([
+        Span::named(word, Role::Accent),
+        Span::gap(1),
+        Span::thin(doing, Role::Muted).face(Face::Code),
+    ]);
+    let since = glance.steps.last().and_then(|one| one.at).or(glance.since);
+    if let Some(since) = since {
+        row.end.extend([
+            Span::since(Since::Lasted(since), Role::Accent),
+            Span::gap(2),
+        ]);
     }
 }
 
@@ -87,21 +96,6 @@ fn works(app: &AppState, open: &Open) -> bool {
         .and_then(|one| one.entries().last());
     let stopped = matches!(last, Some(Entry::Interrupted));
     !stopped && agent.is_some_and(|one| one.activity.status == AgentStatus::Working)
-}
-
-/// `RUNNING`, what the agent does, and how long; a click brings `AGENT` up.
-fn working(ctx: &mut Ctx, line: Rect, glance: &Glance) {
-    glass_hoverable(ctx, line, Target::ViewTab(View::Agent));
-    let mut room = line;
-    let since = glance.steps.last().and_then(|one| one.at).or(glance.since);
-    if let Some(since) = since {
-        let took = lasted(since.age_at(ctx.now));
-        Label::new(&took, ctx.styles.log(Role::Accent)).right(ctx, &mut room, ctx.tokens.sm);
-    }
-    let word = if glance.running { "running" } else { "working" };
-    cap(ctx, &mut room, word, Role::Accent);
-    let doing = glance.doing.as_deref().unwrap_or_default();
-    Label::new(doing, ctx.styles.code(Role::Muted)).draw(ctx, room);
 }
 
 /// The agent's state in a word while it does not work.
