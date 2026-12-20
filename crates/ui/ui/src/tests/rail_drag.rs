@@ -117,7 +117,7 @@ fn a_section_s_heading_folds_its_sessions_away_and_opens_them_again() {
 }
 
 #[test]
-fn colon_opens_the_held_row_s_menu_under_it_and_esc_closes_it() {
+fn comma_opens_the_held_row_s_menu_under_it_and_esc_closes_it() {
     use crate::input::Key;
     use crate::tests::press;
     let app = four();
@@ -125,7 +125,7 @@ fn colon_opens_the_held_row_s_menu_under_it_and_esc_closes_it() {
         focus: crate::Focus::Rail,
         ..Ui::default()
     };
-    for key in [Key::Char('G'), Key::Char(':')] {
+    for key in [Key::Char('G'), Key::Char(',')] {
         let (_, hits) = drawn(&app, &ui);
         let input = crate::input::Input::Key {
             key,

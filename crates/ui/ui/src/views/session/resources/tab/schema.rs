@@ -67,6 +67,7 @@ fn rows(
     let folding = |path: &str| Folding {
         target: Target::SchemaField(path.to_string()),
         head: false,
+        open: true,
     };
     let (row, back) = match field.fields.is_empty() {
         false => {

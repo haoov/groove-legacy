@@ -159,7 +159,10 @@ fn halved(action: Action, ui: &mut Ui, app: &AppState) {
     }
     ui.focus = match (beside, forward) {
         (true, _) => self::beside(ui, forward),
-        (false, true) => Focus::Drawer,
+        (false, true) => {
+            ui.agent.line_mut().input.set_normal();
+            Focus::Drawer
+        }
         (false, false) => Focus::Middle,
     };
 }

@@ -206,6 +206,7 @@ fn menu_over(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), but
             corner,
             of,
             opened,
+            acts: Vec::new(),
         };
         ui.overlay = Some(crate::Overlay::Menu(menu));
     }

@@ -1,9 +1,9 @@
-//! What opens over every surface: the actions menu, the asking box and the command line's band.
+//! What opens over every surface: the menu, the asking box, the command line's band, which-key.
 
 pub mod actions;
 pub mod asking;
-pub mod keys;
 pub mod prompt;
+pub mod which;
 
 use groove_types::Revision;
 

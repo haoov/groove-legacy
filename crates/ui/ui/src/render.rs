@@ -53,9 +53,7 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
         if ui.line_shown() && (ui.board.open || ui.settings.open) {
             overlays::prompt::draw(&mut ctx, app, ui, open);
         }
-        if let Some(crate::Overlay::Keys(filter)) = &ui.overlay {
-            overlays::keys::draw(&mut ctx, app, ui, filter);
-        }
+        overlays::which::draw(&mut ctx, app, ui);
     }
     (frame, hits)
 }

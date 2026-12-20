@@ -27,6 +27,7 @@ mod panes;
 mod plan;
 pub(crate) mod prompt;
 mod rail;
+mod resize;
 mod resources;
 mod settings;
 pub(crate) mod slash;
@@ -64,14 +65,13 @@ pub(super) fn key_input(
     if ui.asking().is_some() {
         return super::pointer::keyed((key, mods), ui);
     }
-    if let Some(crate::Overlay::Keys(filter)) = ui.overlay.as_mut() {
-        let (closed, sent) = keys_closed((key, mods), filter, &keymap);
-        if closed {
-            ui.overlay = None;
-        }
+    if let Some(sent) = menu::in_menu((key, mods), ui, app, seen) {
         return sent;
     }
-    if let Some(sent) = menu::in_menu((key, mods), ui, app, seen) {
+    if ui.resizing {
+        return resize::keyed(key, ui, seen.1);
+    }
+    if let Some(sent) = normal::led((key, mods), ui, app, seen) {
         return sent;
     }
     let (key, mods) = moves::arrowed((key, mods), (ui, app), &keymap);
@@ -79,13 +79,7 @@ pub(super) fn key_input(
     let reached = |one: &Action| !panel || board::reaches(*one);
     if let Some(action) = keymap.app(key, mods).filter(reached) {
         if let Some(nudge) = moves::nudge(action) {
-            let inside = ui.focus.in_middle();
-            if inside && ui.session.nudge(nudge) {
-                return Vec::new();
-            }
-            super::pointer::nudged(ui, nudge, seen.1);
-            let keep = groove_controllers::config::Command::KeepPanes(ui.split.panes());
-            return vec![Command::Config(keep)];
+            return resize::nudged(nudge, ui, seen.1);
         }
         return app::run(action, ui, app);
     }
@@ -185,7 +179,10 @@ fn to_focused(
             prompt::keyed((key, mods), ui, app)
         }
         Focus::Middle => in_file(key, mods, (ui, app), keymap),
-        Focus::Drawer => to_shell(key, mods, app).into_iter().collect(),
+        Focus::Drawer if ui.key_mode(app) == crate::KeyMode::Insert => {
+            to_shell(key, mods, app).into_iter().collect()
+        }
+        Focus::Drawer => Vec::new(),
         Focus::Sidebar => in_sidebar((key, mods), ui, app, seen),
         Focus::Rail => rail::entered(key, ui, app, seen),
     }
@@ -206,20 +203,6 @@ fn bound(action: Action, key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState)
     vec![Command::Config(
         groove_controllers::config::Command::Rebind(keymap),
     )]
-}
-
-/// A key in the `?` popup: whether it closes it, and what it sends.
-fn keys_closed(
-    (key, mods): (Key, Modifiers),
-    filter: &mut crate::components::Input,
-    keymap: &Keymap,
-) -> (bool, Vec<Command>) {
-    match key {
-        Key::Escape => (!inputs::escaped(filter), Vec::new()),
-        Key::Char('?') if filter.is_empty() => (true, Vec::new()),
-        Key::Enter => (false, Vec::new()),
-        key => (false, inputs::typing((key, mods), filter, keymap).sent),
-    }
 }
 
 /// What a keymap action does, as its chord does it.

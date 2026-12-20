@@ -45,6 +45,7 @@ pub(crate) fn blocks<'a>(app: &'a AppState, ui: &Ui, cols: usize) -> Vec<(u64, I
         let back = dirs.last().map(|(_, path)| Folding {
             target: Target::Group(path.clone()),
             head: false,
+            open: true,
         });
         out.item(&one.path);
         let mut row = match one.kind {

@@ -4,18 +4,18 @@ use groove_controllers::{AppState, Command, workspace};
 use groove_ui_kit::base::ctx::Metrics;
 
 use super::super::Key;
-use crate::Ui;
-use crate::grid::{Blocks, Grid, Pane, Row, RowKey, Sight, kept, scrolled, walked};
+use crate::grid::{Blocks, Grid, Pane, RowKey, Sight, kept, scrolled, walked};
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
+use crate::{Acted, Ui};
 
 /// What the key does on the held row, read before the grid lets go of the state.
 enum Then {
     Press(Target, Option<RowKey>),
     Copy(String),
     Walk(Option<RowKey>, f32),
-    Menu(Option<Target>, (f32, f32)),
-    Split(Option<Target>),
+    Menu((Option<Target>, Vec<Acted>), (f32, f32)),
+    Split(Option<Target>, bool),
 }
 
 /// What a NORMAL key does on pane `P`; `None` when it is none of the pane's keys.
@@ -41,11 +41,13 @@ pub(crate) fn keyed<P: Pane>(
             P::place_mut(ui).scroll = scroll;
             P::hold(ui, app, held)
         }
-        Then::Menu(target, at) => {
-            super::super::pointer::menu::opened_at(target, at, ui, app, seen);
+        Then::Menu(held, at) => {
+            super::super::pointer::menu::opened_at(held, at, ui, app, seen);
             Vec::new()
         }
-        Then::Split(target) => super::super::pointer::menu::split(target, ui).unwrap_or_default(),
+        Then::Split(target, beside) => {
+            super::super::pointer::menu::split(target, ui, beside).unwrap_or_default()
+        }
     })
 }
 
@@ -65,29 +67,23 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
     let held = now.and_then(|at| grid.line(at)).map(|(row, _)| row);
     Some(match act {
         Normal::Copy => Then::Copy(held?.text(seen.1.now)),
-        Normal::Split => Then::Split(held?.target.clone()),
+        Normal::Beside => Then::Split(held?.target.clone(), true),
+        Normal::Below => Then::Split(held?.target.clone(), false),
         Normal::Menu => {
             let last = now? + grid.chain(now?).max(1) - 1;
-            let y = laid.room.y + sight.y(last, scroll) + sight.line;
-            Then::Menu(held?.target.clone(), (laid.room.x, y))
+            let at = (
+                laid.room.x,
+                laid.room.y + sight.y(last, scroll) + sight.line,
+            );
+            menu::<P>(held?, at, ui, app)
         }
-        Normal::Fold => folded(&grid, now?, held?.fold.clone()?.target),
-        Normal::Open => {
-            let held = held?;
-            match (held.entered().cloned(), &held.fold) {
-                (Some(target), _) => Then::Press(target, None),
-                (None, Some(fold)) => folded(&grid, now?, fold.target.clone()),
-                (None, None) => return None,
-            }
-        }
+        Normal::Fold | Normal::FoldOpen | Normal::FoldClose => fold(&grid, now?, held?, act)?,
+        Normal::Out => out(&grid, sight, (now?, held?), scroll)?,
+        Normal::Open => opened(&grid, now?, held?)?,
         Normal::Left | Normal::Right => {
             let [left, right] = held?.sides.clone()?;
             let side = if act == Normal::Left { left } else { right };
             Then::Press(side, held_key)
-        }
-        Normal::Act(key) => {
-            let own = held.and_then(|row| found(&row.acts, key));
-            Then::Press(own.or_else(|| found(&P::acts(app, ui), key))?, None)
         }
         _ => {
             let (to, scroll) = walked(act, sight, || grid.heads(), (now, scroll))?;
@@ -100,6 +96,58 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
     })
 }
 
+/// The held row's fold pressed: `zo` only while it is shut, `zc` only while it is open.
+fn fold<B: Blocks<Target = crate::hit::Target>>(
+    grid: &Grid<B>,
+    at: usize,
+    held: &crate::grid::Row,
+    act: Normal,
+) -> Option<Then> {
+    let fold = held.fold.clone()?;
+    let stays = (act == Normal::FoldOpen && fold.open) || (act == Normal::FoldClose && !fold.open);
+    (!stays).then(|| folded(grid, at, fold.target))
+}
+
+/// Enter on the held row: what it enters, else its fold pressed.
+fn opened<B: Blocks<Target = crate::hit::Target>>(
+    grid: &Grid<B>,
+    at: usize,
+    held: &crate::grid::Row,
+) -> Option<Then> {
+    match (held.entered().cloned(), &held.fold) {
+        (Some(target), _) => Some(Then::Press(target, None)),
+        (None, Some(fold)) => Some(folded(grid, at, fold.target.clone())),
+        (None, None) => None,
+    }
+}
+
+/// `h` on a list: a row in a fold walks to its head, an open head shuts.
+fn out<B: Blocks<Target = crate::hit::Target>>(
+    grid: &Grid<B>,
+    sight: Sight,
+    (at, held): (usize, &crate::grid::Row),
+    scroll: f32,
+) -> Option<Then> {
+    let fold = held.fold.clone()?;
+    if fold.head {
+        return fold.open.then(|| folded(grid, at, fold.target));
+    }
+    let head = grid.head_of(at, &fold.target)?;
+    let scroll = sight.showing(head, scroll);
+    Some(Then::Walk(grid.key_at(head), scroll))
+}
+
+/// The held row's menu, opened at `at` under it.
+fn menu<P: Pane>(held: &crate::grid::Row, at: (f32, f32), ui: &Ui, app: &AppState) -> Then {
+    Then::Menu((held.target.clone(), acts::<P>(held, ui, app)), at)
+}
+
+/// The held row's actions, then those of every row of pane `P`.
+fn acts<P: Pane>(held: &crate::grid::Row, ui: &Ui, app: &AppState) -> Vec<Acted> {
+    let all = held.acts.iter().cloned().chain(P::acts(app, ui));
+    acted(ui.region(app), all)
+}
+
 /// The fold `target` pressed, its head held.
 fn folded<B: Blocks<Target = crate::hit::Target>>(
     grid: &Grid<B>,
@@ -110,10 +158,16 @@ fn folded<B: Blocks<Target = crate::hit::Target>>(
     Then::Press(target, head)
 }
 
-fn found(acts: &[(char, Target)], key: char) -> Option<Target> {
-    acts.iter()
-        .find(|(one, _)| *one == key)
-        .map(|(_, target)| target.clone())
+/// The row's actions as its menu lists them, the first of each key, named by the key table.
+fn acted(region: crate::Region, acts: impl Iterator<Item = (char, Target)>) -> Vec<Acted> {
+    let mut out: Vec<Acted> = Vec::new();
+    for (key, target) in acts {
+        let label = crate::keymap::action(region, key).unwrap_or("act");
+        if out.iter().all(|one| one.key != key) {
+            out.push(Acted { key, label, target });
+        }
+    }
+    out
 }
 
 /// What enter presses on pane `P`'s held row.
@@ -121,13 +175,6 @@ pub(crate) fn held<P: Pane>(ui: &Ui, app: &AppState, hits: &Hits) -> Option<Targ
     let grid = P::grid(app, ui, P::laid(hits).cols)?;
     let at = grid.find(P::held(app, ui)?)?;
     grid.line(at)?.0.entered().cloned()
-}
-
-/// Pane `P`'s held row.
-pub(crate) fn held_row<P: Pane>(ui: &Ui, app: &AppState, hits: &Hits) -> Option<Row<'static>> {
-    let grid = P::grid(app, ui, P::laid(hits).cols)?;
-    let at = grid.find(P::held(app, ui)?)?;
-    Some(grid.line(at)?.0.clone())
 }
 
 /// The act of a bare key on the rows of Settings, the board or the sidebar.
@@ -140,9 +187,8 @@ pub(crate) fn bare(key: Key) -> Option<Normal> {
         Key::Char('g') => Normal::Top,
         Key::Char('G') => Normal::Bottom,
         Key::Char('y') => Normal::Copy,
-        Key::Char(':') => Normal::Menu,
-        Key::Char('O') => Normal::Split,
-        Key::Enter | Key::Char(' ') => Normal::Open,
+        Key::Char(',') => Normal::Menu,
+        Key::Enter => Normal::Open,
         _ => return None,
     })
 }

@@ -30,6 +30,7 @@ mod grounds;
 mod hover;
 mod keymap;
 mod keymode;
+mod leader;
 mod manual;
 mod mapping;
 mod menu_rows;

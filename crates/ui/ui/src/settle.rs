@@ -29,6 +29,7 @@ impl Ui {
         self.unfound();
         self.refound(app);
         self.kept_mode(app);
+        crate::views::rail::let_go(self);
         crate::views::session::diff::blocks::follow(self, app);
     }
 
@@ -87,12 +88,7 @@ impl Ui {
             self.swap_resources(was.0.clone(), now.0.clone());
             self.swap_panes(was.0, now.0.clone());
         }
-        let ends = |one: &Overlay| {
-            matches!(
-                one,
-                Overlay::Asking(_) | Overlay::Menu(_) | Overlay::Keys(_)
-            )
-        };
+        let ends = |one: &Overlay| matches!(one, Overlay::Asking(_) | Overlay::Menu(_));
         if self.overlay.as_ref().is_some_and(ends) {
             self.overlay = None;
         }

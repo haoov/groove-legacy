@@ -23,20 +23,36 @@ pub(super) fn in_menu(
             return Some(Vec::new());
         }
         _ if mods.ctrl || mods.alt => return None,
-        Key::Enter => return Some(picked(ui, app, seen.0)),
+        Key::Enter => return Some(picked(ui, app, seen)),
         Key::Down | Key::Char('j') => Normal::Down,
         Key::Up | Key::Char('k') => Normal::Up,
         Key::Char('g') => Normal::Top,
         Key::Char('G') => Normal::Bottom,
+        Key::Char(key) => return Some(lettered(key, ui, app, seen)),
         _ => return None,
     };
     Some(super::grid::keyed::<MenuPane>(act, ui, app, seen).unwrap_or_default())
 }
 
 /// The held row picked, as a click on it would.
-fn picked(ui: &mut Ui, app: &AppState, hits: &Hits) -> Vec<Command> {
-    match super::grid::held::<MenuPane>(ui, app, hits) {
+fn picked(ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Vec<Command> {
+    let held = super::grid::held::<MenuPane>(ui, app, seen.0);
+    if let Some(act) = crate::input::pointer::act_picked(&held, ui) {
+        return crate::input::pointer::pressed(act, ui, app, seen);
+    }
+    match held {
         Some(Target::MenuRow(at)) => crate::input::pointer::menu_chosen(at, ui),
         _ => Vec::new(),
     }
+}
+
+/// The row action on `key` pressed; the menu closes on any letter.
+fn lettered(key: char, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Vec<Command> {
+    let act = ui
+        .menu()
+        .and_then(|menu| menu.acts.iter().find(|one| one.key == key));
+    let act = act.map(|one| one.target.clone());
+    ui.overlay = None;
+    act.map(|act| crate::input::pointer::pressed(act, ui, app, seen))
+        .unwrap_or_default()
 }

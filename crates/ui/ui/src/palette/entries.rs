@@ -77,20 +77,27 @@ fn worktrees(open: &Open) -> Vec<Entry> {
 
 /// The session thrown away: here alone for a task's, with its name for an explorer.
 fn owned(open: &Open) -> Vec<Entry> {
-    let session = open.session.id.clone();
     if open.session.task.is_some() {
-        let away = Command::Session(session::Command::DeleteLocal { session });
         return vec![Entry::command(
             "session delete",
             "Delete the session locally",
-            away,
+            away(open),
         )];
     }
-    let delete = Command::Session(session::Command::Delete { session });
+    let delete = away(open);
     vec![
         Entry::flow("session rename", "Rename explorer", Action::RenameExplorer),
         Entry::command("session delete", "Delete session", delete),
     ]
+}
+
+/// What `session delete` sends: a task's session deleted here alone, an explorer for good.
+pub fn away(open: &Open) -> Command {
+    let session = open.session.id.clone();
+    match open.session.task {
+        Some(_) => Command::Session(session::Command::DeleteLocal { session }),
+        None => Command::Session(session::Command::Delete { session }),
+    }
 }
 
 /// Closing this session, pausing or resuming it, and putting it on top of its section.

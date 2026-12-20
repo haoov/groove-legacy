@@ -36,7 +36,7 @@ pub(super) use self::board::{toggled as board_toggled, went as board_went};
 pub(super) use self::drag::nudged;
 use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
-pub(crate) use self::menu::menu_chosen;
+pub(crate) use self::menu::{act_picked, menu_chosen};
 use self::menu::{chosen, select_worktree};
 use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
@@ -131,20 +131,13 @@ fn click(
 ) -> Vec<Command> {
     let target = hits.at(x, y);
     if ui.menu().is_some() {
-        return chosen(target, ui);
+        return match menu::act_picked(&target, ui) {
+            Some(act) => pressed(act, ui, app, (hits, metrics)),
+            None => chosen(target, ui),
+        };
     }
     if ui.asking().is_some() {
         return asking::clicked(target, ui);
-    }
-    if matches!(ui.overlay, Some(crate::Overlay::Keys(_))) {
-        if target != Some(Target::Popup) {
-            ui.overlay = None;
-        }
-        return Vec::new();
-    }
-    if target == Some(Target::KeysPopup) {
-        ui.open_keys();
-        return Vec::new();
     }
     if let Some(closed) = settings::outside(ui, hits, (&target, x, y)) {
         return closed;

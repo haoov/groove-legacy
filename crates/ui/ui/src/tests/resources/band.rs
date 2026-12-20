@@ -41,12 +41,14 @@ fn r_and_s_on_an_application_s_band_refresh_it_and_ask_its_sync() {
     let (app, mut ui) = opened_application(failing());
     ui.focus = Focus::Middle;
     key(&app, &mut ui, 'g');
+    key(&app, &mut ui, ',');
     let sent = key(&app, &mut ui, 'r');
     let refreshed = matches!(
         sent.as_slice(),
         [Command::Cluster(Cluster::ArgoRefresh { hard: false, .. })]
     );
     assert!(refreshed, "{sent:?}");
+    key(&app, &mut ui, ',');
     key(&app, &mut ui, 's');
     assert!(ui.overlay.is_some(), "the sync asked");
 }
@@ -55,7 +57,7 @@ fn r_and_s_on_an_application_s_band_refresh_it_and_ask_its_sync() {
 fn p_on_the_list_s_band_pins_it_as_its_click_does() {
     let (app, mut ui) = super::listing();
     ui.focus = Focus::Middle;
-    let pinned = keys(&app, &mut ui, "jkkkkp");
+    let pinned = keys(&app, &mut ui, "jkkkk,p");
     assert!(!pinned.is_empty(), "the band answers p");
     assert_eq!(pinned, hit(&app, &mut ui, Target::ResourcePin));
 }

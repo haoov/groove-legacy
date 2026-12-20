@@ -241,11 +241,11 @@ fn the_arrows_walk_the_rows_in_the_order_drawn() {
         ..Ui::default()
     };
     let none = crate::input::Modifiers::default();
-    let walked = crate::tests::press(crate::input::Key::Down, none, &mut ui, &app);
-    let select = groove_controllers::session::Command::Select {
-        session: SessionId::new("a"),
-    };
-    assert_eq!(walked, [groove_controllers::Command::Session(select)]);
+    crate::tests::press(crate::input::Key::Down, none, &mut ui, &app);
+    assert_eq!(
+        super::rail_keys::held(&app, &ui),
+        super::rail_keys::rows_of("a")
+    );
 }
 
 #[test]

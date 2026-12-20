@@ -8,7 +8,6 @@ use crate::grid::{Pane, Sight};
 use crate::hit::Hits;
 use crate::keymap::Normal;
 use crate::views::session::agent_pane::chat::ChatPane;
-use crate::views::session::agent_pane::proposed::ProposedAct;
 
 pub(super) fn acted(
     act: Normal,
@@ -16,12 +15,6 @@ pub(super) fn acted(
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
-    let act = match act {
-        Normal::Proposal(ProposedAct::Run) => Normal::Act('r'),
-        Normal::Proposal(ProposedAct::Edit) => Normal::Act('e'),
-        Normal::Proposal(ProposedAct::Drop) => Normal::Act('d'),
-        other => other,
-    };
     super::grid::keyed::<ChatPane>(act, ui, app, seen)
 }
 

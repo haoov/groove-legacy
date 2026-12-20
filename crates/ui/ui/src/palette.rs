@@ -9,7 +9,7 @@ mod mr;
 use groove_controllers::Command;
 
 pub use actions::Act;
-pub use entries::entries;
+pub use entries::{away, entries};
 pub(crate) use flow::kind_choices;
 pub use flow::{Action, CLONE, Flow, Prompt, kind_chosen};
 

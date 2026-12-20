@@ -35,6 +35,12 @@ pub struct Ui {
     pub recent: crate::finder::Recent,
     /// What `/` searches on the pane that has the keys.
     pub slash: Option<crate::grid::Slash>,
+    /// The keys of a prefix pressed, waiting for the key after them.
+    pub prefix: String,
+    /// When its first key was pressed, in the frame's ticks.
+    pub prefixed: u64,
+    /// RESIZE mode is on.
+    pub resizing: bool,
 }
 
 /// What stands over the surface, one at a time.
@@ -44,8 +50,6 @@ pub enum Overlay {
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
     Asking(Asking),
-    /// The keys of the region that has them, narrowed to what is typed.
-    Keys(Box<crate::components::Input>),
 }
 
 /// What the pointer's button holds while it is down.
@@ -161,12 +165,6 @@ impl Ui {
             Some(Overlay::Menu(one)) => Some(one),
             _ => None,
         }
-    }
-
-    /// The `?` popup open on its top row, nothing typed.
-    pub(crate) fn open_keys(&mut self) {
-        self.overlay = Some(Overlay::Keys(Default::default()));
-        self.popup.place = Default::default();
     }
 
     /// `ask` asked in the popup.

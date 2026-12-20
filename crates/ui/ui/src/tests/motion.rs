@@ -62,6 +62,7 @@ fn menu() -> crate::Menu {
         at: (200.0, 200.0),
         corner: crate::Corner::TopLeft,
         opened: Default::default(),
+        acts: Vec::new(),
         of: crate::Of::LogRanges,
     }
 }

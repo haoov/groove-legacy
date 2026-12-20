@@ -6,11 +6,12 @@ use crate::editor::Editing;
 use crate::input::Key;
 use crate::{Focus, Ui};
 
-/// NORMAL keys command, INSERT keys type.
+/// NORMAL keys command, INSERT keys type, RESIZE keys move the pane's boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyMode {
     Normal,
     Insert,
+    Resize,
 }
 
 /// The region the keys go to, as the NORMAL keys tell them apart.
@@ -36,14 +37,6 @@ pub enum Region {
 }
 
 impl Region {
-    /// The key mode the region opens in.
-    pub fn first(self) -> KeyMode {
-        match self {
-            Region::Terminal => KeyMode::Insert,
-            _ => KeyMode::Normal,
-        }
-    }
-
     /// Whether NORMAL keeps a bare key from the region: it would type there.
     pub fn holds_back(self, key: Key) -> bool {
         let edits = matches!(
@@ -77,6 +70,9 @@ impl Ui {
 
     /// INSERT while a field types; else the region's own, or the one it was switched to.
     pub fn key_mode(&self, app: &AppState) -> KeyMode {
+        if self.resizing {
+            return KeyMode::Resize;
+        }
         let finding = self.session.find.as_ref().is_some_and(|one| one.typing)
             || crate::input::slashed(self, app).is_some();
         let field = crate::input::field_typed(self, app);
@@ -92,14 +88,14 @@ impl Ui {
         let here = (self.focus, self.region(app));
         match self.switched {
             Some((at, mode)) if at == here => mode,
-            _ => here.1.first(),
+            _ => KeyMode::Normal,
         }
     }
 
     /// The region that has the keys put in `mode` until they leave it.
     pub fn switch_mode(&mut self, app: &AppState, mode: KeyMode) {
         let here = (self.focus, self.region(app));
-        self.switched = (mode != here.1.first()).then_some((here, mode));
+        self.switched = (mode != KeyMode::Normal).then_some((here, mode));
     }
 
     /// The switch dropped once the keys left the region it was made in.

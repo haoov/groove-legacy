@@ -22,6 +22,7 @@ pub(super) fn acted(
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
                 opened: Default::default(),
+                acts: Vec::new(),
                 of: Of::Mapping(choices(app, *source, *slot)),
             }));
             return Some(Vec::new());
@@ -32,6 +33,7 @@ pub(super) fn acted(
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
                 opened: Default::default(),
+                acts: Vec::new(),
                 of: Of::Hues(context.clone()),
             }));
             return Some(Vec::new());

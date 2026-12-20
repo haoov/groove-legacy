@@ -52,32 +52,24 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
 }
 
 #[test]
-fn space_opens_the_file_and_the_sidebar_keeps_the_keys() {
-    let app = with_files(&["a.rs", "b.rs"]);
-    let mut ui = sidebar_ui();
-    key(Key::Down, &mut ui, &app);
-    let entered = key(Key::Enter, &mut ui.clone(), &app);
-    let opened = key(Key::Char(' '), &mut ui, &app);
-    assert!(!opened.is_empty() && opened == entered, "{opened:?}");
-    assert_eq!(ui.focus, Focus::Sidebar);
-    key(Key::Down, &mut ui, &app);
-    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
-}
-
-#[test]
-fn j_walks_the_worktree_and_space_folds_the_folder_held() {
+fn j_walks_the_worktree_l_opens_the_folder_and_h_goes_up_then_shuts_it() {
     let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
     ui.focus = Focus::Sidebar;
     key(Key::Char('j'), &mut ui, &app);
     assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
-    key(Key::Char(' '), &mut ui, &app);
-    assert!(ui.session.opened.contains("src"), "space opens it");
+    key(Key::Char('l'), &mut ui, &app);
+    assert!(ui.session.opened.contains("src"), "l opens it");
     key(Key::Char('j'), &mut ui, &app);
     assert_eq!(held(&app, &ui), Some(Target::File("src/one.rs".into())));
-    key(Key::Char('k'), &mut ui, &app);
-    key(Key::Char(' '), &mut ui, &app);
-    assert!(!ui.session.opened.contains("src"), "space shuts it");
-    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
+    key(Key::Char('h'), &mut ui, &app);
+    assert_eq!(
+        held(&app, &ui),
+        Some(Target::Dir("src".into())),
+        "h goes up"
+    );
+    assert!(ui.session.opened.contains("src"));
+    key(Key::Char('h'), &mut ui, &app);
+    assert!(!ui.session.opened.contains("src"), "h shuts it");
     key(Key::Char('j'), &mut ui, &app);
     assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
     assert_eq!(ui.focus, Focus::Sidebar, "the keys stay");
@@ -117,4 +109,45 @@ fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
         closed.iter().any(|one| one.id() == "workspace.close_file"),
         "{closed:?}"
     );
+}
+
+#[test]
+fn o_opens_the_file_held_and_the_sidebar_keeps_the_keys() {
+    let app = with_files(&["a.rs", "b.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Down, &mut ui, &app);
+    let entered = key(Key::Enter, &mut ui.clone(), &app);
+    let opened = key(Key::Char('o'), &mut ui, &app);
+    assert!(!opened.is_empty() && opened == entered, "{opened:?}");
+    assert_eq!(ui.focus, Focus::Sidebar);
+    key(Key::Down, &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
+}
+
+#[test]
+fn shift_y_copies_the_held_file_s_absolute_path_and_t_lists_the_change_as_a_tree() {
+    let app = with_files(&["a.rs", "b.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Down, &mut ui, &app);
+    let root = app.session.selected_worktree().map(|one| one.path.clone());
+    let text = format!("{}/a.rs", root.expect("a worktree"));
+    let copied = groove_controllers::workspace::Command::CopyText { text };
+    assert_eq!(
+        key(Key::Char('Y'), &mut ui, &app),
+        [Command::Workspace(copied)]
+    );
+    let flat = ui.session.flat;
+    key(Key::Char('t'), &mut ui, &app);
+    assert_eq!(ui.session.flat, !flat);
+}
+
+#[test]
+fn r_names_the_held_file_again_in_the_tree() {
+    let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
+    ui.focus = Focus::Sidebar;
+    key(Key::Char('G'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
+    key(Key::Char('r'), &mut ui, &app);
+    let naming = ui.session.naming.as_ref().expect("the name field");
+    assert_eq!(naming.field.text(), "top.rs");
 }

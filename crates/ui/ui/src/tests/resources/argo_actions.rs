@@ -111,6 +111,7 @@ fn s_on_an_out_of_sync_resource_row_asks_its_sync_alone() {
     let (kind, path) = (key_of("Deployment"), key_of(path));
     tab.place.held = Some((kind, path, 0));
     let none = crate::input::Modifiers::default();
+    crate::tests::press(crate::input::Key::Char(','), none, &mut ui, &app);
     crate::tests::press(crate::input::Key::Char('s'), none, &mut ui, &app);
     let Some(Asking::Row(written)) = ui.asking() else {
         panic!("the sync asked: {:?}", ui.overlay);

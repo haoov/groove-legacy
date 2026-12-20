@@ -330,7 +330,7 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
 /// The view and commands `key` gives on the last worktree row, walked up from the foot.
 fn entered(
     app: &AppState,
-    key: crate::input::Key,
+    keys: &[crate::input::Key],
 ) -> (
     crate::views::session::View,
     Vec<groove_controllers::Command>,
@@ -348,7 +348,7 @@ fn entered(
     };
     press(crate::input::Key::Char('G'), &mut ui);
     for _ in 0..3 {
-        let sent = press(key, &mut ui);
+        let sent: Vec<_> = keys.iter().flat_map(|key| press(*key, &mut ui)).collect();
         if ui.session.view != crate::views::session::View::Overview || sent.iter().any(selects) {
             return (ui.session.view, sent);
         }
@@ -362,15 +362,18 @@ fn o_on_a_worktree_opens_forge_with_an_mr_and_diff_without() {
     use crate::input::Key;
     use crate::views::session::View;
     let app = open_with(None);
-    let (view, sent) = entered(&app, Key::Char('o'));
+    let (view, sent) = entered(&app, &[Key::Char(','), Key::Char('o')]);
     assert_eq!(view, View::Forge);
     assert!(sent.iter().any(selects), "{sent:?}");
-    assert_eq!(entered(&full_app(), Key::Char('o')).0, View::Diff);
+    assert_eq!(
+        entered(&full_app(), &[Key::Char(','), Key::Char('o')]).0,
+        View::Diff
+    );
 }
 
 #[test]
 fn enter_on_a_worktree_selects_it_and_stays_on_the_overview() {
-    let (view, sent) = entered(&open_with(None), crate::input::Key::Enter);
+    let (view, sent) = entered(&open_with(None), &[crate::input::Key::Enter]);
     assert!(sent.iter().any(selects), "{sent:?}");
     assert_eq!(view, crate::views::session::View::Overview);
 }

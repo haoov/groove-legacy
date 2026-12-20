@@ -45,6 +45,7 @@ fn a_body_row_in_a_later_block_finds_its_head() {
     later.fold = Some(Folding {
         target: STEPS,
         head: false,
+        open: true,
     });
     let blocks = Laid(vec![vec![Row::blank()], head, vec![Row::blank(), later]]);
     let grid = Grid::new(blocks);

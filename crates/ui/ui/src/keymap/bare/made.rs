@@ -11,6 +11,7 @@ pub(super) const fn bare(
     act: Normal,
 ) -> Bare {
     Bare {
+        prefix: "",
         key,
         ctrl,
         shown,
@@ -18,6 +19,24 @@ pub(super) const fn bare(
         group,
         regions,
         act,
+    }
+}
+
+/// `z` then `key`.
+pub(super) const fn zed(
+    (key, shown): (char, &'static str),
+    label: &'static str,
+    regions: &'static [Region],
+    act: Normal,
+) -> Bare {
+    Bare {
+        prefix: "z",
+        ..bare(
+            (Key::Char(key), false, shown),
+            (label, "Fold"),
+            regions,
+            act,
+        )
     }
 }
 

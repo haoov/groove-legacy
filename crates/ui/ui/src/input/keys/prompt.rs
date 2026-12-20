@@ -34,6 +34,9 @@ pub(crate) fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Com
     };
     ui.focus = crate::Focus::Drawer;
     ui.set_input(band);
+    if band.is_some() {
+        ui.agent.line_mut().input.set_insert();
+    }
     match app.shell.live(&session) {
         true => Vec::new(),
         false => {

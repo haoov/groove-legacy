@@ -27,7 +27,7 @@ impl Over {
     fn of(overlay: &Overlay) -> Option<Self> {
         match overlay {
             Overlay::Menu(_) => Some(Over::Menu),
-            Overlay::Asking(_) | Overlay::Keys(_) => None,
+            Overlay::Asking(_) => None,
         }
     }
 }

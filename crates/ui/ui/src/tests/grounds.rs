@@ -39,7 +39,7 @@ fn a_button_or_a_row_lights_a_ground_under_the_pointer() {
         .and_then(|one| one.worktrees.first())
         .map(|one| one.id.clone());
     let worktree = Target::Worktree(worktree.expect("a worktree"));
-    for target in [Target::KeysPopup, worktree] {
+    for target in [Target::NewExplorer, worktree] {
         let (still, lit) = (
             inside(&app, &mut ui, &target, false),
             inside(&app, &mut ui, &target, true),

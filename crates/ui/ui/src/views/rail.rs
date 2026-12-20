@@ -9,7 +9,7 @@ pub use drag::Slot;
 pub(crate) use drag::{landing, slot_at, top_of};
 pub(crate) use feed::FeedPane;
 pub(crate) use feed::tip::{Tip, draw as tip};
-pub(crate) use grid::SessionsPane;
+pub(crate) use grid::{SessionsPane, let_go};
 pub use order::Shut;
 pub(crate) use order::shown;
 

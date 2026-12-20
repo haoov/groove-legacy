@@ -25,6 +25,7 @@ fn path(one: &AppResource) -> String {
 /// The names `s` asks a sync for, on the row held.
 fn synced(ui: &mut Ui, app: &AppState) -> Vec<String> {
     let none = crate::input::Modifiers::default();
+    crate::tests::press(crate::input::Key::Char(','), none, ui, app);
     crate::tests::press(crate::input::Key::Char('s'), none, ui, app);
     let Some(Asking::Row(written)) = ui.asking() else {
         panic!("the sync asked: {:?}", ui.overlay);

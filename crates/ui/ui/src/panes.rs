@@ -77,9 +77,7 @@ impl SessionUi {
             .into_iter()
             .chain(offered.iter().copied())
             .find(|one| offered.contains(one) && !shown.contains(one));
-        let room = laid(&self.panes, self.view, UNIT, 0.0).rect_of(self.view);
-        let wide = room.is_some_and(|one| if beside { one.w } else { one.h } >= 2.0 * LEAST);
-        if let Some(other) = other.filter(|_| wide) {
+        if let Some(other) = other.filter(|_| self.roomy(beside)) {
             let cut = Pane::cut(beside, Pane::Keyed, Pane::Shows(other));
             self.panes.replace(&Pane::Keyed, cut);
         }
@@ -123,23 +121,22 @@ impl SessionUi {
         self.panes.nudge(across, step)
     }
 
-    /// `view` beside the pane with the keys, and the keys with it.
-    pub fn beside(&mut self, view: View) {
+    /// `view` in a new pane cut under or beside the one with the keys, which it takes.
+    pub fn cut_with(&mut self, view: View, beside: bool) {
         if self.shows(view) {
             return self.pick(view);
         }
-        let kept = self.view;
-        match self.panes.leaf_beside_keyed() {
-            Some(leaf) => {
-                self.panes.replace(&Pane::Keyed, Pane::Shows(kept));
-                self.panes.replace(&leaf, Pane::Keyed);
-            }
-            None => {
-                let cut = Pane::cut(true, Pane::Shows(kept), Pane::Keyed);
-                self.panes.replace(&Pane::Keyed, cut);
-            }
+        if self.roomy(beside) {
+            let cut = Pane::cut(beside, Pane::Shows(self.view), Pane::Keyed);
+            self.panes.replace(&Pane::Keyed, cut);
         }
         self.view = view;
+    }
+
+    /// Whether the pane with the keys has room for two that way.
+    fn roomy(&self, beside: bool) -> bool {
+        let room = laid(&self.panes, self.view, UNIT, 0.0).rect_of(self.view);
+        room.is_some_and(|one| if beside { one.w } else { one.h } >= 2.0 * LEAST)
     }
 
     /// `view` in a pane cut beside the one with the keys, which keeps them.

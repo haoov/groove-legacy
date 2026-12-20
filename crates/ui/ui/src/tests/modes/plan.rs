@@ -201,6 +201,12 @@ fn a_step_carried_above_another_moves_before_it_and_one_let_go_in_place_stays() 
     assert!(crate::tests::release(&mut ui, &app, &hits).is_empty());
 }
 
+/// `letter` picked in the held row's menu.
+fn acted(letter: char, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
+    key(',', ui, app);
+    key(letter, ui, app)
+}
+
 fn key(c: char, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
     let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
     let key = crate::input::Input::Key {
@@ -220,18 +226,22 @@ fn a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k() {
     let mut ticked = Vec::new();
     for _ in 0..40 {
         key('j', &mut ui, &app);
-        ticked = key('x', &mut ui, &app);
+        ticked = acted('x', &mut ui, &app);
         if !ticked.is_empty() {
             break;
         }
     }
     assert_eq!(ticked, changed(&app, vec![Op::Untick(1)]), "the first step");
-    assert_eq!(key('K', &mut ui, &app), Vec::new(), "the first stays first");
+    assert_eq!(
+        acted('K', &mut ui, &app),
+        Vec::new(),
+        "the first stays first"
+    );
     let down = Op::Move {
         id: 1,
         before: None,
     };
-    assert_eq!(key('J', &mut ui, &app), changed(&app, vec![down]));
+    assert_eq!(acted('J', &mut ui, &app), changed(&app, vec![down]));
 }
 
 #[test]
@@ -244,7 +254,7 @@ fn a_step_held_stays_held_when_a_step_lands_above_it() {
     let tick = changed(&app, vec![Op::Tick(2)]);
     let held = (0..40).any(|_| {
         key('j', &mut ui, &app);
-        key('x', &mut ui, &app) == tick
+        acted('x', &mut ui, &app) == tick
     });
     assert!(held, "the second step");
     let open = app.session.selected.clone().expect("a session");
@@ -255,5 +265,5 @@ fn a_step_held_stays_held_when_a_step_lands_above_it() {
     };
     plan.apply(&[above], Author::Agent, Timestamp::now())
         .unwrap();
-    assert_eq!(key('x', &mut ui, &app), tick, "still the second step");
+    assert_eq!(acted('x', &mut ui, &app), tick, "still the second step");
 }

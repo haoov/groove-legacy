@@ -26,13 +26,14 @@ pub(crate) fn rows<'a>(app: &'a AppState, open: &'a Open, cols: usize) -> Vec<Ro
         fold: Some(Folding {
             target: Target::SectionFold(open.state.section),
             head: false,
+            open: true,
         }),
         ..Row::default()
     };
     let title = Row {
         spans: vec![
             Span::gap(1),
-            Span::named(open.session.title.as_str(), Role::Text),
+            Span::named(open.session.title.as_str(), shown_role(app, id)),
         ],
         target: Some(Target::Session(id.clone())),
         ..under.clone()
@@ -50,6 +51,14 @@ pub(crate) fn rows<'a>(app: &'a AppState, open: &'a Open, cols: usize) -> Vec<Ro
         ..under
     };
     vec![title, second, blank]
+}
+
+/// The session shown in the middle stands in the accent.
+fn shown_role(app: &AppState, id: &SessionId) -> Role {
+    match app.session.selected.as_ref() == Some(id) {
+        true => Role::Accent,
+        false => Role::Text,
+    }
 }
 
 /// The number, then what the agent asks or does; an ask too long for `room` takes the number's place.

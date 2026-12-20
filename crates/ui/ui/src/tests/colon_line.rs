@@ -186,3 +186,15 @@ fn the_agent_s_line_is_the_drawer_s_first_input_and_esc_comes_back_to_it() {
     assert_eq!(ui.input(), Some(Band::Agent), "esc in a terminal's NORMAL");
     assert_eq!(ui.focus, crate::Focus::Drawer);
 }
+
+#[test]
+fn colon_opens_the_line_from_a_pane_in_normal() {
+    let app = full_app();
+    let mut ui = Ui {
+        focus: crate::Focus::Middle,
+        ..Ui::default()
+    };
+    assert_eq!(ui.key_mode(&app), crate::KeyMode::Normal);
+    press(Key::Char(':'), Modifiers::default(), &mut ui, &app);
+    assert!(ui.prompting() && ui.agent.band == Band::Command);
+}

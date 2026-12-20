@@ -60,6 +60,7 @@ fn acts(of: &Of) -> &'static [Act] {
         | Of::Changed { .. }
         | Of::Logs
         | Of::Board(_)
+        | Of::Acts
         | Of::Models { .. } => &[],
     }
 }

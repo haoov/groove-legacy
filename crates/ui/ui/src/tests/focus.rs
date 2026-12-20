@@ -79,14 +79,16 @@ fn a_key_reaches_the_agent_only_while_the_agent_has_the_keyboard() {
 
 #[test]
 fn the_rail_walks_its_sessions() {
-    let app = full_app();
+    let mut app = super::rail_drag::four();
+    app.session.selected = Some(groove_types::SessionId::new("c"));
     let mut ui = Ui {
         focus: Focus::Rail,
         ..Ui::default()
     };
+    let was = super::rail_keys::held(&app, &ui);
     let down = press(Key::Down, crate::input::Modifiers::default(), &mut ui, &app);
-    assert_eq!(down.len(), 1);
-    assert_eq!(down[0].id(), "session.select");
+    assert!(down.is_empty(), "walking shows nothing");
+    assert_ne!(super::rail_keys::held(&app, &ui), was);
 }
 
 #[test]

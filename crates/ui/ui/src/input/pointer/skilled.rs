@@ -40,6 +40,7 @@ pub(super) fn menu(
         at,
         corner: Corner::TopLeft,
         opened: Default::default(),
+        acts: Vec::new(),
         of: Of::Resource {
             session,
             shells,

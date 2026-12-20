@@ -4,11 +4,11 @@ use crate::input::Key;
 use crate::keymode::Region::{
     self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
-use crate::views::session::agent_pane::proposed::ProposedAct;
 pub use normal::Normal;
 
-/// One NORMAL key.
+/// One NORMAL key, after the keys of its prefix.
 pub struct Bare {
+    pub prefix: &'static str,
     pub key: Key,
     pub ctrl: bool,
     pub shown: &'static str,
@@ -18,23 +18,29 @@ pub struct Bare {
     pub act: Normal,
 }
 
-const ALL: &[Region] = &[
+pub(super) const ALL: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
 const LISTS: &[Region] = &[Rail, Sidebar];
+const SPLITS: &[Region] = &[Sidebar, Forge, Object];
 const PAGES: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
-const ROWS: &[Region] = &[Rail, Chat, Forge, Overview, Object];
+const ROWS: &[Region] = &[Chat, Forge, Overview, Object];
+const FOLDS: &[Region] = &[Code, Chat, Forge, Overview, Object];
 
+mod leader;
+mod lists;
 mod made;
 mod normal;
 
+pub use leader::{GROUPS, LEADER};
+
 use Key::Char as C;
 use Normal as N;
-use made::{act, bare, held, planned};
+use made::{act, bare, held, planned, zed};
 
-pub const BARE: [Bare; 59] = [
+pub const BARE: [Bare; 57] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -59,7 +65,12 @@ pub const BARE: [Bare; 59] = [
         &[Terminal],
         N::Listed,
     ),
-    bare((C('?'), false, "?"), ("these keys", "Mode"), ALL, N::Keys),
+    bare(
+        (C(':'), false, ":"),
+        ("the command line", "Mode"),
+        ALL,
+        N::Command,
+    ),
     bare((C('/'), false, "/"), ("search", "Search"), ALL, N::Search),
     bare((C('n'), false, "n"), ("next hit", "Search"), ALL, N::Next),
     bare(
@@ -72,7 +83,6 @@ pub const BARE: [Bare; 59] = [
     bare((C('k'), false, "k"), ("up", "Move"), ALL, N::Up),
     bare((C('h'), false, "h"), ("left", "Move"), &[Code], N::Left),
     bare((C('l'), false, "l"), ("right", "Move"), &[Code], N::Right),
-    bare((C('h'), false, "h"), ("fold", "Move"), &[Sidebar], N::Left),
     bare(
         (C('h'), false, "h"),
         ("the held row's tab on the left", "Move"),
@@ -83,12 +93,6 @@ pub const BARE: [Bare; 59] = [
         (C('l'), false, "l"),
         ("the held row's tab on the right", "Move"),
         &[Forge, Object],
-        N::Right,
-    ),
-    bare(
-        (C('l'), false, "l"),
-        ("unfold", "Move"),
-        &[Sidebar],
         N::Right,
     ),
     bare(
@@ -118,18 +122,6 @@ pub const BARE: [Bare; 59] = [
         N::HalfUp,
     ),
     bare(
-        (Key::Enter, false, "enter"),
-        ("open", "Open"),
-        LISTS,
-        N::Own,
-    ),
-    bare(
-        (C(' '), false, "space"),
-        ("open, the keys kept here", "Open"),
-        &[Sidebar],
-        N::Own,
-    ),
-    bare(
         (Key::Escape, false, "esc"),
         ("the agent's line", "Mode"),
         &[Terminal],
@@ -148,16 +140,22 @@ pub const BARE: [Bare; 59] = [
         N::Open,
     ),
     bare(
-        (C(':'), false, ":"),
-        ("the row's menu, as a right click", "Open"),
+        (C(','), false, ","),
+        ("the row's menu: a right click's, then its actions", "Open"),
         &[Rail, Sidebar, Table, Chat, Forge, Overview, Object],
         N::Menu,
     ),
     bare(
-        (C('O'), false, "O"),
-        ("open it in split: a file, a job, logs", "Open"),
-        &[Sidebar, Forge, Object],
-        N::Split,
+        (C('s'), false, "s"),
+        ("open it below", "Open"),
+        SPLITS,
+        N::Below,
+    ),
+    bare(
+        (C('v'), false, "v"),
+        ("open it beside", "Open"),
+        SPLITS,
+        N::Beside,
     ),
     held(('l', "l"), &[Table], "its logs, on pods"),
     held(
@@ -189,12 +187,9 @@ pub const BARE: [Bare; 59] = [
         ROWS,
         N::TurnOn,
     ),
-    bare(
-        (C(' '), false, "space"),
-        ("fold or unfold", "Open"),
-        ROWS,
-        N::Fold,
-    ),
+    zed(('a', "za"), "fold or unfold", FOLDS, N::Fold),
+    zed(('o', "zo"), "unfold", FOLDS, N::FoldOpen),
+    zed(('c', "zc"), "fold", FOLDS, N::FoldClose),
     bare(
         (Key::Enter, false, "enter"),
         ("open: the hunk, the steps, the answer", "Open"),
@@ -215,24 +210,9 @@ pub const BARE: [Bare; 59] = [
         ],
         N::Copy,
     ),
-    bare(
-        (C('r'), false, "r"),
-        ("run the proposed command", "Open"),
-        &[Chat],
-        N::Proposal(ProposedAct::Run),
-    ),
-    bare(
-        (C('e'), false, "e"),
-        ("edit the proposed command", "Open"),
-        &[Chat],
-        N::Proposal(ProposedAct::Edit),
-    ),
-    bare(
-        (C('d'), false, "d"),
-        ("drop the proposed command", "Open"),
-        &[Chat],
-        N::Proposal(ProposedAct::Drop),
-    ),
+    held(('r', "r"), &[Chat], "run the proposed command"),
+    held(('e', "e"), &[Chat], "edit the proposed command"),
+    held(('d', "d"), &[Chat], "drop the proposed command"),
     act(('r', "r"), "reply to the thread"),
     act(('x', "x"), "resolve or reopen the thread"),
     act(('o', "o"), "show its line on DIFF"),
@@ -240,12 +220,6 @@ pub const BARE: [Bare; 59] = [
     act(('d', "d"), "delete your note, drop a finding"),
     act(('p', "p"), "post the review"),
     act(('a', "a"), "ask the agent to review"),
-    bare(
-        (C(' '), false, "space"),
-        ("fold the scope or open the gap", "Open"),
-        &[Code],
-        N::Fold,
-    ),
     bare(
         (Key::Enter, false, "enter"),
         (
@@ -264,9 +238,27 @@ pub const BARE: [Bare; 59] = [
     planned(('o', "o"), "open the task at its source, or the worktree"),
 ];
 
-/// What the key does in NORMAL in `region`, if it is one of its keys.
-pub fn normal(region: Region, key: Key, ctrl: bool) -> Option<Normal> {
-    let heard = |one: &&Bare| one.key == key && one.ctrl == ctrl && one.regions.contains(&region);
-    let found = BARE.iter().filter(|one| one.act != N::Listed).find(heard);
-    found.map(|one| one.act)
+/// Every NORMAL key: the bare ones, the lists', then the leader's.
+pub fn every() -> impl Iterator<Item = &'static Bare> {
+    BARE.iter().chain(lists::LISTED.iter()).chain(LEADER.iter())
+}
+
+/// What `key` does after `prefix` in `region`; a row's actions answer only in its menu.
+pub fn normal(region: Region, (prefix, key): (&str, Key), ctrl: bool) -> Option<Normal> {
+    let heard = |one: &&Bare| {
+        (one.prefix, one.key, one.ctrl) == (prefix, key, ctrl) && one.regions.contains(&region)
+    };
+    let bare = |one: &&Bare| !matches!(one.act, N::Listed | N::Act(_));
+    every().filter(bare).find(heard).map(|one| one.act)
+}
+
+/// Whether the keys `typed` start a longer run of keys in `region`.
+pub fn prefixes(region: Region, typed: &str) -> bool {
+    every().any(|one| one.prefix.starts_with(typed) && one.regions.contains(&region))
+}
+
+/// What the row action on `key` does in `region`, as its menu says it.
+pub fn action(region: Region, key: char) -> Option<&'static str> {
+    let heard = |one: &&Bare| one.act == N::Act(key) && one.regions.contains(&region);
+    BARE.iter().find(heard).map(|one| one.label)
 }

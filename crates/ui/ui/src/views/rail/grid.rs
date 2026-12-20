@@ -1,12 +1,11 @@
 //! The rail's sessions as a pane of the grid: a heading a section, its sessions under it.
 
-use groove_controllers::session_service::Open;
-use groove_controllers::{AppState, Command, session};
+use groove_controllers::{AppState, Command};
 use groove_gfx::Rect;
 use groove_types::{Section, SessionId};
 use groove_ui_kit::base::style::Role;
 
-use super::order::{Entry, entries, shown};
+use super::order::{Entry, entries};
 use super::{drag, item};
 use crate::Ui;
 use crate::ctx::Ctx;
@@ -102,7 +101,7 @@ fn revision(app: &AppState, ui: &Ui, dragging: bool) -> u64 {
         app.delivery.held_stamp(),
         app.delivery.reviews.stamp(),
     );
-    key_of((opens, read, ui.rail.shut, dragging))
+    key_of((opens, read, ui.rail.shut, dragging, &app.session.selected))
 }
 
 impl Pane for SessionsPane {
@@ -146,19 +145,23 @@ impl Pane for SessionsPane {
     }
 
     fn held(app: &AppState, ui: &Ui) -> Option<RowKey> {
+        let keyed = ui.focus == crate::Focus::Rail;
         match ui.rail.sessions.held {
-            Some(held) if is_heading(held.0) => Some(held),
+            Some(held) if keyed || is_heading(held.0) => Some(held),
             _ => app.session.selected.as_ref().map(|id| (key(id), 0, 0)),
         }
     }
 
-    fn hold(ui: &mut Ui, app: &AppState, held: Option<RowKey>) -> Vec<Command> {
-        ui.rail.sessions.held = held.filter(|one| is_heading(one.0));
-        let at = |open: &&Open| held.is_some_and(|one| key(&open.session.id) == one.0);
-        let Some(open) = shown(app, &ui.rail).into_iter().find(at) else {
-            return Vec::new();
-        };
-        let session = open.session.id.clone();
-        vec![Command::Session(session::Command::Select { session })]
+    fn hold(ui: &mut Ui, _: &AppState, held: Option<RowKey>) -> Vec<Command> {
+        ui.rail.sessions.held = held;
+        Vec::new()
+    }
+}
+
+/// The session held lets go once the rail loses the keys; a heading stays held.
+pub(crate) fn let_go(ui: &mut Ui) {
+    let session = ui.rail.sessions.held.is_some_and(|one| !is_heading(one.0));
+    if ui.focus != crate::Focus::Rail && session {
+        ui.rail.sessions.held = None;
     }
 }

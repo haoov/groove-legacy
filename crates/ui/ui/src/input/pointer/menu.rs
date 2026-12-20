@@ -5,16 +5,47 @@ use groove_types::WorktreeId;
 
 use crate::hit::{Hits, Target};
 use crate::views::session::View;
-use crate::{Corner, Focus, Menu, Of, Overlay, Ui};
+use crate::{Acted, Corner, Focus, Menu, Of, Overlay, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 /// The right button on a file's row opens its actions; anywhere else closes them.
 pub(crate) fn asked(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
-    opened_at(hits.at(x, y), (x, y), ui, app, (hits, metrics));
+    opened_at(
+        (hits.at(x, y), Vec::new()),
+        (x, y),
+        ui,
+        app,
+        (hits, metrics),
+    );
 }
 
-/// The menu of `target` opened at `(x, y)`; none when it has none.
+/// The menu of `target` opened at `(x, y)`, `acts` after what it offers; none when empty.
 pub(crate) fn opened_at(
+    (target, acts): (Option<Target>, Vec<Acted>),
+    at: (f32, f32),
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) {
+    ui.overlay = None;
+    offered(target, at, ui, app, seen);
+    match &mut ui.overlay {
+        Some(Overlay::Menu(menu)) => menu.acts = acts,
+        _ if !acts.is_empty() => {
+            ui.overlay = Some(Overlay::Menu(Menu {
+                at,
+                corner: Corner::TopLeft,
+                opened: Default::default(),
+                of: Of::Acts,
+                acts,
+            }));
+        }
+        _ => {}
+    }
+}
+
+/// What `target`'s own menu offers, opened at `(x, y)`.
+fn offered(
     target: Option<Target>,
     (x, y): (f32, f32),
     ui: &mut Ui,
@@ -46,6 +77,7 @@ pub(crate) fn opened_at(
         corner: Corner::TopLeft,
         opened: Default::default(),
         of,
+        acts: Vec::new(),
     });
     ui.overlay = menu.map(Overlay::Menu);
 }
@@ -97,6 +129,17 @@ fn listing(ui: &Ui) -> bool {
 /// Whether the sidebar is browsing the worktree rather than listing its change.
 fn browsing(ui: &Ui) -> bool {
     crate::views::session::files::browsing(ui)
+}
+
+/// The action a pick of the open menu stands for, the menu closed; `None` for a row of its own.
+pub(crate) fn act_picked(target: &Option<Target>, ui: &mut Ui) -> Option<Target> {
+    let (Some(Target::MenuRow(at)), Some(menu)) = (target, ui.menu()) else {
+        return None;
+    };
+    let own = crate::views::overlays::actions::rows(&menu.of).len();
+    let act = menu.acts.get(at.checked_sub(own)?)?.target.clone();
+    ui.overlay = None;
+    Some(act)
 }
 
 /// Row `at` of the open menu picked.
@@ -177,8 +220,9 @@ pub(super) fn opened_worktree(ui: &mut Ui, app: &AppState, worktree: WorktreeId)
 }
 
 /// The file opened in Files, in the other half of the middle.
-fn split_open(ui: &mut Ui, path: String) -> Vec<Command> {
-    ui.session.beside(crate::views::session::View::Files);
+fn split_open(ui: &mut Ui, path: String, beside: bool) -> Vec<Command> {
+    ui.session
+        .cut_with(crate::views::session::View::Files, beside);
     vec![Command::Workspace(workspace::Command::OpenFile {
         path,
         at: None,
@@ -200,26 +244,38 @@ fn splitting(target: Option<Target>, ui: &Ui) -> Option<Of> {
 }
 
 /// `target` opened in the other pane, as its menu's first row does; none when it has no split.
-pub(crate) fn split(target: Option<Target>, ui: &mut Ui) -> Option<Vec<Command>> {
+pub(crate) fn split(target: Option<Target>, ui: &mut Ui, beside: bool) -> Option<Vec<Command>> {
     let of = match target {
         Some(Target::File(path)) if browsing(ui) => Of::Path { path, dir: false },
         target => splitting(target, ui)?,
     };
-    split_chosen(&of, 0, ui)
+    match &of {
+        Of::Changed { path, .. } => Some(split_open(ui, path.clone(), beside)),
+        Of::Path { path, dir: false } => Some(split_open(ui, path.clone(), beside)),
+        Of::Logs => Some(logs_cut(ui, beside)),
+        Of::Job { id, name } => Some(super::mr::job_opened(
+            ui,
+            (id.clone(), name.clone()),
+            Some(beside),
+        )),
+        _ => split_chosen(&of, 0, ui),
+    }
+}
+
+/// The object's logs in a new pane cut under or beside the one with the keys.
+fn logs_cut(ui: &mut Ui, beside: bool) -> Vec<Command> {
+    use crate::views::session::{View, resources::ObjectView};
+    ui.session
+        .cut_with(View::Kubernetes(Some(ObjectView::Logs)), beside);
+    Vec::new()
 }
 
 /// A row of a menu that opens a view in split, or of a file's menu: what it does.
 fn split_chosen(of: &Of, at: usize, ui: &mut Ui) -> Option<Vec<Command>> {
     match (of, at) {
-        (Of::Logs, _) => {
-            ui.session
-                .beside(crate::views::session::View::Kubernetes(Some(
-                    crate::views::session::resources::ObjectView::Logs,
-                )));
-            Some(Vec::new())
-        }
+        (Of::Logs, _) => Some(logs_cut(ui, true)),
         (Of::Changed { path, .. }, 0) | (Of::Path { path, dir: false }, 0) => {
-            Some(split_open(ui, path.clone()))
+            Some(split_open(ui, path.clone(), true))
         }
         (Of::Changed { flat, .. }, _) => {
             ui.session.flat = !flat;
@@ -228,7 +284,7 @@ fn split_chosen(of: &Of, at: usize, ui: &mut Ui) -> Option<Vec<Command>> {
         (Of::Job { id, name }, _) => Some(super::mr::job_opened(
             ui,
             (id.clone(), name.clone()),
-            at == 1,
+            (at == 1).then_some(true),
         )),
         _ => None,
     }

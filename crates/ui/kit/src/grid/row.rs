@@ -25,11 +25,12 @@ pub enum Face {
     Link,
 }
 
-/// What `space` opens or closes, and whether the row is its head, which stays held.
+/// What `za` opens or closes, whether the row is its head, which stays held, and whether it is open.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Folding<T> {
     pub target: T,
     pub head: bool,
+    pub open: bool,
 }
 
 /// What stands under a row's characters.

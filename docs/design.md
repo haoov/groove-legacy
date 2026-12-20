@@ -62,34 +62,39 @@ its row.
   `ctrl_alt_and_a_direction_move_the_focused_pane_s_boundary_that_way`.
 - **Alt reaches the session, ctrl what is in it.** An `alt` chord works from every region,
   the agent and the terminal included: the `:` line, a region, the board on `alt+b`,
-  closing the session on `alt+shift+q`. A `ctrl` chord acts inside the region and leaves the
-  terminal's keys to it. Enforced by `alt_shift_q_closes_the_session` and
+  closing the session on `alt+shift+q`. A `ctrl` chord acts inside the region and leaves a
+  typing terminal's keys to it. Enforced by `alt_shift_q_closes_the_session` and
   `in_the_terminal_ctrl_w_goes_to_its_shell`.
 - **A list walks from the keyboard.** `ctrl+j` and `ctrl+k` step down and up any list,
   the rows of the band at the command line's foot included, as the arrows do. Enforced by
   `ctrl_j_and_ctrl_k_walk_a_list_as_the_arrows_do` and
   `ctrl_j_and_ctrl_k_walk_the_band_s_rows_as_the_arrows_do`. The sidebar's body is a
-  pane of the grid: `j` `k`, the arrows, `g` `G`, `ctrl+d` `ctrl+u` walk its rows
-  and `y` copies one. Enter does what a click does and hands a file the keys; space does it and
-  keeps them, so space on a folder folds it. Left shuts the folder held or the one it stands in,
-  and Right opens the one held. The held row is an item, so it stays on its file as rows come.
+  pane of the grid and a list, as the rail is: `j` `k`, the arrows, `g` `G`, `ctrl+d` `ctrl+u`
+  walk its rows, with no motion or selection, and each letter is one act. Enter does what a
+  click does and hands a file the keys; `o` does it and keeps them. `s` and `v` open the row
+  below and beside, `y` copies it, `Y` copies its absolute path, `r` names it again in the tree
+  and `t` shows the change as a tree or a list. `l` opens the folder held; `h` walks a row to its
+  folder, then shuts it. The held row is an item, so it stays on its file as rows come.
   Enforced by `the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys`,
-  `space_opens_the_file_and_the_sidebar_keeps_the_keys`,
-  `j_walks_the_worktree_and_space_folds_the_folder_held`,
+  `j_walks_the_worktree_l_opens_the_folder_and_h_goes_up_then_shuts_it`,
+  `o_opens_the_file_held_and_the_sidebar_keeps_the_keys`,
+  `shift_y_copies_the_held_file_s_absolute_path_and_t_lists_the_change_as_a_tree`,
+  `r_names_the_held_file_again_in_the_tree`,
+  `v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff`,
   `the_file_held_stays_held_when_files_arrive_above_it` and
-  `enter_on_a_job_held_in_the_sidebar_opens_its_log`.
+  `enter_on_a_job_held_opens_its_log_in_the_pane_and_s_and_v_cut_one_for_it`.
 - **The rail answers too.** On the rail, Enter hands the keys to the middle.
   `alt+]` and `alt+[` step through the views of the tab shown. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
-  its rows, Enter opens one on Describe, `l` on its logs, `s` asks to sync an Application,
+  its rows, Enter opens one on Describe; its menu opens it on its logs (`,l`) and asks to sync an Application (`,s`);
   `y` copies it. Describe and Schema
-  are panes of the grid too: `j` and `k` walk their rows, space folds the section or the
+  are panes of the grid too: `j` and `k` walk their rows, `za` folds the section or the
   field held, Enter opens a link, `y` copies the value.
   `ctrl+tab` and `ctrl+shift+tab` walk the open files or objects, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
   `y_copies_the_list_s_held_row`,
-  `j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link`,
-  `on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back` and
+  `j_walks_the_described_rows_y_copies_a_value_za_folds_and_enter_follows_a_link`,
+  `on_schema_za_unfolds_the_held_field_and_a_child_folds_it_back` and
   `s_on_an_application_row_of_the_list_asks_its_sync`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
   `: wrap`), the editor and the diff wrap each line to its width; the editor's arrows step row
@@ -213,11 +218,18 @@ and `a_new_session_lands_on_top_of_active`. Up and down walk the rows in the ord
 by `the_arrows_walk_the_rows_in_the_order_drawn`. A click on a section's heading folds the
 section to it, and a second click opens it. A folded section's rows are not walked. Enforced by
 `a_section_s_heading_folds_its_sessions_away_and_opens_them_again`.
-**The rail is a pane of the grid.** A session takes three rows: its title, then its number, what
-its agent does, its plan and its age, then a blank. `j` and `k` step a whole session and select
-it; on a section's heading, space folds the section. A carried row fades, and a rule marks where
-it lands. Enforced by `j_steps_over_a_session_s_own_lines_and_k_holds_its_section_s_heading_which_space_folds`
-and `a_carried_row_fades_and_marks_the_row_it_would_land_over`.
+**The rail is a pane of the grid and a list.** A session takes three rows: its title, then its
+number, what its agent does, its plan and its age, then a blank. The session shown has its title
+in the accent. `j` and `k` hold a whole session and show nothing; `o` shows the session held, and
+enter shows it and gives it the keys. `h` walks to the section's heading, then folds it, and `l`
+opens it. `J` and `K` move the session held down and up its section, `r` types
+`session rename` on the `:` line for an explorer, and `y` copies the row. A carried row fades,
+and a rule marks where it lands. Enforced by
+`j_holds_a_session_without_showing_it_and_k_reaches_its_heading_which_h_folds`,
+`o_shows_the_session_held_and_enter_gives_it_the_keys`,
+`shift_j_moves_the_session_held_down_its_section`,
+`r_on_an_explorer_held_types_session_rename_on_the_colon_line` and
+`a_carried_row_fades_and_marks_the_row_it_would_land_over`.
 
 One action, `session.place`, puts a session at an index of a section. Drag and drop, the
 `:` line and the row's menu all send it. Enforced by
@@ -285,7 +297,7 @@ It reads as a log: one mono line an event, in three columns — how long ago, a 
 kind (`git`, `mr`, `note`, `kube`, `err`, `job`), then what happened, cut with `…` when
 the panel is narrow; the text leads with the session's number, `#150` or `!88`, else its id. Colour marks
 state only: a running job is blue and stands first, its age `··`; an error is red; every other code is faint. Back-to-back events of one kind from one session fold into one
-line, `commit ×3` and its fold; a click or space opens it, its events hanging under it by `│`
+line, `commit ×3` and its fold; a click or `za` opens it, its events hanging under it by `│`
 and `└`. A line, clicked or entered, takes the user to its session. Under the pointer, a line floats its whole entry beside the rail, a small gap away; the pointer
 crosses to it without losing it, and a copy button that puts the entry on the clipboard. Enforced by
 `a_line_under_the_pointer_floats_its_entry_the_pointer_reaches_it_and_its_copy_copies_it`.
@@ -293,7 +305,7 @@ Enforced by `a_line_is_its_age_its_code_and_its_text_in_three_mono_columns`,
 `back_to_back_events_of_one_kind_fold_into_one_row`,
 `a_folded_run_opens_on_a_click_and_its_lines_lead_to_the_session`,
 `on_the_feed_j_holds_a_line_and_enter_takes_the_user_to_its_session`,
-`space_on_a_folded_run_of_the_feed_opens_it` and
+`l_on_a_folded_run_of_the_feed_opens_it` and
 `the_feed_is_monochrome_but_for_its_errors`.
 
 ## Session — small scope
@@ -380,8 +392,8 @@ and `COMMITS` filter it. Enforced by `the_activity_runs_oldest_first_whatever_ea
 line on `DIFF`; `r reply` opens a box under it, a row a line on the sunk ground, wrapped to the pane, whose `enter`
 sends; `x resolve` or `x reopen` asks the forge. The user's own note, first or reply, adds
 `e edit`, which puts its words in that box in its place, and `d delete`. In NORMAL, `j` `k` hold a
-row, `{` `}` the next item, `space` folds the section, `enter` opens the line or the commit, and
-the keys act on the thread, finding or draft the held row stands in. On a rule row, `h` `l` pick
+row, `{` `}` the next item, `za` folds the section, `enter` opens the line or the commit, and
+the row's menu acts on the thread, finding or draft the held row stands in. On a rule row, `h` `l` pick
 the tab beside the chosen one: the activity's filter, the review's verdict.
 `SHOW` sets the diff against the base, where a thread's line stands whether or not the work is
 local. On the user's own MR, `FIX` on the activity sends `fix-notes` aimed at this MR
@@ -436,7 +448,7 @@ middle runs left across the rail's column; neither folded panel draws anything. 
 
 **The command line stands open at the middle's foot, as tall as its rows.** Its foot is its
 status line: the [key mode](glossary.md#key-mode) while it has the keys, its inputs
-`TERMINAL`, `AGENT`, `:` and `?` with the one in use held, what the agent does and `? keys`; a
+`TERMINAL`, `AGENT`, `:` and `?` with the one in use held, and what the agent does; a
 click on an input takes it. A session holds one terminal. Over the status line stand the rows it
 uses, up to the height the user dragged; the terminal keeps that height, so a row never wraps
 again. The agent's line runs across it, with no hint. With no terminal, it says so. `alt+'` gives
@@ -502,9 +514,9 @@ who changed it last; the buttons stand right after its words. A double click edi
 rule showing where it lands. `+ add` opens a field under the steps;
 Enter adds the step and keeps the field open for the next, Esc closes it. After RESUME changed
 the steps, the summary's line says how many it ticked and added, with `undo`. With no summary
-yet, one faint line says what `update` does. In NORMAL, `j` `k` hold a row, `space` folds the
-section and `enter` opens the task's page or the step; on a step `x` ticks it, `e` edits it, `d`
-removes it, `J` `K` move it down or up; `a` adds one.
+yet, one faint line says what `update` does. In NORMAL, `j` `k` hold a row, `za` folds the
+section and `enter` opens the task's page or the step; on a step, its menu ticks it (`x`), edits it
+(`e`), removes it (`d`), moves it down or up (`J` `K`) and adds one (`a`).
 Enforced by
 `a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k`,
 `the_plan_card_asks_for_a_resume_before_one_and_its_button_asks_the_agent`,
@@ -555,8 +567,8 @@ context and namespace, its status in words, then `SYNC  REFRESH` on an Applicati
 views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range stand on a
 second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: the
 band, a table's header, an Application's filters. They stay at the top while the rest scroll, `k`
-walks up onto them, and `h` and `l` move a row's tabs. On the band, `s` and `r` sync and refresh
-an Application and `p` pins the list. Where the view is not on the grid yet, YAML, the band
+walks up onto them, and `h` and `l` move a row's tabs. On the band, the menu syncs (`s`) and
+refreshes (`r`) an Application and pins the list (`p`). Where the view is not on the grid yet, YAML, the band
 stands over it alone. Enforced by
 `the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`,
 `k_reaches_an_object_s_band_and_h_l_there_change_its_view`,
@@ -595,12 +607,12 @@ and the column scrolls to show it; `ctrl+d` and `ctrl+u` move the row held and t
 pane. The row held stands on the selected ground, as the caret's row does in the
 code. `g` and `G` hold the first and the last row. `{` and `}` hold
 the rule of a turn and stand it at the column's top, or as high as the end lets it. On the row
-held, space folds steps or an agent's answer, enter opens them or an edit's hunk, `y` copies the
-row, and `r`, `e` and `d` act on a proposed command. A block opens under its head, and the rows
+held, `za` folds steps or an agent's answer, enter opens them or an edit's hunk, `y` copies the
+row, and the menu runs (`r`), edits (`e`) or drops (`d`) a proposed command. A block opens under its head, and the rows
 over it stay where they stand. An ask keeps enter, escape and its digits.
 Enforced by `the_conversation_has_its_own_keys`,
 `j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one`, `braces_jump_to_where_a_turn_starts`,
-`space_opens_the_steps_held_and_enter_opens_an_edit_s_hunk`,
+`za_opens_the_steps_held_and_enter_opens_an_edit_s_hunk`,
 `j_and_k_walk_through_an_entry_taller_than_the_pane` and `r_runs_the_proposed_command_held`.
 
 **Steps fold into one block.** Reads, searches, commands and MCP calls back to back are
@@ -768,19 +780,33 @@ too far apart, is left to the row's own ground.
 
 **Keys are modal.** One [key mode](glossary.md#key-mode) holds at a time: the one of the
 region with the keys. In NORMAL a bare key commands and never types: `j`/`k` walk a list or
-move the caret, `g`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, `?` opens the
-region's keys. On a row, `:` opens the menu a right click opens, under the row, and `O` opens
-a file, a job or logs in the other pane. `i` types where the region types: the code, the terminal, or the agent's line
-from the middle. `esc` leaves INSERT in the code, `alt+esc` in a terminal. The code, the rail
-and the sidebar open in NORMAL, a terminal in INSERT; the keys leaving a region take it back
-to its own. Chords with `ctrl` or `alt` run in both. No row, band or action shows a key hint:
-the `?` popup lists the region's keys from the same table that runs them, narrowed as one
-types. Enforced by `the_code_opens_in_normal_and_types_from_i_until_esc`,
+move the caret, `g`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, and `:` opens
+the command line. On a row, `,` opens its menu under it: what a right
+click offers, then the row's own actions, each picked by its letter, as `,r` replies to a thread.
+A bare letter no longer acts on a row. `za` folds or unfolds, `zo` only unfolds and `zc` only
+folds. Enter opens a file, a job or logs in the pane with the keys; `s` and `v` cut that pane
+below or beside and open it in the new one, which takes the keys. `i` types where the region types: the code, the terminal, or the agent's line
+from the middle. `esc` leaves INSERT in the code, `alt+esc` in a terminal. Every region opens
+in NORMAL, the drawer's terminal and lines included, and a terminal in NORMAL sends its shell
+nothing. The keys leaving a region take it back to NORMAL. Chords with `ctrl` or `alt` run in both. No row, band or action shows a key hint,
+and no list of every key stands anywhere. Enforced by `the_code_opens_in_normal_and_types_from_i_until_esc`,
 `the_keys_leaving_a_region_take_it_back_to_normal`,
-`a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back`,
-`colon_opens_the_held_row_s_menu_under_it_and_esc_closes_it`,
-`shift_o_on_a_changed_file_held_opens_it_in_split_beside_the_diff` and
-`question_mark_lists_the_region_s_keys_narrowed_as_one_types`.
+`a_terminal_opens_in_normal_types_from_i_and_alt_esc_holds_its_keys_back`,
+`the_drawer_lands_in_normal_hears_space_and_space_a_types_on_the_agent_s_line`,
+`comma_opens_the_held_row_s_menu_under_it_and_esc_closes_it`,
+`colon_opens_the_line_from_a_pane_in_normal`, `zc_only_folds_and_zo_only_unfolds`,
+`v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff` and
+`the_conversation_has_its_own_keys`.
+
+**`space` leads, and which-key shows what follows.** In NORMAL, `space` starts a key sequence
+in every region: `w` the panes, `t` the tabs, `s` the sessions, `f` the finder, `a` the agent's line, `b` the
+board and `,` Settings, a line's NORMAL included. A prefix that stands 300 ms opens a card at
+the window's lower right with the keys after it, a group as `+name`, from the same table that runs them; the next key closes it. `space w r`
+enters RESIZE, its badge and tint yellow: `hjkl` or the arrows move the boundary of the pane
+with the keys, and `esc` or enter leave. `space s d` deletes the session as `session delete` does. Enforced by `space_runs_the_keys_under_it_as_their_chords_do`,
+`space_shows_its_groups_after_a_wait_then_a_group_s_keys_until_the_next_key`,
+`a_prefix_shows_the_keys_after_it_until_the_next_key` and
+`space_w_r_resizes_with_hjkl_until_esc_or_enter`.
 
 **The Diff's keys edit the file it shows.** While the Diff has the keys, the file it focuses is
 the open buffer, opened at its first change. A sidebar click moves the buffer to the file; a
@@ -792,8 +818,8 @@ move, shift holds, `ctrl+c/x/v` carry, `ctrl+z` undoes, `ctrl+s` writes. Enter o
 next line at the indent of the one it left. Tab writes what the language's own formatter
 writes — a tab in Go, two spaces in YAML and Markdown, four elsewhere.
 
-**Every typed field edits as the code does.** A field, a filter row, a note box, the `?`
-popup's filter and the `›`, `:` and `?` lines are one input with its caret and selection; only
+**Every typed field edits as the code does.** A field, a filter row, a note box and the
+`›`, `:` and `?` lines are one input with its caret and selection; only
 a terminal edits in its shell. An input opens in INSERT. `esc` stops
 typing and leaves the input in NORMAL, where the code's NORMAL keys move in it; a second `esc`
 leaves it, cancelling a name or a search and keeping a line's or a box's text. Enter submits
@@ -838,7 +864,7 @@ theme's first surface — ruled off under it by a hairline. Enforced by
 `FILES` draw no note among the code, and `o show` on a thread opens its line there.
 In NORMAL, `j` `k` walk the rows as drawn: a line takes the caret, and a row no line stands on, a
 gap's or a deleted line's, is held on its band. Through a shorter line the caret comes back to the
-column it left. `space` folds the scope or opens the gap. Enforced by
+column it left. `za` folds the scope or opens the gap. Enforced by
 `j_stops_on_a_gap_then_steps_onto_the_line_under_it` and
 `j_through_a_short_line_comes_back_to_the_column_it_left`.
 The sidebar's rows are lit and held across it whole, and its edge takes the accent when it has the
@@ -935,8 +961,8 @@ picks it, a click picks the row under it. Enforced by
   usage every 15 s, while it shows. As YAML it is the file editor's own view of the object,
   read-only.
 - **Schema.** `schema` shows the fields of the object's kind as a tree of rows, a block each
-  field: its type, `required`, then its description wrapped under its name. A click or space
-  on a field folds its own fields; space on a field without any folds the one it stands in. The
+  field: its type, `required`, then its description wrapped under its name. A click or `za`
+  on a field folds its own fields; `za` on a field without any folds the one it stands in. The
   fields come from the cluster's OpenAPI the first time the view shows, kept a day on disk.
   Enforced by `the_schema_view_reads_its_kind_s_fields_and_a_click_unfolds_one`.
 - **Describe.** Described, it is a pane of the grid, a block each section under a rule that
@@ -1114,7 +1140,7 @@ to where the user was. Reached from its chord, `alt+,`, and `: settings`. Its se
 top: `/` or a click types in it, and every section's matching rows show under their section and
 group. Under it, a pane of the grid: the sections pinned as one choice, `h` and `l` between
 them, then each group under its name, a row a setting, its label left and its fields right.
-`j` and `k` walk the rows; enter or space presses the row's field. Clusters alone is a table,
+`j` and `k` walk the rows; enter presses the row's field. Clusters alone is a table,
 since each context holds several settings. Enforced by
 `l_on_the_sections_row_steps_to_the_next_section` and `enter_on_a_switch_walked_to_flips_it`.
 

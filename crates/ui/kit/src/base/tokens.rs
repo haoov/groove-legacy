@@ -62,6 +62,8 @@ pub const CLICK_SLOP: f32 = 4.0;
 pub const REST_MS: u64 = 250;
 /// How long the caret rests on a word before it and its occurrences are grounded, in ms.
 pub const WORD_MS: u64 = 125;
+/// How long a prefix waits before which-key shows the keys after it, in ms.
+pub const WHICH_MS: u64 = 300;
 /// The most lines a popup holds.
 pub const POPUP_LINES: usize = 14;
 /// The most rows the completion list shows at once.
@@ -187,8 +189,8 @@ const LOGICAL: Tokens = Tokens {
     feed_row: 20.0,
     bar: 22.0,
     hairline: 1.0,
-    corner: 4.0,
-    round: 2.0,
+    corner: 0.0,
+    round: 0.0,
     glass_round: 3.0,
     glass_row: 32.0,
     edge: 0.5,

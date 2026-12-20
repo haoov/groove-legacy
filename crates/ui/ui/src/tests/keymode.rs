@@ -7,7 +7,7 @@ use super::diff::opened;
 use super::{ALT, full_app, press};
 use crate::input::{Key, Modifiers};
 use crate::views::session::View;
-use crate::{Focus, KeyMode, Overlay, Ui};
+use crate::{Focus, KeyMode, Ui};
 
 const PLAIN: Modifiers = Modifiers {
     ctrl: false,
@@ -81,7 +81,7 @@ fn the_keys_leaving_a_region_take_it_back_to_normal() {
 }
 
 #[test]
-fn a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back() {
+fn a_terminal_opens_in_normal_types_from_i_and_alt_esc_holds_its_keys_back() {
     let mut app = full_app();
     let session = app.session.selected.clone().expect("a session");
     app.shell.reserve(&session);
@@ -90,58 +90,32 @@ fn a_terminal_opens_in_insert_and_alt_esc_holds_its_keys_back() {
         ..Ui::default()
     };
     ui.set_input(None);
-    assert_eq!(ui.key_mode(&app), KeyMode::Insert);
-    press(Key::Escape, ALT, &mut ui, &app);
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
     assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
     press(Key::Char('i'), PLAIN, &mut ui, &app);
     assert_eq!(ui.key_mode(&app), KeyMode::Insert);
+    assert!(
+        !press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty(),
+        "x types"
+    );
+    press(Key::Escape, ALT, &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
 }
 
 #[test]
 fn j_walks_the_rail_as_the_arrow_does() {
-    let app = full_app();
+    let mut app = super::rail_drag::four();
+    app.session.selected = Some(groove_types::SessionId::new("c"));
     let mut ui = Ui {
         focus: Focus::Rail,
         ..Ui::default()
     };
-    let down = press(Key::Char('j'), PLAIN, &mut ui, &app);
-    assert_eq!(down.first().map(Command::id), Some("session.select"));
-}
-
-#[test]
-fn question_mark_lists_the_region_s_keys_narrowed_as_one_types() {
-    let app = full_app();
-    let mut ui = Ui {
-        focus: Focus::Rail,
-        ..Ui::default()
-    };
-    press(Key::Char('?'), PLAIN, &mut ui, &app);
-    assert_eq!(ui.overlay, Some(Overlay::Keys(Default::default())));
-    let shown = |ui: &Ui| {
-        let (frame, _) = crate::view(
-            &app,
-            ui,
-            super::window(),
-            &mut groove_gfx::Fonts::embedded(),
-        );
-        super::all_texts(&frame)
-    };
-    let all = shown(&ui);
-    assert!(all.iter().any(|one| one == "down"), "{all:?}");
-    for c in "half".chars() {
-        press(Key::Char(c), PLAIN, &mut ui, &app);
-    }
-    let narrowed = shown(&ui);
-    assert!(
-        narrowed.iter().any(|one| one == "half a page down"),
-        "{narrowed:?}"
-    );
-    assert!(!narrowed.iter().any(|one| one == "down"), "{narrowed:?}");
-    press(Key::Escape, PLAIN, &mut ui, &app);
-    assert!(matches!(ui.overlay, Some(Overlay::Keys(_))));
-    press(Key::Escape, PLAIN, &mut ui, &app);
-    assert_eq!(ui.overlay, None);
+    let held = |ui: &Ui| super::rail_keys::held(&app, ui);
+    let (was, mut arrowed) = (held(&ui), ui.clone());
+    press(Key::Down, PLAIN, &mut arrowed, &app);
+    press(Key::Char('j'), PLAIN, &mut ui, &app);
+    assert_ne!(held(&ui), was);
+    assert_eq!(held(&ui), held(&arrowed));
 }
 
 #[test]
@@ -186,7 +160,8 @@ fn ctrl_d_takes_the_caret_half_a_page_down_and_ctrl_u_back() {
 
 #[test]
 fn ctrl_d_on_the_rail_moves_its_selection() {
-    let app = full_app();
+    let mut app = super::rail_drag::four();
+    app.session.selected = Some(groove_types::SessionId::new("c"));
     let mut ui = Ui {
         focus: Focus::Rail,
         ..Ui::default()
@@ -195,8 +170,9 @@ fn ctrl_d_on_the_rail_moves_its_selection() {
         ctrl: true,
         ..PLAIN
     };
-    let down = press(Key::Char('d'), ctrl, &mut ui, &app);
-    assert_eq!(down.first().map(Command::id), Some("session.select"));
+    let was = super::rail_keys::held(&app, &ui);
+    assert!(press(Key::Char('d'), ctrl, &mut ui, &app).is_empty());
+    assert_ne!(super::rail_keys::held(&app, &ui), was);
 }
 
 #[test]

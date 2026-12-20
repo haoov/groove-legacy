@@ -46,7 +46,7 @@ What a pane of the middle shows, picked from its status line's tabs: Overview, A
 One view in the middle; the middle is a tree of panes, each cut beside or under, no view shown twice.
 
 ### Key mode
-NORMAL, where a bare key commands, or INSERT, where it types; the region with the keys holds one.
+NORMAL, where a bare key commands, INSERT, where it types, or RESIZE, where hjkl move a boundary; the region with the keys holds one.
 
 ### Ask
 A cluster write from the agent that waits for the user to review, then approve or refuse it.

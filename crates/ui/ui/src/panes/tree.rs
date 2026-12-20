@@ -116,21 +116,6 @@ impl Pane {
             .or_else(|| cut.second.beside_keyed(keyed))
     }
 
-    /// The single pane cut with the pane with the keys, when the other side is not cut again.
-    pub(super) fn leaf_beside_keyed(&self) -> Option<Pane> {
-        let Pane::Cut(cut) = self else {
-            return None;
-        };
-        let leaf = |one: &Pane| matches!(one, Pane::Shows(_)).then(|| one.clone());
-        match (&cut.first, &cut.second) {
-            (Pane::Keyed, other) | (other, Pane::Keyed) => leaf(other),
-            _ => cut
-                .first
-                .leaf_beside_keyed()
-                .or_else(|| cut.second.leaf_beside_keyed()),
-        }
-    }
-
     /// The innermost cut running `across` around the pane with the keys moves by `step`.
     pub(super) fn nudge(&mut self, across: bool, step: f32) -> bool {
         let Pane::Cut(cut) = self else {

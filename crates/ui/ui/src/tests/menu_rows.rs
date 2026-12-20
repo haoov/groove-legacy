@@ -15,6 +15,7 @@ fn a_menu_s_rows_span_its_whole_width_and_a_click_at_its_side_edge_hits_one() {
             at: (200.0, 200.0),
             corner: Corner::TopLeft,
             opened: Default::default(),
+            acts: Vec::new(),
             of: Of::LogRanges,
         })),
         ..Ui::default()
@@ -47,6 +48,7 @@ fn j_walks_a_menu_s_rows_and_enter_picks_the_one_held() {
             at: (200.0, 200.0),
             corner: Corner::TopLeft,
             opened: Default::default(),
+            acts: Vec::new(),
             of: Of::Listing(false),
         })),
         ..Ui::default()

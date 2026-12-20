@@ -23,9 +23,12 @@ pub(super) fn acted(
     let now = diff::held(app, ui).or_else(|| here(ui, app, caret))?;
     match act {
         Normal::Down | Normal::Up => stepped(ui, app, seen, (now, caret, act == Normal::Down)),
-        Normal::Fold => {
-            let target = folds(app, ui, now)?;
-            Some(crate::input::pointer::pressed(target, ui, app, seen))
+        Normal::Fold | Normal::FoldOpen | Normal::FoldClose => {
+            let (target, open) = folds(app, ui, now)?;
+            match (act, open) {
+                (Normal::FoldOpen, true) | (Normal::FoldClose, false) => Some(Vec::new()),
+                _ => Some(crate::input::pointer::pressed(target, ui, app, seen)),
+            }
         }
         _ => None,
     }
@@ -90,11 +93,11 @@ fn inside(app: &AppState, ui: &Ui, (caret, display): (Caret, usize), cols: usize
 }
 
 /// What `space` opens or closes on a row: a gap, a scope.
-fn folds(app: &AppState, ui: &Ui, row: usize) -> Option<Target> {
+fn folds(app: &AppState, ui: &Ui, row: usize) -> Option<(Target, bool)> {
     if diff::gap_at(app, ui, row) {
-        return Some(Target::Gap { row, way: Way::All });
+        return Some((Target::Gap { row, way: Way::All }, false));
     }
     let (_, line, _) = line_at(app, ui, ui.session.face(), row)?;
     let opens = blocks::opens(&blocks::of(app, ui), &blocks::folded(app, ui), line);
-    opens.map(|_| Target::Block(line))
+    opens.map(|(shut, _)| (Target::Block(line), !shut))
 }

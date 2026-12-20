@@ -2,7 +2,7 @@
 
 use groove_controllers::{AppState, Command, workspace};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::{REST_MS, WORD_MS};
+use groove_ui_kit::base::tokens::{REST_MS, WHICH_MS, WORD_MS};
 
 use crate::Ui;
 use crate::hit::Hits;
@@ -37,7 +37,7 @@ pub fn shelled(ui: &mut Ui, app: &AppState) -> Option<Command> {
     (!held).then_some(Command::Shell(open))
 }
 
-/// How many milliseconds the caret or the pointer has yet to rest, the soonest of them.
+/// How many milliseconds the caret, the pointer or a prefix has yet to rest, the soonest of them.
 pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
     let caret = ui.session.rest.as_ref().map(|(_, since)| since + REST_MS);
     let pointer = ui
@@ -48,11 +48,17 @@ pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
     let unread = ui.session.word.is_none();
     let word = ui.session.word_rest.as_ref().filter(|_| unread);
     let left = |due: u64| due.checked_sub(tick).filter(|left| *left > 0);
-    [caret, pointer, word.map(|(_, since)| since + WORD_MS)]
-        .into_iter()
-        .flatten()
-        .filter_map(left)
-        .min()
+    let which = (!ui.prefix.is_empty()).then(|| ui.prefixed + WHICH_MS);
+    [
+        caret,
+        pointer,
+        word.map(|(_, since)| since + WORD_MS),
+        which,
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(left)
+    .min()
 }
 
 /// The word the caret stands in, read once the caret and the text have rested.

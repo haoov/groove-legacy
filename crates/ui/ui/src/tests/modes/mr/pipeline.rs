@@ -104,7 +104,7 @@ fn a_job_opens_its_log_in_the_tab_and_back_brings_the_mr() {
 }
 
 #[test]
-fn enter_on_a_job_held_in_the_sidebar_opens_its_log() {
+fn enter_on_a_job_held_opens_its_log_in_the_pane_and_s_and_v_cut_one_for_it() {
     let app = staged();
     let mut ui = moded();
     (ui.session.view, ui.focus) = (View::Forge, crate::Focus::Sidebar);
@@ -113,6 +113,7 @@ fn enter_on_a_job_held_in_the_sidebar_opens_its_log() {
     let open = Target::MrAct(MrAct::OpenJob("test macos".into(), "test macos".into()));
     let held = crate::views::session::aside::held(&app, &ui);
     assert_eq!(held, Some(open), "G holds the last job");
+    let (mut below, mut beside) = (ui.clone(), ui.clone());
     let sent = key(crate::input::Key::Enter, &mut ui);
     let read = groove_controllers::delivery::Command::ReadJob {
         id: "test macos".into(),
@@ -120,6 +121,13 @@ fn enter_on_a_job_held_in_the_sidebar_opens_its_log() {
     };
     assert_eq!(sent, [groove_controllers::Command::Delivery(read)]);
     assert_eq!(ui.session.view, View::Job, "the log in place of the forge");
+    assert_eq!(ui.session.shown(), [View::Job]);
+    key(crate::input::Key::Char('s'), &mut below);
+    key(crate::input::Key::Char('v'), &mut beside);
+    for cut in [&below, &beside] {
+        assert_eq!(cut.session.shown(), [View::Forge, View::Job]);
+        assert_eq!(cut.session.view, View::Job);
+    }
 }
 
 #[test]

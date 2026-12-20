@@ -78,6 +78,7 @@ fn tree<'a>(app: &AppState, ui: &Ui, (cols, headed): (usize, bool)) -> Itemed<'a
         let back = dirs.last().map(|(_, path)| Folding {
             target: Target::Dir(path.clone()),
             head: false,
+            open: true,
         });
         out.item(("path", &one.path));
         let mut row = explorer::row(app, ui, one, cols);

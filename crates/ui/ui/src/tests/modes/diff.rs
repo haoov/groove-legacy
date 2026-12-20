@@ -310,7 +310,7 @@ fn a_changed_file_s_menu_opens_it_in_split_beside_the_diff() {
 }
 
 #[test]
-fn shift_o_on_a_changed_file_held_opens_it_in_split_beside_the_diff() {
+fn v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff() {
     use crate::input::{Key, Modifiers};
     let mut app = two();
     let mut ui = diffing(&mut app);
@@ -328,11 +328,31 @@ fn shift_o_on_a_changed_file_held_opens_it_in_split_beside_the_diff() {
         handle(key(Key::Down), &mut ui, &app, &hits, window());
     }
     let (_, hits) = texts(&app, &ui);
-    let sent = handle(key(Key::Char('O')), &mut ui, &app, &hits, window());
+    let mut under = ui.clone();
+    let sent = handle(key(Key::Char('v')), &mut ui, &app, &hits, window());
     let open = workspace::Command::OpenFile {
         path: "src/a/alpha.rs".into(),
         at: None,
     };
     assert_eq!(sent, [Command::Workspace(open)]);
     assert_eq!(ui.session.shown(), [View::Diff, View::Files]);
+    assert_eq!(ui.focus, crate::Focus::Middle, "the file has the keys");
+    under.session.split(true, &[View::Diff, View::Agent]);
+    handle(key(Key::Char('s')), &mut under, &app, &hits, window());
+    let shown = under.session.shown();
+    assert_eq!(shown.len(), 3, "s cuts the pane with the keys: {shown:?}");
+    assert_eq!(under.session.view, View::Files);
+    assert_eq!(keyed_cut(&ui.session.panes), Some(true), "v cuts beside");
+    assert_eq!(keyed_cut(&under.session.panes), Some(false), "s cuts below");
+}
+
+/// Which way the cut holding the pane with the keys runs.
+fn keyed_cut(pane: &crate::panes::Pane) -> Option<bool> {
+    let crate::panes::Pane::Cut(cut) = pane else {
+        return None;
+    };
+    match cut.second == crate::panes::Pane::Keyed {
+        true => Some(cut.beside),
+        false => keyed_cut(&cut.first).or_else(|| keyed_cut(&cut.second)),
+    }
 }

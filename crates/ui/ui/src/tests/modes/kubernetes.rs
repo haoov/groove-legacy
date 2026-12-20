@@ -172,6 +172,7 @@ fn the_arrows_walk_lists_open_and_kinds_as_drawn_and_left_folds_a_heading() {
         key: Key::Left,
         mods: Modifiers::default(),
     };
+    handle(left.clone(), &mut ui, &app, &hits, window());
     handle(left, &mut ui, &app, &hits, window());
     assert!(ui.session.resources.folded.contains(&heading));
 }

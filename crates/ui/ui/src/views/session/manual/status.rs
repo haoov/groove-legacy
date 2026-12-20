@@ -31,11 +31,6 @@ pub(super) fn draw(ctx: &mut Ctx, room: &mut Rect, (app, ui, open): (&AppState, 
             row.spans.push(Span::named(word.to_uppercase(), role));
         }
     }
-    row.end.push(
-        Span::named("? keys", Role::Faint)
-            .on(Target::KeysPopup)
-            .lit(),
-    );
     status(ctx, room, row);
 }
 

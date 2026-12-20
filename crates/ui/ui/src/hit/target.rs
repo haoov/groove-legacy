@@ -128,8 +128,6 @@ pub enum Target {
     ShellFold,
     /// An input of the drawer: a line, or its terminal.
     DrawerInput(Option<crate::views::session::agent_pane::Band>),
-    /// `? keys` on the status line.
-    KeysPopup,
     /// The terminal's grid, which a click gives the keyboard.
     Shell(u64),
     /// An open file's tab, which a click makes the active one.

@@ -11,11 +11,12 @@ use crate::grid::{Blocks, Grid, Pane, Place, Row, Span, drawn, key_of, width};
 use crate::hit::{Hits, Scroller, Target, chat::Laid};
 use crate::{Menu, Of, Ui};
 
-/// The menu's rows: its head while it has one, then a row a choice.
+/// The menu's rows: its head while it has one, a row a choice, then the row's actions.
 pub(crate) struct Offers<'a> {
     menu: &'a Menu,
     head: Option<&'static str>,
     rows: Vec<(&'a str, Role, bool)>,
+    own: usize,
 }
 
 impl<'a> Offers<'a> {
@@ -30,20 +31,25 @@ impl<'a> Offers<'a> {
                 _ => (label, Role::Text, false),
             });
         let head = matches!(menu.of, Of::Models { .. }).then_some("MODEL");
+        let mut rows: Vec<_> = rows.collect();
+        let own = rows.len();
+        rows.extend(menu.acts.iter().map(|one| (one.label, Role::Text, false)));
         Self {
             menu,
             head,
-            rows: rows.collect(),
+            rows,
+            own,
         }
     }
 
     /// The cells its widest row takes.
     fn widest(&self) -> usize {
         let current = width("current") + 1;
+        let keyed = usize::from(!self.menu.acts.is_empty()) * 3;
         let each = self
             .rows
             .iter()
-            .map(|(label, _, on)| width(label) + usize::from(*on) * current);
+            .map(|(label, _, on)| width(label) + usize::from(*on) * current + keyed);
         each.max().unwrap_or_default()
     }
 
@@ -71,6 +77,12 @@ impl Blocks for Offers<'_> {
         let mut row = Row::of(vec![Span::gap(1), Span::thin(label, role)]);
         if current {
             row.end = vec![Span::thin("CURRENT", Role::Accent), Span::gap(1)];
+        }
+        if let Some(act) = at
+            .checked_sub(self.own)
+            .and_then(|at| self.menu.acts.get(at))
+        {
+            row.end = vec![Span::named(act.key.to_string(), Role::Accent), Span::gap(1)];
         }
         row.target = Some(Target::MenuRow(at));
         vec![row]

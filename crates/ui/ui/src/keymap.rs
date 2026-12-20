@@ -2,7 +2,6 @@
 
 mod action;
 mod bare;
-mod listed;
 mod rebind;
 mod spec;
 mod table;
@@ -10,8 +9,7 @@ mod table;
 use groove_types::{Chord, Config, Stroke};
 
 use crate::input::{Key, Modifiers};
-pub use bare::{BARE, Bare, Normal, normal};
-pub use listed::{Line, listed};
+pub use bare::{BARE, Bare, GROUPS, Normal, action, every, normal, prefixes};
 pub use rebind::{rebinds, rebound, reset};
 pub use table::{Action, Spec, TABLE};
 

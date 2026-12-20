@@ -39,6 +39,7 @@ fn a_clicked_terminal_takes_the_keys_and_the_paste() {
     let grid = hits.rect_of(&Target::Shell(id)).expect("its grid");
     click(grid, &mut ui, &app, &hits);
     assert_eq!(ui.focus, Focus::Drawer);
+    press(Key::Char('i'), Modifiers::default(), &mut ui, &app);
     let typed = press(Key::Char('a'), Modifiers::default(), &mut ui, &app);
     let send = shell::Command::Send {
         session: session(&app),

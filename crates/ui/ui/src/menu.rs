@@ -13,6 +13,16 @@ pub struct Menu {
     pub of: Of,
     /// Taken when it opened: its rows' keys and revision.
     pub opened: groove_types::Revision,
+    /// The held row's own actions, after what `of` offers.
+    pub acts: Vec<Acted>,
+}
+
+/// One action of a row: its key, what it does, and what pressing it clicks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Acted {
+    pub key: char,
+    pub label: &'static str,
+    pub target: crate::hit::Target,
 }
 
 /// What a menu offers.
@@ -58,6 +68,8 @@ pub enum Of {
     },
     /// A row of the board's list: what each line does, and whether the panel stays.
     Board(Vec<views::board::Offered>),
+    /// Nothing of its own: the row's actions alone.
+    Acts,
     /// The models the agent switches to, from its row in the sidebar.
     Models {
         session: groove_types::SessionId,

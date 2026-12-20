@@ -60,6 +60,7 @@ impl<'a, T: Clone> Fold<'a, T> {
         Folding {
             target: self.target.clone(),
             head: false,
+            open: true,
         }
     }
 
@@ -89,6 +90,7 @@ impl<'a, T: Clone> Fold<'a, T> {
         row.fold = Some(Folding {
             target: self.target.clone(),
             head: true,
+            open: self.open,
         });
         row.target = Some(self.target);
         row

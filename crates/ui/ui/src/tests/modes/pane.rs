@@ -53,12 +53,13 @@ fn the_held_row_stays_on_what_it_holds_when_rows_land_above_it() {
 }
 
 #[test]
-fn space_on_a_section_s_row_folds_it_and_holds_its_rule() {
+fn za_on_a_section_s_row_folds_it_and_holds_its_rule() {
     let mut app = talking(Vec::new());
     planned(&mut app, two_steps());
     let mut ui = overview();
     walked_to("[ ] port the prompt", &mut ui, &app);
-    key(Key::Char(' '), &mut ui, &app);
+    key(Key::Char('z'), &mut ui, &app);
+    key(Key::Char('a'), &mut ui, &app);
     assert!(ui.session.cards.contains("plan"), "the plan folded");
     assert!(held(&app, &ui).starts_with("PLAN"), "{}", held(&app, &ui));
 }
@@ -112,5 +113,50 @@ fn the_plan_s_rule_stays_under_the_title_while_its_steps_scroll_under_it_and_a_c
     assert!(
         ui.session.cards.contains("plan"),
         "a click on it folds the plan"
+    );
+}
+
+#[test]
+fn zc_only_folds_and_zo_only_unfolds() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    walked_to("[ ] port the prompt", &mut ui, &app);
+    let typed = |keys: &str, ui: &mut crate::Ui| {
+        keys.chars()
+            .for_each(|one| _ = key(Key::Char(one), ui, &app));
+    };
+    typed("zo", &mut ui);
+    assert!(!ui.session.cards.contains("plan"), "zo keeps it open");
+    typed("zczc", &mut ui);
+    assert!(ui.session.cards.contains("plan"), "zc folds it once");
+    typed("zozo", &mut ui);
+    assert!(!ui.session.cards.contains("plan"), "zo opens it once");
+}
+
+#[test]
+fn a_prefix_shows_the_keys_after_it_until_the_next_key() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    walked_to("[ ] port the prompt", &mut ui, &app);
+    let shown = |ui: &crate::Ui| {
+        let rested = crate::Metrics {
+            tick: groove_ui_kit::base::tokens::WHICH_MS,
+            ..window()
+        };
+        let (frame, _) = crate::view(&app, ui, rested, &mut Fonts::embedded());
+        crate::tests::all_texts(&frame)
+    };
+    assert!(!shown(&ui).iter().any(|one| one == "fold or unfold"));
+    key(Key::Char('z'), &mut ui, &app);
+    assert!(
+        shown(&ui).iter().any(|one| one == "fold or unfold"),
+        "z shows za"
+    );
+    key(Key::Escape, &mut ui, &app);
+    assert!(
+        !shown(&ui).iter().any(|one| one == "fold or unfold"),
+        "esc ends it"
     );
 }

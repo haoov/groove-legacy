@@ -22,11 +22,13 @@ fn the_list_s_rows_walk_and_open_on_describe_or_logs() {
         Some((key_of(&rows[1]), 0, 0))
     );
     for (pressed, view) in [
-        (Key::Enter, ObjectView::Describe),
-        (Key::Char('l'), ObjectView::Logs),
+        (&[Key::Enter][..], ObjectView::Describe),
+        (&[Key::Char(','), Key::Char('l')][..], ObjectView::Logs),
     ] {
         ui.session.resources.showing = None;
-        key(pressed, Modifiers::default(), &mut ui, &app);
+        for one in pressed {
+            key(*one, Modifiers::default(), &mut ui, &app);
+        }
         let tab = ui.session.resources.tab().expect("an object opened");
         assert_eq!(tab.view, view, "{pressed:?}");
     }
@@ -117,7 +119,7 @@ fn walked_to(text: &str, ui: &mut Ui, app: &AppState) -> bool {
 }
 
 #[test]
-fn j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_link() {
+fn j_walks_the_described_rows_y_copies_a_value_za_folds_and_enter_follows_a_link() {
     use super::fixture::{crashing, lands, link, opened};
     let (mut app, mut ui) = opened();
     let nodes = kind("", "Node", "nodes", false);
@@ -130,14 +132,14 @@ fn j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_l
         walked_to("10.2.4.118", &mut ui, &app),
         "y copies the pod ip alone"
     );
-    sent(&[Key::Char(' ')], &mut ui, &app);
+    sent(&[Key::Char('z'), Key::Char('a')], &mut ui, &app);
     let summary = crate::views::session::resources::Section::Summary;
     let tab = ui.session.resources.tab().expect("the pod");
     assert!(
         tab.shut.contains(&summary),
-        "space folds the section it stands in"
+        "za folds the section it stands in"
     );
-    sent(&[Key::Char(' ')], &mut ui, &app);
+    sent(&[Key::Char('z'), Key::Char('a')], &mut ui, &app);
     assert!(walked_to("node-2", &mut ui, &app), "the node's row");
     sent(&[Key::Enter], &mut ui, &app);
     let shown = ui.session.resources.tab().map(|one| one.link.name.as_str());
@@ -145,7 +147,7 @@ fn j_walks_the_described_rows_y_copies_a_value_space_folds_and_enter_follows_a_l
 }
 
 #[test]
-fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
+fn on_schema_za_unfolds_the_held_field_and_a_child_folds_it_back() {
     use super::fixture::{crashing, lands, link, opened};
     let (mut app, mut ui) = opened();
     let pod = link("api-0", pods());
@@ -173,10 +175,18 @@ fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
         let tab = ui.session.resources.tab();
         tab.and_then(|one| one.toggled.get(&key).copied()) == Some(true)
     };
-    sent(&[Key::Char('j'), Key::Char(' ')], &mut ui, &app);
-    assert!(open(&ui), "space unfolds spec");
-    sent(&[Key::Char('j'), Key::Char(' ')], &mut ui, &app);
-    assert!(!open(&ui), "space on containers folds spec");
+    sent(
+        &[Key::Char('j'), Key::Char('z'), Key::Char('a')],
+        &mut ui,
+        &app,
+    );
+    assert!(open(&ui), "za unfolds spec");
+    sent(
+        &[Key::Char('j'), Key::Char('z'), Key::Char('a')],
+        &mut ui,
+        &app,
+    );
+    assert!(!open(&ui), "za on containers folds spec");
     let held = ui.session.resources.tab().and_then(|one| one.place.held);
     assert_eq!(held, Some((key_of("spec"), 0, 0)), "and holds it");
 }
@@ -185,7 +195,11 @@ fn on_schema_space_unfolds_the_held_field_and_a_child_folds_it_back() {
 fn s_on_an_application_row_of_the_list_asks_its_sync() {
     let (app, mut ui) = super::argo::listed();
     ui.focus = Focus::Middle;
-    sent(&[Key::Char('j'), Key::Char('s')], &mut ui, &app);
+    sent(
+        &[Key::Char('j'), Key::Char(','), Key::Char('s')],
+        &mut ui,
+        &app,
+    );
     let Some(crate::Asking::Row(written)) = ui.asking() else {
         panic!("the sync asked: {:?}", ui.overlay);
     };

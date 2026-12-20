@@ -34,7 +34,7 @@ pub use groove_ui_kit::widgets::NEURON_MS;
 pub use hit::{Cursor, Hits, Target};
 pub use keymode::{KeyMode, Region};
 pub use layout::{Edge, Split};
-pub use menu::{Menu, Of, Offer, Shelled};
+pub use menu::{Acted, Menu, Of, Offer, Shelled};
 pub use motion::{MOTION_MS, Motion};
 pub use render::{ages_due, drew_change, fires, frame_commands, spins, view};
 pub use ui::{AgentUi, Asking, Click, Grid, Held, Overlay, Ui};

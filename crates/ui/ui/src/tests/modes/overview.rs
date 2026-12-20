@@ -88,7 +88,7 @@ fn held(ui: &mut crate::Ui, app: &AppState) -> String {
 }
 
 #[test]
-fn space_in_a_fold_s_body_folds_it_and_holds_its_head_which_k_reaches() {
+fn za_in_a_fold_s_body_folds_it_and_holds_its_head_which_k_reaches() {
     let app = talking(Vec::new());
     let mut ui = overview();
     key(Key::Char('g'), &mut ui, &app);
@@ -104,7 +104,8 @@ fn space_in_a_fold_s_body_folds_it_and_holds_its_head_which_k_reaches() {
         "k reaches the head"
     );
     key(Key::Char('j'), &mut ui, &app);
-    key(Key::Char(' '), &mut ui, &app);
+    key(Key::Char('z'), &mut ui, &app);
+    key(Key::Char('a'), &mut ui, &app);
     assert!(ui.session.cards.contains(PLAN), "the plan folded");
     assert!(held(&mut ui, &app).starts_with("PLAN"), "its head held");
 }

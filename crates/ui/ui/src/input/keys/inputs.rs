@@ -54,7 +54,7 @@ fn one_line(edit: Edit) -> Edit {
 
 /// The code's NORMAL keys on `input`: a motion, `i` to type, `y` to copy.
 fn moved((key, mods): (Key, Modifiers), input: &mut Input) -> Took {
-    let motion = match normal(Region::Code, key, mods.ctrl) {
+    let motion = match normal(Region::Code, ("", key), mods.ctrl) {
         Some(Normal::Left) => Motion::Left,
         Some(Normal::Right) => Motion::Right,
         Some(Normal::Up) if input.many() => Motion::Up,

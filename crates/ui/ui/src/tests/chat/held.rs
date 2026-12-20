@@ -40,14 +40,17 @@ fn the_conversation_has_its_own_keys() {
     let app = turns();
     let ui = chat_ui();
     assert_eq!(ui.region(&app), Region::Chat);
-    let keymap = crate::keymap::Keymap::of(None);
-    let listed = crate::keymap::listed(Region::Chat, &keymap, "");
-    for keys in ["{", "}", "space", "y", "enter", "r"] {
-        assert!(
-            listed.iter().any(|one| one.keys == keys),
-            "{keys}: {listed:?}"
-        );
+    let keys = [("", '{'), ("", '}'), ("z", 'a'), ("", 'y'), ("", ',')];
+    for (prefix, key) in keys {
+        let heard = crate::keymap::normal(Region::Chat, (prefix, Key::Char(key)), false);
+        assert!(heard.is_some(), "{prefix}{key}");
     }
+    let enter = crate::keymap::normal(Region::Chat, ("", Key::Enter), false);
+    assert!(enter.is_some());
+    assert!(
+        crate::keymap::action(Region::Chat, 'r').is_some(),
+        "r in its menu"
+    );
 }
 
 /// What `y` copies of the line held.
@@ -103,7 +106,7 @@ fn braces_jump_to_where_a_turn_starts() {
 }
 
 #[test]
-fn space_opens_the_steps_held_and_enter_opens_an_edit_s_hunk() {
+fn za_opens_the_steps_held_and_enter_opens_an_edit_s_hunk() {
     let path = format!("{WORKTREE}/src/lib.rs");
     let printed = Heard::Result {
         id: "cargo test".into(),
@@ -123,7 +126,8 @@ fn space_opens_the_steps_held_and_enter_opens_an_edit_s_hunk() {
     let mut ui = chat_ui();
     key('g', &mut ui, &app);
     key('j', &mut ui, &app);
-    key(' ', &mut ui, &app);
+    key('z', &mut ui, &app);
+    key('a', &mut ui, &app);
     let (frame, _) = crate::view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(all_texts(&frame).iter().any(|one| one == "test result: ok"));
     key('G', &mut ui, &app);
@@ -161,6 +165,7 @@ fn r_runs_the_proposed_command_held() {
     }]);
     let mut ui = chat_ui();
     key('k', &mut ui, &app);
+    key(',', &mut ui, &app);
     let sent = key('r', &mut ui, &app);
     assert!(
         matches!(&sent[..], [Command::Shell(groove_controllers::shell::Command::Type { text, .. })] if text == ">> ls\r"),

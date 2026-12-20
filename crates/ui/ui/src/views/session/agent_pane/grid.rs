@@ -103,9 +103,10 @@ impl<'a> Blocks for Talk<'a> {
     fn itemed(&self, at: usize) -> Itemed<'_> {
         let block = self.shown[at];
         let mut out = Out::new(&self.seen);
-        out.fold = folds(block).map(|target| Folding {
+        out.fold = folds(block).map(|(target, key)| Folding {
             target,
             head: false,
+            open: self.seen.opened.contains(&key),
         });
         if block.head() {
             let (agent, at, waits) = match block {
@@ -132,18 +133,19 @@ impl<'a> Blocks for Talk<'a> {
 }
 
 /// What `space` opens or folds in the block: its steps, or the agent it sent.
-fn folds(block: Block) -> Option<Target> {
-    match block {
+fn folds(block: Block) -> Option<(Target, String)> {
+    let key = match block {
         Block::Entry {
             entry: Entry::Glance(glance),
             ..
-        } => Some(Target::Commands(super::steps::key(glance))),
+        } => super::steps::key(glance),
         Block::Entry {
             entry: Entry::Subagent(sub),
             ..
-        } => Some(Target::Commands(sub.id.clone())),
-        _ => None,
-    }
+        } => sub.id.clone(),
+        _ => return None,
+    };
+    Some((Target::Commands(key.clone()), key))
 }
 
 /// `text` broken into rows of at most `cols` characters, after a space where one fits.

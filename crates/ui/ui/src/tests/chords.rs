@@ -96,6 +96,7 @@ fn in_the_terminal_ctrl_w_goes_to_its_shell() {
         ..Ui::default()
     };
     ui.set_input(None);
+    ui.switch_mode(&app, crate::KeyMode::Insert);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()

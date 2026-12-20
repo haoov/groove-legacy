@@ -196,6 +196,7 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
             break;
         }
         key('j', &mut ui, &app);
+        key(',', &mut ui, &app);
         sent = key('x', &mut ui, &app);
     }
     let resolve = ThreadAct::Resolve {
@@ -206,6 +207,7 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
         sent,
         [Command::Delivery(delivery::Command::Thread(resolve))]
     );
+    key(',', &mut ui, &app);
     key('r', &mut ui, &app);
     let noting = ui.session.noting.as_ref().expect("the reply box");
     assert_eq!(noting.thread, "t1");

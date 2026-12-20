@@ -48,7 +48,7 @@ fn further(ui: &mut Ui, app: &AppState, act: MrAct) -> Vec<Command> {
         MrAct::ShowAt(path, line) => on_base(ui, Anchor::line(path, line)),
         MrAct::Review => fixed(app, "groove:co-review", |read| read.details.web_url.clone()),
         MrAct::Create => created(app),
-        MrAct::OpenJob(id, name) => job_opened(ui, (id, name), false),
+        MrAct::OpenJob(id, name) => job_opened(ui, (id, name), None),
         MrAct::CloseJob => closed(ui),
         MrAct::JobSection(section) => {
             *ui.session
@@ -143,11 +143,15 @@ fn created(app: &AppState) -> Vec<Command> {
 }
 
 /// A job's log opened in place of the forge, or in the other half; it takes the keys.
-pub(super) fn job_opened(ui: &mut Ui, (id, name): (String, String), split: bool) -> Vec<Command> {
+pub(super) fn job_opened(
+    ui: &mut Ui,
+    (id, name): (String, String),
+    split: Option<bool>,
+) -> Vec<Command> {
     use crate::views::session::{Surface, View};
     match split {
-        true => ui.session.beside(View::Job),
-        false => ui.session.pick(View::Job),
+        Some(beside) => ui.session.cut_with(View::Job, beside),
+        None => ui.session.pick(View::Job),
     }
     ui.focus = crate::Focus::Middle;
     *ui.session.scroll_of_mut(Surface::Job) = f32::MAX;

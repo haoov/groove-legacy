@@ -1,15 +1,15 @@
-//! The sidebar's rows from the keyboard: the grid's keys walk them, Enter does what a click
-//! does and gives a file the keys, space does it and keeps them, Left and Right fold.
+//! The sidebar's rows from the keyboard: the grid's keys walk them, enter does what a click
+//! does and gives a file the keys, `o` does it and keeps them, `h` and `l` fold.
 
-use groove_controllers::{AppState, Command};
+use groove_controllers::{AppState, Command, workspace};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::mark::Mark;
 
 use super::super::Key;
-use crate::grid::{Pane, Row};
+use crate::grid::Pane;
 use crate::hit::{Hits, Target};
 use crate::keymap::Normal;
 use crate::views::session::aside::{AsidePane, chosen_row};
+use crate::views::session::{NameFor, Naming};
 use crate::{Focus, Ui};
 
 /// A key that reaches the sidebar as itself.
@@ -21,7 +21,6 @@ pub(super) fn in_list(
 ) -> Vec<Command> {
     let act = match key {
         Key::Enter => return entered(ui, app, seen),
-        Key::Char(' ') => return kept(ui, app, seen),
         Key::PageDown => Some(Normal::HalfDown),
         Key::PageUp => Some(Normal::HalfUp),
         Key::Home => Some(Normal::Top),
@@ -49,8 +48,22 @@ pub(super) fn acted(
         }
     }
     match act {
-        Normal::Left | Normal::Right => Some(folded(act == Normal::Right, ui, app, seen)),
-        Normal::Open => Some(kept(ui, app, seen)),
+        Normal::Left => super::grid::keyed::<AsidePane>(Normal::Out, ui, app, seen),
+        Normal::Right => super::grid::keyed::<AsidePane>(Normal::FoldOpen, ui, app, seen),
+        Normal::Open | Normal::Show => Some(kept(ui, app, seen)),
+        Normal::Below | Normal::Beside => {
+            let sent = super::grid::keyed::<AsidePane>(act, ui, app, seen);
+            ui.focus = Focus::Middle;
+            sent
+        }
+        Normal::Rename => Some(renamed(ui, app, seen.0)),
+        Normal::CopyPath => Some(pathed(ui, app, seen.0)),
+        Normal::Listing => {
+            if crate::views::session::files::moded::diffing(ui) {
+                ui.session.flat = !ui.session.flat;
+            }
+            Some(Vec::new())
+        }
         act => super::grid::keyed::<AsidePane>(act, ui, app, seen),
     }
 }
@@ -74,29 +87,30 @@ fn kept(ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Vec<Command> {
     sent.unwrap_or_default()
 }
 
-/// Left shuts the group the row heads or stands in, Right opens the one it heads.
-fn folded(open: bool, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Vec<Command> {
-    let Some(row) = super::grid::held_row::<AsidePane>(ui, app, seen.0) else {
-        return Vec::new();
-    };
-    let Some(fold) = &row.fold else {
-        return Vec::new();
-    };
-    let folds = match (fold.head, open) {
-        (true, open) => opened(&row) == Some(!open),
-        (false, open) => !open,
-    };
-    match folds {
-        true => super::grid::keyed::<AsidePane>(Normal::Fold, ui, app, seen).unwrap_or_default(),
-        false => Vec::new(),
+/// The path of the held file or folder, if one is held.
+fn path_held(ui: &Ui, app: &AppState, hits: &Hits) -> Option<String> {
+    match super::grid::held::<AsidePane>(ui, app, hits)? {
+        Target::File(path) | Target::Dir(path) => Some(path),
+        _ => None,
     }
 }
 
-/// Whether a group's head reads open, by its fold mark.
-fn opened(row: &Row) -> Option<bool> {
-    let marks = row.spans.iter().filter_map(|one| one.mark);
-    marks
-        .into_iter()
-        .find(|(mark, _)| *mark == Mark::Down)
-        .map(|(_, turn)| turn == 0)
+/// The held file or folder named again in the worktree's tree.
+fn renamed(ui: &mut Ui, app: &AppState, hits: &Hits) -> Vec<Command> {
+    let browsing = crate::views::session::files::browsing(ui);
+    if let Some(path) = path_held(ui, app, hits).filter(|_| browsing) {
+        let name = crate::views::name_of(&path);
+        *ui.session.naming = Some(Naming::new(NameFor::Rename, &path, name));
+    }
+    Vec::new()
+}
+
+/// The held file's path from the root of the disk.
+fn pathed(ui: &Ui, app: &AppState, hits: &Hits) -> Vec<Command> {
+    let (Some(path), Some(worktree)) = (path_held(ui, app, hits), app.session.selected_worktree())
+    else {
+        return Vec::new();
+    };
+    let text = format!("{}/{path}", worktree.path.trim_end_matches('/'));
+    vec![Command::Workspace(workspace::Command::CopyText { text })]
 }

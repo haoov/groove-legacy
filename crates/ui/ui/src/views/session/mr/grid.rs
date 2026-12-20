@@ -74,6 +74,8 @@ pub(crate) struct Seen<'s> {
     pub noting: Option<&'s Noting>,
     pub said: &'s Said,
     pub cols: usize,
+    /// The sections folded.
+    pub shut: &'s std::collections::BTreeSet<String>,
 }
 
 /// The selected worktree's MR at `cols` characters, or why none shows.
@@ -83,6 +85,7 @@ pub(crate) fn of<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<
         noting: ui.session.noting.as_ref(),
         said: &ui.session.forge.said,
         cols: cols.max(WORDS + 1),
+        shut: &ui.session.cards,
     };
     let blocks = match read {
         Some(read) => blocks(app, ui, read),
@@ -168,6 +171,7 @@ impl<'a> Blocks for Forge<'a> {
         out.fold = Some(Folding {
             target: Target::CardFold(key.to_string()),
             head: false,
+            open: !self.seen.shut.contains(key),
         });
         match block {
             Block::Mr(read, open) => out.mr(read, open),
