@@ -110,6 +110,7 @@ fn paint(ctx: &mut Ctx, rect: Rect, (app, ui): (&AppState, &Ui), shown: &Window,
         return;
     };
     let (height, block) = (ctx.tokens.line, Block::of(ctx, look.numbers));
+    let normal = marks::blocked(app, ui);
     ctx.clipped(rect, |ctx| {
         for row in look.window.clone() {
             let y = row as f32 * height - look.scroll;
@@ -133,7 +134,8 @@ fn paint(ctx: &mut Ctx, rect: Rect, (app, ui): (&AppState, &Ui), shown: &Window,
                 (Some((text, _)), _) => ctx.clipped(room, |ctx| painted(ctx, (whole, whole), text)),
                 (None, _) => {}
             }
-            marks::over(ctx, (on, whole, room), &marked);
+            let text = grid.line(row).map(|(text, _)| text).filter(|_| normal);
+            marks::over(ctx, (on, whole, room), (&marked, text));
             if !clickable {
                 continue;
             }

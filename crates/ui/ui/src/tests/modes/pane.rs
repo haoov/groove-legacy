@@ -34,6 +34,7 @@ fn held(app: &AppState, ui: &crate::Ui) -> String {
 fn walked_to(text: &str, ui: &mut crate::Ui, app: &AppState) {
     ui.focus = crate::Focus::Middle;
     key(Key::Char('g'), ui, app);
+    key(Key::Char('g'), ui, app);
     for _ in 0..60 {
         if held(app, ui).starts_with(text) {
             return;
@@ -65,16 +66,29 @@ fn za_on_a_section_s_row_folds_it_and_holds_its_rule() {
 }
 
 #[test]
-fn y_copies_the_held_row_s_words() {
+fn w_b_e_and_f_select_what_they_reach_y_copies_it_and_semicolon_keeps_the_cursor_s_cell() {
     let app = talking(Vec::new());
     let mut ui = overview();
     walked_to("explorer/alpha", &mut ui, &app);
-    let copied = key(Key::Char('y'), &mut ui, &app);
-    let text = held(&app, &ui);
-    assert_eq!(
-        copied,
+    let copied = |text: &str| {
+        let text = text.to_string();
         vec![Command::Workspace(workspace::Command::CopyText { text })]
+    };
+    let keys = |chars: &str, ui: &mut crate::Ui| {
+        let sent = chars.chars().map(|one| key(Key::Char(one), ui, &app));
+        sent.last().unwrap_or_default()
+    };
+    assert_eq!(keys("^ey", &mut ui), copied("explorer"), "e: the word");
+    assert_eq!(
+        keys("wy", &mut ui),
+        copied("/"),
+        "w: the next word, marks apart"
     );
+    assert_eq!(keys("wy", &mut ui), copied("alpha"));
+    assert_eq!(keys(";y", &mut ui), copied("a"), "the cursor's cell alone");
+    assert_eq!(keys("by", &mut ui), copied("/"), "b: the word before");
+    assert_eq!(keys("^f/y", &mut ui), copied("explorer/"));
+    assert_eq!(keys("^3ly", &mut ui), copied("l"), "a count repeats l");
 }
 
 #[test]

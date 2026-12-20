@@ -19,6 +19,7 @@ pub(crate) struct OverviewPane;
 impl Pane for OverviewPane {
     type Blocks<'a> = Overview<'a>;
     const SCROLLER: Scroller = Scroller::Overview;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Overview);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
         grid::of(app, ui, cols)

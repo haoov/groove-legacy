@@ -41,6 +41,8 @@ pub struct Ui {
     pub prefixed: u64,
     /// RESIZE mode is on.
     pub resizing: bool,
+    /// The count typed before a motion.
+    pub count: Option<usize>,
 }
 
 /// What stands over the surface, one at a time.

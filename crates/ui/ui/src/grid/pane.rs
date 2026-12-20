@@ -26,6 +26,10 @@ use groove_ui_kit::grid::here_ground;
 pub struct Place {
     pub held: Option<RowKey>,
     pub scroll: f32,
+    /// The cursor's cell on the row held.
+    pub col: usize,
+    /// Where the selection starts, while it holds more than the cursor's cell.
+    pub anchor: Option<(RowKey, usize)>,
 }
 
 /// What a view gives its pane: its rows at a width, where it keeps its place and its room.
@@ -34,6 +38,10 @@ pub(crate) trait Pane: 'static {
     const SCROLLER: Scroller;
     /// Whether it rests on its last row, its scroll kept from the end.
     const ENDED: bool = false;
+    /// The region whose NORMAL draws a block cursor on it.
+    const CURSOR: Option<crate::Region> = None;
+    /// Whether `h` and `l` move by column.
+    const COLUMNS: bool = false;
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Self::Blocks<'a>>>;
     fn place(ui: &Ui) -> &Place;
     fn place_mut(ui: &mut Ui) -> &mut Place;
@@ -102,6 +110,7 @@ pub(crate) fn drawn<'a, P: Pane>(
     let mut marks = P::marks_in(app, ui, &grid, seen.clone());
     let laid = (P::laid(ctx.app.hits).cols, ctx.now);
     slash::marked::<P>(ui, (&grid, seen.clone()), laid, &mut marks);
+    super::cursor::marked::<P>((app, ui), (&grid, held), laid, &mut marks);
     let stuck = grid.stuck(sight, scroll);
     let top = sight.head() + stuck.map_or(0.0, |_| sight.line);
     let [_, under] = column_in(area, [Spec::default().height(top), Spec::fill()]);
@@ -207,7 +216,7 @@ fn lay(
     if ghost {
         ctx.fading(1.0);
     }
-    overlay::caret(ctx, line, key, marks);
+    overlay::caret(ctx, line, (key, row), marks);
     if heads {
         overlay::over(ctx, whole, (row, marks));
     }

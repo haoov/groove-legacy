@@ -60,6 +60,7 @@ fn sending_shows_the_end_and_j_back_in_the_conversation_holds_its_last_row() {
     ui.agent.place = Place {
         held: Some((7, 0, 0)),
         scroll: 120.0,
+        ..Place::default()
     };
     press(Key::Char('a'), ALT, &mut ui, &app);
     typed("go on", &mut ui, &app);

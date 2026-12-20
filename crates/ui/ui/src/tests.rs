@@ -247,6 +247,33 @@ fn drawn_hits(app: &AppState, ui: &Ui) -> Hits {
     drawn(app, ui).1
 }
 
+/// The key a test writes as `c`: `\n` enter, `\t` Tab, `⇤` shift+Tab, else the letter.
+pub(crate) fn typed_key(c: char) -> Input {
+    let (key, shift) = match c {
+        '\n' => (Key::Enter, false),
+        '\t' => (Key::Tab, false),
+        '⇤' => (Key::Tab, true),
+        c => (Key::Char(c), false),
+    };
+    let mods = Modifiers {
+        shift,
+        ..Modifiers::default()
+    };
+    Input::Key { key, mods }
+}
+
+/// The words of the row pane `P` holds, laid as the last frame laid it.
+pub(crate) fn held_words<P: crate::grid::Pane>(app: &AppState, ui: &Ui) -> String {
+    let hits = drawn_hits(app, ui);
+    let grid = P::grid(app, ui, P::laid(&hits).cols).expect("a grid");
+    let at = grid.find(P::held(app, ui).expect("a row held"));
+    let row = grid
+        .line(at.expect("the row held stands"))
+        .expect("its row")
+        .0;
+    row.text(groove_types::Timestamp::now())
+}
+
 /// A click in the middle of a target a fresh frame draws.
 fn hit(target: &crate::hit::Target, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let hits = drawn_hits(app, ui);

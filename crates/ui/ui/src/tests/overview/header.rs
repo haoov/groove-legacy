@@ -104,6 +104,7 @@ fn o_on_the_title_held_opens_the_task_at_its_source() {
         )
     };
     key(crate::input::Key::Char('g'), &mut ui);
+    key(crate::input::Key::Char('g'), &mut ui);
     key(crate::input::Key::Char(','), &mut ui);
     let opened = key(crate::input::Key::Char('o'), &mut ui);
     let browse = groove_controllers::task::Command::Browse { url };

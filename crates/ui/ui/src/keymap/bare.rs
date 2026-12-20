@@ -4,7 +4,7 @@ use crate::input::Key;
 use crate::keymode::Region::{
     self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
-pub use normal::Normal;
+pub use normal::{Normal, Part, Spot, passes, shifted};
 
 /// One NORMAL key, after the keys of its prefix.
 pub struct Bare {
@@ -23,15 +23,17 @@ pub(super) const ALL: &[Region] = &[
 ];
 const LISTS: &[Region] = &[Rail, Sidebar];
 const SPLITS: &[Region] = &[Sidebar, Forge, Object];
-const PAGES: &[Region] = &[
+pub(super) const PAGES: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
 const ROWS: &[Region] = &[Chat, Forge, Overview, Object];
+pub(super) const MOVES: &[Region] = &[Code, Table, Chat, Forge, Overview, Object, Terminal];
 const FOLDS: &[Region] = &[Code, Chat, Forge, Overview, Object];
 
 mod leader;
 mod lists;
 mod made;
+mod motions;
 mod normal;
 
 pub use leader::{GROUPS, LEADER};
@@ -40,7 +42,7 @@ use Key::Char as C;
 use Normal as N;
 use made::{act, bare, held, planned, zed};
 
-pub const BARE: [Bare; 57] = [
+pub const BARE: [Bare; 55] = [
     bare(
         (C('i'), false, "i"),
         ("type here", "Mode"),
@@ -81,33 +83,30 @@ pub const BARE: [Bare; 57] = [
     ),
     bare((C('j'), false, "j"), ("down", "Move"), ALL, N::Down),
     bare((C('k'), false, "k"), ("up", "Move"), ALL, N::Up),
-    bare((C('h'), false, "h"), ("left", "Move"), &[Code], N::Left),
-    bare((C('l'), false, "l"), ("right", "Move"), &[Code], N::Right),
     bare(
         (C('h'), false, "h"),
-        ("the held row's tab on the left", "Move"),
-        &[Forge, Object],
+        ("left, a column in a table", "Move"),
+        MOVES,
         N::Left,
     ),
     bare(
         (C('l'), false, "l"),
-        ("the held row's tab on the right", "Move"),
-        &[Forge, Object],
+        ("right, a column in a table", "Move"),
+        MOVES,
         N::Right,
     ),
     bare(
         (C('0'), false, "0"),
         ("line start", "Move"),
-        &[Code],
+        MOVES,
         N::LineStart,
     ),
     bare(
         (C('$'), false, "$"),
         ("line end", "Move"),
-        &[Code],
+        MOVES,
         N::LineEnd,
     ),
-    bare((C('g'), false, "g"), ("top", "Move"), PAGES, N::Top),
     bare((C('G'), false, "G"), ("bottom", "Move"), PAGES, N::Bottom),
     bare(
         (C('d'), true, "ctrl+d"),
@@ -205,9 +204,13 @@ pub const BARE: [Bare; 57] = [
     bare(
         (C('y'), false, "y"),
         ("copy the row", "Open"),
-        &[
-            Rail, Sidebar, Chat, Forge, Overview, Table, Object, Terminal,
-        ],
+        LISTS,
+        N::Copy,
+    ),
+    bare(
+        (C('y'), false, "y"),
+        ("copy the selection", "Select"),
+        MOVES,
         N::Copy,
     ),
     held(('r', "r"), &[Chat], "run the proposed command"),
@@ -240,7 +243,8 @@ pub const BARE: [Bare; 57] = [
 
 /// Every NORMAL key: the bare ones, the lists', then the leader's.
 pub fn every() -> impl Iterator<Item = &'static Bare> {
-    BARE.iter().chain(lists::LISTED.iter()).chain(LEADER.iter())
+    let bare = BARE.iter().chain(motions::MOTIONS.iter());
+    bare.chain(lists::LISTED.iter()).chain(LEADER.iter())
 }
 
 /// What `key` does after `prefix` in `region`; a row's actions answer only in its menu.

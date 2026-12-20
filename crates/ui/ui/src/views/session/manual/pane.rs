@@ -17,6 +17,7 @@ impl Pane for TerminalPane {
     type Blocks<'a> = Lines<'a>;
     const SCROLLER: Scroller = Scroller::Terminal;
     const ENDED: bool = true;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Terminal);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Lines<'a>>> {
         let shell = app.shell.shell(app.session.selected.as_ref()?)?;
@@ -69,6 +70,7 @@ fn cells(shape: &Shape, banded: Option<usize>, solid: bool) -> Cells {
     let key = |row: usize| keyed(shape, row, banded);
     Cells {
         cursor: shape.cursor.map(|(col, row)| (key(row), col, solid)),
+        block: None,
         selected: shape
             .selected
             .iter()

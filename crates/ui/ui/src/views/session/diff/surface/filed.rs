@@ -110,6 +110,7 @@ fn paint(
         return;
     };
     let (height, block) = (ctx.tokens.line, Block::of(ctx, numbers));
+    let normal = marks::blocked(app, ui);
     ctx.clipped(rect, |ctx| {
         let mut y = rect.y - scroll + first as f32 * height;
         for (at, row) in rows.iter().enumerate() {
@@ -128,10 +129,11 @@ fn paint(
                 empty: false,
             };
             marks::under(ctx, (on, whole, room), &marked, block);
-            if let Some((text, _)) = grid.line(first + at) {
+            let text = grid.line(first + at).map(|(text, _)| text);
+            if let Some(text) = text {
                 ctx.clipped(room, |ctx| painted(ctx, (whole, whole), text));
             }
-            marks::over(ctx, (on, whole, room), &marked);
+            marks::over(ctx, (on, whole, room), (&marked, text.filter(|_| normal)));
             if let Some(column) = row.marks().caret {
                 super::super::popup::anchor(ctx, on, column);
             }

@@ -72,6 +72,7 @@ fn normal_walks_the_lines_kept_above_the_screen_and_y_copies_one() {
     assert_eq!(ui.key_mode(&app), crate::KeyMode::Normal);
     let none = Modifiers::default();
     key(Key::Char('g'), none, &mut ui, &app);
+    key(Key::Char('g'), none, &mut ui, &app);
     assert_eq!(key(Key::Char('y'), none, &mut ui, &app), copied("1"));
     key(Key::Char('j'), none, &mut ui, &app);
     assert_eq!(key(Key::Char('y'), none, &mut ui, &app), copied("2"));
@@ -88,7 +89,7 @@ fn the_row_held_in_normal_stays_on_its_line_as_the_scrollback_sheds_its_head() {
     let (app, mut ui, session, _) = shelled(terminal);
     let none = Modifiers::default();
     key(Key::Escape, ALT, &mut ui, &app);
-    for one in ['G', 'k', 'k'] {
+    for one in ['G', 'k', 'k', '0', 'e'] {
         key(Key::Char(one), none, &mut ui, &app);
     }
     assert_eq!(key(Key::Char('y'), none, &mut ui, &app), copied("10029"));

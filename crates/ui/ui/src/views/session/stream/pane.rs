@@ -20,6 +20,7 @@ pub(crate) struct LogPane;
 impl Pane for LogPane {
     type Blocks<'a> = Stream<'a>;
     const SCROLLER: Scroller = Scroller::Resources;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Code);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Stream<'a>>> {
         let stream = pod::stream(app, ui, cols)?;
@@ -89,6 +90,7 @@ pub(crate) struct JobPane;
 impl Pane for JobPane {
     type Blocks<'a> = Stream<'a>;
     const SCROLLER: Scroller = Scroller::Code(Surface::Job);
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Code);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Stream<'a>>> {
         let stream = job::stream(app, ui, cols)?;

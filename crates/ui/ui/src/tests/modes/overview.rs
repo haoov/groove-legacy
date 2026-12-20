@@ -77,20 +77,15 @@ fn key(key: Key, ui: &mut crate::Ui, app: &AppState) -> Vec<Command> {
     handle(Input::Key { key, mods }, ui, app, &hits, window())
 }
 
-/// What `y` copies of the row held.
 fn held(ui: &mut crate::Ui, app: &AppState) -> String {
-    match &key(Key::Char('y'), ui, app)[..] {
-        [Command::Workspace(groove_controllers::workspace::Command::CopyText { text })] => {
-            text.clone()
-        }
-        other => panic!("{other:?}"),
-    }
+    crate::tests::held_words::<crate::views::session::overview::moded::OverviewPane>(app, ui)
 }
 
 #[test]
 fn za_in_a_fold_s_body_folds_it_and_holds_its_head_which_k_reaches() {
     let app = talking(Vec::new());
     let mut ui = overview();
+    key(Key::Char('g'), &mut ui, &app);
     key(Key::Char('g'), &mut ui, &app);
     for _ in 0..20 {
         if held(&mut ui, &app).starts_with("UPDATE asks") {

@@ -223,6 +223,7 @@ fn a_step_held_in_normal_ticks_with_x_and_moves_with_shift_j_and_k() {
     let mut ui = overview();
     ui.focus = crate::Focus::Middle;
     key('g', &mut ui, &app);
+    key('g', &mut ui, &app);
     let mut ticked = Vec::new();
     for _ in 0..40 {
         key('j', &mut ui, &app);
@@ -250,6 +251,7 @@ fn a_step_held_stays_held_when_a_step_lands_above_it() {
     planned(&mut app, two_steps());
     let mut ui = overview();
     ui.focus = crate::Focus::Middle;
+    key('g', &mut ui, &app);
     key('g', &mut ui, &app);
     let tick = changed(&app, vec![Op::Tick(2)]);
     let held = (0..40).any(|_| {

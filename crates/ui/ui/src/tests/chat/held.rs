@@ -53,18 +53,12 @@ fn the_conversation_has_its_own_keys() {
     );
 }
 
-/// What `y` copies of the line held.
 fn yanked(ui: &mut Ui, app: &AppState) -> String {
-    match &key('y', ui, app)[..] {
-        [Command::Workspace(groove_controllers::workspace::Command::CopyText { text })] => {
-            text.clone()
-        }
-        other => panic!("{other:?}"),
-    }
+    crate::tests::held_words::<ChatPane>(app, ui)
 }
 
 #[test]
-fn j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one() {
+fn j_and_k_walk_the_lines_and_gg_goes_to_the_first() {
     let app = turns();
     let mut ui = chat_ui();
     key('k', &mut ui, &app);
@@ -85,6 +79,7 @@ fn j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one() {
     key('j', &mut ui, &app);
     key('j', &mut ui, &app);
     assert!(yanked(&mut ui, &app).starts_with("agent"));
+    key('g', &mut ui, &app);
     key('g', &mut ui, &app);
     assert!(yanked(&mut ui, &app).starts_with("you"));
 }
@@ -124,6 +119,7 @@ fn za_opens_the_steps_held_and_enter_opens_an_edit_s_hunk() {
         &[("src/lib.rs", &before, &before.replace("3\n", "three\n"))],
     );
     let mut ui = chat_ui();
+    key('g', &mut ui, &app);
     key('g', &mut ui, &app);
     key('j', &mut ui, &app);
     key('z', &mut ui, &app);

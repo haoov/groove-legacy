@@ -89,6 +89,17 @@ fn folded(text: &mut String, one: char, cased: bool) {
     }
 }
 
+/// The letter on each cell `row` draws: a blank between spans, `'\0'` on a wide letter's second cell.
+pub fn cells_of<T: Clone>(row: &Row<T>, laid: (usize, Timestamp)) -> Vec<char> {
+    let mut out = Vec::new();
+    walk(row, laid, |one, at, wide| {
+        out.resize(at, ' ');
+        out.push(one);
+        out.resize(at + wide, '\0');
+    });
+    out
+}
+
 /// Each letter the row draws, with its first cell and its cells, the end against the right as painted.
 fn walk<T: Clone>(
     row: &Row<T>,

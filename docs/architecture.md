@@ -243,7 +243,8 @@ directly.
   row is kept by its block's key, so it stays on what it holds while rows come and go.
   Chrome stays around the grid: frames, popups' boxes, a row's ground. Enforced by
   `the_held_row_stays_on_what_it_holds_when_rows_land_above_it`,
-  `za_on_a_section_s_row_folds_it_and_holds_its_rule`, `y_copies_the_held_row_s_words`
+  `za_on_a_section_s_row_folds_it_and_holds_its_rule`,
+  `w_b_e_and_f_select_what_they_reach_y_copies_it_and_semicolon_keeps_the_cursor_s_cell`
   and `enter_presses_what_a_click_on_the_row_presses`.
 - **A grid row draws only characters every mono face carries.** A span is clipped to its
   cells, so a glyph from a fallback font is cut. Any other mark is an icon span.

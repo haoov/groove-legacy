@@ -229,7 +229,8 @@ fn the_diff_wraps_as_the_setting_says_and_a_cluster_write_always() {
 
 #[test]
 fn a_wrapped_line_of_wide_characters_never_splits_one_across_two_rows() {
-    let (mut app, ui) = wrapping();
+    let (mut app, mut ui) = wrapping();
+    ui.focus = crate::Focus::Sidebar;
     let wide = "中".repeat(100);
     shows(&mut app, "src/lib.rs", "x\n", &format!("{wide}\n"));
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());

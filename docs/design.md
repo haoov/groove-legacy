@@ -87,13 +87,13 @@ its row.
   `alt+]` and `alt+[` step through the views of the tab shown. Enforced by `on_the_rail_enter_hands_the_keys_to_the_middle`.
 - **Kubernetes walks from the keyboard too.** The list is a pane of the grid: `j` and `k` walk
   its rows, Enter opens one on Describe; its menu opens it on its logs (`,l`) and asks to sync an Application (`,s`);
-  `y` copies it. Describe and Schema
+  Tab selects a cell and `y` copies it. Describe and Schema
   are panes of the grid too: `j` and `k` walk their rows, `za` folds the section or the
-  field held, Enter opens a link, `y` copies the value.
+  field held, Enter opens a link, `y` copies a value selected.
   `ctrl+tab` and `ctrl+shift+tab` walk the open files or objects, `ctrl+w` closes the
   one shown. Enforced by `the_list_s_rows_walk_and_open_on_describe_or_logs`,
-  `y_copies_the_list_s_held_row`,
-  `j_walks_the_described_rows_y_copies_a_value_za_folds_and_enter_follows_a_link`,
+  `tab_selects_the_list_s_next_cell_and_y_copies_it_and_l_moves_one_letter`,
+  `j_walks_the_described_rows_a_value_selected_is_copied_za_folds_and_enter_follows_a_link`,
   `on_schema_za_unfolds_the_held_field_and_a_child_folds_it_back` and
   `s_on_an_application_row_of_the_list_asks_its_sync`.
 - **Long lines wrap on a toggle.** With *wrap long lines* on (Settings › Appearance or
@@ -406,7 +406,7 @@ someone else's MR offers no `FIX`. Enforced by
 `resolve_and_delete_ask_the_forge`,
 `fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
 `someone_else_s_mr_offers_no_fix`, `forge_holds_a_row_and_its_thread_answers_its_keys` and
-`h_and_l_on_the_activity_rule_move_its_filter`.
+`tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before`.
 
 **Someone else's MR is reviewed from a draft.** Under the MR section FORGE holds `YOUR REVIEW`:
 `a` asks the agent for a draft through the `co-review` skill, aimed at this MR, and again for a
@@ -455,8 +455,9 @@ again. The agent's line runs across it, with no hint. With no terminal, it says 
 the terminal the keys, and opens a new one when none runs; a second press gives them back to
 the middle. The terminal is a pane of the [grid](grid.md): the lines it keeps and its
 screen are one column of rows, which rests on the pane's foot, and the pointer reads the cell
-drawn under it. The wheel and NORMAL's `j`, `k`, `g`, `G`, `ctrl+d` and `ctrl+u` walk the rows,
-and `y` copies the row held. While the shell waits, Groove's own row stands over its prompt:
+drawn under it. The wheel and NORMAL's `j`, `k`, `gg`, `G`, `ctrl+d` and `ctrl+u` walk the rows,
+and NORMAL's block cursor selects on them, as on every pane of the grid, in place of the shell's
+cursor. While the shell waits, Groove's own row stands over its prompt:
 the folder's last name, the branch, the cluster and the last command's exit and time. Groove
 sets bash's prompt to `$ `. While a command runs, no such row. A full-screen program or a
 scrolled column fills the pane. Enforced by
@@ -567,11 +568,11 @@ context and namespace, its status in words, then `SYNC  REFRESH` on an Applicati
 views as `[DESCRIBE]` tabs at the right; the logs' containers, run and range stand on a
 second row under it. **What stays in place over a pane's rows is pinned rows of its grid**: the
 band, a table's header, an Application's filters. They stay at the top while the rest scroll, `k`
-walks up onto them, and `h` and `l` move a row's tabs. On the band, the menu syncs (`s`) and
+walks up onto them, Tab and shift+Tab move a row's tabs, and `gt` and `gT` step the object's views. On the band, the menu syncs (`s`) and
 refreshes (`r`) an Application and pins the list (`p`). Where the view is not on the grid yet, YAML, the band
 stands over it alone. Enforced by
-`the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them`,
-`k_reaches_an_object_s_band_and_h_l_there_change_its_view`,
+`the_filters_and_header_stay_pinned_and_tab_on_the_filters_moves_them`,
+`gt_and_tab_on_the_band_step_an_object_s_views`,
 `r_and_s_on_an_application_s_band_refresh_it_and_ask_its_sync` and
 `p_on_the_list_s_band_pins_it_as_its_click_does`. Its sidebar heads on the contexts,
 then holds `LISTS · n`, the pinned lists, `OPEN · n`, a row each open object that a click shows
@@ -605,13 +606,13 @@ by `the_conversation_shows_in_the_agent_pane`, `the_agent_speaks_under_its_name_
 **The conversation has its own keys.** In NORMAL, `j` and `k` hold the next row of the grid,
 and the column scrolls to show it; `ctrl+d` and `ctrl+u` move the row held and the column half a
 pane. The row held stands on the selected ground, as the caret's row does in the
-code. `g` and `G` hold the first and the last row. `{` and `}` hold
+code. `gg` and `G` hold the first and the last row. `{` and `}` hold
 the rule of a turn and stand it at the column's top, or as high as the end lets it. On the row
 held, `za` folds steps or an agent's answer, enter opens them or an edit's hunk, `y` copies the
-row, and the menu runs (`r`), edits (`e`) or drops (`d`) a proposed command. A block opens under its head, and the rows
+selection, and the menu runs (`r`), edits (`e`) or drops (`d`) a proposed command. A block opens under its head, and the rows
 over it stay where they stand. An ask keeps enter, escape and its digits.
 Enforced by `the_conversation_has_its_own_keys`,
-`j_and_k_walk_the_lines_g_goes_to_the_first_and_y_copies_one`, `braces_jump_to_where_a_turn_starts`,
+`j_and_k_walk_the_lines_and_gg_goes_to_the_first`, `braces_jump_to_where_a_turn_starts`,
 `za_opens_the_steps_held_and_enter_opens_an_edit_s_hunk`,
 `j_and_k_walk_through_an_entry_taller_than_the_pane` and `r_runs_the_proposed_command_held`.
 
@@ -780,8 +781,8 @@ too far apart, is left to the row's own ground.
 
 **Keys are modal.** One [key mode](glossary.md#key-mode) holds at a time: the one of the
 region with the keys. In NORMAL a bare key commands and never types: `j`/`k` walk a list or
-move the caret, `g`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, and `:` opens
-the command line. On a row, `,` opens its menu under it: what a right
+move the caret, `gg`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, `gt`/`gT` show the
+next or previous view, and `:` opens the command line. On a row, `,` opens its menu under it: what a right
 click offers, then the row's own actions, each picked by its letter, as `,r` replies to a thread.
 A bare letter no longer acts on a row. `za` folds or unfolds, `zo` only unfolds and `zc` only
 folds. Enter opens a file, a job or logs in the pane with the keys; `s` and `v` cut that pane
@@ -797,6 +798,23 @@ and no list of every key stands anywhere. Enforced by `the_code_opens_in_normal_
 `colon_opens_the_line_from_a_pane_in_normal`, `zc_only_folds_and_zo_only_unfolds`,
 `v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff` and
 `the_conversation_has_its_own_keys`.
+
+**NORMAL draws a block cursor, and there is always a selection.** On the code and every pane of
+the grid but the rail, the sidebar, Settings and the board, the cursor is a block on one cell of
+the row held, its letter dark on the caret's colour; INSERT draws a bar. `h` and `l` move a cell;
+`0`, `^` and `$` go to the line's start, first letter and end; `H`, `M` and `L` hold the top,
+middle and last row in sight. `w` and `b` land on the first letter of the next and the previous
+word, `e` on the last letter of a word, and each selects that word; `f`, `t`, `F` and `T`
+select up to a letter; `;` brings the selection back to the cursor's cell. A count before a
+motion repeats it. Tab and shift+Tab pick a row's next and previous tab, and select a table's
+next and previous cell. `y` copies the selection and nothing more, at least the cursor's cell.
+Enter does what a click on the row does. `zt`, `zz` and `zb` scroll the row held to the top,
+middle or foot. On the code, `a`, `A` and `I` start typing after the cursor, at the line's end
+and at its first letter. A search hit landed on is selected. Enforced by
+`w_b_e_and_f_select_what_they_reach_y_copies_it_and_semicolon_keeps_the_cursor_s_cell`,
+`tab_selects_the_list_s_next_cell_and_y_copies_it_and_l_moves_one_letter`,
+`w_e_and_f_select_on_the_code_and_y_copies_the_letter_under_the_caret` and
+`tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before`.
 
 **`space` leads, and which-key shows what follows.** In NORMAL, `space` starts a key sequence
 in every region: `w` the panes, `t` the tabs, `s` the sessions, `f` the finder, `a` the agent's line, `b` the

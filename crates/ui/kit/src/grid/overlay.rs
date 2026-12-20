@@ -8,7 +8,9 @@ use groove_gfx::Rect;
 
 use super::cells::sized;
 use super::row::{Row, RowKey};
+use super::search::cells_of;
 use crate::base::ctx::{App, Ctx};
+use crate::text::row as text_row;
 
 /// The rows a pane marks, each by what it stands for.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,10 +44,11 @@ impl<T> Default for Marks<T> {
     }
 }
 
-/// A terminal's cursor, solid while typed into, and its selected columns, each on its row's key.
+/// A caret, solid while typed into, NORMAL's block, and the selected columns, each on its row's key.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Cells {
     pub cursor: Option<(RowKey, usize, bool)>,
+    pub block: Option<(RowKey, usize)>,
     pub selected: Vec<(RowKey, (usize, usize))>,
 }
 
@@ -117,12 +120,34 @@ pub fn found<T>(ctx: &mut Ctx<'_, impl App>, line: Rect, key: Option<RowKey>, ma
     }
 }
 
-/// The caret's bar over row `key`'s text, where it stands on it.
-pub fn caret<T>(ctx: &mut Ctx<'_, impl App>, line: Rect, key: Option<RowKey>, marks: &Marks<T>) {
-    let Some((_, col, _)) = marks.cells.cursor.filter(|(at, ..)| Some(*at) == key) else {
-        return;
-    };
+/// The caret's bar over row `key`'s text, or the block over the letter it stands on.
+pub fn caret<T: Clone>(
+    ctx: &mut Ctx<'_, impl App>,
+    line: Rect,
+    (key, row): (Option<RowKey>, &Row<T>),
+    marks: &Marks<T>,
+) {
+    let on = |at: &RowKey| Some(*at) == key;
+    if let Some((_, col, _)) = marks.cells.cursor.filter(|(at, ..)| on(at)) {
+        let color = ctx.styles.caret();
+        let x = sized(line, ctx.cell.width, (col, 0)).x;
+        caret_bar(ctx, x, line, color);
+    }
+    if let Some((_, col)) = marks.cells.block.filter(|(at, _)| on(at)) {
+        block(ctx, line, row, col);
+    }
+}
+
+/// NORMAL's block on cell `col`: the caret's colour, its letter dark on it.
+pub fn block<T: Clone>(ctx: &mut Ctx<'_, impl App>, line: Rect, row: &Row<T>, col: usize) {
+    let cell = ctx.cell.width;
+    let cells = cells_of(row, ((line.w / cell).floor() as usize, ctx.now));
+    let letter = cells.get(col).copied().filter(|one| *one != '\0');
+    let wide = 1 + usize::from(cells.get(col + 1) == Some(&'\0'));
+    let at = sized(line, cell, (col, wide));
     let color = ctx.styles.caret();
-    let x = sized(line, ctx.cell.width, (col, 0)).x;
-    caret_bar(ctx, x, line, color);
+    ctx.quad(at, color);
+    let mut style = ctx.styles.thin(Role::Text);
+    style.color = ctx.styles.deep();
+    text_row(ctx, at, 0.0, &letter.unwrap_or(' ').to_string(), style);
 }

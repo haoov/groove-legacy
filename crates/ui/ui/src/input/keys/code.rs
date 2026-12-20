@@ -21,8 +21,28 @@ pub(super) fn acted(
 ) -> Option<Vec<Command>> {
     let caret = edited(app, ui)?.buffer.caret();
     let now = diff::held(app, ui).or_else(|| here(ui, app, caret))?;
+    let times = ui.count.unwrap_or(1);
     match act {
-        Normal::Down | Normal::Up => stepped(ui, app, seen, (now, caret, act == Normal::Down)),
+        Normal::Down | Normal::Up => {
+            let total = diff::rows_of(app, ui);
+            let to = match act == Normal::Down {
+                true => (now + times).min(total.saturating_sub(1)),
+                false => now.saturating_sub(times),
+            };
+            match to == now {
+                true => Some(Vec::new()),
+                false => stepped(ui, app, seen, (to, caret)),
+            }
+        }
+        Normal::Sight(part) => {
+            let to = crate::input::follow::sighted(ui, seen, part.share())?;
+            let to = to.min(diff::rows_of(app, ui).saturating_sub(1));
+            stepped(ui, app, seen, (to, caret))
+        }
+        Normal::Scroll(part) => {
+            crate::input::follow::placed_row(ui, seen, now, part.share());
+            Some(Vec::new())
+        }
         Normal::Fold | Normal::FoldOpen | Normal::FoldClose => {
             let (target, open) = folds(app, ui, now)?;
             match (act, open) {
@@ -38,21 +58,15 @@ fn here(ui: &Ui, app: &AppState, caret: Caret) -> Option<usize> {
     crate::input::follow::row_of(ui, app, caret).map(|row| row as usize)
 }
 
-/// One drawn row down or up: the caret onto a line, or the row held where none stands.
+/// The drawn row `to`: the caret onto its line, or the row held where none stands.
 fn stepped(
     ui: &mut Ui,
     app: &AppState,
     seen: (&Hits, Metrics),
-    (now, caret, down): (usize, Caret, bool),
+    (to, caret): (usize, Caret),
 ) -> Option<Vec<Command>> {
     let surface = ui.session.surface();
     let face = ui.session.face();
-    let total = diff::rows_of(app, ui);
-    let to = match down {
-        true if now + 1 < total => now + 1,
-        false if now > 0 => now - 1,
-        _ => return Some(Vec::new()),
-    };
     let editing = Editing::keyed(app, ui)?;
     let Some((path, line, from)) = line_at(app, ui, face, to) else {
         ui.session.held_row = Some((surface, to, caret));

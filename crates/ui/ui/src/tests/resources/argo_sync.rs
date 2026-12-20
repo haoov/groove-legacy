@@ -310,7 +310,7 @@ fn a_source_s_credentials_are_never_drawn() {
 }
 
 #[test]
-fn the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them() {
+fn the_filters_and_header_stay_pinned_and_tab_on_the_filters_moves_them() {
     let mut object = failing();
     let part = object.app.as_mut().expect("its part");
     part.operation = None;
@@ -324,11 +324,7 @@ fn the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them() {
     let key = |c: char, ui: &mut Ui| {
         let metrics = crate::tests::metrics(1920, 1080, 1.0);
         let (_, hits) = crate::view(&app, ui, metrics, &mut groove_gfx::Fonts::embedded());
-        let pressed = crate::input::Input::Key {
-            key: crate::input::Key::Char(c),
-            mods: Default::default(),
-        };
-        crate::input::handle(pressed, ui, &app, &hits, metrics);
+        crate::input::handle(crate::tests::typed_key(c), ui, &app, &hits, metrics);
     };
     key('G', &mut ui);
     let shown = texts(&app, &ui);
@@ -338,11 +334,12 @@ fn the_filters_and_header_stay_pinned_and_h_l_on_the_filters_move_them() {
     assert!(!shown.iter().any(|text| text == "billing-00"), "scrolled");
     let filter = |ui: &Ui| ui.session.resources.tab().and_then(|one| one.argo.filter);
     key('g', &mut ui);
+    key('g', &mut ui);
     key('j', &mut ui);
-    key('l', &mut ui);
+    key('\t', &mut ui);
     assert_eq!(filter(&ui), Some(Filter::Syncing));
-    key('l', &mut ui);
+    key('\t', &mut ui);
     assert_eq!(filter(&ui), Some(Filter::All), "the row stays held");
-    key('h', &mut ui);
+    key('⇤', &mut ui);
     assert_eq!(filter(&ui), Some(Filter::Syncing));
 }

@@ -3,7 +3,7 @@
 @group(1) @binding(0) var glow: texture_2d<f32>;
 @group(1) @binding(1) var glow_smp: sampler;
 
-const GLOW: f32 = 0.10;
+const GLOW: f32 = 0.05;
 const SCAN: f32 = 0.75;
 const VIGNETTE: f32 = 0.25;
 

@@ -63,6 +63,7 @@ fn normal_keys_move_the_caret_and_g_takes_it_to_an_end() {
     assert!(to.line > 0, "a line further down");
     let end = press(Key::Char('$'), PLAIN, &mut ui, &app);
     assert_eq!(edited(&end), Some(&Edit::Move(Motion::LineEnd)));
+    press(Key::Char('g'), PLAIN, &mut ui, &app);
     let top = press(Key::Char('g'), PLAIN, &mut ui, &app);
     let first = Edit::Move(Motion::To(Caret::new(0, 0)));
     assert_eq!(edited(&top), Some(&first));
@@ -275,5 +276,39 @@ fn j_through_a_short_line_comes_back_to_the_column_it_left() {
         moved(&mut app, &mut ui),
         Caret::new(2, 9),
         "the column it left"
+    );
+}
+
+#[test]
+fn w_e_and_f_select_on_the_code_and_y_copies_the_letter_under_the_caret() {
+    let app = opened();
+    let mut ui = on_code();
+    let at = |column| Motion::To(Caret::new(0, column));
+    let selects = |from, to| vec![Edit::Move(at(from)), Edit::Extend(at(to))];
+    let mut edits = |key: char| -> Vec<Edit> {
+        let sent = press(Key::Char(key), PLAIN, &mut ui, &app);
+        let edit = |one: Command| match one {
+            Command::Workspace(workspace::Command::Edit(edit)) => Some(edit),
+            _ => None,
+        };
+        sent.into_iter().filter_map(edit).collect()
+    };
+    assert_eq!(
+        edits('w'),
+        selects(6, 3),
+        "the next word, the caret on its first letter"
+    );
+    assert_eq!(
+        edits('e'),
+        selects(0, 1),
+        "the word, the caret on its last letter"
+    );
+    edits('f');
+    assert_eq!(edits('('), selects(0, 6), "up to the letter");
+    let copied = press(Key::Char('y'), PLAIN, &mut ui, &app);
+    let text = "f".to_string();
+    assert_eq!(
+        copied,
+        [Command::Workspace(workspace::Command::CopyText { text })]
     );
 }

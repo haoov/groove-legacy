@@ -69,6 +69,13 @@ impl Sight {
         scroll.clamp(0.0, self.extent())
     }
 
+    /// The scroll that puts `row` at `part` of the room: 0 its top, 1 its foot.
+    pub fn placed(self, row: usize, scroll: f32, part: f32) -> f32 {
+        let y = self.y(row.max(self.pinned), scroll) - self.head();
+        let scroll = scroll - y + part * (self.under() - self.line);
+        scroll.clamp(0.0, self.extent())
+    }
+
     /// The scrolled rows at least partly in sight at `scroll`, the pinned ones left out.
     pub fn seen(self, scroll: f32) -> std::ops::Range<usize> {
         let top = self.y(self.pinned, scroll) - self.head();

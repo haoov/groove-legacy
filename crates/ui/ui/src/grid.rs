@@ -1,5 +1,6 @@
 //! The kit's grid bound to the app: its rows aim at a `Target`, its panes stand in `Ui`.
 
+pub(crate) mod cursor;
 mod out;
 mod pane;
 pub(crate) mod slash;

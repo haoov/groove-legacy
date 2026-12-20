@@ -7,7 +7,7 @@ use groove_types::{Caret, Edit, Motion};
 use super::super::{Delta, Key, Modifiers};
 use crate::editor::Editing;
 use crate::hit::{Hits, Target};
-use crate::keymap::{Keymap, Normal, normal, prefixes};
+use crate::keymap::{Keymap, Normal, normal, prefixes, shifted};
 use crate::layout::Layout;
 use crate::views::session::TerminalPane;
 use crate::views::session::agent_pane::Band;
@@ -40,31 +40,50 @@ pub(super) fn keyed(
         Ok(act) => act,
         Err(done) => return done,
     };
+    let done = heard(act, region, ui, app, (keymap, seen));
+    ui.count = None;
+    Some(done)
+}
+
+/// What NORMAL's act does in `region`.
+fn heard(
+    act: Normal,
+    region: Region,
+    ui: &mut Ui,
+    app: &AppState,
+    (keymap, seen): (&Keymap, (&Hits, Metrics)),
+) -> Vec<Command> {
     if matches!(region, Region::Code | Region::Reading)
         && let Some(done) = super::bar::slashed(act, ui, app, seen)
     {
-        return Some(done);
+        return done;
     }
     if region == Region::Code
         && let Some(done) = super::stream::acted(act, ui, app, seen)
     {
-        return Some(done);
+        return done;
+    }
+    if region == Region::Code
+        && let Some(done) = super::edited::acted(act, ui, app)
+    {
+        return done;
     }
     if region == Region::Code
         && let Some(done) = super::code::acted(act, ui, app, seen)
     {
-        return Some(done);
+        return done;
     }
     if let Some(key) = arrowed(act).filter(|_| moves_by_keys(act, region)) {
-        return Some(super::in_pane(
-            (key, Modifiers::default()),
-            ui,
-            app,
-            keymap,
-            seen,
-        ));
+        let sideways = matches!(act, Normal::Left | Normal::Right);
+        let times = if sideways { ui.count.unwrap_or(1) } else { 1 };
+        let mut sent = Vec::new();
+        for _ in 0..times {
+            let key = (key, Modifiers::default());
+            sent.extend(super::in_pane(key, ui, app, keymap, seen));
+        }
+        return sent;
     }
-    Some(acted(act, region, ui, app, seen))
+    acted(act, region, ui, app, seen)
 }
 
 /// A key of the leader in any NORMAL, a line's too, before the line or the pane takes it.
@@ -94,6 +113,12 @@ fn act_of(
     tick: u64,
 ) -> Result<Normal, Option<Vec<Command>>> {
     let pending = std::mem::take(&mut ui.prefix);
+    if let (Some(seek), Key::Char(letter)) = (super::counts::seeking(region, &pending), key) {
+        return Ok(Normal::Sought(seek, letter));
+    }
+    if pending.is_empty() && !mods.ctrl && super::counts::counted(ui, key) {
+        return Err(Some(Vec::new()));
+    }
     if let (Key::Char(next), false) = (key, mods.ctrl) {
         let typed = format!("{pending}{next}");
         if prefixes(region, &typed) {
@@ -105,6 +130,11 @@ fn act_of(
         }
     }
     let act = normal(region, (&pending, key), mods.ctrl).filter(|one| *one != Normal::Own);
+    let act = act.map(|one| if mods.shift { shifted(one) } else { one });
+    if let (Some(Normal::Seeking(_)), Key::Char(first)) = (act, key) {
+        (ui.prefix, ui.prefixed) = (first.to_string(), tick);
+        return Err(Some(Vec::new()));
+    }
     act.ok_or_else(|| {
         let held = !pending.is_empty() || region.holds_back(key);
         (!mods.ctrl && held).then(Vec::new)
@@ -155,6 +185,7 @@ fn acted(
             return super::prompt::opened(ui, app, Band::Agent);
         }
         (Normal::Insert, _) => ui.switch_mode(app, KeyMode::Insert),
+        (Normal::Append(spot), Region::Code) => return super::edited::appended(spot, ui, app),
         (Normal::Line, _) => return super::prompt::opened(ui, app, Band::Agent),
         (Normal::Top | Normal::Bottom, Region::Code) => {
             return ended(app, ui, act == Normal::Bottom).into_iter().collect();

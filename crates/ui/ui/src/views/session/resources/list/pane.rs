@@ -15,6 +15,8 @@ pub(crate) struct ListPane;
 impl Pane for ListPane {
     type Blocks<'a> = Listed<'a>;
     const SCROLLER: Scroller = Scroller::Resources;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Table);
+    const COLUMNS: bool = true;
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Listed<'a>>> {
         super::grid_of(app, ui, cols)

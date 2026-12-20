@@ -4,7 +4,7 @@ use super::*;
 use crate::Focus;
 use crate::grid::key_of;
 use crate::input::{Key, Modifiers};
-use crate::views::session::resources::ObjectView;
+use crate::views::session::resources::{ObjectPane, ObjectView};
 
 fn key(key: Key, mods: Modifiers, ui: &mut Ui, app: &AppState) {
     crate::tests::press(key, mods, ui, app);
@@ -72,24 +72,30 @@ fn ctrl_tab_walks_the_open_objects_and_ctrl_w_closes_one() {
 }
 
 #[test]
-fn y_copies_the_list_s_held_row() {
+fn tab_selects_the_list_s_next_cell_and_y_copies_it_and_l_moves_one_letter() {
     let (app, mut ui) = listing();
     ui.focus = Focus::Middle;
-    let (_, hits) = drawn(&app, &ui);
     let first = crate::views::session::resources::row_uids(&app, &ui)[0].clone();
     ui.session.resources.place.held = Some((key_of(&first), 0, 0));
-    let y = crate::input::Input::Key {
-        key: Key::Char('y'),
-        mods: Modifiers::default(),
-    };
-    let copied = handle(y, &mut ui, &app, &hits, window());
-    let [Command::Workspace(groove_controllers::workspace::Command::CopyText { text })] =
-        &copied[..]
-    else {
-        panic!("{copied:?}");
-    };
     let name = first.rsplit('/').next().unwrap_or_default();
-    assert!(text.contains(name) && text.contains("Running"), "{text}");
+    let keys = |chars: &str, ui: &mut Ui| {
+        sent(&chars.chars().map(Key::Char).collect::<Vec<_>>(), ui, &app)
+    };
+    assert_eq!(keys("y", &mut ui), copied("s"), "the cursor's letter");
+    assert_eq!(keys("ly", &mut ui), copied("h"), "l moves one letter");
+    assert_eq!(
+        keys("\ty", &mut ui),
+        copied(name),
+        "tab selects the next cell"
+    );
+    let running = (0..8).any(|_| keys("\ty", &mut ui) == copied("Running"));
+    assert!(running, "tab reaches the status column");
+    keys("⇤", &mut ui);
+    assert_eq!(
+        keys("\ty", &mut ui),
+        copied("Running"),
+        "shift+tab goes back one"
+    );
 }
 
 /// Each key sent to the frame drawn; what the last one asked.
@@ -97,29 +103,35 @@ fn sent(keys: &[Key], ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let mut asked = Vec::new();
     for key in keys {
         let (_, hits) = drawn(app, ui);
-        let mods = Modifiers::default();
-        asked = handle(
-            crate::input::Input::Key { key: *key, mods },
-            ui,
-            app,
-            &hits,
-            window(),
-        );
+        let pressed = match key {
+            Key::Char(c) => crate::tests::typed_key(*c),
+            key => crate::input::Input::Key {
+                key: *key,
+                mods: Modifiers::default(),
+            },
+        };
+        asked = handle(pressed, ui, app, &hits, window());
     }
     asked
 }
 
-/// `j` until `y` copies `text`; whether it did.
+/// `j` until the row held holds `text`; whether it does.
 fn walked_to(text: &str, ui: &mut Ui, app: &AppState) -> bool {
     (0..80).any(|_| {
-        let copied = sent(&[Key::Char('j'), Key::Char('y')], ui, app);
-        let copy = groove_controllers::workspace::Command::CopyText { text: text.into() };
-        copied == [Command::Workspace(copy)]
+        sent(&[Key::Char('j')], ui, app);
+        crate::tests::held_words::<ObjectPane>(app, ui).contains(text)
     })
 }
 
+fn copied(text: &str) -> Vec<Command> {
+    let text = text.into();
+    vec![Command::Workspace(
+        groove_controllers::workspace::Command::CopyText { text },
+    )]
+}
+
 #[test]
-fn j_walks_the_described_rows_y_copies_a_value_za_folds_and_enter_follows_a_link() {
+fn j_walks_the_described_rows_a_value_selected_is_copied_za_folds_and_enter_follows_a_link() {
     use super::fixture::{crashing, lands, link, opened};
     let (mut app, mut ui) = opened();
     let nodes = kind("", "Node", "nodes", false);
@@ -128,10 +140,9 @@ fn j_walks_the_described_rows_y_copies_a_value_za_folds_and_enter_follows_a_link
     app.cluster.store.set_kinds("staging", kinds);
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     ui.focus = Focus::Middle;
-    assert!(
-        walked_to("10.2.4.118", &mut ui, &app),
-        "y copies the pod ip alone"
-    );
+    assert!(walked_to("10.2.4.118", &mut ui, &app), "the pod ip's row");
+    let keys = ['$', 'T', ' ', 'y'].map(Key::Char);
+    assert_eq!(sent(&keys, &mut ui, &app), copied("10.2.4.118"));
     sent(&[Key::Char('z'), Key::Char('a')], &mut ui, &app);
     let summary = crate::views::session::resources::Section::Summary;
     let tab = ui.session.resources.tab().expect("the pod");

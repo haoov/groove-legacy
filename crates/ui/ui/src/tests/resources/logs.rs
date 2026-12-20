@@ -196,11 +196,13 @@ fn k_from_the_first_line_walks_onto_the_rows_over_the_log_and_j_comes_back() {
     let band = held(&ui).expect("a row held");
     assert_eq!(band.1, 0, "k again holds the object's band");
     seen(&app, &ui);
-    crate::tests::press(Key::Char('l'), Modifiers::default(), &mut ui, &app);
+    for one in ['g', 't'] {
+        crate::tests::press(Key::Char(one), Modifiers::default(), &mut ui, &app);
+    }
     assert_ne!(
         ui.session.object_view(),
         Some(ObjectView::Logs),
-        "l picks the next view"
+        "gt picks the next view"
     );
     hit(&app, &mut ui, Target::ResourceView(ObjectView::Logs));
     ui.session.resources.opened[0].place.held = Some((crate::views::session::stream::HEAD, 0, 1));

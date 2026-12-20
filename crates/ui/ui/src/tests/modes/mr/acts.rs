@@ -171,11 +171,7 @@ fn one_s_own_reply_is_written_again_in_its_place() {
 /// A key on FORGE, against what the last frame drew.
 fn key(c: char, ui: &mut crate::Ui, app: &groove_controllers::AppState) -> Vec<Command> {
     let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
-    let key = crate::input::Input::Key {
-        key: crate::input::Key::Char(c),
-        mods: Default::default(),
-    };
-    crate::input::handle(key, ui, app, &hits, window())
+    crate::input::handle(crate::tests::typed_key(c), ui, app, &hits, window())
 }
 
 #[test]
@@ -183,6 +179,7 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
     let (app, mut ui) = (owned(), on_mr());
     ui.focus = crate::Focus::Middle;
     assert_eq!(ui.region(&app), crate::Region::Forge);
+    key('g', &mut ui, &app);
     key('g', &mut ui, &app);
     let rule = crate::grid::key_of(crate::views::session::mr::MR);
     assert_eq!(
@@ -214,24 +211,22 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
 }
 
 #[test]
-fn h_and_l_on_the_activity_rule_move_its_filter() {
-    use crate::views::session::mr::Shown;
+fn tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before() {
+    use crate::views::session::mr::{ForgePane, Shown};
     let (app, mut ui) = (owned(), on_mr());
     ui.focus = crate::Focus::Middle;
     key('g', &mut ui, &app);
-    key('l', &mut ui, &app);
-    assert_eq!(ui.session.activity, Shown::All, "the MR's rule has no tabs");
+    key('g', &mut ui, &app);
     for _ in 0..40 {
-        if ui.session.activity != Shown::All {
+        if crate::tests::held_words::<ForgePane>(&app, &ui).starts_with("ACTIVITY") {
             break;
         }
         key('j', &mut ui, &app);
-        key('l', &mut ui, &app);
     }
+    key('\t', &mut ui, &app);
     assert_eq!(ui.session.activity, Shown::Threads);
-    key('l', &mut ui, &app);
-    key('l', &mut ui, &app);
-    assert_eq!(ui.session.activity, Shown::Commits, "held at the end");
-    key('h', &mut ui, &app);
+    key('\t', &mut ui, &app);
+    assert_eq!(ui.session.activity, Shown::Commits);
+    key('⇤', &mut ui, &app);
     assert_eq!(ui.session.activity, Shown::Threads);
 }

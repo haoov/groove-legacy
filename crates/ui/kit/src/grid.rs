@@ -10,6 +10,7 @@ pub mod fold;
 pub mod ink;
 pub mod items;
 mod keyed;
+pub mod motion;
 pub mod overlay;
 pub mod paint;
 pub mod prose;

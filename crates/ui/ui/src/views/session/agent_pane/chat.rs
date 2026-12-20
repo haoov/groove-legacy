@@ -28,6 +28,7 @@ impl Pane for ChatPane {
     type Blocks<'a> = Talk<'a>;
     const SCROLLER: Scroller = Scroller::Chat;
     const ENDED: bool = true;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Chat);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<'a>> {
         let open = app.session.selected()?;

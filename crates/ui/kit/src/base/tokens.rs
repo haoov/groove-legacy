@@ -11,6 +11,8 @@ pub const ELIDE_SLACK: f32 = 0.5;
 
 /// The share of the middle a half of a split takes when it opens.
 pub const HALF: f32 = 0.5;
+/// How far down the room `zz` puts the row held.
+pub const MIDDLE: f32 = 0.5;
 /// The share a half of a split never goes under.
 pub const HALF_LEAST: f32 = 0.2;
 /// How far a key moves the hairline of a split, as a share of the middle.

@@ -206,7 +206,11 @@ pub(crate) fn jump<P: Pane>(
 impl Jump {
     /// Pane `P` scrolled and holding the hit's row, the search standing on it.
     pub(crate) fn landed<P: Pane>(self, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-        P::place_mut(ui).scroll = self.scroll;
+        let place = P::place_mut(ui);
+        place.scroll = self.scroll;
+        if let Some((key, (from, to))) = self.at.filter(|(key, _)| Some(*key) == self.head) {
+            (place.col, place.anchor) = (to.saturating_sub(1), Some((key, from)));
+        }
         if let Some(slash) = ui.slash.as_mut() {
             slash.at = self.at;
             slash.count = None;

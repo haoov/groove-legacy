@@ -7,11 +7,15 @@ use groove_ui_kit::shape::{Panel, ruled, strip};
 use groove_ui_kit::text::row as text_row;
 use groove_ui_kit::widgets::{Badge, caret, caret_bar, text_band, wavy};
 
+use groove_controllers::AppState;
+
 use crate::components::Block;
 use crate::components::cells::{sized, width};
 use crate::ctx::Ctx;
+use crate::grid::{Row, overlay};
 use crate::hit::Target;
 use crate::views::session::diff::row::Marks;
+use crate::{KeyMode, Region, Ui};
 
 /// One row's marks, its number when it starts a line, its text's cells, and who last changed it.
 pub(super) struct Marked<'a> {
@@ -50,7 +54,7 @@ pub(super) fn under(ctx: &mut Ctx, (line, text, room): Placed, row: &Marked, blo
 }
 
 /// What stands over the row's text: what a fold hides, faults, the caret, the blame.
-pub(super) fn over(ctx: &mut Ctx, (_, text, room): Placed, row: &Marked) {
+pub(super) fn over(ctx: &mut Ctx, (_, text, room): Placed, (row, block): (&Marked, Option<&Row>)) {
     if row.empty || matches!(row.kind, RowKind::Gap(_)) {
         return;
     }
@@ -68,12 +72,13 @@ pub(super) fn over(ctx: &mut Ctx, (_, text, room): Placed, row: &Marked) {
             let color = ctx.styles.fault(*severity);
             wavy(ctx, text, cells_of(ctx, (*from, *to)), color);
         }
-        if let Some(column) = marks.caret {
-            let (x, color) = (
-                sized(text, ctx.cell.width, (column, 0)).x,
-                ctx.styles.caret(),
-            );
-            caret_bar(ctx, x, text, color);
+        match (marks.caret, block) {
+            (Some(column), Some(letters)) => overlay::block(ctx, text, letters, column),
+            (Some(column), None) => {
+                let x = sized(text, ctx.cell.width, (column, 0)).x;
+                caret_bar(ctx, x, text, ctx.styles.caret());
+            }
+            (None, _) => {}
         }
         if let Some(said) = row.blame {
             blamed(ctx, (text, room), row.cells, said);
@@ -174,4 +179,9 @@ fn at(ctx: &Ctx, column: usize) -> f32 {
 /// Where the cells `from` to `to` stand from the text's start.
 fn cells_of(ctx: &Ctx, (from, to): (usize, usize)) -> (f32, f32) {
     (at(ctx, from), at(ctx, to))
+}
+
+/// Whether the code that has the keys draws its caret as NORMAL's block.
+pub(super) fn blocked(app: &AppState, ui: &Ui) -> bool {
+    ui.region(app) == Region::Code && ui.key_mode(app) == KeyMode::Normal
 }

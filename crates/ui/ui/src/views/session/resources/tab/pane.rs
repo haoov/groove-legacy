@@ -109,6 +109,7 @@ const STANDING: u64 = 0x5354_414e;
 impl Pane for ObjectPane {
     type Blocks<'a> = Sheet;
     const SCROLLER: Scroller = Scroller::Resources;
+    const CURSOR: Option<crate::Region> = Some(crate::Region::Object);
 
     fn grid<'a>(app: &'a AppState, ui: &'a Ui, cols: usize) -> Option<Grid<Sheet>> {
         let tab = ui.session.resources.tab()?;

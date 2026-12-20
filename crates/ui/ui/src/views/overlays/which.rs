@@ -67,6 +67,9 @@ pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
         return;
     }
     let rows = rows(&ui.prefix, ui.region(app));
+    if rows.is_empty() {
+        return;
+    }
     let cell = ctx.cell;
     let wide = rows.iter().map(Row::width).max().unwrap_or_default() + 2;
     let size = (wide as f32 * cell.width, rows.len() as f32 * cell.height);

@@ -18,14 +18,49 @@ enum Then {
     Split(Option<Target>, bool),
 }
 
-/// What a NORMAL key does on pane `P`; `None` when it is none of the pane's keys.
+/// What a NORMAL key does on pane `P`, as many times as the count says; `None` when it is none of the pane's keys.
 pub(crate) fn keyed<P: Pane>(
     act: Normal,
     ui: &mut Ui,
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
+    let times = ui.count.take().filter(|_| repeats(act)).unwrap_or(1);
+    let mut sent = once::<P>(act, ui, app, seen)?;
+    for _ in 1..times {
+        match once::<P>(act, ui, app, seen) {
+            Some(more) => sent.extend(more),
+            None => break,
+        }
+    }
+    Some(sent)
+}
+
+/// Whether a count repeats `act`.
+fn repeats(act: Normal) -> bool {
+    matches!(
+        act,
+        Normal::Down
+            | Normal::Up
+            | Normal::Left
+            | Normal::Right
+            | Normal::Word(_)
+            | Normal::Sought(..)
+            | Normal::TurnBack
+            | Normal::TurnOn
+    )
+}
+
+fn once<P: Pane>(
+    act: Normal,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Option<Vec<Command>> {
     if let Some(sent) = super::slash::acted::<P>(act, ui, app, seen) {
+        return Some(sent);
+    }
+    if let Some(sent) = super::cursor::keyed::<P>(act, ui, app, seen) {
         return Some(sent);
     }
     Some(match then::<P>(act, ui, app, seen)? {
@@ -38,7 +73,8 @@ pub(crate) fn keyed<P: Pane>(
             sent
         }
         Then::Walk(held, scroll) => {
-            P::place_mut(ui).scroll = scroll;
+            let place = P::place_mut(ui);
+            (place.scroll, place.anchor) = (scroll, None);
             P::hold(ui, app, held)
         }
         Then::Menu(held, at) => {
@@ -54,13 +90,7 @@ pub(crate) fn keyed<P: Pane>(
 fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -> Option<Then> {
     let laid = P::laid(seen.0);
     let grid = P::grid(app, ui, laid.cols)?;
-    let sight = Sight {
-        rows: grid.len(),
-        line: seen.1.cell.height,
-        room: laid.room.h,
-        foot: P::ENDED,
-        pinned: grid.pinned,
-    };
+    let sight = sight_of::<P>(&grid, laid, seen.1);
     let held_key = P::held(app, ui);
     let scroll = scrolled::<P>(sight, P::place(ui).scroll);
     let now = held_key.and_then(|one| grid.find(one));
@@ -94,6 +124,21 @@ fn then<P: Pane>(act: Normal, ui: &Ui, app: &AppState, seen: (&Hits, Metrics)) -
             Then::Walk(grid.key_at(to), kept::<P>(sight, scroll))
         }
     })
+}
+
+/// The column in sight of pane `P`'s grid, as it was last laid.
+pub(super) fn sight_of<P: Pane>(
+    grid: &Grid<P::Blocks<'_>>,
+    laid: &crate::hit::chat::Laid,
+    metrics: Metrics,
+) -> Sight {
+    Sight {
+        rows: grid.len(),
+        line: metrics.cell.height,
+        room: laid.room.h,
+        foot: P::ENDED,
+        pinned: grid.pinned,
+    }
 }
 
 /// The held row's fold pressed: `zo` only while it is shut, `zc` only while it is open.

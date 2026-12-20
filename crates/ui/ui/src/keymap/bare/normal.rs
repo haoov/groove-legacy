@@ -1,5 +1,34 @@
 //! What a NORMAL key does.
 
+use groove_ui_kit::base::tokens::MIDDLE;
+use groove_ui_kit::grid::motion::{Seek, Word};
+
+/// Where `H M L` land and `zt zz zb` put the row held: the room's top, middle or foot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    Top,
+    Middle,
+    Foot,
+}
+
+impl Part {
+    pub fn share(self) -> f32 {
+        match self {
+            Part::Top => 0.0,
+            Part::Middle => MIDDLE,
+            Part::Foot => 1.0,
+        }
+    }
+}
+
+/// Where `a`, `A` and `I` start typing on the code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spot {
+    After,
+    LineEnd,
+    FirstLetter,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Normal {
     Down,
@@ -7,12 +36,27 @@ pub enum Normal {
     Left,
     Right,
     LineStart,
+    /// `^`: the row's first letter.
+    FirstLetter,
     LineEnd,
+    Word(Word),
+    /// `f t F T` pressed, waiting for the letter.
+    Seeking(Seek),
+    Sought(Seek, char),
+    /// `H M L`: the row at that part of the room.
+    Sight(Part),
+    /// `zt zz zb`: the row held scrolled to that part of the room.
+    Scroll(Part),
+    /// `;`: the selection back to the cursor's cell.
+    Collapse,
+    /// Tab, or shift+Tab with `false`: a row's next tab, a table's next column.
+    Field(bool),
     Top,
     Bottom,
     HalfDown,
     HalfUp,
     Insert,
+    Append(Spot),
     /// The command line on the agent's line.
     Line,
     TurnBack,
@@ -58,4 +102,25 @@ pub enum Normal {
     Search,
     Next,
     Previous,
+}
+
+/// Whether `act` reaches the whole window, whatever pane has the keys.
+pub fn passes(act: Normal) -> bool {
+    matches!(
+        act,
+        Normal::Run(_)
+            | Normal::Find(_)
+            | Normal::Command
+            | Normal::Line
+            | Normal::Delete
+            | Normal::Resize
+    )
+}
+
+/// What shift makes of `act`.
+pub fn shifted(act: Normal) -> Normal {
+    match act {
+        Normal::Field(on) => Normal::Field(!on),
+        act => act,
+    }
 }

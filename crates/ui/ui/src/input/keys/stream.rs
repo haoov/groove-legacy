@@ -31,7 +31,8 @@ fn on<P: Pane>(
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
     if banded(P::place(ui).held) {
-        return Some(super::grid::keyed::<P>(act, ui, app, seen).unwrap_or_default());
+        let done = super::grid::keyed::<P>(act, ui, app, seen);
+        return done.or_else(|| (!crate::keymap::passes(act)).then(Vec::new));
     }
     let first = Editing::keyed(app, ui)?.editor(app)?.buffer.caret().line == 0;
     if act != Normal::Up || !first {

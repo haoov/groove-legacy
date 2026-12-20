@@ -94,6 +94,24 @@ pub(super) fn shown_row(ui: &mut Ui, (hits, metrics): (&Hits, Metrics), row: usi
     *ui.session.scroll_mut() = into_view(ui.session.scroll(), row as f32 * line, line, rect.h);
 }
 
+/// Scrolls the surface so its row `row` stands at `part` of its room: 0 the top, 1 the foot.
+pub(super) fn placed_row(ui: &mut Ui, (hits, metrics): (&Hits, Metrics), row: usize, part: f32) {
+    let Some(rect) = hits.code_rect(ui.session.surface()) else {
+        return;
+    };
+    let line = metrics.tokens().line;
+    *ui.session.scroll_mut() = (row as f32 * line - part * (rect.h - line)).max(0.0);
+}
+
+/// The surface's row at `part` of the rows in sight: 0 the first, 1 the last.
+pub(super) fn sighted(ui: &Ui, (hits, metrics): (&Hits, Metrics), part: f32) -> Option<usize> {
+    let rect = hits.code_rect(ui.session.surface())?;
+    let (line, scroll) = (metrics.tokens().line, ui.session.scroll());
+    let first = (scroll / line).ceil();
+    let last = ((scroll + rect.h) / line).floor() - 1.0;
+    Some((first + part * (last - first).max(0.0)).round().max(0.0) as usize)
+}
+
 /// The sideways offset that keeps `caret` in sight; none while lines wrap.
 fn sideways(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics), caret: Caret) {
     let wrapped = crate::views::session::diff::wrapping::wrap_of(app, ui);
