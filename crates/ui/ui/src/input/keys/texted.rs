@@ -10,14 +10,21 @@ use crate::keymap::{Normal, Piece, Spot};
 
 mod moves;
 mod pairs;
+mod verbs;
 
 pub(super) use moves::letters;
 
-/// What a key does to a buffer: its selection moved, a copy, or typing from a caret.
+/// What a key does to a buffer; `Put` reads the clipboard in after its caret move.
 pub(super) enum Texted {
     Edits(Vec<Edit>),
     Copy(String),
     Type(Vec<Edit>),
+    Cut {
+        copy: Option<String>,
+        edits: Vec<Edit>,
+        typing: bool,
+    },
+    Put(Vec<Edit>),
 }
 
 /// What `act` does on `buffer` `times` over, in VISUAL by rows or by cells, else in NORMAL.
@@ -28,6 +35,10 @@ pub(super) fn acted(
 ) -> Option<Texted> {
     let one = *buffer.selections().first()?;
     let head = one.head;
+    if crate::keymap::edits(act) {
+        let rows = visual == Some(true);
+        return verbs::acted(act, buffer, (anchored(one), head), (rows, times));
+    }
     match act {
         Normal::Object(inner, Piece::Pair(open)) => {
             let picked = pairs::picked(buffer, head, (open, inner));

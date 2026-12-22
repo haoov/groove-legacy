@@ -153,6 +153,15 @@ impl Editing {
         }
     }
 
+    /// Whether the keys may change the text: a file unless the workspace is read-only, an object's YAML.
+    pub fn writes(&self, app: &AppState) -> bool {
+        match self {
+            Editing::File => !app.workspace.readonly(),
+            Editing::Object(_) => true,
+            Editing::Log(_) | Editing::Job => false,
+        }
+    }
+
     pub fn save(&self) -> Option<Command> {
         match self {
             Editing::File => Some(Command::Workspace(workspace::Command::SaveFile)),

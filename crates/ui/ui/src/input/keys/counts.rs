@@ -1,19 +1,25 @@
-//! What NORMAL reads before an act: the count typed, the letter `f t F T` wait for.
+//! What NORMAL reads before an act: the count typed, the letter `f t F T` and `r` wait for.
 
 use super::super::Key;
 use crate::keymap::{Normal, normal};
 use crate::keymode::Region;
 
-/// The seek that `f t F T` waiting for their letter stand for.
-pub(super) fn seeking(region: Region, pending: &str) -> Option<groove_ui_kit::grid::motion::Seek> {
+/// What `f t F T` or `r` waiting in `pending` do with `letter`.
+pub(super) fn lettered(region: Region, pending: &str, letter: char) -> Option<Normal> {
     let mut keys = pending.chars();
     let (Some(first), None) = (keys.next(), keys.next()) else {
         return None;
     };
     match normal(region, ("", Key::Char(first)), false)? {
-        Normal::Seeking(seek) => Some(seek),
+        Normal::Seeking(seek) => Some(Normal::Sought(seek, letter)),
+        Normal::Replacing => Some(Normal::Replaced(letter)),
         _ => None,
     }
+}
+
+/// Whether `act` waits for a letter.
+pub(super) fn waits(act: Normal) -> bool {
+    matches!(act, Normal::Seeking(_) | Normal::Replacing)
 }
 
 /// A digit added to the count; `0` only after another digit.

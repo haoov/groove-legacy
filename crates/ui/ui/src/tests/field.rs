@@ -54,7 +54,7 @@ fn esc_stops_typing_in_a_field_and_a_second_esc_leaves_it() {
     press(Key::Escape, plain, &mut ui, &app);
     assert_eq!(query(&ui).as_deref(), Some("one"), "still open, in NORMAL");
     for key in [
-        Key::Char('x'),
+        Key::Char('Q'),
         Key::Char('h'),
         Key::Char('i'),
         Key::Char('X'),

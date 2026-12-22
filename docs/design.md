@@ -834,9 +834,16 @@ and `v_extends_the_code_s_selection_shift_v_takes_whole_lines_and_ma_selects_bra
 
 **Every line types and moves as the code does.** The agent's line, the `:` line, a search, a
 note and every field take the code's NORMAL and VISUAL keys from one place: its motions, counts,
-`f t F T`, `w e b`, `v` and `V`, `y`, `a A I` and `mi` `ma` on brackets and quotes. Each line
-keeps its own waiting keys and count, and draws NORMAL's block as the code does. Enforced by
-`a_line_takes_the_code_s_normal_and_visual_keys`.
+`f t F T`, `w e b`, `v` and `V`, `y`, `a A I`, its verbs and `mi` `ma` on brackets and quotes.
+Each line keeps its own waiting keys and count, and draws NORMAL's block as the code does.
+Enforced by `a_line_takes_the_code_s_normal_and_visual_keys`.
+
+**The verbs act on the selection.** `d` deletes it and `c` deletes it and types, the clipboard
+kept; `x` cuts it to the clipboard. A line held whole goes with its break. `r` and a letter write that letter over each of its
+letters. `p` and `P` put the clipboard after or before it. `u` and `U` undo and redo, and `o`
+and `O` open a line below or above and type on it. A buffer that does not write, a log or a
+commit, refuses them. Enforced by
+`d_x_c_r_u_o_and_p_edit_a_line_s_selection_and_a_commit_refuses_them`.
 
 **`space` leads, and which-key shows what follows.** In NORMAL, `space` starts a key sequence
 in every region: `w` the panes, `t` the tabs, `s` the sessions, `f` the finder, `a` the agent's line, `d` the drawer's terminal, `e e` the sidebar, `r` the rail, `b` the

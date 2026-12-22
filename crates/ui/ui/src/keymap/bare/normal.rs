@@ -74,6 +74,19 @@ pub enum Normal {
     HalfUp,
     Insert,
     Append(Spot),
+    /// `d`, or `c` typing after: the selection deleted, the clipboard kept.
+    Erase(bool),
+    /// `x`: the selection cut to the clipboard.
+    Cut,
+    /// `r` pressed, waiting for the letter.
+    Replacing,
+    Replaced(char),
+    /// `p`, or `P` with `false`: the clipboard put after or before the selection.
+    Put(bool),
+    /// `u`, or `U` with `true`.
+    Undo(bool),
+    /// `o`, or `O` with `true`: a line opened below or above, typed on.
+    Opened(bool),
     /// The agent's line with the keys, typing with `true`.
     Line(bool),
     /// The drawer's terminal with the keys.
@@ -134,6 +147,20 @@ pub fn passes(act: Normal) -> bool {
             | Normal::Shell
             | Normal::Delete
             | Normal::Resize
+    )
+}
+
+/// Whether `act` changes the text: the verbs a read-only buffer refuses.
+pub fn edits(act: Normal) -> bool {
+    matches!(
+        act,
+        Normal::Erase(_)
+            | Normal::Cut
+            | Normal::Replacing
+            | Normal::Replaced(_)
+            | Normal::Put(_)
+            | Normal::Undo(_)
+            | Normal::Opened(_)
     )
 }
 

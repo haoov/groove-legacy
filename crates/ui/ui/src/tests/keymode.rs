@@ -36,7 +36,7 @@ fn the_code_opens_in_normal_and_types_from_i_until_esc() {
     buffer.edit(&Edit::Move(Motion::To(Caret::new(0, 3))));
     let mut ui = on_code();
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
-    for key in [Key::Char('x'), Key::Enter, Key::Backspace, Key::Tab] {
+    for key in [Key::Char('Q'), Key::Enter, Key::Backspace, Key::Tab] {
         assert!(
             press(key, PLAIN, &mut ui, &app).is_empty(),
             "{key:?} edits nothing"
@@ -50,7 +50,7 @@ fn the_code_opens_in_normal_and_types_from_i_until_esc() {
     let back = Edit::Move(Motion::To(Caret::new(0, 2)));
     assert_eq!(edited(&left), Some(&back), "esc steps back onto a letter");
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
-    assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
+    assert!(press(Key::Char('Q'), PLAIN, &mut ui, &app).is_empty());
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn the_code_stays_in_normal_when_the_keys_come_from_the_agent_s_line() {
     ui.focus = Focus::Middle;
     ui.settle(&app);
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
-    assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
+    assert!(press(Key::Char('Q'), PLAIN, &mut ui, &app).is_empty());
     press(Key::Char('i'), PLAIN, &mut ui, &app);
     press(Key::Escape, PLAIN, &mut ui, &app);
     assert_eq!(ui.key_mode(&app), KeyMode::Normal, "esc stops typing");
@@ -392,5 +392,69 @@ fn a_line_takes_the_code_s_normal_and_visual_keys() {
         ui.agent.prompt.text(),
         "hello (big) world!",
         "A types at the end"
+    );
+}
+
+#[test]
+fn d_x_c_r_u_o_and_p_edit_a_line_s_selection_and_a_commit_refuses_them() {
+    let mut app = full_app();
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session);
+    let mut ui = Ui::default();
+    ui.settle(&app);
+    let keys = |text: &str, ui: &mut Ui| {
+        let mut sent = Vec::new();
+        for one in text.chars() {
+            sent = press(Key::Char(one), PLAIN, ui, &app);
+        }
+        sent
+    };
+    keys(" ahello big world", &mut ui);
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    let text = |ui: &Ui| ui.agent.prompt.text();
+    assert!(keys("0wd", &mut ui).is_empty(), "d leaves the clipboard");
+    assert_eq!(text(&ui), "hello  world", "d deletes the selection");
+    keys("u", &mut ui);
+    assert_eq!(text(&ui), "hello big world", "u undoes");
+    keys("U", &mut ui);
+    assert_eq!(text(&ui), "hello  world", "U redoes");
+    keys("u0wcBIG", &mut ui);
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert_eq!(text(&ui), "hello BIG world", "c cuts and types");
+    keys("0rx", &mut ui);
+    assert_eq!(text(&ui), "xello BIG world", "r writes its letter over");
+    keys("onext", &mut ui);
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    assert_eq!(text(&ui), "xello BIG world\nnext", "o opens a line below");
+    let cut = Command::Workspace(workspace::Command::CopyText {
+        text: "xello".into(),
+    });
+    assert_eq!(keys("ggex", &mut ui), [cut], "x cuts to the clipboard");
+    assert_eq!(text(&ui), " BIG world\nnext");
+    let read = Command::Workspace(workspace::Command::ReadClipboard);
+    assert_eq!(keys("p", &mut ui), [read], "p reads the clipboard in");
+
+    let mut app = opened();
+    let mut ui = on_code();
+    let sent = press(Key::Char('d'), PLAIN, &mut ui, &app);
+    let delete = Command::Workspace(workspace::Command::Edit(Edit::Delete));
+    assert_eq!(
+        sent.last(),
+        Some(&delete),
+        "d deletes on the code: {sent:?}"
+    );
+    app.workspace.commit = Some(groove_types::CommitEntry {
+        sha: "3f2a91c0".into(),
+        short_sha: "3f2a91c".into(),
+        message: "fix(ui): light tints\n".into(),
+        author: "Alex".into(),
+        at: groove_types::Timestamp::new(0),
+        is_base: false,
+    });
+    assert_eq!(ui.region(&app), crate::Region::Code, "still the code");
+    let refused = press(Key::Char('d'), PLAIN, &mut ui, &app);
+    assert!(
+        refused.is_empty(),
+        "a commit refuses the verbs: {refused:?}"
     );
 }

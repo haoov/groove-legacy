@@ -10,7 +10,8 @@ use groove_types::{Chord, Config, Stroke};
 
 use crate::input::{Key, Modifiers};
 pub use bare::{
-    BARE, Bare, GROUPS, Normal, Part, Piece, Spot, action, every, normal, passes, prefixes, shifted,
+    BARE, Bare, GROUPS, Normal, Part, Piece, Spot, action, edits, every, normal, passes, prefixes,
+    shifted,
 };
 pub use rebind::{rebinds, rebound, reset};
 pub use table::{Action, Spec, TABLE};

@@ -95,7 +95,7 @@ fn moved((key, mods): (Key, Modifiers), input: &mut Input) -> Took {
             };
             input.edit(&Edit::Move(motion));
         }
-        Normal::Up | Normal::Down if !input.many() => {}
+        Normal::Up | Normal::Down | Normal::Opened(_) if !input.many() => {}
         act => return texted_on(act, input, times),
     }
     Took::default()
@@ -106,36 +106,44 @@ fn texted_on(act: Normal, input: &mut Input, times: usize) -> Took {
     let visual = input.visual();
     let done = texted::acted(act, input.buffer(), (visual, times))
         .or_else(|| texted::vertical(act, input.buffer(), (visual, times)));
-    match done {
-        Some(Texted::Edits(edits)) => edits.iter().for_each(|one| {
-            input.edit(one);
-        }),
-        Some(Texted::Copy(text)) => {
-            if visual.is_some() {
-                input.set_normal();
-            }
-            let sent = vec![Command::Workspace(workspace::Command::CopyText { text })];
-            return Took {
-                changed: false,
-                sent,
-            };
+    let (edits, sent, mode) = match done {
+        Some(Texted::Edits(edits)) => (edits, Vec::new(), None),
+        Some(Texted::Copy(text)) => (Vec::new(), vec![copied(text)], Some(false)),
+        Some(Texted::Type(edits)) => (edits, Vec::new(), Some(true)),
+        Some(Texted::Cut {
+            copy,
+            edits,
+            typing,
+        }) => (edits, copy.map(copied).into_iter().collect(), Some(typing)),
+        Some(Texted::Put(edits)) => {
+            let read = Command::Workspace(workspace::Command::ReadClipboard);
+            (edits, vec![read], Some(false))
         }
-        Some(Texted::Type(edits)) => {
-            edits.iter().for_each(|one| {
-                input.edit(one);
-            });
-            input.set_insert();
-        }
-        None => {}
+        None => return Took::default(),
+    };
+    let changed = edits.iter().any(|one| !one.moves());
+    edits.iter().for_each(|one| {
+        input.edit(one);
+    });
+    match mode {
+        Some(true) => input.set_insert(),
+        Some(false) if visual.is_some() => input.set_normal(),
+        _ => {}
     }
-    Took::default()
+    Took { changed, sent }
+}
+
+fn copied(text: String) -> Command {
+    Command::Workspace(workspace::Command::CopyText { text })
 }
 
 /// The act `key` stands for after the prefix `input` waits on; `None` while a prefix or a count grows.
 fn act_of((key, mods): (Key, Modifiers), input: &mut Input) -> Option<Normal> {
     let pending = std::mem::take(&mut input.pending);
-    if let (Some(seek), Key::Char(letter)) = (super::counts::seeking(Region::Code, &pending), key) {
-        return Some(Normal::Sought(seek, letter));
+    if let Key::Char(letter) = key
+        && let Some(act) = super::counts::lettered(Region::Code, &pending, letter)
+    {
+        return Some(act);
     }
     if pending.is_empty() && !mods.ctrl && super::counts::counted(&mut input.count, key) {
         return None;
@@ -149,7 +157,7 @@ fn act_of((key, mods): (Key, Modifiers), input: &mut Input) -> Option<Normal> {
     }
     let act = normal(Region::Code, (&pending, key), mods.ctrl)?;
     let act = if mods.shift { shifted(act) } else { act };
-    if let (Normal::Seeking(_), Key::Char(first)) = (act, key) {
+    if let (true, Key::Char(first)) = (super::counts::waits(act), key) {
         input.pending = first.to_string();
         return None;
     }

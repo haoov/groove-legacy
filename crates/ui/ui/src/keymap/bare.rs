@@ -4,7 +4,7 @@ use crate::input::Key;
 use crate::keymode::Region::{
     self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
-pub use normal::{Normal, Part, Piece, Spot, passes, shifted};
+pub use normal::{Normal, Part, Piece, Spot, edits, passes, shifted};
 
 /// One NORMAL key, after the keys of its prefix.
 pub struct Bare {
@@ -35,6 +35,7 @@ mod made;
 mod motions;
 mod normal;
 mod objects;
+mod verbs;
 
 pub use leader::{GROUPS, LEADER};
 
@@ -244,7 +245,9 @@ pub const BARE: [Bare; 55] = [
 /// Every NORMAL key: the bare ones, the lists', then the leader's.
 pub fn every() -> impl Iterator<Item = &'static Bare> {
     let bare = BARE.iter().chain(motions::MOTIONS.iter());
-    let bare = bare.chain(objects::OBJECTS.iter());
+    let bare = bare
+        .chain(objects::OBJECTS.iter())
+        .chain(verbs::VERBS.iter());
     bare.chain(lists::LISTED.iter()).chain(LEADER.iter())
 }
 

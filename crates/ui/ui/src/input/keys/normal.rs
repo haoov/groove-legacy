@@ -116,8 +116,10 @@ fn act_of(
     tick: u64,
 ) -> Result<Normal, Option<Vec<Command>>> {
     let pending = std::mem::take(&mut ui.prefix);
-    if let (Some(seek), Key::Char(letter)) = (super::counts::seeking(region, &pending), key) {
-        return Ok(Normal::Sought(seek, letter));
+    if let Key::Char(letter) = key
+        && let Some(act) = super::counts::lettered(region, &pending, letter)
+    {
+        return Ok(act);
     }
     if pending.is_empty() && !mods.ctrl && super::counts::counted(&mut ui.count, key) {
         return Err(Some(Vec::new()));
@@ -134,7 +136,9 @@ fn act_of(
     }
     let act = normal(region, (&pending, key), mods.ctrl).filter(|one| *one != Normal::Own);
     let act = act.map(|one| if mods.shift { shifted(one) } else { one });
-    if let (Some(Normal::Seeking(_)), Key::Char(first)) = (act, key) {
+    if let (Some(waiting), Key::Char(first)) = (act, key)
+        && super::counts::waits(waiting)
+    {
         (ui.prefix, ui.prefixed) = (first.to_string(), tick);
         return Err(Some(Vec::new()));
     }
