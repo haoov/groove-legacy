@@ -92,10 +92,10 @@ pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     }
 }
 
-/// The room the rail's rows stand in, within the sessions' window.
+/// The room the rail's rows stand in, within the sessions' window and inside its frame.
 pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
     let [rows, _] = column_in(sessions, [Spec::fill(), Spec::default().height(tokens.bar)]);
-    rows.pad(Edges::xy(0.0, tokens.xs))
+    rows.pad(Edges::xy(tokens.hairline, tokens.xs))
 }
 
 /// The two tabs, how many sessions ask, and the `+` that opens a new explorer; a click

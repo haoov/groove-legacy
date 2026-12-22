@@ -135,7 +135,11 @@ fn the_selected_row_stands_edge_to_edge_on_the_held_ground_and_the_hovered_one_l
             .any(|quad| quad.rect == rect && quad.color == color && quad.shape.radius == 0.0)
     };
     let window_ = crate::layout::Layout::of(window(), &ui).sessions;
-    assert_eq!((alpha.x, alpha.w), (window_.x, window_.w), "edge to edge");
+    let inside = (
+        window_.x + tokens.hairline,
+        window_.w - tokens.hairline * 2.0,
+    );
+    assert_eq!((alpha.x, alpha.w), inside, "edge to edge, inside the frame");
     assert!(
         on(&frame, alpha, styles.here_ground()),
         "the selected row is held, square"

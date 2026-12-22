@@ -59,7 +59,6 @@ pub(crate) fn badged(row: &mut Row, app: &AppState, ui: &Ui) {
     let (word, role) = mode(app, ui);
     row.ground = Ground::Tint(role);
     let mut spans: Vec<Span> = badge(word, role).into();
-    spans.push(Span::gap(1));
     spans.append(&mut row.spans);
     row.spans = spans;
 }

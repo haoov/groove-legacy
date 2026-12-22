@@ -51,7 +51,12 @@ pub fn status<A: App>(ctx: &mut Ctx<'_, A>, room: &mut Rect, mut row: Row<A::Tar
         chosen(span, keyed);
     }
     let sm = ctx.tokens.sm;
-    painted(ctx, (bar.pad(Edges::across(sm, sm)), bar), &row);
+    let badged = row
+        .spans
+        .first()
+        .is_some_and(|one| matches!(one.ground, Ground::Solid(_)));
+    let lead = if badged { 0.0 } else { sm };
+    painted(ctx, (bar.pad(Edges::across(lead, sm)), bar), &row);
     bar
 }
 
