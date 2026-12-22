@@ -1,109 +1,76 @@
-//! The board: every task, live or not, in three columns beside the rail.
+//! The board: a panel of glass over the session, one list at a time as a table.
 
-mod attention;
-mod column;
-mod live;
-pub mod plan;
-pub mod review;
-mod row;
+mod acts;
+mod columns;
+mod grid;
+mod keys;
+mod rows;
 mod state;
 
-pub use state::BoardUi;
+pub use acts::{Offered, menu, went};
+pub use columns::label;
+pub(crate) use grid::{BoardPane, hold, selected};
+pub use rows::{Item, count, items};
+pub use state::{BoardUi, Find};
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::{Align, Edges};
 
 use crate::Ui;
 use crate::ctx::Ctx;
-use groove_ui_kit::base::ground::Ground;
-use groove_ui_kit::base::tokens::Tokens;
-use groove_ui_kit::layout::{Spec, row_in};
+use crate::hit::Target;
+use groove_ui_kit::widgets::{Corner, Depth, Pane, Search, focus_ring, panel_at};
 
-/// Which list a column holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which list the panel shows.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum List {
-    Live,
+    #[default]
     Next,
     Review,
 }
 
 impl List {
-    pub const ALL: [List; 3] = [List::Live, List::Next, List::Review];
+    pub const ALL: [List; 2] = [List::Next, List::Review];
 
     pub fn name(self) -> &'static str {
         match self {
-            List::Live => "LIVE",
             List::Next => "UP NEXT",
             List::Review => "REVIEW",
         }
     }
-}
 
-/// The board: its three columns, clear of the bar's room above and below as the agent is.
-pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
-    let (board, area) = (ctx.app.layout.board, ctx.app.layout.lists);
-    groove_ui_kit::widgets::ground_under(ctx, board, Ground::Deep);
-    groove_ui_kit::widgets::ground_lattice(ctx, board);
-    for list in List::ALL {
-        let column = column_of(area, list);
-        let column = column.pad(Edges::across(ctx.tokens.sm, ctx.tokens.sm));
-        column::draw(ctx, column, app, ui, list);
-    }
-}
-
-/// What a click on each row of a column aims at, where the row starts, and how tall it stands.
-pub fn spans(
-    app: &AppState,
-    ui: &Ui,
-    list: List,
-    tokens: &Tokens,
-) -> Vec<(crate::hit::Target, f32, f32)> {
-    use crate::hit::Target;
-    let card = row::card(tokens);
-    let even = |targets: Vec<Target>| -> Vec<(Target, f32, f32)> {
-        let at = |(n, one): (usize, Target)| (one, n as f32 * card, card);
-        targets.into_iter().enumerate().map(at).collect()
-    };
-    match list {
-        List::Live => even(
-            live::living(app)
-                .into_iter()
-                .map(|one| Target::Session(one.session.id.clone()))
-                .collect(),
-        ),
-        List::Review => even(
-            review::sorted(app, ui)
-                .into_iter()
-                .map(|mr| Target::Review(mr.project.clone(), mr.iid))
-                .collect(),
-        ),
-        List::Next => {
-            let lines = plan::lines(app);
-            let heights = row::heights(tokens, app, &lines);
-            let mut top = 0.0;
-            let mut out = Vec::new();
-            for (line, tall) in lines.iter().zip(heights) {
-                let row::Line::Task(task) = line;
-                out.push((Target::Task(task.short_id.clone()), top, tall));
-                top += tall;
-            }
-            out
+    /// The list beside this one, from the last back to the first.
+    pub fn stepped(self, forward: bool) -> List {
+        let at = List::ALL.iter().position(|one| *one == self).unwrap_or(0);
+        let len = List::ALL.len();
+        match forward {
+            true => List::ALL[(at + 1) % len],
+            false => List::ALL[(at + len - 1) % len],
         }
     }
 }
 
-/// The room one list's column takes across `body`, the board's columns.
-pub fn column_of(body: Rect, list: List) -> Rect {
-    let wide = Spec::default().width((body.w / List::ALL.len() as f32).floor());
-    let at = List::ALL.iter().position(|one| *one == list).unwrap_or(0);
-    row_in(body, [wide; List::ALL.len()])[at]
-}
-
-/// The list whose column stands at `x`.
-pub fn list_at(area: Rect, x: f32) -> Option<List> {
-    let within = |list: &List| {
-        let column = column_of(area, *list);
-        x >= column.x && x < column.right()
-    };
-    List::ALL.into_iter().find(within)
+/// The panel centred on the window, a margin around it: the find row over the list shown.
+pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
+    if !ui.board.open {
+        return;
+    }
+    let margin = ctx.tokens.modal_top / 2.0;
+    let place = ctx.window.pad(Edges::all(margin));
+    let wide = place.w.min(ctx.tokens.board);
+    let place = place.align((wide, place.h), Align::Center, Align::Start);
+    groove_ui_kit::widgets::dimmed(ctx, false);
+    let pane = Pane::new().depth(Depth::Floating);
+    let corner = (place.x, place.y);
+    let paned = panel_at(ctx, corner, Corner::TopLeft, (place.w, place.h), pane);
+    ctx.hit(paned.rect, Target::BoardPanel);
+    focus_ring(ctx, paned.rect);
+    let mut column = paned.room.pad(Edges::all(ctx.tokens.sm));
+    if let Some(find) = &*ui.board.find {
+        let search = Search::new(find.query.typing(), Target::BoardFind, find.typing).hint("title");
+        let total = count(app, ui.board.list);
+        let said = format!("{} of {total}", items(app, ui).len());
+        crate::views::session::diff::finder::row_over(ctx, &mut column, search, Some(&said));
+    }
+    _ = crate::grid::drawn::<BoardPane>(ctx, app, ui, column);
 }

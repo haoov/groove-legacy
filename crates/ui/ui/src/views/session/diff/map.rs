@@ -5,7 +5,6 @@ use groove_controllers::workspace_service::Aligned;
 use groove_gfx::{Edges, Rect};
 use groove_types::{LineMark, RowKind};
 
-use super::notes::Inline;
 use crate::Ui;
 use crate::ctx::Ctx;
 use crate::hit::Target;
@@ -13,14 +12,8 @@ use crate::views::session::Face;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::shape::Panel;
 
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    (rect, body): (Rect, Rect),
-    app: &AppState,
-    ui: &Ui,
-    inline: &Inline,
-) {
-    let total = inline.total(super::row::count(app, ui, ui.session.face()));
+pub(super) fn draw(ctx: &mut Ctx, (rect, body): (Rect, Rect), app: &AppState, ui: &Ui) {
+    let total = super::row::count(app, ui, ui.session.face());
     if total == 0 {
         return;
     }
@@ -31,35 +24,47 @@ pub(super) fn draw(
         .radius(round)
         .draw(ctx, rect);
     let per = rect.h / total as f32;
+    let starts = super::wrapping::wrap_of(app, ui).map(|(starts, _)| starts);
+    let wrapped = Wrapped(starts.as_deref().map(Vec::as_slice));
     match ui.session.face() {
-        Face::File => whole(ctx, rect, per, app, inline),
-        _ => change(ctx, rect, per, app, inline),
+        Face::File => whole(ctx, (rect, per), app, wrapped),
+        _ => change(ctx, (rect, per), (app, ui), wrapped),
     }
     lens(ctx, rect, per, body, ui);
     ctx.hit(rect, Target::Map);
 }
 
-/// What the column stands for: the rows of the view, and the notes in them wrapped to `cols`.
-pub(crate) fn total(app: &AppState, ui: &Ui, cols: usize) -> usize {
-    let view = ui.session.face();
-    Inline::of(app, ui, view, cols).total(super::row::count(app, ui, view))
+/// What the column stands for: the rows of the view.
+pub(crate) fn total(app: &AppState, ui: &Ui) -> usize {
+    super::row::count(app, ui, ui.session.face())
 }
 
-/// Every changed file, one band under another.
-fn change(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
-    for (start, shown, file) in app.workspace.changes.placed() {
-        let run = run(inline, start, shown);
-        match super::row::is_read(app, &file.path) {
-            true => read(ctx, rect, per, run),
-            false => band(ctx, rect, per, run, file, inline, start),
-        }
+/// The rows each row of the view stands on, while its lines wrap.
+#[derive(Clone, Copy)]
+struct Wrapped<'a>(Option<&'a [usize]>);
+
+impl Wrapped<'_> {
+    /// A run of rows of the view, as the rows it stands on.
+    fn spread(self, (at, len): (usize, usize)) -> (usize, usize) {
+        let Some(starts) = self.0 else {
+            return (at, len);
+        };
+        let row = |one: usize| starts.get(one).or(starts.last()).copied().unwrap_or(one);
+        (row(at), row(at + len) - row(at))
     }
 }
 
-/// Where a run of rows stands and how tall it is, with the notes inside it.
-fn run(inline: &Inline, start: usize, shown: usize) -> (usize, usize) {
-    let top = inline.shifted(start);
-    (top, inline.shifted(start + shown) - top)
+/// The focused file of the change.
+fn change(ctx: &mut Ctx, (rect, per): (Rect, f32), (app, ui): (&AppState, &Ui), wrapped: Wrapped) {
+    let changes = &super::diffed(app, ui).changes;
+    let Some(file) = changes.focused().and_then(|path| changes.get(path)) else {
+        return;
+    };
+    let run = (0, wrapped.spread((0, changes.rows())).1);
+    match super::row::is_read(app, &file.path) {
+        true => read(ctx, rect, per, run),
+        false => band(ctx, (rect, per), run, file, wrapped),
+    }
 }
 
 /// A file already read: its own ground, and none of its marks.
@@ -71,7 +76,7 @@ fn read(ctx: &mut Ctx, rect: Rect, per: f32, at: (usize, usize)) {
 }
 
 /// The open file alone: what the change did to each of its lines.
-fn whole(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
+fn whole(ctx: &mut Ctx, (rect, per): (Rect, f32), app: &AppState, wrapped: Wrapped) {
     let Some(open) = app.workspace.active() else {
         return;
     };
@@ -80,19 +85,18 @@ fn whole(ctx: &mut Ctx, rect: Rect, per: f32, app: &AppState, inline: &Inline) {
         joined(&mut runs, (*line as usize, 1, *mark));
     }
     for (at, run, mark) in runs {
-        marked(ctx, rect, per, inline.shifted(at), run, mark);
+        let (at, run) = wrapped.spread((at, run));
+        marked(ctx, rect, per, at, run, mark);
     }
 }
 
 /// One file: its own ground, and a mark for every run its change touched.
 fn band(
     ctx: &mut Ctx,
-    rect: Rect,
-    per: f32,
+    (rect, per): (Rect, f32),
     at: (usize, usize),
     file: &Aligned,
-    inline: &Inline,
-    start: usize,
+    wrapped: Wrapped,
 ) {
     let (top, high) = at;
     let height = (high as f32 * per).max(ctx.tokens.hairline);
@@ -102,13 +106,18 @@ fn band(
         return;
     }
     for (at, run, mark) in runs(file) {
-        marked(ctx, rect, per, inline.shifted(start + 1 + at), run, mark);
+        let (at, run) = wrapped.spread((1 + at, run));
+        marked(ctx, rect, per, at, run, mark);
     }
 }
 
 /// One run of lines the change touched, inset from the column's edges.
 fn marked(ctx: &mut Ctx, rect: Rect, per: f32, at: usize, run: usize, mark: LineMark) {
-    let inset = ctx.tokens.xs;
+    let inset = ctx
+        .tokens
+        .xs
+        .min(rect.w / 2.0 - ctx.tokens.hairline * 2.0)
+        .max(0.0);
     let high = (run as f32 * per).max(ctx.tokens.hairline);
     let run =
         groove_ui_kit::shape::band(rect, at as f32 * per, high).pad(Edges::across(inset, inset));
@@ -146,7 +155,7 @@ fn joined(runs: &mut Vec<(usize, usize, LineMark)>, (at, len, mark): (usize, usi
 
 /// What the surface shows, outlined over the column.
 fn lens(ctx: &mut Ctx, rect: Rect, per: f32, body: Rect, ui: &Ui) {
-    let line = ctx.tokens.code_line;
+    let line = ctx.tokens.line;
     let high = (body.h / line * per).min(rect.h).max(ctx.tokens.xs);
     let top = ui.session.scroll() / line * per;
     let held = groove_ui_kit::shape::band(rect, top.min(rect.h - high), high);

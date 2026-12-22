@@ -1,0 +1,105 @@
+//! The agent's model and usage in the sidebar, and the menu of the models.
+
+use groove_controllers::AppState;
+use groove_controllers::agent_service::Agent;
+use groove_types::SessionId;
+use groove_types::chat::{Chat, MODELS, model_name, percent, tokens};
+use groove_ui_kit::base::style::Role;
+
+use crate::menu::{Gauge, Of, Told};
+
+use groove_ui_kit::base::tokens::GAUGE_HIGH as HIGH;
+
+/// What the model view reads of one session's agent: its conversation, and the model switched to.
+#[derive(Clone, Copy)]
+pub(super) struct Read<'a> {
+    pub chat: Option<&'a Chat>,
+    pub kept: Option<&'a str>,
+}
+
+impl<'a> Read<'a> {
+    pub(super) fn of(app: &'a AppState, session: &SessionId) -> Self {
+        Self {
+            chat: app.agent.chat(session),
+            kept: app.agent.model(session),
+        }
+    }
+}
+
+/// The model the agent answers with: the one switched to, else the transcript's last.
+fn current<'a>(read: Read<'a>) -> Option<&'a str> {
+    read.kept.or(read.chat.and_then(Chat::model))
+}
+
+/// The tokens the context holds, and how many it can hold when the stream said.
+fn context(read: Read, agent: &Agent) -> Option<(u64, Option<u64>)> {
+    let (chat, model) = (read.chat, current(read));
+    let window = |model: &str| agent.windows.iter().find(|(one, _)| one == model);
+    let size = model.and_then(window).map(|(_, size)| *size);
+    chat.and_then(Chat::context).map(|held| (held, size))
+}
+
+/// `opus 5.5`: the selected session's agent's model, when known.
+pub(crate) fn named(app: &AppState) -> Option<String> {
+    let session = app.session.selected.as_ref()?;
+    app.agent.agent(session)?;
+    current(Read::of(app, session)).map(model_name)
+}
+
+pub(super) fn gauge_role(share: f32) -> Role {
+    if share >= HIGH {
+        Role::Attention
+    } else {
+        Role::Faint
+    }
+}
+
+/// The models a headless agent switches to.
+pub(crate) fn models(app: &AppState, session: &SessionId) -> Option<Of> {
+    let agent = app.agent.agent(session)?;
+    let on = current(Read::of(app, session));
+    let switches: &[&str] = if agent.stream.is_some() { &MODELS } else { &[] };
+    let rows: Vec<Told> = switches
+        .iter()
+        .map(|one| Told {
+            label: model_name(one),
+            model: Some(one.to_string()),
+            current: on == Some(*one),
+        })
+        .collect();
+    let session = session.clone();
+    (!rows.is_empty()).then_some(Of::Models { session, rows })
+}
+
+/// The context, the five-hour window and the week, as far as each is known.
+pub(super) fn gauges(read: Read, agent: &Agent) -> Vec<Gauge> {
+    let mut gauges: Vec<Gauge> = context(read, agent)
+        .into_iter()
+        .filter_map(contained)
+        .collect();
+    let windows = [
+        ("Five-hour window", agent.limits.five_hour),
+        ("This week", agent.limits.week),
+    ];
+    let windows = windows
+        .into_iter()
+        .filter_map(|(label, one)| Some((label, one?)));
+    gauges.extend(windows.map(|(label, one)| Gauge {
+        label,
+        value: percent(one.used),
+        used: one.used,
+        resets: one.resets,
+    }));
+    gauges
+}
+
+/// `124k of 200k`; none while the window is not known.
+fn contained((held, size): (u64, Option<u64>)) -> Option<Gauge> {
+    let size = size?;
+    Some(Gauge {
+        label: "Context",
+        value: format!("{} of {}", tokens(held), tokens(size)),
+        used: held as f32 / size as f32,
+        resets: None,
+    })
+}

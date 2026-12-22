@@ -16,8 +16,8 @@ fn resting() -> (AppState, Ui) {
     let open = app.workspace.active_mut().expect("the open file");
     open.new.edit(&Edit::Move(Motion::To(Caret::new(1, 0))));
     let mut ui = on_diff();
-    ui.session.tab = Tab::Files;
-    ui.focus = crate::Focus::Workspace;
+    ui.session.view = View::Files;
+    ui.focus = crate::Focus::Middle;
     (app, ui)
 }
 
@@ -122,12 +122,12 @@ fn a_click_on_the_blame_shows_its_commit() {
     let rect = hits
         .rect_of(&Target::Blamed(sha.clone()))
         .expect("the blame takes a click");
-    let sha_wide = "1abcdef".len() as f32 * hits.chars().advance;
+    let sha_wide = "1abcdef".len() as f32 * hits.chars(hits.laid()).advance;
     assert!((rect.w - sha_wide).abs() < 0.5, "only the sha: {rect:?}");
     let commands = click(rect, &mut ui, &app, &hits);
     assert_eq!(
         commands,
         [Command::Workspace(workspace::Command::OpenCommit { sha })]
     );
-    assert_eq!(ui.session.tab, Tab::Diff, "the commit shows as a change");
+    assert_eq!(ui.session.view, View::Diff, "the commit shows as a change");
 }

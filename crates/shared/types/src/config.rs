@@ -2,17 +2,17 @@ mod clusters;
 mod names;
 mod properties;
 mod servers;
+mod shell;
 mod sources;
 
 pub use clusters::{ClusterChange, ClusterConfig, Hue};
 pub use servers::LanguageServer;
+pub use shell::ShellConfig;
 
 pub use properties::{EstimateUnit, PriorityMap, PropertyNames, StatusMap};
 pub use sources::{FilterConfig, GithubConfig, GithubView, NotionConfig, NotionView, REDACTED};
 
 use std::collections::BTreeMap;
-
-use crate::Thresholds;
 
 /// The config file. `Config` is the on-disk shape; `ConfigView` is what the ui sees.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -34,30 +34,16 @@ pub struct Config {
     /// The user's own skills not given to sessions, by id; any other is on.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills_off: Vec<String>,
-    #[serde(default, skip_serializing_if = "RoutinesConfig::is_empty")]
-    pub routines: RoutinesConfig,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clusters: Vec<ClusterConfig>,
     /// The language servers to start; the defaults when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language_servers: Option<Vec<LanguageServer>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alerts: Option<crate::AlertsConfig>,
-}
-
-/// The routines switched on, and the triggers the user turned off on each.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RoutinesConfig {
+    /// The hosts the agent's sandboxed commands reach beside the built-in ones, such as a forge.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub on: Vec<String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub quiet: BTreeMap<String, Vec<crate::Trigger>>,
-}
-
-impl RoutinesConfig {
-    pub fn is_empty(&self) -> bool {
-        self.on.is_empty() && self.quiet.is_empty()
-    }
+    pub sandbox_hosts: Vec<String>,
+    #[serde(default, skip_serializing_if = "ShellConfig::is_default")]
+    pub shell: ShellConfig,
 }
 
 /// The repo a team shares its skills through, and the branch Groove follows in it.
@@ -70,39 +56,31 @@ pub struct SharedConfig {
     pub enabled: Vec<String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeName {
-    #[default]
-    Latte,
-    Frappe,
-    Macchiato,
-    Mocha,
     /// Cyber defense: teal-black and steel, cyan for what is live.
+    #[default]
     Defense,
     /// Cyber defense by day: pale steel, deep cyan for what is live.
     #[serde(rename = "defense-light")]
     DefenseLight,
+    /// A colour tube: warm white phosphor, glow, scanlines.
+    Retro,
 }
 
 impl ThemeName {
-    pub const ALL: [ThemeName; 6] = [
-        ThemeName::Latte,
-        ThemeName::Frappe,
-        ThemeName::Macchiato,
-        ThemeName::Mocha,
+    pub const ALL: [ThemeName; 3] = [
         ThemeName::Defense,
         ThemeName::DefenseLight,
+        ThemeName::Retro,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
-            ThemeName::Latte => "latte",
-            ThemeName::Frappe => "frappé",
-            ThemeName::Macchiato => "macchiato",
-            ThemeName::Mocha => "mocha",
             ThemeName::Defense => "defense",
             ThemeName::DefenseLight => "defense light",
+            ThemeName::Retro => "retro",
         }
     }
 
@@ -112,65 +90,25 @@ impl ThemeName {
     }
 }
 
-/// A vendored mono family; the file holds `stored`, empty for IBM Plex Mono.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FontFamily {
-    #[default]
-    Plex,
-    JetBrainsMono,
-    Lilex,
-}
-
-impl FontFamily {
-    pub const ALL: [FontFamily; 3] = [
-        FontFamily::Plex,
-        FontFamily::JetBrainsMono,
-        FontFamily::Lilex,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            FontFamily::Plex => "ibm plex",
-            FontFamily::JetBrainsMono => "jetbrains mono",
-            FontFamily::Lilex => "lilex",
-        }
-    }
-
-    pub fn stored(self) -> &'static str {
-        match self {
-            FontFamily::Plex => "",
-            FontFamily::JetBrainsMono => "JetBrains Mono",
-            FontFamily::Lilex => "Lilex",
-        }
-    }
-
-    /// A name no vendored family stores reads as IBM Plex Mono.
-    pub fn named(name: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|one| one.stored() == name)
-            .unwrap_or_default()
+/// A name no theme has reads as defense.
+impl<'de> serde::Deserialize<'de> for ThemeName {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(from)?;
+        Ok(match name.as_str() {
+            "defense-light" => ThemeName::DefenseLight,
+            "retro" => ThemeName::Retro,
+            _ => ThemeName::Defense,
+        })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiConfig {
-    /// The interface's type size; code has its own.
+    /// The type size of the interface and of code.
     #[serde(default = "default_font_size")]
     pub font_size: f32,
-    #[serde(default = "default_code_font_size")]
-    pub code_font_size: f32,
-    /// Unset means the code size.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub terminal_font_size: Option<f32>,
     #[serde(default)]
     pub theme: ThemeName,
-    /// Empty means the bundled font.
-    #[serde(default)]
-    pub font_family: String,
-    /// Code, the agent and the terminals.
-    #[serde(default, alias = "agent_font_family")]
-    pub mono_font_family: String,
     /// Long lines of code wrap to the editor's width.
     #[serde(default)]
     pub wrap_code: bool,
@@ -183,11 +121,7 @@ impl Default for UiConfig {
     fn default() -> Self {
         Self {
             font_size: default_font_size(),
-            code_font_size: default_code_font_size(),
-            terminal_font_size: None,
             theme: ThemeName::default(),
-            font_family: String::new(),
-            mono_font_family: String::new(),
             wrap_code: false,
             reduce_motion: false,
         }
@@ -202,48 +136,22 @@ pub struct GitConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Preferences {
-    #[serde(default)]
-    pub auto_approve_default: bool,
-    #[serde(default)]
-    pub thresholds: Thresholds,
     #[serde(default = "default_poll_interval")]
     pub poll_interval_secs: u64,
     #[serde(default = "default_stale_after")]
     pub stale_after_secs: u64,
-    /// How many agents run routines at once; a run past it waits its turn.
-    #[serde(default = "default_routine_cap")]
-    pub routine_cap: u32,
-    /// How long the alerts wait between two reads of incident.io, in seconds.
-    #[serde(default = "default_alerts_poll")]
-    pub alerts_poll_secs: u64,
-    /// Every routine paused, whatever each one is switched to.
-    #[serde(default)]
-    pub routines_paused: bool,
 }
 
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            auto_approve_default: false,
-            thresholds: Thresholds::default(),
             poll_interval_secs: default_poll_interval(),
             stale_after_secs: default_stale_after(),
-            routine_cap: default_routine_cap(),
-            alerts_poll_secs: default_alerts_poll(),
-            routines_paused: false,
         }
     }
 }
 
-fn default_routine_cap() -> u32 {
-    5
-}
-
-fn default_alerts_poll() -> u64 {
-    60
-}
-
-/// The config as the ui sees it: everything except the Notion token.
+/// The config as the ui sees it: everything except the tokens.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct ConfigView {
     pub notion: Option<NotionView>,
@@ -267,10 +175,6 @@ impl From<Config> for ConfigView {
 
 fn default_font_size() -> f32 {
     13.0
-}
-
-fn default_code_font_size() -> f32 {
-    12.5
 }
 
 fn default_poll_interval() -> u64 {

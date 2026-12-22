@@ -4,9 +4,8 @@ use groove_types::{SessionId, WorktreeId};
 
 use groove_types::DiffView;
 
-use super::{Cursor, NoteButton, Picks};
+use super::{Answering, Picks};
 use crate::layout::Edge;
-use crate::views::session::{Tab, Term};
 
 /// A thing on screen the pointer can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,29 +13,26 @@ pub enum Target {
     /// A rail row.
     Session(SessionId),
     /// What the change is read against.
-    Mode(groove_types::DiffMode),
-    /// A tab of the workspace.
-    Tab(Tab),
+    Against(groove_types::DiffMode),
     /// One of the header's pickers.
     Picker(Picks),
     /// An overview row.
     Worktree(WorktreeId),
+    /// A worktree entered: selected, and shown on FORGE with an MR, else on DIFF.
+    WorktreeOpened(WorktreeId),
     /// The overview's ground, under its rows.
     Overview,
-    /// A palette row, by its place in the list.
-    PaletteRow(usize),
-    /// The palette's box; a click on it does nothing.
-    Palette,
-    /// The rail's own first row, which opens the board.
-    Board,
-    /// A task on the board, which a click opens the session for.
-    Task(String),
-    /// A task's place in the plan, which a drag moves.
-    Place(groove_types::ExternalId),
-    /// What hands the source the hours the clock measured.
-
-    /// Settings' own bar's back.
-    SettingsBack,
+    /// The board's panel, under its parts; a click on it does nothing.
+    BoardPanel,
+    /// One list's tab on the board, a row of the list shown by its place, a column's header and its edge.
+    BoardList(crate::views::board::List),
+    BoardRow(usize),
+    BoardSort(usize),
+    BoardEdge(usize),
+    /// The board's find row, which a click types in.
+    BoardFind,
+    /// Settings' panel, its own ground.
+    SettingsPanel,
     /// A section of the list, and the search over them.
     SettingsSection(crate::views::settings::Section),
     SettingsSearch,
@@ -44,8 +40,6 @@ pub enum Target {
     SettingsCheck,
     SettingsLogin,
     SettingsLoginEnd,
-    /// The alerts' `inc auth login`.
-    SettingsIncLogin,
     /// The sign-in's terminal, which takes the keys while it runs.
     Login,
     /// A task source: its fields opened to turn it on, one of them given the keys, sent.
@@ -53,23 +47,14 @@ pub enum Target {
     SettingsDraftField(usize),
     SettingsConnect,
     SettingsDraftCancel,
-    /// A source asked off, then the answer that confirms it.
+    /// A source asked off in the popup.
     SettingsTurnOff(groove_types::ProviderId),
-    SettingsTurnOffSure(groove_types::ProviderId),
-    /// The shared repo: its fields opened, then asked gone, then the answer that confirms it.
+    /// The shared repo: its fields opened, or asked gone in the popup.
     SettingsShare,
     SettingsUnshare,
-    SettingsUnshareSure,
-    /// A skill switched to `on`; one of the user's own asked deleted, then the answer.
+    /// A skill switched to `on`; one of the user's own asked deleted in the popup.
     SkillSwitch(String, bool),
     SkillDelete(String),
-    SkillDeleteSure(String),
-    SkillDeleteKeep,
-    /// A routine switched on or off, or run; one trigger of it.
-    RoutineOn(String),
-    RoutineRun(String),
-    RoutineOff(String),
-    TriggerSwitch(String, groove_types::Trigger, bool),
     /// An action's chord waited for, or put back on its defaults.
     SettingsBind(crate::keymap::Action),
     SettingsUnbind(crate::keymap::Action),
@@ -81,21 +66,33 @@ pub enum Target {
     ClusterSet(String, groove_types::ClusterChange),
     /// A context's dot, which opens the hues it can take.
     ClusterHue(String),
-    /// The Resources tab's list tab, a kind in its sidebar, its search, and one row of its list.
-    ResourceList,
+    /// A kind in the Kubernetes sidebar, the list's search, and one row of the list.
     ResourceKind(groove_types::KubeKind),
     ResourceSearch,
     /// An Application's find bar, which a click types in.
     ArgoSearch,
     ResourceGroup(groove_types::KindHeading),
     ResourceRow(String),
+    /// A row's object open on one of its views.
+    ResourceShow(String, crate::views::session::resources::ObjectView),
     /// A column of the list, by its label: its header sorts by it, its edge drags its width.
     ResourceSort(String),
     ResourceEdge(String),
-    /// An object's tab in the strip, the mark that closes it, and its view.
+    /// An open object's row in the sidebar, the mark that closes it, and its view.
     ResourceTab(usize),
     ResourceClose(usize),
-    ResourceView(crate::views::session::resources::View),
+    ResourceView(crate::views::session::resources::ObjectView),
+    /// A field of an object's SCHEMA view, by its path, folded or unfolded.
+    SchemaField(String),
+    /// The band's pin toggle, a pinned list's row, and its cross.
+    ResourcePin,
+    PinnedList(Box<groove_types::Pin>),
+    Unpin(Box<groove_types::Pin>),
+    /// The open Application's sync asked over its diff, and its refresh.
+    ArgoSync,
+    ArgoRefresh,
+    /// The sync the popup asks prunes or not.
+    ArgoPrune,
     /// An object's YAML made writable, or read-only again, its draft thrown away; and the draft applied.
     YamlWrite(bool),
     YamlApply,
@@ -113,24 +110,26 @@ pub enum Target {
     /// A section of the described view folded, and another object to open.
     ResourceSection(crate::views::session::resources::Section),
     ResourceOpen(Box<crate::views::session::resources::Link>),
+    /// A resource out of sync: its file in the Application's diff, and its object when it has one.
+    ResourceDrift(String, Option<Box<crate::views::session::resources::Link>>),
     /// A value of an object's tab, which a click copies; a ctrl+click opens its object.
     ResourceCopy(String, Option<Box<crate::views::session::resources::Opens>>),
+    /// A list row's Application, its sync asked.
+    ResourceSync(String),
+    /// An Application's resource by its drift path, its sync alone asked.
+    ResourceSyncOne(String),
+    /// What a link of an object's tab opens: an object, a repo, a commit.
+    ResourceFollow(Box<crate::views::session::resources::Opens>),
     /// A context's line, which only lights under the pointer.
     ClusterRow(String),
     /// A control of a Settings row: the preference a click on it sets.
     SetPreference(groove_controllers::config_service::Preference),
     /// What folds the manual section away, or opens it.
     ShellFold,
-    /// What opens a terminal in a tab of its own.
-    ShellNew,
-    /// What opens one beside the terminals of the tab that is up.
-    ShellSplit,
-    /// One tab, and the cross that ends every terminal in it.
-    ShellTab(u64),
-    ShellCloseTab(u64),
-    /// One terminal's grid, which a click gives the keyboard, and the cross that ends it alone.
+    /// An input of the drawer: a line, or its terminal.
+    DrawerInput(Option<crate::views::session::agent_pane::Band>),
+    /// The terminal's grid, which a click gives the keyboard.
     Shell(u64),
-    ShellClose(u64),
     /// An open file's tab, which a click makes the active one.
     OpenTab(String),
     /// What closes that tab.
@@ -139,52 +138,27 @@ pub enum Target {
     Dir(String),
     /// A directory of the changed list, which a click folds over its files or opens.
     Group(String),
-    /// Which of the sidebar's lists is up.
-    Pane(crate::views::session::Pane),
-    /// Which notes the sidebar's list shows.
-    Showing(crate::views::session::Showing),
-    /// One note of the sidebar's list, which a click opens the line of.
-    NoteAt(usize),
     /// One commit of the sidebar's list, which a click shows the change of.
     Commit(String),
     /// The blame after a line, which a click shows the commit of.
     Blamed(String),
     /// What leaves the commit and shows the working tree again.
     Working,
-    /// The feed's own heading, which folds it away.
-    Feed,
-    /// The sessions' window's header, which folds it to itself.
-    SessionsFold,
+    /// The rail's head, which folds the panel to it.
+    RailFold,
+    /// The rail's FEED tab, or its SESSIONS one.
+    RailTab(bool),
     /// A section's heading on the rail, which folds it to itself.
     SectionFold(groove_types::Section),
-    /// A log entry's remove button, by the entry's id.
-    LogRemove(i64),
-    /// The alerts' header, which folds their window to it.
-    AlertsFold,
-    /// A firing alert's button: its child opened, or one spawned on it.
-    Investigate(String),
-    /// A firing alert's row, which it selects.
-    AlertRow(String),
-    AlertColumn(String),
-    /// The boundary after an alerts column, dragged to its width.
-    AlertEdge(String),
-    /// A line of the feed, and the session it belongs to.
-    FeedLine(SessionId),
+    /// A line of the feed: the session it belongs to, if any, and when it happened.
+    FeedLine(Option<SessionId>, groove_types::Timestamp),
+    /// What copies a feed line's whole entry.
+    FeedCopy(String),
     /// A folded run of the feed, opened or folded again.
     FeedRun(crate::views::rail::RunKey),
     /// The write the agent asked for, taken or refused.
     Approve(groove_types::ApprovalId),
-    /// The sheet itself, which keeps a click from what it covers.
-    Sheet,
     Refuse(groove_types::ApprovalId),
-    /// The feed narrowed to the session in hand, or widened to every session.
-    FeedScope(bool),
-    /// One MR of the review column, by its project and its number.
-    Review(String, u64),
-    /// A column heading of the review table, which orders it.
-    SortReview(crate::views::board::review::By),
-    /// What reads the selected worktree's MR again.
-    Refresh,
     /// An MR's number, a link to its page.
     MrPage(String),
     /// What opens the task's own page at its source.
@@ -195,39 +169,22 @@ pub enum Target {
     NewExplorer,
     /// A boundary between two columns.
     Split(Edge),
-    /// What folds the sidebar away.
-    Fold,
     /// A file's row in the sidebar.
     File(String),
-    /// What a row offers while the pointer is on it.
-    Stage(String),
-    Unstage(String),
-    /// The two answers to what is asked before a change is thrown away.
-    Discard,
-    Keep,
-    /// The count a row's question sets, one step down or up.
+    /// The popup that asks before a write or a loss, and its two answers.
+    Popup,
+    Confirm,
+    Cancel,
+    /// The count the popup sets, one step down or up.
     Step(i32),
-    /// What the commit box offers beyond committing.
-    Actions,
     /// A row of the menu the right button opens.
     MenuRow(usize),
-    /// A scope panel: its body, a line of it, and a held line's ×.
-    ScopePanel,
-    ScopeLine(usize),
-    ScopeDetach(usize),
-    /// The commit message, and what the box does now.
-    Message,
-    Do,
     /// The open file's rows.
     Code,
-    /// The lines standing above them.
-    Pinned,
     /// The column holding the whole change.
     Map,
     /// What marks a file read, at the end of its head row.
     Read(String),
-    /// The row a file starts on, which folds it.
-    Head(String),
     /// The caret that folds the block a line of the open file opens.
     Block(usize),
     /// The lines a gap hides, and which end gives them up.
@@ -235,41 +192,60 @@ pub enum Target {
         row: usize,
         way: groove_controllers::workspace::Way,
     },
-    /// One line a search across the worktree found, by its place in the list.
-    Found(usize),
-    /// The row naming a file the search found lines in, which folds them.
-    FoundIn(String),
-    /// One term of the sidebar's search bar.
-    Term(Term),
     /// The bar over the rows while a search of them is live.
     Finding,
     /// One of the three views of the open file.
-    View(DiffView),
+    Layout(DiffView),
     /// The agent's pane.
     Agent,
-    /// One button of a note's own row.
-    Note(groove_types::NoteOrigin, NoteButton),
-    /// What the composer of the note being typed offers.
-    Compose(super::Composing),
-}
-
-impl Target {
-    /// What the pointer says over it: a row is a pointer, and these are not.
-    pub(super) fn cursor(&self) -> Cursor {
-        match self {
-            Target::Term(_) | Target::Finding | Target::Message | Target::Code => Cursor::Text,
-            Target::Agent
-            | Target::Shell(_)
-            | Target::Pinned
-            | Target::Palette
-            | Target::Overview => Cursor::Default,
-            Target::Map | Target::Place(_) => Cursor::RowResize,
-            Target::ResourceEdge(_) | Target::AlertEdge(_) => Cursor::ColResize,
-            Target::Split(edge) => match edge.upright() {
-                true => Cursor::ColResize,
-                false => Cursor::RowResize,
-            },
-            _ => Cursor::Pointer,
-        }
-    }
+    /// One tab of the session's bar.
+    ViewTab(crate::views::session::View),
+    /// One tab of the session's bar, which brings up its mode or Change's view last shown.
+    ModeTab(crate::views::session::Mode),
+    /// A pane of the split middle, under whatever it draws.
+    Half(crate::views::session::View),
+    /// A cut's hairline, by its number first to last; true while its panes stand beside.
+    PaneRule(usize, bool),
+    /// The head of the session's sidebar, which folds it.
+    AsideFold,
+    /// A list's scrollbar, its thumb dragged along it.
+    Thumb(super::Scroller),
+    /// The head of a card on the modes Overview, which folds it, by key.
+    CardFold(String),
+    /// A part of the session's plan.
+    Plan(crate::views::session::plan::Act),
+    /// A chip over the MR's activity, which filters it.
+    ActivityShown(crate::views::session::mr::Shown),
+    /// A stage of the MR's pipeline, which folds its jobs.
+    StageFold(String),
+    /// A button of the MR tab.
+    MrAct(crate::views::session::mr::MrAct),
+    /// The PLAN card's UPDATE, which asks the session's agent for a resume.
+    Resume(SessionId),
+    /// The modes Diff's list of changed files, under its rows.
+    Listing,
+    /// The conversation's column, the file an edit wrote at its hunk's first line, and the prompt.
+    Chat,
+    Edited {
+        path: String,
+        line: u32,
+    },
+    Prompt,
+    /// A block that opens and folds: steps by their key, a sent agent by its id.
+    Commands(String),
+    /// An answer to the headless agent's ask of this id.
+    Answer(String, Answering),
+    /// The command the agent's ask of this id shows, which the wheel scrolls.
+    AskedCommand(String),
+    /// The line of usage under the prompt, which opens the models' menu.
+    ModelButton,
+    /// One of the commands `/` offers, by its place in the offers.
+    Offered(usize),
+    /// An agent's row in the sidebar: its card, opened and in sight.
+    Subagent(String),
+    /// A card of a command the agent proposed, by its tool call.
+    Proposed(
+        String,
+        crate::views::session::agent_pane::proposed::ProposedAct,
+    ),
 }

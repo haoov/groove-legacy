@@ -4,7 +4,6 @@ use groove_skill_service::listing;
 use groove_skill_service::skills::{self, Dirs};
 use groove_types::{SessionId, Skill};
 
-use crate::asker::Asker;
 use crate::{AppState, Continuation, Services, Spawner};
 
 /// Where the plugins live, under the app's own directories, the shared ones as last read.
@@ -19,7 +18,7 @@ pub(crate) fn dirs(state: &AppState) -> Dirs {
     listing::dirs(at, off, plugins, state.config.shared())
 }
 
-/// The shared copy followed and every plugin written, then every skill and routine onto the slice.
+/// The shared copy followed and every plugin written, then every skill onto the slice.
 pub fn list(state: &mut AppState, spawner: &dyn Spawner) {
     if state.skill.listing {
         state.skill.again = true;
@@ -36,11 +35,10 @@ pub fn list(state: &mut AppState, spawner: &dyn Spawner) {
     state.skill.listing = true;
     let generation = state.skill.generation;
     let dirs = dirs(state);
-    let at = (state.env.data_dir.clone(), state.env.config_dir.clone());
+    let data = state.env.data_dir.clone();
     let shared = state.config.shared().cloned();
-    let held = state.skill.shared.as_ref().map(|one| one.path.clone());
     spawner.spawn(Box::pin(async move {
-        let found = listing::listing(dirs, at, shared, held).await;
+        let found = listing::listing(dirs, data, shared).await;
         Box::new(
             move |state: &mut AppState, services: &Services, spawner: &dyn Spawner| {
                 listed(state, (services, spawner), generation, found)
@@ -64,7 +62,6 @@ fn listed(
                 state.failed(e);
             }
             relisted(state, found.skills);
-            state.routine.routines = found.routines;
             state.skill.listed = true;
         }
         false => state.skill.again = true,
@@ -85,7 +82,7 @@ pub(crate) fn relisted(state: &mut AppState, read: groove_types::Result<Vec<Skil
     }
 }
 
-/// One skill typed into the agent's prompt, then the return a beat later, once its menu settles.
+/// One skill sent to the agent as its prompt, the agent started if it sleeps.
 pub fn send(
     state: &mut AppState,
     spawner: &dyn Spawner,
@@ -94,57 +91,7 @@ pub fn send(
     args: Option<&str>,
 ) {
     let said = format!("/{id} {}", args.unwrap_or_default());
-    super::send(state, session, said.as_bytes());
-    entered(spawner, session);
-}
-
-/// Words pasted into the agent's prompt, then the return that submits them.
-pub(crate) fn typed(state: &mut AppState, spawner: &dyn Spawner, session: &SessionId, words: &str) {
-    if let Some(terminal) = state.agent.terminal(session) {
-        let _ = terminal.paste(words);
-    }
-    entered(spawner, session);
-}
-
-fn entered(spawner: &dyn Spawner, session: &SessionId) {
-    let session = session.clone();
-    spawner.spawn(Box::pin(async move {
-        tokio::time::sleep(SETTLES).await;
-        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
-            super::send(state, &session, b"\r");
-        }) as Continuation
-    }));
-}
-
-/// How long the agent's own menu takes to settle before the return lands.
-const SETTLES: std::time::Duration = std::time::Duration::from_millis(120);
-
-/// One skill of the user's own written, and the list read again.
-pub fn save(
-    state: &mut AppState,
-    spawner: &dyn Spawner,
-    name: String,
-    body: String,
-    instead_of: Option<String>,
-    asker: Asker,
-) {
-    state.skill.generation += 1;
-    let dirs = dirs(state);
-    let job = state.begin(format!("writing the skill {name}"));
-    spawner.spawn(Box::pin(async move {
-        let made = skills::save(&dirs, &name, &body, instead_of.as_deref()).await;
-        let read = skills::list(&dirs).await;
-        Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
-            state.end(job);
-            relisted(state, read);
-            let said = made.as_ref().ok().map(said);
-            asker.answer(state, made.map(drop), || said.unwrap_or_default());
-        }) as Continuation
-    }));
-}
-
-fn said(one: &Skill) -> String {
-    format!("wrote the skill {}", one.id)
+    super::tell(state, spawner, session, said.trim_end());
 }
 
 /// One skill of the user's own deleted, and the list read again.
@@ -174,7 +121,7 @@ pub fn delete(state: &mut AppState, spawner: &dyn Spawner, id: &str) {
     }));
 }
 
-/// One skill switched on or off, the plugins built again, and running agents marked stale.
+/// One skill switched on or off, and the plugins built again.
 pub fn switch(
     state: &mut AppState,
     services: &Services,
@@ -186,7 +133,6 @@ pub fn switch(
         Err(e) => return state.failed(e),
     };
     crate::config::write(state, services, spawner, config, None);
-    state.skill.switched = groove_types::Timestamp::now();
     state.skill.generation += 1;
     let dirs = dirs(state);
     spawner.spawn(Box::pin(async move {

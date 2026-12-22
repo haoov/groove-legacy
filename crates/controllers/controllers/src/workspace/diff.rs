@@ -15,9 +15,6 @@ use groove_workspace_service::lock;
 /// The rows on screen: the files near them that are not read yet take their colours.
 pub(super) fn show(state: &mut AppState, spawner: &dyn Spawner, rows: std::ops::Range<usize>) {
     let missing = state.workspace.show(rows);
-    if state.workspace.drift.is_some() {
-        return;
-    }
     let Some(asked) = super::Asked::now(state).filter(|_| !missing.is_empty()) else {
         return;
     };
@@ -29,7 +26,7 @@ pub(super) fn show(state: &mut AppState, spawner: &dyn Spawner, rows: std::ops::
                 return;
             }
             match read {
-                Ok(read) => state.workspace.coloured.extend(read),
+                Ok(read) => state.workspace.own.coloured.extend(read),
                 Err(e) => state.failed(e),
             }
         }) as Continuation
@@ -43,9 +40,6 @@ pub(super) fn mark_read(
     spawner: &dyn Spawner,
     path: String,
 ) {
-    if state.workspace.drift.is_some() {
-        return;
-    }
     let Some(one) = state.session.selected_worktree() else {
         return;
     };
@@ -54,10 +48,6 @@ pub(super) fn mark_read(
         return;
     };
     let read = open.toggle_read(&worktree, &path);
-    let changes = &mut state.workspace.changes;
-    if changes.is_folded(&path) != read {
-        changes.fold(&path);
-    }
     let service = services.session.clone();
     spawner.spawn(Box::pin(async move {
         let done = service.set_read(&id, &worktree, &path, read).await;
@@ -187,18 +177,19 @@ pub(super) fn set_mode(state: &mut AppState, spawner: &dyn Spawner, mode: DiffMo
 
 /// The selected worktree read and watched, or nothing when none is selected.
 pub fn follow(state: &mut AppState, spawner: &dyn Spawner) {
-    crate::delivery::notes::show(state);
     let Some(worktree) = state.session.selected_worktree().map(|one| one.id.clone()) else {
-        return state.workspace.clear();
+        state.workspace.clear();
+        return super::review::reshow(state, spawner);
     };
     if stale(state) {
         state.workspace.commit = None;
-        state.workspace.undrift();
-        let kind = state.session.selected().map(|open| &open.session.kind);
-        state.workspace.mode = opens_in(kind);
-        if !super::review::show(state, spawner) {
-            load(state, spawner);
-        }
+        let foreign = state
+            .session
+            .selected_worktree()
+            .is_some_and(|one| state.delivery.foreign(one));
+        state.workspace.mode = opens_in(foreign);
+        super::review::show(state, spawner);
+        load(state, spawner);
     }
     let asked = state.workspace.watch_asked.as_ref() == Some(&worktree);
     if state.workspace.watching.as_ref() != Some(&worktree) && !asked {

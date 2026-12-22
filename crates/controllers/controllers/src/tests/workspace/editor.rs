@@ -11,7 +11,7 @@ fn the_open_file_follows_a_change_on_disk() {
 
     std::fs::write(&file, "two\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     dispatch(
         Cmd::Workspace(workspace::Command::OpenFile {
@@ -56,7 +56,10 @@ fn an_open_file_changed_while_away_is_read_again_on_return() {
             .active()
             .is_some_and(|open| open.new.lines() == 3)
     });
-    let (_, new) = state.workspace.sides("a.txt").expect("both sides");
+    let (_, new) = state
+        .workspace
+        .sides(crate::workspace::Slot::Worktree, "a.txt")
+        .expect("both sides");
     assert_eq!(new.text(), "one\ntwo\nthree\n", "the diff reads the disk");
 }
 
@@ -141,7 +144,7 @@ fn a_write_on_disk_does_not_take_unsaved_edits_away() {
     );
     std::fs::write(&file, "something else\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.path == "a.txt")
+        s.workspace.own.files.iter().any(|f| f.path == "a.txt")
     });
     assert_eq!(buffer(&state), "one!\ntwo\n", "the buffer is the user's");
     assert!(!state.workspace.dirty().is_empty());
@@ -222,7 +225,7 @@ fn a_file_opened_at_a_match_holds_it() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "one two\nthree\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     let held = groove_types::Selection {
         anchor: groove_types::Caret::new(0, 4),
@@ -312,7 +315,7 @@ fn a_file_saved_back_to_what_it_was_stays_open() {
     );
     send(&mut state, &services, &spawner, workspace::Command::Load);
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "nothing is changed any more: {:?}",
         changed(&state)
     );
@@ -345,11 +348,17 @@ fn a_newline_stands_as_a_row_before_the_diff_runs_again() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
     editing(&mut state, &services, &spawner);
+    let path = Some("a.txt".to_string());
+    let focus = Cmd::Workspace(workspace::Command::Focus {
+        slot: crate::workspace::Slot::Worktree,
+        path,
+    });
+    dispatch(focus, &mut state, &services, &spawner);
     until(&spawner, &services, &mut state, |s| {
         s.workspace.deriving.is_empty()
     });
     let (stream, rows) = (
-        state.workspace.changes.rows(),
+        state.workspace.own.changes.rows(),
         state
             .workspace
             .active()
@@ -361,9 +370,9 @@ fn a_newline_stands_as_a_row_before_the_diff_runs_again() {
     keyed(&mut state, &services, &spawner, Edit::Newline);
     let open = state.workspace.active().expect("still open");
     assert_eq!(
-        state.workspace.changes.rows(),
+        state.workspace.own.changes.rows(),
         stream + 1,
-        "the stream has its row"
+        "the change has its row"
     );
     assert_eq!(Some(open.hunked.layout.len()), rows.map(|one| one + 1));
     assert!(open.hunked.marks.contains_key(&2), "and marks the new line");

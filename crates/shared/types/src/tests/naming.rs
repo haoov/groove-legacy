@@ -1,14 +1,12 @@
 //! A branch named for its session.
 
-use crate::{ExternalId, Session, SessionId, SessionKind, Timestamp, names_session};
+use crate::{ExternalId, Session, SessionId, Timestamp, names_session};
 
 fn task(id: &str) -> Session {
     Session {
         id: SessionId::new(id),
         title: "Fix the diff parser crash".into(),
-        kind: SessionKind::Task {
-            external_id: ExternalId::new("page"),
-        },
+        task: Some(ExternalId::new("page")),
         created_at: Timestamp::new(0),
     }
 }
@@ -31,8 +29,16 @@ fn only_this_sessions_own_branch_names_it() {
 #[test]
 fn an_explorer_s_branch_is_its_own_name() {
     let mut s = task("explorer-ab12cd34");
-    s.kind = crate::SessionKind::Explorer;
+    s.task = None;
     assert_eq!(crate::explorer_branch(&s.id), "explorer/ab12cd34");
     assert!(names_session("explorer/ab12cd34", &s, None));
     assert!(!names_session("explorer/ff00ff00", &s, None));
+    assert!(!names_session("fix/thing-explorer-ab12cd34", &s, None));
+}
+
+#[test]
+fn a_bound_explorer_keeps_its_explorer_branch_and_takes_the_task_s() {
+    let s = task("explorer-ab12cd34");
+    assert!(names_session("explorer/ab12cd34", &s, None));
+    assert!(names_session("fix/parser-plat-42", &s, Some("PLAT-42")));
 }

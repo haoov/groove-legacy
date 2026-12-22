@@ -1,4 +1,4 @@
-//! A panel of lines under a point: what the language servers say of one spot.
+//! A card of lines under a point: what the language servers say of one spot.
 
 mod rows;
 
@@ -11,7 +11,7 @@ use crate::base::mark::Mark;
 use crate::base::style::Role;
 use crate::shape::box_in;
 use crate::text::row;
-use crate::widgets::{Corner, Material, panel_at};
+use crate::widgets::{Corner, Depth, Pane, panel_at};
 
 /// A run of a line, set as code or as prose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,27 +31,30 @@ pub enum Said {
     },
     /// A line of a code block, coloured by its spans, never wrapped.
     Code { text: String, spans: Vec<Highlight> },
+    /// `WARNING · LINE 31`: a part's head in small capitals, in `role`.
+    Head {
+        word: String,
+        note: String,
+        role: Role,
+    },
     /// A rule across the panel.
     Rule,
     /// A little room between two lines.
     Gap,
 }
 
-/// The lines under `at`, the panel as wide as its widest row. Returns the panel.
-pub fn popup<A: App>(ctx: &mut Ctx<'_, A>, at: (f32, f32), said: &[Said]) -> Rect {
+/// The lines under `at` on glass ringed and tinted in `role`. Returns the panel.
+pub fn popup<A: App>(ctx: &mut Ctx<'_, A>, at: (f32, f32), said: &[Said], role: Role) -> Rect {
     let pad = ctx.tokens.sm;
     let most = ctx.tokens.popup.min(ctx.window.w - ctx.tokens.xl) - pad * 2.0;
     let laid = rows(ctx, said, most);
     let wide = laid.iter().map(|one| one.width).fold(0.0, f32::max);
     let tall: f32 = laid.iter().map(|one| height(ctx, &one.row)).sum();
     let size = (wide + pad * 2.0, tall + pad * 2.0);
-    let rect = panel_at(
-        ctx,
-        at,
-        Corner::TopLeft,
-        size,
-        (ctx.styles.line(), Material::Glass),
-    );
+    let floating = Pane::new().depth(Depth::Floating);
+    let rect = panel_at(ctx, at, Corner::TopLeft, size, floating).rect;
+    let (tint, ring) = (ctx.styles.band_tint(role), ctx.styles.band_edge(role));
+    ctx.rounded_box(rect, tint, ring, ctx.tokens.glass_round);
     let mut y = rect.y + pad;
     for one in &laid {
         let h = height(ctx, &one.row);
@@ -78,6 +81,7 @@ fn draw<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, laid: &Row) {
             ctx.quad(at, ctx.styles.line());
         }
         Row::Gap => {}
+        Row::Head { text, role } => row(ctx, line, 0.0, text, ctx.styles.tag(*role)),
         Row::Prose { pieces, role, mark } => {
             let mut x = line.x;
             if let Some(mark) = mark {
@@ -118,7 +122,16 @@ fn coloured<A: App>(ctx: &mut Ctx<'_, A>, line: Rect, text: &str, spans: &[Highl
     let pad = ctx.tokens.xs;
     let ground = Rect::new(line.x - pad, line.y, line.w + pad * 2.0, line.h);
     ctx.quad(ground, ctx.styles.glass_code_ground());
-    let plain = ctx.styles.prose_code(Role::Text);
+    highlighted(ctx, line, (text, spans), ctx.styles.prose_code(Role::Text));
+}
+
+/// `text` from the left of `line` in `plain`, each span in its syntax colour.
+pub fn highlighted<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    line: Rect,
+    (text, spans): (&str, &[Highlight]),
+    plain: TextStyle,
+) {
     let (mut x, mut cut) = (line.x, 0);
     for span in spans {
         let (Some(before), Some(inside)) = (

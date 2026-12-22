@@ -9,13 +9,13 @@ pub struct SkillOffer {
 }
 
 impl crate::State {
-    /// A session's skills menu: no `create-task` or `promote-fact`, `convert-explorer` once a source when several.
+    /// A session's skills menu: no `create-task` or `promote-fact`, `bind-task` once a source when several.
     pub fn offers(
         &self,
-        kind: &groove_types::SessionKind,
+        session: &groove_types::Session,
         sources: &[groove_types::ProviderId],
     ) -> Vec<SkillOffer> {
-        let skills = self.skills_for(kind).into_iter();
+        let skills = self.skills_for(session).into_iter();
         skills.flat_map(|one| offered(one, sources)).collect()
     }
 }
@@ -28,7 +28,7 @@ fn offered(skill: &groove_types::Skill, sources: &[groove_types::ProviderId]) ->
     };
     match skill.name.as_str() {
         "create-task" | "promote-fact" => Vec::new(),
-        "convert-explorer" if sources.len() > 1 => sources
+        "bind-task" if sources.len() > 1 => sources
             .iter()
             .map(|one| {
                 row(

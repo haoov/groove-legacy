@@ -39,6 +39,25 @@ impl Error {
         sorted
     }
 
+    /// A proxied answer: the service's status, unless the API server refused the sign-in.
+    pub(crate) fn proxied(context: &str, error: kube::Error) -> Self {
+        match error {
+            kube::Error::Api(status) if !Self::own_refusal(status.code, &status.message) => {
+                Error::Api {
+                    context: context.to_string(),
+                    status: status.code,
+                    message: status.message,
+                }
+            }
+            other => Self::of(context, other),
+        }
+    }
+
+    /// The API server's own 401: Kubernetes says only `Unauthorized`, a service behind it says more.
+    pub fn own_refusal(status: u16, message: &str) -> bool {
+        status == 401 && message.trim() == "Unauthorized"
+    }
+
     /// Nothing came back from `context` for `long`; its client is dropped.
     pub(crate) fn silent(context: &str, long: std::time::Duration) -> Self {
         crate::pool::forget(context);

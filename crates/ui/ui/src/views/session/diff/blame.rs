@@ -3,11 +3,10 @@
 use groove_controllers::AppState;
 use groove_types::{BlameLine, Timestamp};
 use groove_ui_kit::base::tokens::REST_MS;
-use groove_ui_kit::text::ago;
+use groove_ui_kit::text::since;
 
-use super::row::Drawn;
 use crate::ctx::Ctx;
-use crate::views::session::Tab;
+use crate::views::session::View;
 use crate::{Focus, Ui};
 
 /// A line of the open buffer, at one revision of it.
@@ -27,9 +26,9 @@ pub struct Said {
 
 /// The line the caret stands on, while the code surface holds the keyboard.
 pub(crate) fn spot(ui: &Ui, app: &AppState) -> Option<Spot> {
-    let here = ui.focus == Focus::Workspace && !ui.session.typing();
-    let code = matches!(ui.session.tab, Tab::Diff | Tab::Files);
-    if !here || !code || app.workspace.readonly() {
+    let here = ui.focus == Focus::Middle && !ui.session.typing();
+    let code = matches!(ui.session.view, View::Diff | View::Files);
+    if !here || !code || super::readonly(app, ui) {
         return None;
     }
     let file = app.workspace.active()?;
@@ -70,17 +69,8 @@ pub(super) fn shown(ctx: &Ctx, app: &AppState, ui: &Ui, new_side: bool) -> Optio
     new_side.then(|| said(app, ui, (ctx.tick, ctx.now)))?
 }
 
-/// The blame the caret's row carries.
-pub(super) fn on<'a>(row: &Drawn, said: Option<&'a Said>) -> Option<(&'a str, Option<&'a str>)> {
-    let said = said.filter(|_| row.caret.is_some())?;
-    Some((said.text.as_str(), said.sha.as_deref()))
-}
-
 /// `Author, 5d ago · a1b2c3d`.
 fn words(line: &BlameLine, now: Timestamp) -> String {
-    let when = match ago(line.at.age_at(now)).as_str() {
-        "now" => "now".to_string(),
-        age => format!("{age} ago"),
-    };
+    let when = since(line.at.age_at(now));
     format!("{}, {when} · {}", line.author, line.short_sha)
 }

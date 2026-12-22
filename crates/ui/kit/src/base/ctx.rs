@@ -12,14 +12,10 @@ use crate::base::tokens::Tokens;
 pub struct Metrics {
     pub size: Size,
     pub scale: f32,
-    /// What the config says to draw the interface and code with, in points.
+    /// What the config says to draw the interface, code and terminals with, in points.
     pub text: f32,
-    pub code: f32,
-    pub terminal: f32,
-    /// One cell of the terminal font.
+    /// One cell of the mono font: every grid and the terminal stand on it.
     pub cell: CellSize,
-    /// One character's width of the code font.
-    pub advance: f32,
     /// Milliseconds since start.
     pub tick: u64,
     /// The wall clock, for what says how long ago.
@@ -29,7 +25,15 @@ pub struct Metrics {
 impl Metrics {
     /// Every number a frame draws with, at this window's scale and sizes.
     pub fn tokens(&self) -> Tokens {
-        Tokens::sized(self.scale, self.text, self.code)
+        Tokens::sized(self.scale, self.text)
+    }
+
+    /// The one cell at this scale and size: the mono advance, one line tall.
+    pub fn cell(fonts: &mut Fonts, scale: f32, text: f32) -> CellSize {
+        CellSize {
+            width: fonts.advance(text * scale).max(1.0),
+            height: Tokens::sized(scale, text).line,
+        }
     }
 }
 
@@ -38,6 +42,11 @@ pub trait App {
     type Target: Clone + PartialEq;
 
     fn hit(&mut self, rect: Rect, target: Self::Target);
+
+    /// Asks a redraw at `at`, when an age drawn this frame turns.
+    fn turns(&mut self, at: Timestamp) {
+        _ = at;
+    }
 }
 
 pub struct Ctx<'a, A: App> {
@@ -45,12 +54,8 @@ pub struct Ctx<'a, A: App> {
     pub styles: Styles,
     /// The whole window, which a modal centres in.
     pub window: Rect,
-    /// One cell of the terminal font, which every terminal's grid stands on.
+    /// One cell of the mono font, which every grid stands on.
     pub cell: CellSize,
-    /// The terminal font's size, scaled.
-    pub terminal: f32,
-    /// One character's width of the code font.
-    pub advance: f32,
     pub tick: u64,
     pub now: Timestamp,
     pub app: A,
@@ -59,6 +64,15 @@ pub struct Ctx<'a, A: App> {
     fonts: &'a mut Fonts,
     hover: Option<A::Target>,
     clip: Option<Rect>,
+    reading: Option<Vec<Run>>,
+}
+
+/// One run of text as it was drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub text: String,
+    pub rect: Rect,
+    pub style: TextStyle,
 }
 
 impl<'a, A: App> Ctx<'a, A> {
@@ -76,8 +90,6 @@ impl<'a, A: App> Ctx<'a, A> {
             styles: Styles::new(theme, tokens),
             window: metrics.size.rect(),
             cell: metrics.cell,
-            terminal: metrics.terminal * metrics.scale,
-            advance: metrics.advance,
             tick: metrics.tick,
             now: metrics.now,
             app,
@@ -85,6 +97,7 @@ impl<'a, A: App> Ctx<'a, A> {
             fonts,
             hover,
             clip: None,
+            reading: None,
         }
     }
 
@@ -150,7 +163,7 @@ impl<'a, A: App> Ctx<'a, A> {
         self.frame.rounded(rect, color, radius);
     }
 
-    pub(crate) fn hatched(&mut self, rect: Rect, color: Color, gap: f32) {
+    pub fn hatched(&mut self, rect: Rect, color: Color, gap: f32) {
         self.frame.hatched(rect, color, gap);
     }
 
@@ -162,8 +175,34 @@ impl<'a, A: App> Ctx<'a, A> {
         self.frame.ring(rect, color, radius, stroke);
     }
 
+    pub(crate) fn segment(&mut self, from: (f32, f32), to: (f32, f32), width: f32, color: Color) {
+        self.frame.segment(from, to, width, color);
+    }
+
     pub(crate) fn text(&mut self, text: &str, x: f32, y: f32, height: f32, style: TextStyle) {
+        if self.reading.is_some() {
+            let rect = Rect::new(x, y, self.measure(text, &style), height);
+            let run = Run {
+                text: text.to_string(),
+                rect,
+                style,
+            };
+            self.reading
+                .iter_mut()
+                .for_each(|runs| runs.push(run.clone()));
+        }
         self.frame.text(text, x, y, height, style);
+    }
+
+    /// Runs `draw`, and returns the text it drew, in the order it drew it.
+    pub fn read(&mut self, draw: impl FnOnce(&mut Self)) -> Vec<Run> {
+        let outer = self.reading.replace(Vec::new());
+        draw(self);
+        let runs = std::mem::replace(&mut self.reading, outer).unwrap_or_default();
+        if let Some(outer) = self.reading.as_mut() {
+            outer.extend(runs.iter().cloned());
+        }
+        runs
     }
 
     /// A mark in `rect`, turned by eighths of a turn.

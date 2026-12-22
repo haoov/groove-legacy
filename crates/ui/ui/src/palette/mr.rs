@@ -1,31 +1,32 @@
-//! The MR's own actions, as the palette's Git group offers them.
+//! The MR's own commands on the selected worktree: none writes its text.
 
 use groove_controllers::delivery::{Command as Mr, Say};
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
-use groove_types::{ReviewVerdict, SessionKind, Worktree};
+use groove_types::{ReviewVerdict, Worktree};
 
 use super::Entry;
 
 pub(super) fn entries(app: &AppState, open: &Open, worktree: &Worktree) -> Vec<Entry> {
-    let mr = |label: &str, one: Mr| Entry::command("MR", label, Command::Delivery(one));
-    let review = |verdict| Mr::Say(Say::Review(verdict));
+    let mr = |verb: &str, label: &str, one: Mr| {
+        Entry::command(format!("mr {verb}"), label, Command::Delivery(one))
+    };
     let delivery = app.delivery.row(&worktree.id, open.status_of(&worktree.id));
     let Some(held) = delivery.mr else {
-        return vec![mr("Create the MR", Mr::CreateMr)];
+        return Vec::new();
     };
     let mut out = vec![
-        mr("Open the MR in the browser", Mr::BrowseMr { url: held.url }),
-        mr("Read the MR again", Mr::RefreshMr),
-        mr("Comment on the MR", review(ReviewVerdict::Comment)),
+        mr(
+            "open",
+            "Open the MR in the browser",
+            Mr::BrowseMr { url: held.url },
+        ),
+        mr("refresh", "Read the MR again", Mr::RefreshMr),
     ];
-    match open.session.kind {
-        SessionKind::Review { .. } => out.extend([
-            mr("Approve the MR", review(ReviewVerdict::Approve)),
-            mr("Request changes", review(ReviewVerdict::RequestChanges)),
-        ]),
-        _ => out.push(mr("Update the MR", Mr::UpdateMr)),
+    if app.delivery.foreign(worktree) {
+        let approve = Mr::Say(Say::Review(ReviewVerdict::Approve));
+        out.push(mr("approve", "Approve the MR", approve));
     }
-    out.push(mr("Close the MR", Mr::CloseMr));
+    out.push(mr("close", "Close the MR", Mr::CloseMr));
     out
 }

@@ -13,5 +13,8 @@ hyper-util = { workspace = true, features = ["tokio"] }
 tokio = { workspace = true, features = ["net"] }
 uuid.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "rt-multi-thread"] }
+
 [lints]
 workspace = true

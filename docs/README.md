@@ -3,7 +3,7 @@
 Groove is a desktop workspace for a platform engineer who works through agents. One
 window holds [sessions](glossary.md#session) — a task, a review or an exploration — each
 with its repos, worktrees, diffs, MRs, terminals and one agent. The user opens sessions,
-watches what the agents do, approves what leaves the machine, reviews the changes and
+watches what the agents do, approves what they change on a cluster, reviews the changes and
 lands them.
 
 Groove takes each capability of the classic tools — tracker, git client, editor,
@@ -39,9 +39,9 @@ Five, and they do not move. Growth is answered inside them.
 | Capability | Answers | Surface |
 |---|---|---|
 | [Tasks](capabilities/tasks.md) | pull your tasks from their providers and work them as sessions | board |
-| [Agent](capabilities/agent.md) | run one agent per session, see what each does, approve what it writes | rail |
-| [Sessions](capabilities/sessions.md) | keep a task's repos, worktrees and agent together | session: overview and agent pane |
-| [Workspace](capabilities/workspace.md) | review, edit and land the code | session: work region |
+| [Agent](capabilities/agent.md) | run one agent per session, see what each does, approve its cluster writes | rail |
+| [Sessions](capabilities/sessions.md) | keep a task's repos, worktrees and agent together | session: `OVERVIEW` and `AGENT` |
+| [Workspace](capabilities/workspace.md) | review, edit and land the code | session: `CHANGE` (`FORGE`, `DIFF`, `FILES`) and `KUBERNETES` |
 | [Config](capabilities/config.md) | set Groove up and keep its preferences | settings |
 
 ## Files
@@ -50,7 +50,8 @@ Five, and they do not move. Growth is answered inside them.
 |---|---|
 | [glossary.md](glossary.md) | the words every other doc uses, one line each |
 | [architecture.md](architecture.md) | the layers, their rules, platforms, state and threads, rendering, tests |
-| [trace.md](trace.md) | one action, `workspace.push`, followed from the click to the feed |
+| [trace.md](trace.md) | one action, `delivery.close_mr`, followed from the `:` line to the feed |
 | [design.md](design.md) | the surfaces and the rules they follow |
+| [grid.md](grid.md) | the character grid every pane draws on: its layers, rules and frame |
 | [capabilities/](capabilities/) | one file per capability: its tool sets and the rules each follows |
-| [shared.md](shared.md) | the skills, knowledge and routines a team shares |
+| [shared.md](shared.md) | the skills and knowledge a team shares |

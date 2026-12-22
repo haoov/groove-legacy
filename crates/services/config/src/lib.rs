@@ -1,7 +1,6 @@
 //! The config capability: the parsed config file, the preferences and the last environment check.
 
 mod clusters;
-mod families;
 mod keeper;
 mod login;
 mod plugins;
@@ -16,7 +15,7 @@ pub use keeper::Keeper;
 pub use login::{SignIn, claude_bin, login};
 pub use sources::Source;
 
-use groove_types::{Config, Error, FontFamily, Preferences, ThemeName, Tool, UiConfig};
+use groove_types::{Config, Error, Preferences, ThemeName, Tool, UiConfig};
 
 /// What a font size may be, whatever the file says.
 pub const MIN_FONT: f32 = 8.0;
@@ -30,18 +29,9 @@ const POLL_MIN: u64 = 10;
 pub enum Preference {
     Theme(ThemeName),
     /// In points; the file keeps it inside what a font can read as.
-    FontSize(Font, f32),
-    MonoFamily(FontFamily),
-    AutoApproveDefault(bool),
-    ReviewWaitingDays(u32),
-    DueSoonDays(u32),
-    ApprovedUnmergedDays(u32),
-    CiFailedMinutes(u32),
+    FontSize(f32),
     PollIntervalSecs(u64),
     StaleAfterSecs(u64),
-    AlertsPollSecs(u64),
-    RoutineCap(u32),
-    RoutinesPaused(bool),
     WrapCode(bool),
     ReduceMotion(bool),
     /// The language server of this name, on or off.
@@ -51,14 +41,6 @@ pub enum Preference {
 /// A size is never NaN: it comes from the file's number or a step of it.
 impl Eq for Preference {}
 
-/// What one font size draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Font {
-    Interface,
-    Editor,
-    Terminal,
-}
-
 /// The parsed config, or nothing before first run.
 #[derive(Debug, Default)]
 pub struct State {
@@ -66,13 +48,15 @@ pub struct State {
     /// What the last environment check found; `None` before the first one ends.
     pub tools: Option<Vec<Tool>>,
     pub checking: bool,
-    /// The source a connect is reading, and why the last one was refused.
+    /// The source a connect is reading.
     pub connecting: Option<groove_types::ProviderId>,
+    /// Why the last connect was refused.
     pub refused: Option<String>,
-    /// What each source was last read to hold, and the sources being read.
+    /// What each source was last read to hold.
     pub schemas: Vec<(groove_types::ProviderId, Vec<groove_types::Property>)>,
+    /// The sources being read.
     pub reading: Vec<groove_types::ProviderId>,
-    /// The sign-in Setup or Alerts runs, while it runs.
+    /// The sign-in Setup runs, while it runs.
     pub login: Option<groove_terminal::Terminal>,
     /// The CLI the last sign-in asked runs.
     pub signing: SignIn,
@@ -97,8 +81,8 @@ pub async fn versions(programs: Vec<String>) -> Vec<Option<String>> {
 }
 
 /// The file under the app's config dir, read once at start.
-pub fn load(config_dir: &Path) -> Result<Option<Config>, Error> {
-    Ok(groove_config::load(&groove_config::path(config_dir))?)
+pub async fn load(config_dir: &Path) -> Result<Option<Config>, Error> {
+    Ok(groove_config::load(&groove_config::path(config_dir)).await?)
 }
 
 /// `<config dir>/config.json`.
@@ -118,35 +102,14 @@ impl State {
         held.unwrap_or_default()
     }
 
-    /// The days a rule waits before it asks for the user.
-    pub fn thresholds(&self) -> groove_types::Thresholds {
-        self.preferences().thresholds
-    }
-
     /// How long the poll waits between two passes over the open MRs, in seconds.
     pub fn poll_interval(&self) -> i64 {
         self.preferences().poll_interval_secs.max(POLL_MIN) as i64
     }
 
-    /// How long the alerts wait between two reads of incident.io, in seconds.
-    pub fn alerts_poll(&self) -> i64 {
-        self.preferences().alerts_poll_secs.max(POLL_MIN) as i64
-    }
-
-    /// Which incident.io attributes the alerts read, and the alerts they keep.
-    pub fn alerts(&self) -> groove_types::AlertsConfig {
-        let held = self.config.as_ref().and_then(|c| c.alerts.clone());
-        held.unwrap_or_default()
-    }
-
     /// How old an MR's last read may be before its row says so, in seconds.
     pub fn stale_after(&self) -> i64 {
         self.preferences().stale_after_secs as i64
-    }
-
-    /// Whether a new session's writes run without asking.
-    pub fn auto_approve_default(&self) -> bool {
-        self.preferences().auto_approve_default
     }
 
     /// The chords rebound, whole; the config to write, or `None` before first run.
@@ -162,25 +125,9 @@ impl State {
         let (ui, held) = (&mut config.ui, &mut config.preferences);
         match one {
             Preference::Theme(theme) => ui.theme = theme,
-            Preference::FontSize(font, size) => {
-                let size = size.clamp(MIN_FONT, MAX_FONT);
-                match font {
-                    Font::Interface => ui.font_size = size,
-                    Font::Editor => ui.code_font_size = size,
-                    Font::Terminal => ui.terminal_font_size = Some(size),
-                }
-            }
-            Preference::MonoFamily(family) => ui.mono_font_family = family.stored().into(),
-            Preference::AutoApproveDefault(on) => held.auto_approve_default = on,
-            Preference::ReviewWaitingDays(days) => held.thresholds.review_waiting_days = days,
-            Preference::DueSoonDays(days) => held.thresholds.due_soon_days = days,
-            Preference::ApprovedUnmergedDays(days) => held.thresholds.approved_unmerged_days = days,
-            Preference::CiFailedMinutes(minutes) => held.thresholds.ci_failed_minutes = minutes,
+            Preference::FontSize(size) => ui.font_size = size.clamp(MIN_FONT, MAX_FONT),
             Preference::PollIntervalSecs(secs) => held.poll_interval_secs = secs.max(POLL_MIN),
             Preference::StaleAfterSecs(secs) => held.stale_after_secs = secs,
-            Preference::AlertsPollSecs(secs) => held.alerts_poll_secs = secs.max(POLL_MIN),
-            Preference::RoutineCap(agents) => held.routine_cap = agents.max(1),
-            Preference::RoutinesPaused(paused) => held.routines_paused = paused,
             Preference::WrapCode(on) => ui.wrap_code = on,
             Preference::ReduceMotion(on) => ui.reduce_motion = on,
             Preference::Server(name, on) => {
@@ -207,25 +154,9 @@ impl State {
         self.config.as_ref().map(|c| c.ui.theme).unwrap_or_default()
     }
 
-    /// The interface's type size, code's and the terminals', each inside what a font can read as.
+    /// The one type size of the interface, code and the terminal, inside what a font can read as.
     pub fn text_size(&self) -> f32 {
         self.sized(|ui| ui.font_size)
-    }
-
-    pub fn code_size(&self) -> f32 {
-        self.sized(|ui| ui.code_font_size)
-    }
-
-    pub fn terminal_size(&self) -> f32 {
-        self.sized(|ui| ui.terminal_font_size.unwrap_or(ui.code_font_size))
-    }
-
-    pub fn size(&self, font: Font) -> f32 {
-        match font {
-            Font::Interface => self.text_size(),
-            Font::Editor => self.code_size(),
-            Font::Terminal => self.terminal_size(),
-        }
     }
 
     fn sized(&self, of: impl Fn(&UiConfig) -> f32) -> f32 {

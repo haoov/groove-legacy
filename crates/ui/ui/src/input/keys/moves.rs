@@ -1,45 +1,49 @@
 //! Keys that move rather than type: `ctrl+j` and `ctrl+k` down and up a list, a pane resized.
 
-use groove_controllers::AppState;
-
 use super::super::{Key, Modifiers};
 use crate::keymap::{Action, Keymap};
-use crate::views::session::Tab;
-use crate::{Focus, Overlay, Surface, Ui};
+use crate::views::session::agent_pane::{Band, offered};
+use crate::{Focus, Ui};
+use groove_controllers::AppState;
 
 /// The key as an arrow when a list has the keys and the key is bound to a step down or up it.
 pub(super) fn arrowed(
     (key, mods): (Key, Modifiers),
-    ui: &Ui,
-    app: &AppState,
+    (ui, app): (&Ui, &AppState),
     keymap: &Keymap,
 ) -> (Key, Modifiers) {
     let step = [(Action::ListDown, Key::Down), (Action::ListUp, Key::Up)]
         .into_iter()
         .find(|(action, _)| keymap.is(*action, key, mods));
     match step {
-        Some((_, arrow)) if listing(ui, app) => (arrow, Modifiers::default()),
+        Some((_, arrow)) if listing(ui) || banded(ui, app) => (arrow, Modifiers::default()),
         _ => (key, mods),
     }
 }
 
-/// A palette, a scope panel, the rail, the sidebar, the board or the Kubernetes list.
-fn listing(ui: &Ui, app: &AppState) -> bool {
-    if matches!(ui.overlay, Some(Overlay::Palette(_) | Overlay::Scope(_))) {
-        return true;
-    }
+/// A scope panel, the rail, the sidebar, the board or the Kubernetes list.
+fn listing(ui: &Ui) -> bool {
     if ui.settings.open || ui.overlay.is_some() {
         return false;
     }
-    if ui.showing(app) == Surface::Board {
+    if ui.board.open {
         return true;
     }
     match ui.focus {
-        Focus::Rail | Focus::Sidebar | Focus::Alerts => true,
-        Focus::Workspace => {
-            ui.session.tab == Tab::Resources && ui.session.resources.tab().is_none()
-        }
-        Focus::Agent | Focus::Terminal => false,
+        Focus::Rail | Focus::Sidebar => true,
+        Focus::Middle => ui.session.view.kube() && ui.session.resources.tab().is_none(),
+        Focus::Drawer => false,
+    }
+}
+
+/// The rows the band at the command line's foot lists, while it has the keys.
+fn banded(ui: &Ui, app: &AppState) -> bool {
+    if !ui.on_line() {
+        return false;
+    }
+    match ui.agent.band {
+        Band::Command | Band::Find => true,
+        Band::Agent => !offered::offered(app, ui).is_empty(),
     }
 }
 

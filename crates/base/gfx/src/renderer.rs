@@ -6,7 +6,8 @@ use crate::glass::GlassPass;
 use crate::gpu::Gpu;
 use crate::quads::QuadPass;
 use crate::text::{Cached, TextPass};
-use crate::{Error, Family, Fonts, Frame, Result, Size, grid};
+use crate::tube::Tube;
+use crate::{Error, Fonts, Frame, Result, Size, grid};
 
 pub(crate) const OFFSCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
@@ -30,6 +31,7 @@ pub struct Renderer {
     pub(crate) veils: QuadPass,
     pub(crate) quads: QuadPass,
     pub(crate) text: TextPass,
+    pub(crate) tube: Tube,
     pub(crate) target: Target,
     format: wgpu::TextureFormat,
     pub(crate) size: Size,
@@ -75,6 +77,7 @@ impl Renderer {
             veils: QuadPass::new(&gpu.device, format),
             quads: QuadPass::new(&gpu.device, format),
             text: TextPass::new(&gpu.device, &gpu.queue, format),
+            tube: Tube::new(&gpu.device, format),
             gpu,
             fonts,
             target,
@@ -94,13 +97,6 @@ impl Renderer {
 
     pub fn fonts(&mut self) -> &mut Fonts {
         &mut self.fonts
-    }
-
-    /// The next frame shapes all its text again in this mono family, if it changed.
-    pub fn set_mono(&mut self, mono: Family) {
-        if self.fonts.set_mono(mono) {
-            self.text.forget();
-        }
     }
 
     pub fn resize(&mut self, size: Size) {
@@ -123,9 +119,8 @@ impl Renderer {
             Target::Surface { .. } => self.render_to_surface(frame),
             Target::Offscreen { texture } => {
                 let view = texture.create_view(&Default::default());
-                self.prepare(frame)?;
-                let commands = self.encode(&view, frame)?;
-                self.gpu.queue.submit([commands]);
+                let commands = self.commands(&view, frame)?;
+                self.gpu.queue.submit(commands);
                 self.text.end();
                 Ok(())
             }
@@ -151,15 +146,14 @@ impl Renderer {
             format: Some(self.format),
             ..Default::default()
         });
-        self.prepare(frame)?;
-        let commands = self.encode(&view, frame)?;
-        self.gpu.queue.submit([commands]);
+        let commands = self.commands(&view, frame)?;
+        self.gpu.queue.submit(commands);
         self.gpu.queue.present(current);
         self.text.end();
         Ok(())
     }
 
-    fn prepare(&mut self, frame: &Frame) -> Result<()> {
+    pub(crate) fn prepare(&mut self, frame: &Frame) -> Result<()> {
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);
         let layers = frame.layers.len();
         self.unders.begin(layers);
@@ -169,17 +163,15 @@ impl Renderer {
         self.text.begin(layers, device, queue, self.size);
         for (i, layer) in frame.layers.iter().enumerate() {
             self.push_layer(i, layer);
+            let mut passes = grid::Passes {
+                layer: i,
+                quads: &mut self.quads,
+                text: &mut self.text,
+                fonts: &mut self.fonts,
+                size: self.size,
+            };
             for g in &layer.grids {
-                let cell = self.fonts.cell_size(g.font_size);
-                grid::push_grid(
-                    i,
-                    g,
-                    cell,
-                    &mut self.quads,
-                    &mut self.text,
-                    &mut self.fonts,
-                    self.size,
-                );
+                grid::push_grid(g, &mut passes);
             }
         }
         let (device, queue) = (&self.gpu.device, &self.gpu.queue);

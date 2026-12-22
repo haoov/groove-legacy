@@ -6,7 +6,7 @@ macro_rules! thread {
         r"
   id isResolved path line startLine originalStartLine diffSide
   comments(first: 100) {
-    nodes { body createdAt line originalLine author { login } }
+    nodes { id body createdAt line originalLine author { login } }
   }
 "
     };
@@ -27,14 +27,6 @@ const FIELDS: &str = concat!(
   author { login }
   latestReviews(first: 50) { nodes { state submittedAt author { login } } }
   reviewRequests(first: 50) { nodes { requestedReviewer { ... on User { login } } } }
-  timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) {
-    nodes {
-      ... on ReviewRequestedEvent {
-        createdAt
-        requestedReviewer { ... on User { login } }
-      }
-    }
-  }
   commits(last: 1) {
     nodes {
       commit {
@@ -42,7 +34,10 @@ const FIELDS: &str = concat!(
           contexts(first: 100) {
             nodes {
               __typename
-              ... on CheckRun { status conclusion detailsUrl completedAt }
+              ... on CheckRun {
+                databaseId name status conclusion detailsUrl completedAt
+                checkSuite { workflowRun { workflow { name } } }
+              }
               ... on StatusContext { state targetUrl createdAt }
             }
           }
@@ -55,7 +50,29 @@ const FIELDS: &str = concat!(
     "} }
   comments(first: 100) { pageInfo { hasNextPage endCursor } nodes {",
     comment!(),
-    "} }"
+    "} }
+  timelineItems(last: 100, itemTypes: [
+    PULL_REQUEST_COMMIT, PULL_REQUEST_REVIEW, REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT,
+    CONVERT_TO_DRAFT_EVENT, HEAD_REF_FORCE_PUSHED_EVENT, MERGED_EVENT, CLOSED_EVENT, REOPENED_EVENT
+  ]) {
+    nodes {
+      __typename
+      ... on PullRequestCommit {
+        commit { abbreviatedOid messageHeadline committedDate author { name user { login } } }
+      }
+      ... on PullRequestReview { state submittedAt author { login } }
+      ... on ReviewRequestedEvent {
+        createdAt actor { login }
+        requestedReviewer { ... on User { login } ... on Team { name } }
+      }
+      ... on ReadyForReviewEvent { createdAt actor { login } }
+      ... on ConvertToDraftEvent { createdAt actor { login } }
+      ... on HeadRefForcePushedEvent { createdAt actor { login } }
+      ... on MergedEvent { createdAt actor { login } }
+      ... on ClosedEvent { createdAt actor { login } }
+      ... on ReopenedEvent { createdAt actor { login } }
+    }
+  }"
 );
 
 const THREAD: &str = thread!();
@@ -227,6 +244,39 @@ pub fn review() -> String {
 pub fn comment() -> String {
     r"mutation($mr: ID!, $body: String!) {
   addComment(input: { subjectId: $mr, body: $body }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A review comment taken away; its thread goes when it held only that one.
+pub fn delete_review_comment() -> String {
+    r"mutation($note: ID!) {
+  deletePullRequestReviewComment(input: { id: $note }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A comment on the pull request itself taken away.
+pub fn delete_comment() -> String {
+    r"mutation($note: ID!) {
+  deleteIssueComment(input: { id: $note }) { clientMutationId }
+}"
+    .to_string()
+}
+
+/// A review comment written again.
+pub fn edit_review_comment() -> String {
+    r"mutation($note: ID!, $body: String!) {
+  updatePullRequestReviewComment(input: { pullRequestReviewCommentId: $note, body: $body })
+    { pullRequestReviewComment { id } }
+}"
+    .to_string()
+}
+
+/// A comment on the pull request itself written again.
+pub fn edit_comment() -> String {
+    r"mutation($note: ID!, $body: String!) {
+  updateIssueComment(input: { id: $note, body: $body }) { issueComment { id } }
 }"
     .to_string()
 }

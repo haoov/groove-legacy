@@ -12,14 +12,13 @@ const WRITE: i64 = 60;
 /// The clock on the task being worked; the ledger takes what it measured every `WRITE` seconds.
 pub fn tick(state: &mut AppState, services: &Services, spawner: &dyn Spawner, now: Timestamp) {
     state.task.timer.on(worked(state, now), now);
-    if state.task.attended != Some(now.day()) {
-        state.task.attended = Some(now.day());
-        super::attention::reread(state, now);
+    if state.task.dated != Some(now.day()) {
+        state.task.dated = Some(now.day());
+        super::dates::fill(state);
     }
     if !state.task.timer.due(now, WRITE) {
         return;
     }
-    super::attention::reread(state, now);
     let owed = state.task.timer.taken(now);
     if owed.is_empty() {
         return;
@@ -43,7 +42,7 @@ pub fn tick(state: &mut AppState, services: &Services, spawner: &dyn Spawner, no
 /// The task the window is working: the selected session's, while the user is there.
 fn worked(state: &AppState, now: Timestamp) -> Option<ExternalId> {
     let open = state.session.selected()?;
-    let task = open.session.kind.task()?;
+    let task = open.session.task()?;
     let busy = state
         .agent
         .activity(&open.session.id)

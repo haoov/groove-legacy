@@ -44,7 +44,7 @@ pub(super) fn diagnosed(severity: Severity) -> AppState {
 /// The steps of every wave drawn in `severity`'s colour, a hairline square each.
 fn wave(app: &AppState, face: Face, severity: Severity) -> Vec<Quad> {
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, face);
@@ -77,7 +77,7 @@ fn an_error_runs_a_wavy_line_under_the_characters_it_covers() {
         "a wave is many small steps: {}",
         quads.len()
     );
-    let advance = Fonts::embedded().advance(Tokens::new(1.0).code);
+    let advance = Fonts::embedded().advance(Tokens::new(1.0).text);
     let wide = span(&quads);
     assert!(
         (wide - 4.0 * advance).abs() <= 1.0,
@@ -120,7 +120,7 @@ fn a_file_its_servers_found_nothing_in_draws_no_wave() {
 /// What the frame draws in `role`'s colour: its icons and its texts.
 fn in_role(app: &AppState, face: Face, role: Role) -> (Vec<groove_gfx::Icon>, Vec<String>) {
     let mut ui = Ui {
-        focus: Focus::Workspace,
+        focus: Focus::Middle,
         ..Ui::default()
     };
     set_face(&mut ui, face);
@@ -148,39 +148,7 @@ fn in_role(app: &AppState, face: Face, role: Role) -> (Vec<groove_gfx::Icon>, Ve
 }
 
 #[test]
-fn a_file_head_and_its_tree_row_count_its_errors_and_warnings() {
-    let mut app = diagnosed(Severity::Error);
-    let worktree = app.workspace.worktree.clone().expect("a worktree");
-    let key = ServerKey {
-        worktree,
-        dir: "/w".into(),
-        name: "ruff".into(),
-    };
-    let warned = |line| Diagnostic {
-        start: Caret::new(line, 0),
-        end: Caret::new(line, 1),
-        severity: Severity::Warning,
-        message: "unused".into(),
-        source: None,
-        code: None,
-    };
-    let at = Path::new("/w").join(PATH);
-    app.workspace
-        .servers
-        .diagnosed(&key, &at, vec![warned(0), warned(0)]);
-    let (icons, texts) = in_role(&app, Face::Stream(DiffView::Inline), Role::Warn);
-    assert!(icons.contains(&groove_gfx::Icon::Dot), "a warning's mark");
-    assert!(
-        texts.iter().filter(|one| *one == "2").count() >= 2,
-        "on the head and the row: {texts:?}"
-    );
-    let (icons, texts) = in_role(&app, Face::Stream(DiffView::Inline), Role::Bad);
-    assert!(icons.contains(&groove_gfx::Icon::Cross), "an error's mark");
-    assert!(texts.iter().any(|one| one == "1"), "{texts:?}");
-}
-
-#[test]
-fn the_file_s_tab_and_path_bar_count_its_errors_and_name_its_server() {
+fn the_file_s_band_counts_its_errors_and_names_its_server() {
     let mut app = diagnosed(Severity::Error);
     let worktree = app.workspace.worktree.clone().expect("a worktree");
     let key = ServerKey {
@@ -194,21 +162,9 @@ fn the_file_s_tab_and_path_bar_count_its_errors_and_name_its_server() {
         text: String::new(),
     };
     app.workspace.servers.tell(&key, opened);
-    let (icons, texts) = in_role(&app, Face::File, Role::Bad);
-    assert!(
-        icons
-            .iter()
-            .filter(|one| **one == groove_gfx::Icon::Cross)
-            .count()
-            >= 2,
-        "{icons:?}"
-    );
-    assert!(
-        texts.iter().filter(|one| *one == "1").count() >= 2,
-        "the tab and the path bar: {texts:?}"
-    );
-    let (icons, _) = in_role(&app, Face::File, Role::Working);
-    assert!(icons.contains(&groove_gfx::Icon::Dot), "ty is starting");
-    let (_, texts) = in_role(&app, Face::File, Role::Faint);
-    assert!(texts.iter().any(|one| one == "ty"), "{texts:?}");
+    let said = |role| in_role(&app, Face::File, role).1;
+    let has = |texts: Vec<String>, text: &str| texts.iter().any(|one| one.trim() == text);
+    assert!(has(said(Role::Bad), "✗1"), "the band over the file");
+    assert!(has(said(Role::Working), "●"), "ty is starting");
+    assert!(has(said(Role::Faint), "ty"), "{:?}", said(Role::Faint));
 }

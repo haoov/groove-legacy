@@ -1,0 +1,19 @@
+[package]
+name = "groove-clipboard"
+description = "The desktop's clipboard, or one of our own, read and written off the caller's thread"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+arboard.workspace = true
+groove-sync = { path = "../../modules/sync" }
+groove-types = { path = "../../shared/types" }
+tokio = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

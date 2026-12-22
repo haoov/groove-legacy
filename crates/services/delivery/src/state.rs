@@ -1,27 +1,23 @@
-//! Every worktree's MR, the sessions' notes, the review queue, and the rules on them.
+//! Every worktree's MR and its threads, the review queue, and the rules on them.
 
 use std::collections::BTreeMap;
 
 use groove_types::{
-    Annotation, AnnotationId, AnnotationStatus, Mr, MrState, Note, RepoId, ReviewMr, SessionId,
-    TimelineKind, Timestamp, WorktreeDelivery, WorktreeId, WorktreeStatus,
+    Mr, MrState, ReviewMr, TimelineKind, Timestamp, WorktreeDelivery, WorktreeId, WorktreeStatus,
 };
 
-use crate::{Delivered, Held, Polling, merged};
+use crate::{Delivered, Held, Polling};
 
 #[derive(Debug, Default)]
 pub struct State {
-    held: BTreeMap<WorktreeId, Held>,
+    held: groove_types::Stamped<BTreeMap<WorktreeId, Held>>,
     pub poll: Polling,
-    notes: BTreeMap<SessionId, Vec<Annotation>>,
-    /// The selected session's notes beside the selected worktree's threads.
-    pub shown: Vec<Note>,
     /// What the forges ask this user to review.
-    pub reviews: Vec<ReviewMr>,
-    /// The review queue has been read once.
-    pub reviews_read: bool,
+    pub reviews: groove_types::Stamped<Vec<ReviewMr>>,
     /// Moves on with every answer taken for a worktree.
     taken: BTreeMap<WorktreeId, u64>,
+    /// The pipeline job whose log the MR tab shows.
+    pub job: Option<crate::JobLog>,
 }
 
 /// What an MR write does.
@@ -40,17 +36,16 @@ pub struct Line {
 }
 
 impl State {
+    pub fn held_stamp(&self) -> u64 {
+        self.held.stamp()
+    }
+
     pub fn held(&self, worktree: &WorktreeId) -> Option<&Held> {
         self.held.get(worktree)
     }
 
     pub fn is_open(&self, worktree: &WorktreeId) -> bool {
         self.held(worktree).is_some_and(Held::is_open)
-    }
-
-    /// Whether the worktree has an MR, whatever its state.
-    pub fn has_mr(&self, worktree: &WorktreeId) -> bool {
-        self.held(worktree).is_some_and(|one| one.mr.is_some())
     }
 
     /// A worktree's row: git's status beside what the forge said.
@@ -107,9 +102,7 @@ impl State {
     /// Every MR the forge last answered for more than `after` seconds ago reads as old.
     pub fn aged_out(&mut self, now: Timestamp, after: i64) {
         for held in self.held.values_mut() {
-            let old = held
-                .read_at
-                .is_some_and(|at| now.seconds() - at.seconds() > after);
+            let old = held.read_at.is_some_and(|at| at.seconds_to(now) > after);
             held.stale |= old;
         }
     }
@@ -164,55 +157,6 @@ impl State {
             (MrAct::Edit | MrAct::Close, false) => Err("this worktree has no open merge request"),
             _ => Ok(()),
         }
-    }
-}
-
-impl State {
-    pub fn noted(&mut self, session: SessionId, notes: Vec<Annotation>) {
-        self.notes.insert(session, notes);
-    }
-
-    /// A read of the session's notes is out: nothing held yet, and nothing to ask again.
-    pub fn reading(&mut self, session: &SessionId) {
-        self.notes.entry(session.clone()).or_default();
-    }
-
-    /// The session's notes, once they have been read.
-    pub fn notes_of(&self, session: &SessionId) -> Option<&[Annotation]> {
-        self.notes.get(session).map(Vec::as_slice)
-    }
-
-    pub fn note(&self, session: &SessionId, id: &AnnotationId) -> Option<&Annotation> {
-        self.notes_of(session)?.iter().find(|one| &one.id == id)
-    }
-
-    /// Whether an open note of the session already stands on any of those lines.
-    pub fn covered(&self, session: &SessionId, path: &str, lines: (u32, u32)) -> bool {
-        let own = self.notes_of(session).unwrap_or_default();
-        merged(own, &[])
-            .iter()
-            .any(|note| !note.resolved && note.over(path, lines))
-    }
-
-    /// The session's open notes on this repo, which the forge has not been told about.
-    pub fn unposted(&self, session: &SessionId, repo: &RepoId) -> Vec<Annotation> {
-        let own = self.notes_of(session).unwrap_or_default();
-        own.iter()
-            .filter(|note| &note.repo == repo && note.status == AnnotationStatus::Open)
-            .cloned()
-            .collect()
-    }
-
-    /// The notes the surface shows: this session's, beside this worktree's threads.
-    pub fn show(&mut self, session: Option<&SessionId>, worktree: Option<&WorktreeId>) {
-        let own = session
-            .and_then(|one| self.notes_of(one))
-            .unwrap_or_default();
-        let threads = worktree
-            .and_then(|one| self.held(one))
-            .map(Held::threads)
-            .unwrap_or_default();
-        self.shown = merged(own, threads);
     }
 }
 

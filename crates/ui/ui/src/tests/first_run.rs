@@ -54,7 +54,7 @@ fn setup_opens_once_when_the_first_check_finds_something_left() {
     let mut ui = Ui::default();
     ui.settled(&app);
     assert!(ui.settings.open, "a required program is missing");
-    assert_eq!(ui.settings.section, Section::Setup);
+    assert_eq!(ui.settings.form.section, Section::Setup);
     ui.settings.open = false;
     ui.settled(&app);
     assert!(!ui.settings.open, "only once a launch");
@@ -96,12 +96,12 @@ fn the_nav_counts_what_setup_and_providers_still_need() {
     let mut ui = Ui::default();
     ui.settings.open = true;
     let texts = crate::tests::settings::drawn_whole(&app, &ui);
-    let count = |label: &str| {
-        let at = texts.iter().position(|one| one == label).expect(label);
-        texts[at - 1].clone()
-    };
-    assert_eq!(count("Setup"), "2", "{texts:?}");
-    assert_eq!(count("Providers"), "1", "{texts:?}");
+    for counted in ["SETUP 2", "PROVIDERS 1"] {
+        assert!(
+            texts.iter().any(|one| one == counted),
+            "{counted}: {texts:?}"
+        );
+    }
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn setup_reads_environment_then_login_then_files_then_next() {
 fn a_task_source_turns_on_and_off_by_its_toggle() {
     let app = checked(ready(), true);
     let mut ui = Ui::default();
-    (ui.settings.open, ui.settings.section) = (true, Section::Providers);
+    (ui.settings.open, ui.settings.form.section) = (true, Section::Providers);
     let (texts, hits) = crate::tests::drawn(&app, &ui);
     let target = crate::hit::Target::SettingsTurnOn(groove_types::ProviderId::Notion);
     assert!(
@@ -137,11 +137,11 @@ fn a_task_source_turns_on_and_off_by_its_toggle() {
 
 #[test]
 fn each_source_sums_up_its_gaps_and_splits_its_mapping_under_headings() {
-    let app = crate::tests::screen::sourced(checked(ready(), true), true, true);
+    let app = crate::tests::agent::sourced(checked(ready(), true), true, true);
     let mut ui = Ui::default();
-    (ui.settings.open, ui.settings.section) = (true, Section::Providers);
+    (ui.settings.open, ui.settings.form.section) = (true, Section::Providers);
     let texts = crate::tests::settings::drawn_whole(&app, &ui);
-    for heading in ["Notion", "Notion fields", "GitHub", "GitHub fields"] {
+    for heading in ["NOTION", "NOTION FIELDS", "GITHUB", "GITHUB FIELDS"] {
         assert!(
             texts.iter().any(|one| one == heading),
             "{heading}: {texts:?}"
@@ -153,9 +153,9 @@ fn each_source_sums_up_its_gaps_and_splits_its_mapping_under_headings() {
         texts.iter().any(|one| one.ends_with(" gaps")),
         "the source row sums them up: {texts:?}"
     );
-    let at = texts
-        .iter()
-        .position(|one| one == "Providers")
-        .expect("the nav row");
-    assert_eq!(texts[at - 1], gaps.to_string(), "the nav counts them");
+    let counted = format!("PROVIDERS {gaps}");
+    assert!(
+        texts.contains(&counted),
+        "the sections count them: {texts:?}"
+    );
 }

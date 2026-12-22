@@ -10,18 +10,20 @@ pub struct Open {
     pub session: Session,
     pub state: SessionState,
     pub repos: Vec<Repo>,
-    pub worktrees: Vec<Worktree>,
+    pub worktrees: groove_types::Stamped<Vec<Worktree>>,
     /// What git says of each worktree.
     pub status: BTreeMap<WorktreeId, WorktreeStatus>,
     /// The files read, per worktree, as the session remembers them.
     pub read: BTreeMap<WorktreeId, BTreeSet<String>>,
     pub clusters: Vec<groove_types::Attached>,
-    /// The sessions it spawned, the oldest first.
-    pub children: Vec<Session>,
-    /// What it and its children did, the newest first.
-    pub log: Vec<groove_types::LogEntry>,
-    /// The children it spawned for alerts, by the alert as it stood then.
-    pub alerted: Vec<groove_types::AlertChild>,
+    /// The lists it pins, in the order pinned.
+    pub pins: Vec<groove_types::Pin>,
+    /// Its steps and RESUME's summary.
+    pub plan: groove_types::Plan,
+    /// Its agent was asked for a resume that has not landed yet.
+    pub resuming: bool,
+    /// The review its agent drafted on each worktree holding someone else's MR.
+    pub drafts: groove_types::Stamped<BTreeMap<WorktreeId, groove_types::ReviewDraft>>,
 }
 
 impl Open {
@@ -53,8 +55,35 @@ impl Open {
         replaced
     }
 
+    /// Whether it holds `context`, on a namespace or whole.
+    pub fn holds(&self, context: &str) -> bool {
+        self.clusters.iter().any(|one| one.context == context)
+    }
+
     pub fn detach(&mut self, attached: &groove_types::Attached) {
         self.clusters.retain(|one| one != attached);
+    }
+
+    /// The list pinned once; returns whether it was not already.
+    pub fn pin(&mut self, pin: groove_types::Pin) -> bool {
+        let new = !self.pins.contains(&pin);
+        if new {
+            self.pins.push(pin);
+        }
+        new
+    }
+
+    /// The list let go; returns whether it was pinned.
+    pub fn unpin(&mut self, pin: &groove_types::Pin) -> bool {
+        let held = self.pins.len();
+        self.pins.retain(|one| one != pin);
+        self.pins.len() != held
+    }
+
+    /// The summary RESUME wrote, in place of the last; no longer waited on.
+    pub fn summed(&mut self, summary: groove_types::Summary) {
+        self.plan.summary = Some(summary);
+        self.resuming = false;
     }
 
     /// One file marked read, or the mark taken off it.

@@ -39,6 +39,7 @@ fn a_commit_pushed_after_the_worktree_was_cut_is_fetched_and_shown() {
     assert_eq!(shown.map(|one| one.message.as_str()), Some("deployed"));
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|one| one.path.as_str())
@@ -54,10 +55,7 @@ fn a_repo_the_session_lacks_is_added_from_the_pool_and_selected() {
         title: Some("look".into()),
     };
     dispatch(Cmd::Session(open), &mut state, &services, &spawner);
-    let id = state.session.selected.clone().expect("a session");
-    until(&spawner, &services, &mut state, |s| {
-        s.agent.agent(&id).is_some()
-    });
+    until(&spawner, &services, &mut state, |_| spawner.idle());
 
     let show = workspace::Command::ShowRepo {
         repo: URL.into(),

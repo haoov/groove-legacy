@@ -1,14 +1,13 @@
-//! The Resources tab's chords while the workspace has the keys, and typing in its searches.
+//! The Kubernetes chords while the middle has the keys, and typing in its searches.
 
 use groove_controllers::{AppState, Command};
 
 use super::super::{Key, Modifiers};
-use crate::hit::{Hits, Scroller};
+use super::inputs::{escaped, typing};
+use crate::grid::key_of;
 use crate::keymap::{Action, Keymap};
-use crate::views::session::Tab;
-use crate::views::session::resources::{Line, View};
-use crate::{Focus, Surface, Ui};
-use groove_ui_kit::base::ctx::Metrics;
+use crate::views::session::resources::ObjectView;
+use crate::{Focus, Ui};
 
 /// The list's find bar; `None` for any other chord.
 pub(super) fn chord(
@@ -17,11 +16,11 @@ pub(super) fn chord(
     app: &AppState,
     keymap: &Keymap,
 ) -> Option<Vec<Command>> {
-    let shown = ui.focus == Focus::Workspace && ui.showing(app) == Surface::Session;
+    let shown = ui.focus == Focus::Middle;
     let (open, true) = (app.session.selected()?, shown) else {
         return None;
     };
-    let up = ui.session.tab == Tab::Resources && open.holds_clusters();
+    let up = ui.session.view.kube() && open.holds_clusters();
     let held = &mut ui.session.resources;
     if !up || !keymap.is(Action::Find, key, mods) {
         return None;
@@ -30,27 +29,33 @@ pub(super) fn chord(
         (held.finding, held.typing) = (true, true);
         return Some(Vec::new());
     }
-    let tab = held.tab_mut().filter(|one| one.view == View::Resources)?;
+    let tab = held
+        .tab_mut()
+        .filter(|one| one.view == ObjectView::Resources)?;
     tab.link.read(app)?.app.as_ref()?;
     (tab.argo.finding, tab.argo.typing) = (true, true);
     Some(Vec::new())
 }
 
 /// An Application's find bar has the keys: Enter gives them back; Esc too, and shuts an empty bar.
-pub(super) fn in_argo((key, mods): (Key, Modifiers), ui: &mut Ui) -> Vec<Command> {
+pub(super) fn in_argo((key, mods): (Key, Modifiers), ui: &mut Ui, keymap: &Keymap) -> Vec<Command> {
     let Some(tab) = ui.session.resources.tab_mut() else {
         return Vec::new();
     };
     let argo = &mut tab.argo;
     match key {
         Key::Enter => argo.typing = false,
+        Key::Escape if escaped(&mut argo.search) => {}
         Key::Escape => {
             argo.finding &= !argo.search.is_empty();
             argo.typing = false;
         }
         key => {
-            super::bar::typing(key, mods, &mut argo.search);
-            tab.scroll = 0.0;
+            let took = typing((key, mods), &mut argo.search, keymap);
+            if took.changed {
+                tab.place = Default::default();
+            }
+            return took.sent;
         }
     }
     Vec::new()
@@ -61,6 +66,7 @@ pub(super) fn in_resources(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
+    keymap: &Keymap,
 ) -> Vec<Command> {
     let held = &mut ui.session.resources;
     match key {
@@ -69,150 +75,26 @@ pub(super) fn in_resources(
             let first = crate::views::session::resources::row_uids(app, ui)
                 .into_iter()
                 .next();
-            ui.hover = first.map(crate::hit::Target::ResourceRow);
+            let place = &mut ui.session.resources.place;
+            (place.held, place.scroll) = (first.map(|uid| (key_of(&uid), 0, 0)), 0.0);
         }
+        Key::Escape if escaped(&mut held.search) => {}
         Key::Escape => {
             held.finding &= !held.search.is_empty();
             held.typing = false;
         }
         key => {
-            super::bar::typing(key, mods, &mut held.search);
-            search_changed(ui);
-        }
-    }
-    Vec::new()
-}
-
-/// The kinds: arrows step through the lines; Enter folds a heading or lists a kind.
-fn in_kinds(
-    key: Key,
-    ui: &mut Ui,
-    app: &AppState,
-    (hits, metrics): (&Hits, Metrics),
-) -> Vec<Command> {
-    let shown = crate::views::session::resources::shown(app, ui);
-    let held = &mut ui.session.resources;
-    let last = shown.len().checked_sub(1);
-    let in_sight = |held: &mut crate::views::session::resources::ResourcesUi| {
-        if let Some(at) = held.cursor {
-            let extent = hits.extent(Scroller::Kinds);
-            let row = (at, metrics.tokens().row);
-            held.kinds = super::board::kept(held.kinds, row, (shown.len(), extent));
-        }
-    };
-    match key {
-        Key::Down => {
-            held.cursor = held
-                .cursor
-                .map_or(Some(0), |at| Some(at + 1))
-                .zip(last)
-                .map(|(at, end)| at.min(end));
-            in_sight(held);
-        }
-        Key::Up => {
-            held.cursor = held.cursor.map(|at| at.saturating_sub(1));
-            in_sight(held);
-        }
-        Key::Enter => match held.cursor.and_then(|at| shown.get(at)) {
-            Some(Line::Heading(heading, _)) => {
-                groove_types::toggle(&mut held.folded, heading.clone());
+            let took = typing((key, mods), &mut held.search, keymap);
+            if took.changed {
+                search_changed(ui);
             }
-            Some(Line::Kind(kind)) => {
-                (held.kind, held.scroll, held.cursor) = (Some(kind.clone()), 0.0, None);
-                ui.focus = Focus::Workspace;
-            }
-            None => held.cursor = None,
-        },
-        _ => {}
+            return took.sent;
+        }
     }
     Vec::new()
 }
 
 /// The list search's text changed: the rows back at the top.
 pub(in crate::input) fn search_changed(ui: &mut Ui) {
-    ui.session.resources.scroll = 0.0;
-}
-
-/// The kinds sidebar has the keys: the arrows walk it, Enter lists or folds, a letter opens the kinds.
-pub(super) fn in_kinds_list(
-    (key, mods): (Key, Modifiers),
-    ui: &mut Ui,
-    app: &AppState,
-    seen: (&Hits, Metrics),
-) -> Vec<Command> {
-    match key {
-        Key::Char(c) if !mods.ctrl && !mods.alt => {
-            super::app::kinds(ui, app);
-            if let Some(palette) = ui.palette_mut() {
-                palette.query.insert(c);
-            }
-            Vec::new()
-        }
-        Key::Up | Key::Down | Key::Enter => in_kinds(key, ui, app, seen),
-        _ => Vec::new(),
-    }
-}
-
-/// The list has the keys: the arrows walk its rows, Enter describes one, `y` and `l` open its
-/// YAML and its logs; `None` for any other key.
-pub(super) fn in_table(
-    (key, mods): (Key, Modifiers),
-    ui: &mut Ui,
-    app: &AppState,
-    (hits, metrics): (&Hits, Metrics),
-) -> Option<Vec<Command>> {
-    let held = &ui.session.resources;
-    let listed = ui.session.tab == Tab::Resources && held.showing.is_none() && !held.typing;
-    if !listed || mods.ctrl || mods.alt {
-        return None;
-    }
-    let rows = crate::views::session::resources::row_uids(app, ui);
-    let row = |uid: &String| crate::hit::Target::ResourceRow(uid.clone());
-    let at = rows
-        .iter()
-        .position(|uid| ui.hover.as_ref() == Some(&row(uid)));
-    let view = match key {
-        Key::Up | Key::Down => {
-            let next = match at {
-                None => (!rows.is_empty()).then_some(0),
-                at => super::panes::stepped(key, at, rows.len()),
-            }?;
-            ui.hover = Some(row(&rows[next]));
-            followed(ui, next, hits, metrics);
-            return Some(Vec::new());
-        }
-        Key::Enter => crate::views::session::resources::View::Describe,
-        Key::Char('y') => crate::views::session::resources::View::Yaml,
-        Key::Char('l') if pods(ui) => crate::views::session::resources::View::Logs,
-        _ => return None,
-    };
-    let uid = rows.get(at?)?;
-    let open = app.session.selected()?;
-    let link = crate::views::session::resources::row_link(app, open, &ui.session.resources, uid)?;
-    ui.session.resources.open(link);
-    if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = view;
-    }
-    Some(Vec::new())
-}
-
-/// Whether the list shows pods, whose rows have logs.
-fn pods(ui: &Ui) -> bool {
-    let kind = ui.session.resources.kind.as_ref();
-    kind.is_none_or(|one| one.kind == "Pod")
-}
-
-/// The list scrolled until the row at `at` stands whole inside it.
-fn followed(ui: &mut Ui, at: usize, hits: &Hits, metrics: Metrics) {
-    let row = metrics.tokens().row;
-    let target = ui.hover.clone();
-    let bottom = crate::layout::Layout::of(metrics, ui).workspace.bottom();
-    let held = &mut ui.session.resources;
-    let top = at as f32 * row;
-    held.scroll = match target.and_then(|one| hits.rect_of(&one)) {
-        Some(rect) if rect.bottom() > bottom => held.scroll + rect.bottom() - bottom,
-        Some(_) => held.scroll,
-        None if top < held.scroll => top,
-        None => held.scroll + row,
-    };
+    ui.session.resources.place.scroll = 0.0;
 }

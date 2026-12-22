@@ -114,7 +114,7 @@ fn numstat_rows_read_apart() {
         "a file that moved is keyed on where it landed"
     );
     assert_eq!((rows[0].added, rows[0].deleted), (Some(2), Some(1)));
-    assert!(rows[3].is_binary());
+    assert_eq!((rows[3].added, rows[3].deleted), (None, None));
     assert!(crate::parse::numstat("").is_empty());
 }
 

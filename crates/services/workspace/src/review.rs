@@ -1,29 +1,29 @@
-//! The change the one cluster write waiting on the user would make, shown in place of the worktree's.
+//! The change the one cluster write waiting on the user would make, in a slot of its own.
 
 use groove_types::ApprovalId;
 
-use crate::{DriftKey, Prepared, State};
-
-const REVIEW: &str = "review";
+use crate::{Prepared, Source, State};
 
 impl State {
-    /// The change of `id` shown in place of the worktree's until it is decided.
+    /// The change of `id` held in its slot until it is decided.
     pub fn review(&mut self, id: &ApprovalId, change: Prepared) {
-        self.drifted((key(id), String::new()), change);
+        self.stand(Source::Write(id.clone()), change);
     }
 
-    /// The write whose change the diff shows, when it shows one.
+    /// The write whose change is held, when one is.
     pub fn reviewed(&self) -> Option<&str> {
-        let drift = self.drift.as_ref().filter(|one| one.app.0 == REVIEW);
-        drift.map(|one| one.app.1.as_str())
+        match &self.write.as_ref()?.source {
+            Source::Write(id) => Some(id.as_str()),
+            Source::Drift { .. } => None,
+        }
     }
 
-    /// The change of `id` let go; true when the worktree's change must be read again.
+    /// The change of `id` let go; false when another write's, or none, is held.
     pub fn decided(&mut self, id: &ApprovalId) -> bool {
-        self.reviewed() == Some(id.as_str()) && self.undrift()
+        let held = self.reviewed() == Some(id.as_str());
+        if held {
+            self.write = None;
+        }
+        held
     }
-}
-
-fn key(id: &ApprovalId) -> DriftKey {
-    (REVIEW.to_string(), id.as_str().to_string(), String::new())
 }

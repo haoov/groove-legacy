@@ -1,11 +1,11 @@
-use groove_types::{AgentStatus, SessionKind};
+use groove_types::AgentStatus;
 
 use crate::session::Command;
 use crate::tests::fixture::{self, until};
 use crate::{AppState, Command as Cmd, Services, SyncSpawner, dispatch};
 
 #[test]
-fn opening_an_explorer_adds_a_row_selects_it_and_starts_its_agent() {
+fn opening_an_explorer_adds_a_row_and_its_agent_starts_on_its_first_words() {
     let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();
     dispatch(
         Cmd::Session(Command::OpenExplorer {
@@ -18,25 +18,27 @@ fn opening_an_explorer_adds_a_row_selects_it_and_starts_its_agent() {
     assert_eq!(state.session.open.len(), 1);
     let open = state.session.selected().unwrap();
     assert_eq!(open.session.title, "my idea");
-    assert_eq!(open.session.kind, SessionKind::Explorer);
+    assert_eq!(open.session.task, None);
     assert!(open.session.id.as_str().starts_with("explorer-"));
     assert!(open.state.opened_at.is_some());
     let id = open.session.id.clone();
+    spawner.drain(&mut state, &services);
+    assert!(
+        state.agent.agent(&id).is_none(),
+        "no agent before its first words"
+    );
 
+    let say = crate::agent::Command::Say {
+        session: id.clone(),
+        text: "hello".into(),
+    };
+    dispatch(Cmd::Agent(say), &mut state, &services, &spawner);
     until(&spawner, &services, &mut state, |s| {
-        s.agent.agent(&id).is_some()
+        s.agent.stream(&id).is_some()
     });
-    assert_eq!(state.agent.activity(&id).unwrap().status, AgentStatus::Idle);
-    assert_eq!(
-        state
-            .agent
-            .agent(&id)
-            .unwrap()
-            .terminal
-            .as_ref()
-            .unwrap()
-            .size(),
-        (80, 24)
+    assert_ne!(
+        state.agent.activity(&id).unwrap().status,
+        AgentStatus::Exited { code: 1 }
     );
 }
 
@@ -64,9 +66,9 @@ fn closing_ends_the_agent_and_moves_the_selection() {
         .iter()
         .map(|o| o.session.id.clone())
         .collect();
-    until(&spawner, &services, &mut state, |s| {
-        ids.iter().all(|id| s.agent.agent(id).is_some())
-    });
+    for id in &ids {
+        fixture::started(&mut state, &services, &spawner, id);
+    }
     assert_eq!(state.session.selected.as_ref(), Some(&ids[2]));
 
     dispatch(
@@ -141,7 +143,7 @@ fn the_agent_runs_at_the_worktree_root_never_in_a_session_directory() {
     std::fs::create_dir_all(home.path().join("wt")).unwrap();
     let mut config: groove_types::Config =
         serde_json::from_str(r#"{ "git": { "worktree_root": "~/wt" } }"#).unwrap();
-    config.ui.theme = groove_types::ThemeName::Mocha;
+    config.ui.theme = groove_types::ThemeName::Retro;
     state.config.config = Some(config);
     assert_eq!(
         state.config.worktree_root(home.path()),
@@ -155,43 +157,15 @@ fn the_agent_runs_at_the_worktree_root_never_in_a_session_directory() {
         &spawner,
     );
     let id = state.session.selected.clone().unwrap();
-    until(&spawner, &services, &mut state, |s| {
-        s.agent
-            .agent(&id)
-            .and_then(|a| a.terminal.as_ref())
-            .is_some_and(|t| t.screen().line(0).starts_with("ready"))
-    });
-    dispatch(
-        Cmd::Agent(crate::agent::Command::Send {
-            session: id.clone(),
-            bytes: b"pwd\n".to_vec(),
-        }),
-        &mut state,
-        &services,
-        &spawner,
-    );
-    until(&spawner, &services, &mut state, |s| {
-        matches!(
-            s.agent.activity(&id).unwrap().status,
-            AgentStatus::Exited { .. }
-        )
-    });
-    let screen = state
-        .agent
-        .agent(&id)
-        .unwrap()
-        .terminal
-        .as_ref()
-        .unwrap()
-        .screen();
-    assert_eq!(
-        screen.line(2),
-        format!("got {}", home.path().join("wt").display())
-    );
+    fixture::started(&mut state, &services, &spawner, &id);
+    let ran = || fixture::heard(home.path(), id.as_str()).map(|(at, _)| at);
+    let wt = home.path().join("wt").display().to_string();
+    until(&spawner, &services, &mut state, |_| ran().is_some());
+    assert_eq!(ran(), Some(wt));
 }
 
 #[test]
-fn explorers_persist_and_the_rail_restores_with_agents() {
+fn explorers_persist_and_the_rail_restores_them_with_their_agents_asleep() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     for title in ["keep", "drop", "closed"] {
         open_explorer(&mut state, &services, &spawner, title);
@@ -202,9 +176,7 @@ fn explorers_persist_and_the_rail_restores_with_agents() {
         .iter()
         .map(|o| o.session.id.clone())
         .collect();
-    until(&spawner, &services, &mut state, |s| {
-        ids.iter().all(|id| s.agent.agent(id).is_some())
-    });
+    until(&spawner, &services, &mut state, |_| spawner.idle());
 
     let acts = [
         Command::RenameExplorer {
@@ -234,9 +206,11 @@ fn explorers_persist_and_the_rail_restores_with_agents() {
         &services,
         &spawner,
     );
-    until(&spawner, &services, &mut fresh, |s| {
-        s.agent.agent(&ids[0]).is_some()
-    });
+    until(&spawner, &services, &mut fresh, |s| s.session.restored);
+    assert!(
+        fresh.agent.agent(&ids[0]).is_none(),
+        "asleep until it is told"
+    );
     let titles: Vec<&str> = fresh
         .session
         .open
@@ -313,9 +287,7 @@ fn a_closed_session_stays_on_the_board_and_comes_back_when_picked() {
         &services,
         &spawner,
     );
-    until(&spawner, &services, &mut state, |s| {
-        s.agent.agent(&id).is_some()
-    });
+    spawner.drain(&mut state, &services);
     assert_eq!(state.session.open.len(), 1, "picking it brings it back");
     assert_eq!(state.session.selected.as_ref(), Some(&id));
     assert!(state.errors.is_empty(), "{:?}", state.errors);

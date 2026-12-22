@@ -2,41 +2,55 @@
 
 use groove_types::DiffView;
 
-pub use super::tab::{Face, Tab};
-pub use noting::{Noting, Writing};
+pub use super::face::{Face, Surface};
+pub use super::mode::{Mode, View};
+pub use kept::Kept;
+pub use noting::{Drafted, Noting};
+pub use prompt::Prompt;
 
+mod kept;
 mod noting;
+mod prompt;
 
 use super::find::Finding;
-use groove_ui_kit::widgets::Field;
+use crate::components::Input;
 
 /// What the session surface remembers between frames.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SessionUi {
-    pub tab: Tab,
-    /// The tab shown when last settled.
-    pub settled: Tab,
-    /// The tab to show once the repo asked for is selected and read, and its commit shown when one.
-    pub going: Option<(Tab, Option<String>)>,
+    /// What the pane with the keys shows.
+    pub view: View,
+    /// The view last shown in each mode, by `Mode::at`, which its tab brings back.
+    pub last: [Option<View>; 5],
+    /// The middle's panes, the one with the keys showing `view`.
+    pub panes: crate::panes::Pane,
+    /// The panes of each other session that was split when left, with the view that had the keys.
+    pub panes_of: std::collections::BTreeMap<groove_types::SessionId, (View, crate::panes::Pane)>,
+    /// The mode shown when last settled.
+    pub settled: View,
+    /// The mode to bring up once the repo asked for is selected and read, and its commit shown when one.
+    pub going: Option<(View, Option<String>)>,
+    /// The file and line an edit's link opened, scrolled to once the diff holds them.
+    pub revealing: Option<(String, u32)>,
     /// The session and the worktree selected when last settled.
     pub seen: (
         Option<groove_types::SessionId>,
         Option<groove_types::WorktreeId>,
     ),
-    /// How far the sidebar's list is scrolled, in pixels.
-    pub files: f32,
+    /// The session just entered, which opens a terminal if it holds none.
+    pub owed_shell: Option<groove_types::SessionId>,
+    /// The sidebar's rows, and where each of its lists stands.
+    pub aside: super::aside::AsideUi,
+    pub kept: Kept,
     /// The user folded the sidebar away.
     pub folded: bool,
-    /// The manual section stands open under the tab.
-    pub manual: bool,
-    /// The workspace is folded into its strip, the agent wide.
-    pub stowed: bool,
+    /// The rows the terminal uses, the drawer fitted to them; `None` while it is not.
+    pub used: Option<crate::layout::Used>,
+    /// The selected session holds a terminal.
+    pub shell: bool,
+    pub grids: super::manual::GridsUi,
     /// A commit is shown in place of the working tree.
     pub reading: bool,
-    /// The selected session waits on a cluster write, its change on the Diff tab under the ask.
-    pub reviewing: bool,
-    /// The tab the session stood on before a cluster write took it to the Diff tab.
-    pub left: Option<(groove_types::SessionId, Tab)>,
     /// How far the stream is scrolled, in pixels.
     pub diff: f32,
     /// How far the active file is scrolled, in pixels.
@@ -44,6 +58,20 @@ pub struct SessionUi {
     /// How far the stream's text and the file's are scrolled sideways, in pixels.
     pub diff_across: f32,
     pub file_across: f32,
+    /// How far a job's log is scrolled, down and sideways, in pixels.
+    pub job_scroll: f32,
+    pub job_across: f32,
+    /// How far the ask pane's change is scrolled, down and sideways, in pixels.
+    pub ask_scroll: f32,
+    pub ask_across: f32,
+    /// Where a job's log stands, and its rows kept across frames.
+    pub job_place: crate::grid::Place,
+    pub job_counted: crate::grid::Counted,
+    /// How far a pod's logs beside Kubernetes are scrolled, down and sideways, in pixels.
+    pub pod_scroll: f32,
+    pub pod_across: f32,
+    /// The mode of the pane being drawn, while one is.
+    pub drawn: std::cell::Cell<Option<View>>,
     /// The caret the file view last scrolled to.
     pub followed: Option<groove_types::Caret>,
     /// The landing of a definition the view last centred on.
@@ -60,32 +88,38 @@ pub struct SessionUi {
     pub word: Option<String>,
     /// The blocks folded in each file, by the line that opens them.
     pub folds: std::collections::BTreeMap<String, crate::views::session::diff::blocks::Folds>,
-    /// How far the overview is scrolled, in pixels.
-    pub overview: f32,
+    /// The pipeline's stages the user folded or opened against their default.
+    pub stages: groove_types::Stamped<std::collections::BTreeSet<String>>,
+    /// What the MR's activity shows.
+    pub activity: crate::views::session::mr::Shown,
+    pub forge: crate::views::session::mr::ForgeUi,
+    pub overview_ui: crate::views::session::overview::OverviewUi,
+    /// The Overview's and the MR's cards the user folded, by key.
+    pub cards: groove_types::Stamped<std::collections::BTreeSet<String>>,
+    /// A step's words being typed on the PLAN card.
+    pub planning: groove_types::Stamped<Option<super::plan::Planning>>,
+    /// Where a carried step would land, counted over the steps.
+    pub step_drop: Option<usize>,
     /// Which of the two views the stream is drawn in.
-    pub view: DiffView,
-    /// What the sidebar's search bar narrows by.
-    pub bar: Bar,
-    /// The files whose found lines are hidden under their own row.
-    pub shut: std::collections::BTreeSet<String>,
+    pub layout: DiffView,
     /// The bar over the rows, while a search of them is live.
     pub find: Option<Finding>,
-    /// Which of the sidebar's lists is up.
-    pub pane: Pane,
     /// The explorer's own directories that stand open.
-    pub opened: std::collections::BTreeSet<String>,
+    pub opened: groove_types::Stamped<std::collections::BTreeSet<String>>,
     /// The changed list's directories folded over their files.
-    pub closed: std::collections::BTreeSet<String>,
+    pub closed: groove_types::Stamped<std::collections::BTreeSet<String>>,
+    /// The modes Diff lists the changed files flat rather than as a tree.
+    pub flat: bool,
     /// A path being named, where the tree asked for it.
-    pub naming: Option<Naming>,
-    /// A note being typed, on the lines it will stand on.
-    pub noting: Option<Noting>,
-    /// The resolved notes opened out of their fold.
-    pub unfolded: Vec<groove_types::NoteOrigin>,
-    /// Which notes the sidebar's list shows.
-    pub showing: Showing,
+    pub naming: groove_types::Stamped<Option<Naming>>,
+    /// A reply being typed under a thread.
+    pub noting: groove_types::Stamped<Option<Noting>>,
+    /// The row NORMAL holds where no line stands, and the caret it was held at.
+    pub held_row: Option<(Surface, usize, groove_types::Caret)>,
+    /// The display column `j` `k` keep, and the caret they left, until it moves another way.
+    pub wanted: Option<(Surface, usize, groove_types::Caret)>,
     pub resources: crate::views::session::resources::ResourcesUi,
-    /// The Resources tab of each other session, as it was left.
+    /// The Kubernetes mode of each other session, as it was left.
     pub resources_of: std::collections::BTreeMap<
         groove_types::SessionId,
         crate::views::session::resources::ResourcesUi,
@@ -95,16 +129,16 @@ pub struct SessionUi {
 /// A name being typed in the tree: what it is for, and where it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Naming {
-    pub asked: Asked,
+    pub asked: NameFor,
     /// The directory a new path goes in, or the path being renamed or copied.
     pub at: String,
-    pub field: Field,
+    pub field: Input,
 }
 
 impl Naming {
     /// A name asked for at this path, prefilled with what it starts from.
-    pub fn new(asked: Asked, at: &str, from: &str) -> Self {
-        let mut field = Field::default();
+    pub fn new(asked: NameFor, at: &str, from: &str) -> Self {
+        let mut field = Input::default();
         field.set(from);
         Self {
             asked,
@@ -120,156 +154,32 @@ impl Naming {
 }
 
 /// What a name typed in the tree is for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asked {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NameFor {
     File,
     Folder,
     Rename,
     Copy,
 }
 
-/// Which of the sidebar's three lists is up.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Pane {
-    #[default]
-    Files,
-    Commits,
-    Notes,
-}
-
-impl Pane {
-    /// Every pane, in the order the strip shows them.
-    pub const ALL: [Pane; 3] = [Pane::Files, Pane::Commits, Pane::Notes];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Pane::Files => "changed",
-            Pane::Commits => "commits",
-            Pane::Notes => "notes",
-        }
-    }
-
-    pub fn mark(self) -> groove_ui_kit::base::mark::Mark {
-        use groove_ui_kit::base::mark::Mark;
-        match self {
-            Pane::Files => Mark::List,
-            Pane::Commits => Mark::Commits,
-            Pane::Notes => Mark::Note,
-        }
-    }
-}
-
-/// Which of the session's notes the sidebar lists.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Showing {
-    #[default]
-    Open,
-    Resolved,
-    All,
-}
-
-impl Showing {
-    pub const ALL: [Showing; 3] = [Showing::Open, Showing::Resolved, Showing::All];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Showing::Open => "open",
-            Showing::Resolved => "resolved",
-            Showing::All => "all",
-        }
-    }
-
-    /// Whether a note this resolved stands in the list.
-    pub fn lists(self, resolved: bool) -> bool {
-        match self {
-            Showing::Open => !resolved,
-            Showing::Resolved => resolved,
-            Showing::All => true,
-        }
-    }
-}
-
-/// What the sidebar's bar narrows by: a path, some text, or both.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct Bar {
-    pub path: Field,
-    pub text: Field,
-    /// Which of the two the keyboard is in, when it is in either.
-    pub typing: Option<Term>,
-}
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Term {
-    #[default]
-    Path,
-    Text,
-}
-
-impl Term {
-    /// Both terms, in the order the bar stacks them.
-    pub const ALL: [Term; 2] = [Term::Path, Term::Text];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Term::Path => "path",
-            Term::Text => "text",
-        }
-    }
-}
-
-impl Bar {
-    /// The bar open on one term, the other kept, this one's text cleared.
-    pub fn open(&mut self, term: Term) {
-        self.typing = Some(term);
-        self.of(term).clear();
-    }
-
-    /// The keyboard in one term, leaving what it holds to be edited.
-    pub fn focus(&mut self, term: Term) {
-        self.typing = Some(term);
-        self.of(term).end();
-    }
-
-    pub fn shut(&mut self) {
-        *self = Self::default();
-    }
-
-    pub fn of(&mut self, term: Term) -> &mut Field {
-        match term {
-            Term::Path => &mut self.path,
-            Term::Text => &mut self.text,
-        }
-    }
-
-    /// Whether a search is on.
-    pub fn in_use(&self) -> bool {
-        self.typing.is_some() || !self.path.is_empty() || !self.text.is_empty()
-    }
-
-    /// Whether the results are lines rather than files.
-    pub fn greps(&self) -> bool {
-        !self.text.is_empty()
-    }
-}
-
 impl SessionUi {
     /// Whether a bar has the keyboard.
     pub fn typing(&self) -> bool {
-        self.bar.typing.is_some()
-            || self.find.as_ref().is_some_and(|find| find.typing)
-            || self.noting.is_some()
+        self.find.as_ref().is_some_and(|find| find.typing) || self.noting.is_some()
     }
 
-    /// Whether the sidebar stands beside the workspace right now.
-    pub fn sidebar(&self) -> bool {
-        self.tab.has_sidebar() && !self.folded
+    /// A file or an object opened elsewhere brings its mode up; the Diff keeps the middle.
+    pub fn bring(&mut self, view: View) {
+        if self.view != View::Diff {
+            self.pick(view);
+        }
     }
 }
 
 impl SessionUi {
-    /// The tab gone to once what it waits for stands; nothing moves when it failed.
+    /// The mode brought up once what it waits for stands; nothing moves when it failed.
     pub fn arrive(&mut self, app: &groove_controllers::AppState) {
-        let Some((tab, sha)) = &self.going else {
+        let Some((mode, sha)) = self.going.clone() else {
             return;
         };
         if app.workspace.revision.is_some() {
@@ -277,7 +187,7 @@ impl SessionUi {
         }
         let shown = app.workspace.commit.as_ref().map(|one| &one.sha);
         if sha.is_none() || shown == sha.as_ref() {
-            self.tab = *tab;
+            self.bring(mode);
         }
         self.going = None;
     }

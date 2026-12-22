@@ -10,9 +10,9 @@ code holds the how. [trace.md](trace.md) follows one action through all of it.
 flowchart TD
     ui["ui — groove (bin) · ui · ui-kit<br/>present, translate input"]
     controllers["controllers<br/>one function per user action"]
-    services["services — task · session · workspace · delivery · agent · skill · routine · shell · config · cluster<br/>one part of the app each"]
+    services["services<br/>one part of the app each"]
     modules["modules<br/>one concern each"]
-    base["base — db · http · exec · gfx · loopback · kube<br/>one way out of the process each"]
+    base["base<br/>one way out of the process each"]
     shared["shared — types<br/>the vocabulary and its pure rules"]
     ui --> controllers --> services --> modules --> base
     ui -. "ui-kit draws on" .-> base
@@ -62,21 +62,21 @@ Not enforced by a test.
 
 **One function is one action**, whether it calls one service or four. A read is a
 controller function too, and mutates nothing.
-*Example:* `workspace.get_commits` is a read; `workspace.push` is a write. Both are one
+*Example:* `workspace.get_commits` is a read; `workspace.save_file` is a write. Both are one
 variant of `workspace::Command`.
 Not enforced by a test.
 
-**The command id is `controller.function`.** That one string is the palette entry, the
+**The command id is `controller.function`.** That one string is the `:` command's id, the
 agent's tool name and the timeline label. The keymap names its own actions, such as
-`editor.save` for `workspace.save_file`. A palette row that only moves the window, such as
+`editor.save` for `workspace.save_file`. A `:` command that only moves the window, such as
 a tab, takes its keymap id. The namespace stays flat however the code is split.
-*Example:* `workspace.push`, from `Command::id`, whether it lives in `workspace.rs` or
-`workspace/git.rs`.
+*Example:* `workspace.save_file`, from `Command::id`, whether it lives in `workspace.rs` or
+`workspace/editor.rs`.
 Not enforced by a test.
 
-**The controllers are the API.** A function nobody can reach, and a palette entry or tool
+**The controllers are the API.** A function nobody can reach, and a `:` command or tool
 that is not a function, are both defects.
-*Example:* the agent's `git_push` tool calls the same `remote` the palette's Push does.
+*Example:* `: mr create` and the agent's `create_mr` tool both open the MR through `MrAct::Open`.
 Enforced by `every_tool_groove_lists_is_one_it_answers_and_a_write_with_nothing_to_act_on_refuses`.
 
 **`AppState` is the sum of the services' slices**, owned on the main thread. A
@@ -138,7 +138,7 @@ Growth is answered inside the services and controllers that exist.
   the region, one file per part. No bucket names: a directory is a region, never
   `components`.
 - **Ui state sits with its view.** `Ui` holds one part per view. Beside those parts it
-  keeps only what crosses views: the surface, focus, the splits, the overlay the palette
+  keeps only what crosses views: the surface, focus, the splits, the overlay the `:` line
   stands in, what the pointer holds and where, and the caches the frames build.
 - **One module convention: `name.rs` beside `name/`.** No `mod.rs`. Not enforced by a test.
 - **Ceilings:** 300 lines a file, 50 lines a function; a test file may stand to 500 and a
@@ -149,11 +149,11 @@ Growth is answered inside the services and controllers that exist.
 
 ```mermaid
 flowchart LR
-    input["input, palette, keybinding, agent tool"] -->|Command| dispatch
+    input["input, : line, keybinding, agent tool"] -->|Command| dispatch
     dispatch -->|sync part| state[("AppState<br/>main thread")]
     dispatch -->|Job| pool["tokio pool<br/>all IO"]
     pool -->|Continuation via EventLoopProxy| cont["continuation"]
-    world["hooks, pty exit, file watcher,<br/>window focus, poll"] -->|Event via EventLoopProxy| apply
+    world["agent stream, pty exit, file watcher,<br/>window focus, poll"] -->|Event via EventLoopProxy| apply
     cont --> state
     apply --> state
     state -->|"&AppState"| view["view → Frame"]
@@ -182,7 +182,7 @@ Commands go down as data. Results come back as continuations. Events are the out
 world. One thread applies all three.
 
 - **Command.** An enum grouped by controller, one variant per function, produced by ui
-  input, the palette, a keybinding or an agent tool, never by a direct call.
+  input, the `:` line, a keybinding or an agent tool, never by a direct call.
 - **Controller function.** The sync part changes `AppState` now. The async part is
   spawned through the `Spawner` and carries its continuation.
 - **Continuation.** Runs on the main thread. It writes the result into the owning
@@ -190,8 +190,8 @@ world. One thread applies all three.
 - **Generation.** A read that can be overtaken carries a number, or what it was asked
   for; its continuation drops an answer a newer read replaced. *Example:* `load` in
   `crates/controllers/controllers/src/workspace/diff.rs` counts `workspace.reads`.
-- **Event.** External input with no originating command, applied by `apply`: a hook, an
-  agent exit, terminal damage, a decision, a poll, a file change, window focus, a config
+- **Event.** External input with no originating command, applied by `apply`: an agent
+  stream record, an agent exit, terminal damage, a poll, a file change, window focus, a config
   change.
 
 **Firehoses never enter the loop.** The terminal's reader thread parses bytes into the
@@ -200,7 +200,8 @@ detached work on the pool: it gathers its changes and sends one batch a frame at
 and lives while something reads it.
 
 **Keystrokes never touch a device on the main thread.** The terminal module's writer
-thread owns the pty's input side; send and resize queue on its channel and return.
+thread owns the pty's input side; send and resize queue on its channel and return. The
+agent's stream queues its messages the same way, for a task on the pool to write.
 
 **Redraw.** `ControlFlow::Wait`, a dirty flag, one `view(&AppState) → Frame` a batch.
 
@@ -222,9 +223,9 @@ directly.
   `a_frame_without_glass_draws_in_one_pass`.
 - **Chrome is owned and minimal**: about eight primitives on `gfx`, plus focus, hit
   testing and scroll. No general toolkit, no [home-grown layout engine](design.md#limits).
-  `ui-kit` holds the context, tokens, styles, shapes, text, layout and widgets on plain
-  data, on `gfx` and `types` only. `ui` adds the hits and the window's regions,
-  components that know Groove's state, then the views.
+  `ui-kit` holds the context, tokens, styles, shapes, text, layout, widgets on plain
+  data and the [grid](grid.md) engine, on `gfx` and `types` only. `ui` adds the hits, the
+  window's regions, the grid's panes, components that know Groove's state, then the views.
 - **Layout goes through the kit.** Only `ui-kit` depends on Taffy. A view describes boxes
   and text leaves and never names Taffy: enforced by `only_the_kit_depends_on_taffy`. The
   boxes are built again every frame. Caches keep that cheap, never a retained tree.
@@ -236,6 +237,19 @@ directly.
 - **A view draws only through the kit.** The context's drawing primitives are private
   to `ui-kit`, so the compiler refuses a view that paints by hand. A view takes only
   geometry from `gfx`: enforced by `a_view_draws_through_the_context`.
+- **A pane is a grid of rows made of spans.** A view builds rows: spans on cells, what a
+  click and `enter` press, what `space` folds, the letters the row answers. The pane draws
+  them, walks them and copies them; a view never draws a row or walks one itself. The held
+  row is kept by its block's key, so it stays on what it holds while rows come and go.
+  Chrome stays around the grid: frames, popups' boxes, a row's ground. Enforced by
+  `the_held_row_stays_on_what_it_holds_when_rows_land_above_it`,
+  `za_on_a_section_s_row_folds_it_and_holds_its_rule`,
+  `w_b_e_and_f_select_what_they_reach_y_copies_it_and_semicolon_keeps_the_cursor_s_cell`
+  and `enter_presses_what_a_click_on_the_row_presses`.
+- **A grid row draws only characters every mono face carries.** A span is clipped to its
+  cells, so a glyph from a fallback font is cut. Any other mark is an icon span.
+  *Example:* the conversation's edits open on `Mark::Edit`, not on `✎`. Enforced by
+  `a_grid_row_draws_only_characters_the_mono_faces_carry`.
 - **A new widget serves more than one view.** A part only one view draws stays in that
   view, made of kit widgets.
 - **Dead keys compose in winit.** Groove never enables an input method. Under ctrl or
@@ -262,4 +276,4 @@ layers and the ceilings, and in `crates/ui/ui/src/tests/structure.rs` for `ui` a
 code.
 
 Golden images run on software Vulkan (`mesa-vulkan-drivers`, lavapipe) in CI. The fonts
-are vendored: Inter, IBM Plex Mono, JetBrains Mono NL Nerd Font Mono and Lilex, OFL.
+are vendored: Lilex, OFL.

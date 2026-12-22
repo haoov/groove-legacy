@@ -1,28 +1,19 @@
-//! The command palette: every action, filtered by what is typed, arguments asked one at a time.
+//! Groove's commands: what the `:` line offers and runs, arguments asked one at a time.
 
 mod actions;
 mod entries;
-mod files;
 mod flow;
-mod grouped;
-mod maintenance;
-mod marks;
+pub mod line;
 mod mr;
-mod skills;
-mod steps;
 
-use groove_controllers::{AppState, Command};
+use groove_controllers::Command;
 
 pub use actions::Act;
-pub use entries::entries;
+pub use entries::{away, entries};
+pub(crate) use flow::kind_choices;
 pub use flow::{Action, CLONE, Flow, Prompt, kind_chosen};
-pub use marks::mark_of;
 
-use groove_ui_kit::widgets::Field;
-
-use crate::input::Key;
-
-/// What picking a row does: run a command, or start asking for arguments.
+/// What running an entry does: a command, arguments to ask first, Settings, or a window act.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Run {
     Command(Command),
@@ -32,186 +23,41 @@ pub enum Run {
     Act(Act),
 }
 
-/// One row of the palette. A command row's id is the command's own.
+/// One command: what it says, what it runs, and the words that run it on the `:` line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    pub group: &'static str,
     pub label: String,
     pub run: Run,
+    pub path: String,
 }
 
 impl Entry {
-    pub fn id(&self) -> &'static str {
-        match &self.run {
-            Run::Command(c) => c.id(),
-            Run::Flow(a) => a.id(),
-            Run::Settings => "settings.open",
-            Run::Act(act) => act.id(),
-        }
+    fn command(path: impl Into<String>, label: impl Into<String>, command: Command) -> Self {
+        Self::of(path, label, Run::Command(command))
     }
 
-    fn command(group: &'static str, label: impl Into<String>, command: Command) -> Self {
-        Self {
-            group,
-            label: label.into(),
-            run: Run::Command(command),
-        }
+    fn flow(path: impl Into<String>, label: impl Into<String>, action: Action) -> Self {
+        Self::of(path, label, Run::Flow(action))
     }
 
-    fn flow(group: &'static str, label: impl Into<String>, action: Action) -> Self {
+    fn of(path: impl Into<String>, label: impl Into<String>, run: Run) -> Self {
         Self {
-            group,
             label: label.into(),
-            run: Run::Flow(action),
+            run,
+            path: path.into(),
         }
     }
 }
 
-/// What a key did: commands to dispatch now, whether the palette closes, and whether Settings opens.
+/// What a run asks: commands to dispatch now, Settings opened, a window act.
 #[derive(Debug, Default, PartialEq)]
 pub struct Outcome {
     pub commands: Vec<Command>,
-    pub close: bool,
     pub settings: bool,
     pub act: Option<Act>,
-}
-
-/// The palette's own state while it is open.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Palette {
-    pub query: Field,
-    pub selected: usize,
-    pub flow: Option<Flow>,
-    pub(crate) found: files::Found,
 }
 
 /// The rows the query finds, the best fuzzy match first.
 pub fn matching<T>(rows: Vec<T>, text: impl Fn(&T) -> String, query: &str) -> Vec<T> {
     groove_types::ranked(rows, text, query)
-}
-
-/// Whether one word of `label` is `query`, case aside.
-fn named(label: &str, query: &str) -> bool {
-    let words = label.split(|c: char| !c.is_alphanumeric());
-    words
-        .into_iter()
-        .any(|word| word.eq_ignore_ascii_case(query.trim()))
-}
-
-impl Palette {
-    /// The rows under the query: entries, or the current prompt's options.
-    pub fn rows(&self, app: &AppState) -> Vec<Entry> {
-        match self.query.text().strip_prefix('#') {
-            Some(rest) => files::rows(app, rest, &self.found),
-            None => grouped::grouped(entries(app), self.query.text()),
-        }
-    }
-
-    /// The prompt a flow is on, if any.
-    pub fn prompt(&self, app: &AppState) -> Option<Prompt> {
-        self.flow.as_ref().and_then(|f| f.prompt(app))
-    }
-
-    /// The prompt's options under the query; the clone row is always there.
-    pub fn options(&self, app: &AppState) -> Vec<(String, String)> {
-        let Some(prompt) = self.prompt(app) else {
-            return Vec::new();
-        };
-        let (fixed, rest): (Vec<_>, Vec<_>) =
-            prompt.options.into_iter().partition(|(_, v)| v == CLONE);
-        let query = self.query.text();
-        let mut rows = matching(rest, |(label, _)| label.clone(), query);
-        if prompt.exact {
-            rows.sort_by_key(|(label, _)| !named(label, query));
-        }
-        rows.extend(fixed);
-        rows
-    }
-
-    /// The number of rows the selection moves over.
-    fn row_count(&self, app: &AppState) -> usize {
-        match &self.flow {
-            Some(_) => self.options(app).len(),
-            None => self.rows(app).len(),
-        }
-    }
-
-    pub fn key(&mut self, key: Key, app: &AppState) -> Outcome {
-        let typed = matches!(key, Key::Char(_) | Key::Backspace | Key::Delete);
-        if typed {
-            self.selected = 0;
-        }
-        match key {
-            Key::Char(c) => self.query.insert(c),
-            Key::Backspace if self.query.is_empty() => self.back(),
-            Key::Backspace => self.query.backspace(),
-            Key::Delete => self.query.delete(),
-            Key::Left => self.query.left(),
-            Key::Right => self.query.right(),
-            Key::Home => self.query.home(),
-            Key::End => self.query.end(),
-            Key::Down => {
-                self.selected = (self.selected + 1).min(self.row_count(app).saturating_sub(1))
-            }
-            Key::Up => self.selected = self.selected.saturating_sub(1),
-            Key::Enter => return self.enter(app),
-            Key::Escape => return self.escape(),
-            _ => {}
-        }
-        if typed && self.flow.is_none() && self.query.text() == "#" {
-            let list = groove_controllers::workspace::Command::ListPaths;
-            return Outcome {
-                commands: vec![Command::Workspace(list)],
-                ..Outcome::default()
-            };
-        }
-        Outcome::default()
-    }
-
-    fn enter(&mut self, app: &AppState) -> Outcome {
-        if self.flow.is_some() {
-            return self.answer(app);
-        }
-        let Some(entry) = self.rows(app).into_iter().nth(self.selected) else {
-            return Outcome::default();
-        };
-        match entry.run {
-            Run::Command(command) => Outcome {
-                commands: vec![command],
-                close: true,
-                ..Outcome::default()
-            },
-            Run::Settings => Outcome {
-                close: true,
-                settings: true,
-                ..Outcome::default()
-            },
-            Run::Act(act) => Outcome {
-                close: true,
-                act: Some(act),
-                ..Outcome::default()
-            },
-            Run::Flow(action) => {
-                let session = match (app.session.selected.clone(), action) {
-                    (Some(session), _) => session,
-                    (None, Action::ForceDelete) => groove_types::SessionId::new(""),
-                    (None, _) => return Outcome::default(),
-                };
-                let mut flow = Flow::new(action, session);
-                flow.from = (entry.label, self.query.text().to_string());
-                let refresh = flow.refresh(app);
-                self.flow = Some(flow);
-                self.reset();
-                Outcome {
-                    commands: refresh.into_iter().collect(),
-                    ..Outcome::default()
-                }
-            }
-        }
-    }
-
-    fn reset(&mut self) {
-        self.query.clear();
-        self.selected = 0;
-    }
 }

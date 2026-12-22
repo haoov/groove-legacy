@@ -12,7 +12,6 @@ use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use tokio::net::TcpListener;
-use tokio::runtime::Handle;
 
 /// The most a request body may carry.
 pub const BODY_MAX: usize = 1 << 20;
@@ -24,9 +23,21 @@ pub struct Bound {
     pub keys: Keys,
 }
 
+#[cfg(test)]
+mod tests;
+
 /// One token per session, made the first time it is asked for.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Keys(Arc<Mutex<HashMap<String, String>>>);
+
+impl std::fmt::Debug for Keys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        f.debug_struct("Keys")
+            .field("sessions", &held.len())
+            .finish()
+    }
+}
 
 impl PartialEq for Keys {
     fn eq(&self, other: &Self) -> bool {
@@ -41,6 +52,12 @@ impl Keys {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let made = || uuid::Uuid::new_v4().simple().to_string();
         held.entry(session.to_string()).or_insert_with(made).clone()
+    }
+
+    /// The session's token taken back; a request carrying it is refused from now on.
+    pub fn forget(&self, session: &str) {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        held.remove(session);
     }
 
     pub fn holder(&self, token: &str) -> Option<String> {
@@ -62,7 +79,7 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 
 /// Takes a free loopback port and serves `route` on it until the process ends.
 /// A request without a session's token is refused; `route` gets the session that holds it.
-pub fn serve<R, F, B>(handle: &Handle, route: R) -> std::io::Result<Bound>
+pub async fn serve<R, F, B>(route: R) -> std::io::Result<Bound>
 where
     R: Fn(Request<Incoming>, String) -> F + Clone + Send + Sync + 'static,
     F: Future<Output = Response<B>> + Send + 'static,
@@ -70,10 +87,10 @@ where
     B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
 {
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
-    let listener = handle.block_on(TcpListener::bind(address))?;
+    let listener = TcpListener::bind(address).await?;
     let port = listener.local_addr()?.port();
     let keys = Keys::default();
-    handle.spawn(accept(listener, keys.clone(), route));
+    tokio::spawn(accept(listener, keys.clone(), route));
     Ok(Bound { port, keys })
 }
 

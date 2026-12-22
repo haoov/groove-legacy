@@ -16,31 +16,37 @@ fn read(name: &'static str, description: &str, schema: serde_json::Value) -> Too
 
 pub(crate) fn all() -> Vec<Tool> {
     let mut out = about();
+    out.push(pulled());
     out.extend(work());
     out.extend(skills());
     out.extend(files());
     out
 }
 
-/// What the session can be sent, and what one of those skills says.
+/// The clone brought up to date.
+fn pulled() -> Tool {
+    read(
+        "pull_repo",
+        "Fast-forward a clone from its origin and give its `local_path`. Call it before \
+         reading a repo this session has not checked out: your own shell cannot pull.",
+        takes(
+            &["repo"],
+            vec![(
+                "repo",
+                text("Slug or project name, as list_repos gives it."),
+            )],
+        ),
+    )
+}
+
+/// What the session can be sent.
 fn skills() -> Vec<Tool> {
-    vec![
-        read(
-            "list_skills",
-            "Every skill this session can be sent, core and the user's own, with what each \
+    vec![read(
+        "list_skills",
+        "Every skill this session can be sent, core and the user's own, with what each \
              one is for.",
-            nothing(),
-        ),
-        read(
-            "read_user_skill",
-            "One skill of the user's own, as its file stands. Read it before you write it \
-             again, so nothing of theirs is lost.",
-            takes(
-                &["name"],
-                vec![("name", text("The skill's own name, from list_skills."))],
-            ),
-        ),
-    ]
+        nothing(),
+    )]
 }
 
 /// What the session itself is.
@@ -113,7 +119,7 @@ fn work() -> Vec<Tool> {
             "The discussion on an MR, live from the forge: review threads with their file \
              and line, and general comments such as a CI bot's report. Each note says who \
              wrote it and whether its thread is resolved. A reviewer's thread is a note to \
-             act on, the same as an annotation.",
+             act on.",
             takes(&["worktree_id"], vec![worktree()]),
         ),
         read(
@@ -129,12 +135,6 @@ fn work() -> Vec<Tool> {
 /// What stands on the files themselves.
 fn files() -> Vec<Tool> {
     vec![
-        read(
-            "get_annotations",
-            "Every note left on this session, by the user or by you, each with its file, \
-             lines and status. The MR's own threads come from get_mr_threads.",
-            takes(&[], vec![task()]),
-        ),
         read(
             "get_status",
             "What each worktree of the task has: its branch, what is staged, what is \

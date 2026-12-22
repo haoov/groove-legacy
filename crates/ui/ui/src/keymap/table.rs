@@ -4,88 +4,26 @@ use super::Ring;
 
 pub use super::action::Action;
 
-/// One action as the keymap knows it.
-pub struct Spec {
-    pub action: Action,
-    /// What the config file keys its chords by.
-    pub id: &'static str,
-    pub label: &'static str,
-    pub group: &'static str,
-    pub ring: Ring,
-    pub defaults: &'static [&'static str],
-}
-
-const fn spec(
-    action: Action,
-    (id, label, group): (&'static str, &'static str, &'static str),
-    ring: Ring,
-    defaults: &'static [&'static str],
-) -> Spec {
-    Spec {
-        action,
-        id,
-        label,
-        group,
-        ring,
-        defaults,
-    }
-}
-
-/// A region the keys go to, in the Panes group.
-/// An open file's or object's tab, while the workspace has the keys.
-const fn opened(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Panes"), Ring::Code, chords)
-}
-
-/// An action on the focused pane's content, in the Code group.
-const fn code(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Code"), Ring::Code, chords)
-}
-
-const fn pane(
-    action: Action,
-    (id, label): (&'static str, &'static str),
-    chords: &'static [&'static str],
-) -> Spec {
-    spec(action, (id, label, "Panes"), Ring::App, chords)
-}
+pub use super::spec::Spec;
+use super::spec::{code, general, opened, pane, spec};
 
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 57] = [
-    spec(
+pub const TABLE: [Spec; 63] = [
+    general(
         A::Palette,
-        ("palette.open", "palette", "General"),
-        App,
+        ("palette.open", "Groove's `:` line"),
         &["alt+shift+;"],
     ),
-    spec(
-        A::Settings,
-        ("settings.open", "settings", "General"),
-        App,
-        &["alt+,"],
+    general(
+        A::FindLine,
+        ("finder.open", "Groove's `?` line"),
+        &["alt+shift+/"],
     ),
-    spec(
-        A::Board,
-        ("board.toggle", "board, or back", "General"),
-        App,
-        &["alt+shift+b"],
-    ),
-    spec(
-        A::FindFile,
-        ("palette.files", "find a file", "General"),
-        App,
-        &["alt+f"],
-    ),
+    general(A::Settings, ("settings.open", "settings"), &["alt+,"]),
+    general(A::Board, ("board.toggle", "board"), &["alt+b"]),
+    general(A::FindFile, ("palette.files", "find a file"), &["alt+f"]),
     spec(
         A::NewExplorer,
         ("session.open_explorer", "new explorer", "Sessions"),
@@ -120,19 +58,47 @@ pub const TABLE: [Spec; 57] = [
         ("pane.right", "pane to the right"),
         &["alt+shift+right"],
     ),
-    pane(A::FocusRail, ("pane.rail", "the rail"), &["alt+r"]),
-    pane(A::BoardLive, ("board.live", "board live"), &["alt+1"]),
-    pane(A::BoardNext, ("board.next", "board up next"), &["alt+2"]),
-    pane(A::BoardReview, ("board.review", "board review"), &["alt+3"]),
-    pane(A::FocusAgent, ("pane.agent", "the agent"), &["alt+a"]),
+    pane(A::SplitUnder, ("split.under", "split under"), &["alt+-"]),
+    pane(A::ClosePane, ("split.close", "close pane"), &["alt+x"]),
     pane(
-        A::FocusAlerts,
-        ("pane.alerts", "the alerts: open, focus, fold"),
-        &["alt+i"],
+        A::SplitBeside,
+        ("split.beside", "split beside"),
+        &["alt+|", "alt+shift+\\"],
     ),
     pane(
+        A::HalfLeft,
+        ("split.left", "half to the left"),
+        &["alt+shift+h"],
+    ),
+    pane(A::HalfDown, ("split.down", "half below"), &["alt+shift+j"]),
+    pane(A::HalfUp, ("split.up", "half above"), &["alt+shift+k"]),
+    pane(
+        A::HalfRight,
+        ("split.right", "half to the right"),
+        &["alt+shift+l"],
+    ),
+    pane(
+        A::SwapLeft,
+        ("swap.left", "swap left"),
+        &["ctrl+alt+shift+h"],
+    ),
+    pane(
+        A::SwapDown,
+        ("swap.down", "swap down"),
+        &["ctrl+alt+shift+j"],
+    ),
+    pane(A::SwapUp, ("swap.up", "swap up"), &["ctrl+alt+shift+k"]),
+    pane(
+        A::SwapRight,
+        ("swap.right", "swap right"),
+        &["ctrl+alt+shift+l"],
+    ),
+    pane(A::FocusRail, ("pane.rail", "the rail"), &["alt+r"]),
+    pane(A::FocusAgent, ("pane.agent", "agent line"), &["alt+a"]),
+    pane(A::TerminalInput, ("pane.terminal", "terminal"), &["alt+t"]),
+    pane(
         A::FocusWorkspace,
-        ("pane.workspace", "the workspace: open, focus, fold"),
+        ("pane.workspace", "the middle"),
         &["alt+o"],
     ),
     pane(
@@ -156,8 +122,20 @@ pub const TABLE: [Spec; 57] = [
         ("pane.shorter", "boundary down"),
         &["ctrl+alt+j"],
     ),
-    pane(A::NextTab, ("tab.next", "next tab"), &["alt+]"]),
-    pane(A::PreviousTab, ("tab.previous", "previous tab"), &["alt+["]),
+    pane(A::NextTab, ("tab.next", "next view of the tab"), &["alt+]"]),
+    pane(
+        A::PreviousTab,
+        ("tab.previous", "previous view of the tab"),
+        &["alt+["],
+    ),
+    pane(
+        A::Back,
+        (
+            "view.back",
+            "back: the MR from a job's log, the working tree from a commit",
+        ),
+        &[],
+    ),
     opened(
         A::CloseOpen,
         ("open.close", "close the open tab"),
@@ -173,27 +151,20 @@ pub const TABLE: [Spec; 57] = [
         ("open.previous", "previous open tab"),
         &["ctrl+shift+tab", "ctrl+pageup"],
     ),
-    pane(
-        A::Overview,
-        ("tab.overview", "overview tab"),
-        &["alt+shift+1"],
-    ),
-    pane(A::Diff, ("tab.diff", "diff tab"), &["alt+shift+2"]),
-    pane(A::Files, ("tab.files", "files tab"), &["alt+shift+3"]),
+    pane(A::Overview, ("tab.overview", "overview tab"), &["alt+1"]),
+    pane(A::AgentTab, ("tab.agent", "agent tab"), &["alt+2"]),
+    pane(A::Diff, ("tab.change", "change tab"), &["alt+3"]),
+    pane(A::Files, ("tab.files", "files view"), &[]),
+    pane(A::MrTab, ("tab.forge", "forge view"), &[]),
     pane(
         A::Resources,
         ("tab.resources", "kubernetes tab"),
-        &["alt+shift+4"],
+        &["alt+4"],
     ),
     pane(
         A::SelectNamespace,
-        ("resources.select_namespace", "pick the namespaces"),
+        ("resources.select_namespace", "find a cluster"),
         &["alt+n"],
-    ),
-    pane(
-        A::SelectContext,
-        ("resources.select_context", "pick the contexts"),
-        &["alt+c"],
     ),
     pane(
         A::SelectKind,
@@ -210,11 +181,10 @@ pub const TABLE: [Spec; 57] = [
         ("session.select", "pick a session"),
         &["alt+s"],
     ),
-    pane(A::Terminals, ("terminals.toggle", "terminals"), &["alt+'"]),
     pane(
-        A::NewTerminal,
-        ("terminals.new", "new terminal"),
-        &["alt+shift+'"],
+        A::Terminals,
+        ("terminals.toggle", "drawer or middle"),
+        &["alt+'"],
     ),
     pane(
         A::Reload,
@@ -263,27 +233,7 @@ pub const TABLE: [Spec; 57] = [
     code(A::Copy, ("editor.copy", "copy"), &["ctrl+c"]),
     code(A::Cut, ("editor.cut", "cut"), &["ctrl+x"]),
     code(A::Paste, ("editor.paste", "paste"), &["ctrl+v"]),
-    code(
-        A::Find,
-        ("find.open", "find in the file or the list"),
-        &["ctrl+f"],
-    ),
-    code(A::FindNext, ("find.next", "next match"), &["enter"]),
-    code(
-        A::FindPrevious,
-        ("find.previous", "previous match"),
-        &["shift+enter"],
-    ),
-    code(
-        A::OpenPath,
-        ("files.open_path", "open a file by path"),
-        &["ctrl+p"],
-    ),
-    code(
-        A::SearchFiles,
-        ("files.search", "search in files"),
-        &["ctrl+shift+f"],
-    ),
+    code(A::Find, ("find.open", "filter the list"), &["ctrl+f"]),
     spec(
         A::TerminalCopy,
         ("terminal.copy", "copy", "Terminals"),

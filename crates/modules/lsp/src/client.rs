@@ -3,7 +3,6 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use groove_exec::piped::{Piped, Pipes, Process};
 use groove_types::{Caret, Completion, Error, ErrorKind, Location, Result};
@@ -20,8 +19,6 @@ use crate::{completion, frame, protocol, uri};
 
 /// How many lines of the server's log a client keeps.
 const SAID: usize = 100;
-/// How long a server has to exit once asked.
-const EXIT: Duration = Duration::from_secs(2);
 
 /// How to start a server, and the settings it reads.
 pub struct Launch {
@@ -192,16 +189,6 @@ impl Client {
     pub async fn completion(&self, path: &Path, at: Caret) -> Result<Vec<Completion>> {
         let answer = self.ask("textDocument/completion", path, at).await?;
         Ok(completion::items(&answer, path, &lock(&self.documents)))
-    }
-
-    /// Asks the server to exit, then waits a moment; dropping the client kills what is left.
-    pub async fn shutdown(mut self) {
-        if self.link.request("shutdown", Value::Null).await.is_ok() {
-            let _ = self.link.notify("exit", Value::Null);
-        }
-        if let Some(process) = self.process.as_mut() {
-            let _ = tokio::time::timeout(EXIT, process.wait()).await;
-        }
     }
 
     /// What the server says of `at`, cancelling its last ask of `method` still unanswered.

@@ -69,6 +69,37 @@ impl Target {
         parts.extend(self.subresource.as_deref());
         format!("{} · {}", self.context, parts.join("/"))
     }
+
+    /// `kind/paxone/Deployment/api-scale.yaml`: the file the write's change stands as.
+    pub fn path(&self) -> String {
+        let name = match &self.subresource {
+            Some(part) => format!("{}-{part}", self.name),
+            None => self.name.clone(),
+        };
+        object_path(
+            &self.context,
+            &self.kind.kind,
+            self.namespace.as_deref(),
+            &name,
+        )
+    }
+}
+
+/// `<at>/<namespace>/<Kind>/<name>.yaml`: where one object stands as a file in the diff.
+pub fn object_path(at: &str, kind: &str, namespace: Option<&str>, name: &str) -> String {
+    let namespace = namespace.unwrap_or("-");
+    format!("{at}/{namespace}/{kind}/{name}.yaml")
+}
+
+/// One field of a kind's schema: its type, whether it is required, what it says, its own fields.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SchemaField {
+    pub name: String,
+    /// `string`, `DeploymentSpec`, `[]Container`, `map[string]string`.
+    pub ty: String,
+    pub required: bool,
+    pub description: String,
+    pub fields: Vec<SchemaField>,
 }
 
 /// One kind a cluster serves at its preferred version.
@@ -176,6 +207,11 @@ const CONFIG: [&str; 7] = [
 const RBAC: &str = "rbac.authorization.k8s.io";
 
 impl KubeKind {
+    /// Argo CD's Application, which Argo CD syncs.
+    pub fn application(&self) -> bool {
+        self.group == "argoproj.io" && self.kind == "Application"
+    }
+
     pub fn heading(&self) -> KindHeading {
         let kind = self.kind.as_str();
         let builtin = |one| KindHeading::Builtin(one);
@@ -195,4 +231,13 @@ impl KubeKind {
     fn built_in(&self) -> bool {
         !self.group.contains('.') || self.group.ends_with(".k8s.io")
     }
+}
+
+/// Whether `text` is a Kubernetes object's name: lower case letters, digits, `-` and `.`.
+pub fn object_name(text: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.';
+    !text.is_empty()
+        && text.len() <= 253
+        && !matches!(text, "." | "..")
+        && text.chars().all(allowed)
 }

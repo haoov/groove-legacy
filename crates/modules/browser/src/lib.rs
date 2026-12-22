@@ -18,3 +18,19 @@ pub async fn browse(url: &str) -> Result<()> {
         .map(|_| ())
         .map_err(|e| Error::new(ErrorKind::Io, e.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn only_a_web_address_is_handed_to_the_opener() {
+        for url in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "-a calc",
+            " https://x",
+        ] {
+            let e = super::browse(url).await.expect_err(url);
+            assert_eq!(e.kind, groove_types::ErrorKind::Invalid, "{url}");
+        }
+    }
+}

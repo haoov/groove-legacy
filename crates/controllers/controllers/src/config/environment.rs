@@ -1,7 +1,7 @@
 //! Setup's environment check, and the `claude` and `inc` sign-ins Settings offers.
 
-use groove_agent_service::Hooks;
 use groove_config_service::{Event as ConfigEvent, SignIn};
+use groove_shell_service::Hooks;
 
 use crate::spawn::coalesced;
 use crate::{AppState, Continuation, Event, Services, Spawner, apply};
@@ -37,7 +37,7 @@ pub(super) fn login(
     (state.config.signing_in, state.config.signing) = (true, to);
     state.config.sign_in += 1;
     let generation = state.config.sign_in;
-    let palette = groove_agent_service::palette(state.config.theme());
+    let palette = groove_shell_service::palette(state.config.theme());
     let (home, hooks) = (state.env.home.clone(), hooks(spawner, generation));
     spawner.spawn(Box::pin(async move {
         let size = (to, cols, rows);
@@ -88,16 +88,12 @@ fn hooks(spawner: &dyn Spawner, generation: u64) -> Hooks {
     }));
     let on_exit = Box::new(move |_code| {
         sink.deliver(Box::new(
-            move |state: &mut AppState, services: &Services, spawner: &dyn Spawner| {
+            move |state: &mut AppState, _: &Services, spawner: &dyn Spawner| {
                 if state.config.sign_in == generation {
                     state.config.login = None;
                 }
                 match state.config.signing {
                     SignIn::Claude => check(state, spawner),
-                    SignIn::Inc => {
-                        let read = crate::alert::Command::Read;
-                        crate::alert::dispatch(read, state, services, spawner);
-                    }
                 }
             },
         ));

@@ -51,7 +51,7 @@ impl State {
         self.keep(&path);
         if stream {
             for one in touched {
-                self.changes.edited(&path, one, &new);
+                self.own.changes.edited(&path, one, &new);
             }
         }
         Some(path)
@@ -71,7 +71,7 @@ impl State {
         }
         open.take(&read.aligned);
         if self.holds(worktree) && self.commit.is_none() {
-            self.changes.replace(read.aligned);
+            self.own.changes.replace(read.aligned);
         }
     }
 
@@ -92,7 +92,7 @@ impl State {
         if self.commit.is_some() {
             return None;
         }
-        let painted = self.coloured.get(path)?;
+        let painted = self.own.coloured.get(path)?;
         Some(from_documents(
             path,
             painted.old.clone(),

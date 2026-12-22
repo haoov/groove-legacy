@@ -1,6 +1,6 @@
 //! What the agent tells the task's own source: the hours it took, and that it is done.
 
-use groove_types::{ExternalId, SessionKind};
+use groove_types::ExternalId;
 
 use super::Write;
 use crate::asker::Asker;
@@ -31,21 +31,17 @@ pub(super) fn finish(
     crate::task::finish(state, services, spawner, &session, asker);
 }
 
-/// The explorer made the session of the task the write names.
-pub(super) fn adopt(state: &mut AppState, spawner: &dyn Spawner, write: Write) {
+/// The task the write names bound to the write's own session.
+pub(super) fn bind(state: &mut AppState, spawner: &dyn Spawner, write: Write) {
     let key = match groove_types::TaskKey::referenced(write.text("task").unwrap_or_default()) {
         Ok(key) => key,
         Err(e) => return write.reply.failed(e.to_string()),
     };
     let session = write.session.clone();
-    crate::task::adopt(state, spawner, &session, key, Asker::Agent(write.reply));
+    crate::task::bind(state, spawner, &session, key, Asker::Agent(write.reply));
 }
 
 /// The task the write's own session works.
 fn worked(state: &AppState, write: &Write) -> Option<ExternalId> {
-    let open = state.session.get(&write.session)?;
-    match &open.session.kind {
-        SessionKind::Task { external_id } => Some(external_id.clone()),
-        _ => None,
-    }
+    state.session.get(&write.session)?.session.task().cloned()
 }

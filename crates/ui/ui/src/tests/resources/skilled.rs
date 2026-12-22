@@ -4,9 +4,9 @@ use super::fixture::opened;
 use super::*;
 use crate::input::Input;
 use crate::tests::click;
-use crate::{Losing, Of};
+use crate::{Asking, Of};
 
-fn skill(name: &str, resources: &[&str]) -> groove_types::Skill {
+pub(super) fn skill(name: &str, resources: &[&str]) -> groove_types::Skill {
     groove_types::Skill {
         id: format!("groove:{name}"),
         plugin: "groove".into(),
@@ -14,7 +14,7 @@ fn skill(name: &str, resources: &[&str]) -> groove_types::Skill {
         description: "What it does.".into(),
         hint: String::new(),
         label: name.into(),
-        kinds: Vec::new(),
+        bound: None,
         resources: resources.iter().map(|one| one.to_string()).collect(),
         editable: false,
         enabled: true,
@@ -61,18 +61,19 @@ fn a_resource_row_offers_the_skills_of_its_kind_sent_with_the_resource() {
 }
 
 #[test]
-fn an_object_tab_opens_no_menu() {
+fn an_open_object_s_row_opens_its_own_menu_and_not_the_skills() {
     let (mut app, mut ui) = opened();
     skilled(&mut app);
     let (_, hits) = drawn(&app, &ui);
     let rect = hits.rect_of(&Target::ResourceTab(0)).expect("the tab");
     let (x, y) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
     crate::input::handle(Input::Menu { x, y }, &mut ui, &app, &hits, window());
-    assert!(ui.menu().is_none());
+    let of = ui.menu().map(|one| &one.of);
+    assert!(matches!(of, Some(crate::Of::Object(0))), "{of:?}");
 }
 
 #[test]
-fn a_pod_s_row_offers_its_shell_then_its_delete_asked_in_its_place() {
+fn a_pod_s_row_offers_its_shell_then_its_delete_asked_in_a_popup() {
     let (mut app, mut ui) = listing();
     app.skill.skills = vec![skill("save-task", &[])];
     let row = Target::ResourceRow("shop/api-0".into());
@@ -83,8 +84,8 @@ fn a_pod_s_row_offers_its_shell_then_its_delete_asked_in_its_place() {
     assert_eq!(rows, ["shell", "delete"], "no scale, no restart, no skill");
     picked(&app, &mut ui, 1);
     let (texts, hits) = drawn(&app, &ui);
-    assert!(texts.iter().any(|one| one == "delete api-0?"), "{texts:?}");
-    let yes = hits.rect_of(&Target::Discard).expect("the delete answer");
+    assert!(texts.iter().any(|one| one == "pod/api-0"), "{texts:?}");
+    let yes = hits.rect_of(&Target::Confirm).expect("the delete answer");
     let sent = click(yes, &mut ui, &app, &hits);
     let [Command::Cluster(cluster::Command::Delete { target, .. })] = sent.as_slice() else {
         panic!("one delete: {sent:?}");
@@ -104,8 +105,7 @@ fn a_pod_s_shell_opens_the_drawer_with_the_keys_going_to_it() {
     };
     assert_eq!(pod.label(), "staging · shop/pods/api-0");
     assert!(container.is_none(), "kubectl picks the container");
-    assert!(ui.session.manual, "the drawer is open");
-    assert_eq!(ui.focus, crate::Focus::Terminal);
+    assert_eq!(ui.focus, crate::Focus::Drawer);
 }
 
 /// The listing turned to the deployments of `shop`: `api` alone, ready on one of two.
@@ -140,7 +140,7 @@ fn picked(app: &AppState, ui: &mut Ui, at: usize) -> Vec<Command> {
 }
 
 #[test]
-fn a_deployment_s_row_asks_its_restart_in_its_place_and_restart_sends_it() {
+fn a_deployment_s_row_asks_its_restart_in_a_popup_and_restart_sends_it() {
     let (app, mut ui) = deployments();
     let row = Target::ResourceRow("shop/api".into());
     let Some(of) = menu_on(&app, &mut ui, &row) else {
@@ -149,17 +149,39 @@ fn a_deployment_s_row_asks_its_restart_in_its_place_and_restart_sends_it() {
     let rows = crate::views::overlays::actions::rows(&of);
     assert_eq!(rows, ["scale", "restart", "delete"]);
     assert!(picked(&app, &mut ui, 1).is_empty(), "nothing written yet");
-    assert!(matches!(ui.losing(), Some(Losing::Row(_))));
+    assert!(matches!(ui.asking(), Some(Asking::Row(_))));
     let (texts, hits) = drawn(&app, &ui);
-    assert!(texts.iter().any(|one| one == "restart api?"), "{texts:?}");
-    let yes = hits.rect_of(&Target::Discard).expect("the restart answer");
+    assert!(texts.iter().any(|one| one == "deployment/api"), "{texts:?}");
+    let yes = hits.rect_of(&Target::Confirm).expect("the restart answer");
     let sent = click(yes, &mut ui, &app, &hits);
     let [Command::Cluster(cluster::Command::Restart { session, target })] = sent.as_slice() else {
         panic!("one restart: {sent:?}");
     };
     assert_eq!(session.as_str(), "a");
     assert_eq!(target.label(), "staging · shop/deployments/api");
-    assert!(ui.losing().is_none());
+    assert!(ui.asking().is_none());
+}
+
+#[test]
+fn enter_answers_the_popup_and_a_click_outside_keeps() {
+    let (app, mut ui) = deployments();
+    menu_on(&app, &mut ui, &Target::ResourceRow("shop/api".into()));
+    picked(&app, &mut ui, 1);
+    let (_, hits) = drawn(&app, &ui);
+    let row = hits.rect_of(&Target::ResourceRow("shop/api".into()));
+    let outside = row.expect("the row under the popup");
+    assert!(click(outside, &mut ui, &app, &hits).is_empty());
+    assert!(ui.asking().is_none(), "a click outside keeps");
+    menu_on(&app, &mut ui, &Target::ResourceRow("shop/api".into()));
+    picked(&app, &mut ui, 1);
+    let sent = crate::tests::press(Key::Enter, Default::default(), &mut ui, &app);
+    assert!(
+        matches!(
+            sent.as_slice(),
+            [Command::Cluster(cluster::Command::Restart { .. })]
+        ),
+        "{sent:?}"
+    );
 }
 
 #[test]
@@ -168,9 +190,9 @@ fn keep_leaves_the_deployment_as_it_is() {
     menu_on(&app, &mut ui, &Target::ResourceRow("shop/api".into()));
     picked(&app, &mut ui, 0);
     let (_, hits) = drawn(&app, &ui);
-    let keep = hits.rect_of(&Target::Keep).expect("the keep answer");
+    let keep = hits.rect_of(&Target::Cancel).expect("the keep answer");
     assert!(click(keep, &mut ui, &app, &hits).is_empty());
-    assert!(ui.losing().is_none());
+    assert!(ui.asking().is_none());
 }
 
 #[test]
@@ -179,7 +201,7 @@ fn a_scale_starts_from_the_count_the_row_wants_and_steps_before_it_is_sent() {
     menu_on(&app, &mut ui, &Target::ResourceRow("shop/api".into()));
     picked(&app, &mut ui, 0);
     let (texts, _) = drawn(&app, &ui);
-    for shown in ["scale api to", "2"] {
+    for shown in ["deployment/api", "2"] {
         assert!(texts.iter().any(|one| one == shown), "{shown}: {texts:?}");
     }
     for by in [1, 1, -1] {
@@ -188,7 +210,7 @@ fn a_scale_starts_from_the_count_the_row_wants_and_steps_before_it_is_sent() {
         assert!(click(step, &mut ui, &app, &hits).is_empty());
     }
     let (_, hits) = drawn(&app, &ui);
-    let yes = hits.rect_of(&Target::Discard).expect("the scale answer");
+    let yes = hits.rect_of(&Target::Confirm).expect("the scale answer");
     let sent = click(yes, &mut ui, &app, &hits);
     let [Command::Cluster(cluster::Command::Scale { replicas, .. })] = sent.as_slice() else {
         panic!("one scale: {sent:?}");
@@ -209,4 +231,28 @@ fn a_scale_to_none_offers_no_step_down() {
     let (texts, hits) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "0"), "{texts:?}");
     assert!(hits.rect_of(&Target::Step(-1)).is_none());
+}
+
+#[test]
+fn the_popup_widens_to_show_a_long_name_whole_its_place_under_it() {
+    use crate::views::session::resources::{Link, Write, Written};
+    let (app, mut ui) = deployments();
+    let name = "billing-reconciliation-worker-with-a-very-long-name-0123456789abcdef";
+    let link = Link {
+        context: "staging".into(),
+        kind: kind("apps", "Deployment", "deployments", true),
+        namespace: Some("shop".into()),
+        name: name.into(),
+    };
+    ui.ask(Asking::Row(Box::new(Written {
+        session: app.session.selected.clone().expect("a session"),
+        uid: "shop/long".into(),
+        link,
+        write: Write::Restart,
+        resources: Vec::new(),
+    })));
+    let (texts, _) = drawn(&app, &ui);
+    for shown in [format!("deployment/{name}"), "staging · shop".to_string()] {
+        assert!(texts.contains(&shown), "{shown}: {texts:?}");
+    }
 }

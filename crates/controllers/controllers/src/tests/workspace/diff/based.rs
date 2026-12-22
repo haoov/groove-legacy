@@ -21,9 +21,9 @@ fn the_base_mode_holds_what_the_branch_committed_and_working_does_not() {
     );
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "working holds only what is uncommitted: {:?}",
-        state.workspace.files
+        state.workspace.own.files
     );
 
     dispatch(
@@ -35,9 +35,9 @@ fn the_base_mode_holds_what_the_branch_committed_and_working_does_not() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.pending.is_empty() && !s.workspace.files.is_empty()
+        s.pending.is_empty() && !s.workspace.own.files.is_empty()
     });
-    let files = &state.workspace.files;
+    let files = &state.workspace.own.files;
     assert_eq!(files.len(), 1, "{files:?}");
     assert_eq!(files[0].path, "a.txt");
     assert_eq!(files[0].status, FileStatus::Modified);
@@ -66,10 +66,11 @@ fn the_base_mode_holds_what_is_uncommitted_as_well() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.pending.is_empty() && s.workspace.files.len() > 1
+        s.pending.is_empty() && s.workspace.own.files.len() > 1
     });
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|file| file.path.as_str())

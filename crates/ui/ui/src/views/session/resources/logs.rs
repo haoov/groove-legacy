@@ -6,27 +6,31 @@ use groove_types::{LogKey, LogRange, LogSource, PodPart};
 use super::opened::Opened;
 
 /// Which of the tab's views shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum View {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ObjectView {
     #[default]
     Describe,
     Yaml,
     Logs,
     Resources,
+    Schema,
+    Diff,
 }
 
-impl View {
+impl ObjectView {
     /// Whether the editor draws it.
     pub fn edits(self) -> bool {
-        matches!(self, View::Yaml | View::Logs)
+        matches!(self, ObjectView::Yaml | ObjectView::Logs)
     }
 
     pub fn label(self) -> &'static str {
         match self {
-            View::Describe => "describe",
-            View::Yaml => "yaml",
-            View::Logs => "logs",
-            View::Resources => "resources",
+            ObjectView::Describe => "describe",
+            ObjectView::Yaml => "yaml",
+            ObjectView::Logs => "logs",
+            ObjectView::Resources => "resources",
+            ObjectView::Schema => "schema",
+            ObjectView::Diff => "diff",
         }
     }
 }
@@ -49,6 +53,10 @@ pub struct LogsUi {
     pub range: LogRange,
     /// The view stays on the last line as lines land.
     pub following: bool,
+    /// The log's rows, kept across frames.
+    pub counted: crate::grid::Counted,
+    /// The last frame's row height and rows in sight, to count the lines under them.
+    pub sight: std::cell::Cell<(f32, usize)>,
 }
 
 impl Default for LogsUi {
@@ -58,6 +66,8 @@ impl Default for LogsUi {
             previous: false,
             range: LogRange::Since(900),
             following: true,
+            counted: crate::grid::Counted::default(),
+            sight: std::cell::Cell::default(),
         }
     }
 }

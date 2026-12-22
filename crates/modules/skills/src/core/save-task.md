@@ -1,7 +1,7 @@
 ---
 name: save-task
 description: Land the work on a task — commit, push, open or update the MR on every worktree that has work, and bring the task itself up to date. Use when the user says to save the work, ship it, or to commit and push and update the ticket.
-groove-kinds: task
+groove-task: bound
 groove-label: save task
 groove-hint: Commit, push, MR, and update the task.
 ---
@@ -16,7 +16,7 @@ Steps 6 to 9 run once for the task.
    task has, and what each one carries.
 2. Name the worktrees that have work and what each will get, in one line, then
    go. Work through them one at a time and finish a worktree before starting the
-   next, so an approval always belongs to the branch you just named.
+   next, so each result belongs to the branch you just named.
 
 Per worktree with work:
 
@@ -35,8 +35,6 @@ Then once, for the task:
    one still unset that the work now gives a value. Leave the rest alone.
 8. `log_task_hours` — it hands the source what the clock measured and has not
    told it yet.
-9. `log_work` — one entry, what someone coming back needs from this landing: why
-   when it is not plain, and the MR link when this landing opened the MR.
 
 A worktree with nothing to do is skipped, not reported as a failure.
 

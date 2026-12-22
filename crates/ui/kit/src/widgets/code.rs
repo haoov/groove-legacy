@@ -1,114 +1,97 @@
-//! A row of the code surface: a line of code, a banner across the width, or a file's head.
+//! What stands left of a line of code: the number cells, its marks' and folds' columns.
 
-mod faults;
-mod gutter;
-mod head;
-mod outline;
-mod paint;
-
-use groove_gfx::{Color, Rect};
-use groove_types::{Highlight, Severity};
-
-pub use self::gutter::{Block, Gutters};
+use groove_gfx::{Edges, Rect};
 
 use crate::base::ctx::{App, Ctx};
+use crate::base::style::Role;
 
-/// What a line's notes say in its marks' column.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tile {
-    /// How many open notes stand on it.
-    Open(usize),
-    /// Only resolved ones.
-    Resolved,
+/// The gutter a surface asks for: how many number columns, and their longest number.
+#[derive(Debug, Clone, Copy)]
+pub struct Gutters {
+    pub cells: usize,
+    pub digits: usize,
+    /// A column before the numbers for the marks a line carries.
+    pub marks: bool,
+    /// A column after the numbers for the caret that folds a block.
+    pub folds: bool,
 }
 
-/// One row of code; `T` is what a click on its blame opens.
-pub struct Code<'a, T> {
-    pub gutters: &'a [&'a str],
-    pub text: &'a str,
-    pub spans: &'a [Highlight],
-    pub ground: Option<Color>,
-    /// The colour of a changed row's numbers.
-    pub gutter: Option<Color>,
-    /// A bar at the row's left edge, for what a gutter number cannot say.
-    pub mark: Option<Color>,
-    pub banner: bool,
-    pub head: bool,
-    /// Which of its head's rows this one is, and how many the head takes.
-    pub part: (usize, usize),
-    /// What a head's file added and removed, and its errors and warnings.
-    pub counts: Option<(u32, u32)>,
-    pub tally: Option<(u32, u32)>,
-    /// The notes a line carries, in its marks' column, and what a click on them opens.
-    pub tile: Option<(Tile, Option<T>)>,
-    /// A side of a split row with no line on it.
-    pub empty: bool,
-    pub folded: bool,
-    pub read: bool,
-    /// In characters.
-    pub caret: Option<usize>,
-    /// From, to, and whether it runs past the line.
-    pub held: Option<(usize, usize, bool)>,
-    /// In columns of the text.
-    pub found: &'a [(usize, usize)],
-    pub words: &'a [(usize, usize)],
-    pub word: Option<Color>,
-    pub standing: Option<(usize, usize)>,
-    /// What a language server found, in columns of the text.
-    pub faults: &'a [(usize, usize, Severity)],
-    pub noted: bool,
-    pub blame: Option<(&'a str, Option<T>)>,
-    pub outline: Outline<'a, T>,
+/// The gutter block, measured once for the surface.
+#[derive(Debug, Clone, Copy)]
+pub struct Block {
+    cells: usize,
+    pub width: f32,
+    /// The marks' column, before the numbers; none when the surface has no marks.
+    pub mark: f32,
+    /// The folds' column, after the numbers; none when the surface folds nothing.
+    pub fold: f32,
 }
 
-/// What the editor draws about a line besides its text.
-pub struct Outline<'a, T> {
-    /// Where the word the caret rests in stands on this line, in columns of the text.
-    pub occurs: &'a [(usize, usize)],
-    /// The columns a scope's guide runs down.
-    pub guides: &'a [usize],
-    /// The block the line opens: whether it is folded, the lines it hides, what its caret does.
-    pub fold: Option<(bool, usize, T)>,
-}
-
-impl<T> Default for Outline<'_, T> {
-    fn default() -> Self {
+impl Block {
+    pub fn of<A: App>(ctx: &mut Ctx<'_, A>, gutters: Gutters) -> Self {
+        let numbers = ctx.styles.code(Role::Ghost);
+        let widest = "0".repeat(gutters.digits);
         Self {
-            occurs: &[],
-            guides: &[],
-            fold: None,
+            cells: gutters.cells,
+            width: ctx.measure(&widest, &numbers),
+            mark: match gutters.marks {
+                true => ctx.tokens.icon + ctx.tokens.xs,
+                false => 0.0,
+            },
+            fold: match gutters.folds {
+                true => ctx.tokens.small + ctx.tokens.sm,
+                false => 0.0,
+            },
         }
     }
+
+    /// The rect number cell `at` of a row in `line` stands in.
+    pub fn cell<A: App>(&self, ctx: &Ctx<'_, A>, line: Rect, at: usize) -> Rect {
+        let small = ctx.tokens.sm;
+        let x = line.x + small + self.mark + at as f32 * (self.width + small);
+        Rect::new(x, line.y, self.width, line.h)
+    }
+
+    /// Where the last number cell ends, which every number is right-aligned to.
+    pub fn numbers_end<A: App>(&self, ctx: &Ctx<'_, A>, rect: Rect) -> f32 {
+        if self.cells == 0 {
+            return rect.x;
+        }
+        let small = ctx.tokens.sm;
+        let before = (self.width + small) * (self.cells - 1) as f32;
+        rect.x + small + self.mark + before + self.width
+    }
+
+    /// Where a line's marks stand, before its numbers.
+    pub fn marked<A: App>(&self, ctx: &Ctx<'_, A>, line: Rect) -> Rect {
+        Rect::new(line.x + ctx.tokens.sm, line.y, self.mark, line.h)
+    }
+
+    /// Where a line's text starts, past every gutter and the hairline.
+    pub fn content<A: App>(&self, ctx: &Ctx<'_, A>, rect: Rect) -> f32 {
+        if self.cells == 0 {
+            return rect.x;
+        }
+        let small = ctx.tokens.sm;
+        let block = (self.width + small) * self.cells as f32;
+        rect.x + small + self.mark + block + self.fold + ctx.tokens.md
+    }
+
+    /// Where a line's fold caret stands, between its numbers and the rule.
+    pub fn folding<A: App>(&self, ctx: &Ctx<'_, A>, line: Rect) -> Rect {
+        let x = self.numbers_end(ctx, line) + ctx.tokens.sm;
+        Rect::new(x, line.y, ctx.tokens.small, line.h)
+    }
 }
 
-/// The row in `line`, its text scrolled `across` to the left.
-pub fn draw<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    line: Rect,
-    code: &Code<'_, A::Target>,
-    gutter: Block,
-    across: f32,
-) {
-    if code.head {
-        return head::head(ctx, line, code);
-    }
-    if code.banner {
-        return paint::banner(ctx, line, code.text);
-    }
-    paint::coded(ctx, line, code, gutter, across);
-}
-
-/// The whole head a head row is part `at` of, `rows` rows tall.
-pub fn head_of(line: Rect, (at, rows): (usize, usize)) -> Rect {
-    Rect {
-        y: line.y - at as f32 * line.h,
-        h: line.h * rows.max(1) as f32,
-        ..line
-    }
-}
-
-/// Where a head row carries the mark that says its file is read.
-pub fn head_mark<A: App>(ctx: &Ctx<'_, A>, line: Rect) -> Rect {
-    let size = ctx.tokens.icon;
-    crate::shape::box_in(line, line.right() - ctx.tokens.md - size, size)
+/// Where a line's text stands, scrolled `across` to the left, and the room it is clipped to.
+pub fn rooms<A: App>(ctx: &Ctx<'_, A>, line: Rect, gutter: Block, across: f32) -> (Rect, Rect) {
+    let at = gutter.content(ctx, line);
+    let room = line.pad(Edges::across(at - line.x, 0.0));
+    let rect = Rect {
+        x: room.x - across,
+        w: room.w + across,
+        ..room
+    };
+    (rect, room)
 }

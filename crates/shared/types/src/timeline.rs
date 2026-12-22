@@ -1,7 +1,7 @@
 use crate::{SessionId, Timestamp};
 
 /// What a line of the log is: what a session did to its own work, never a tool on a file.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TimelineKind {
     TurnStart,
@@ -19,15 +19,13 @@ pub enum TimelineKind {
     RepoAdded,
     WorktreeAdded,
     WorktreeRemoved,
-    RoutineRan,
-    RoutineEnded,
     ClusterRead,
     ClusterWrite,
 }
 
 impl TimelineKind {
     /// Every kind, for a reader that walks them all.
-    pub const ALL: [TimelineKind; 19] = [
+    pub const ALL: [TimelineKind; 17] = [
         TimelineKind::TurnStart,
         TimelineKind::TurnEnd,
         TimelineKind::Commit,
@@ -43,8 +41,6 @@ impl TimelineKind {
         TimelineKind::RepoAdded,
         TimelineKind::WorktreeAdded,
         TimelineKind::WorktreeRemoved,
-        TimelineKind::RoutineRan,
-        TimelineKind::RoutineEnded,
         TimelineKind::ClusterRead,
         TimelineKind::ClusterWrite,
     ];
@@ -66,8 +62,6 @@ impl TimelineKind {
             TimelineKind::RepoAdded => "repo added",
             TimelineKind::WorktreeAdded => "worktree added",
             TimelineKind::WorktreeRemoved => "worktree removed",
-            TimelineKind::RoutineRan => "routine ran",
-            TimelineKind::RoutineEnded => "routine ended",
             TimelineKind::ClusterRead => "cluster read",
             TimelineKind::ClusterWrite => "cluster write",
         }
@@ -91,8 +85,6 @@ impl TimelineKind {
             TimelineKind::RepoAdded => "repo_added",
             TimelineKind::WorktreeAdded => "worktree_added",
             TimelineKind::WorktreeRemoved => "worktree_removed",
-            TimelineKind::RoutineRan => "routine_ran",
-            TimelineKind::RoutineEnded => "routine_ended",
             TimelineKind::ClusterRead => "cluster_read",
             TimelineKind::ClusterWrite => "cluster_write",
         }

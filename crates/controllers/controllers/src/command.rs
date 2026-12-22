@@ -1,5 +1,5 @@
 use crate::{
-    AppState, Services, Spawner, agent, alert, cluster, config, delivery, session, shell, task,
+    AppState, Services, Spawner, agent, cluster, config, delivery, plan, session, shell, task,
     workspace,
 };
 
@@ -14,11 +14,11 @@ pub enum Command {
     Shell(shell::Command),
     Config(config::Command),
     Cluster(cluster::Command),
-    Alert(alert::Command),
+    Plan(plan::Command),
 }
 
 impl Command {
-    /// `controller.function`: the palette entry, the tool name, the timeline label.
+    /// `controller.function`: the `:` command's id, the tool name, the timeline label.
     pub fn id(&self) -> &'static str {
         match self {
             Command::Task(c) => c.id(),
@@ -29,7 +29,7 @@ impl Command {
             Command::Shell(c) => c.id(),
             Command::Config(c) => c.id(),
             Command::Cluster(c) => c.id(),
-            Command::Alert(c) => c.id(),
+            Command::Plan(c) => c.id(),
         }
     }
 }
@@ -50,6 +50,6 @@ pub fn dispatch(
         Command::Shell(c) => shell::dispatch(c, state, services, spawner),
         Command::Config(c) => config::dispatch(c, state, services, spawner),
         Command::Cluster(c) => cluster::dispatch(c, state, services, spawner),
-        Command::Alert(c) => alert::dispatch(c, state, services, spawner),
+        Command::Plan(c) => plan::dispatch(c, state, services, spawner),
     }
 }

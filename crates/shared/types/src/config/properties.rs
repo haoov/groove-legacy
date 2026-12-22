@@ -16,7 +16,7 @@ pub struct PropertyNames {
     pub estimate: Option<String>,
     #[serde(default)]
     pub estimate_unit: EstimateUnit,
-    /// Where `task.log_hours` adds what Groove measured.
+    /// Where `log_task_hours` adds what Groove measured.
     #[serde(default)]
     pub logged: Option<String>,
     #[serde(default)]

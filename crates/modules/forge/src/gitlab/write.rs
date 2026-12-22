@@ -84,6 +84,12 @@ impl Gitlab {
         if range {
             sent["to"] = at.to.into();
         }
+        let url = super::lines::url(&self.host, repo, number);
+        let diffs = self.api.beside().get(&url).await.unwrap_or_default();
+        if let Some(diff) = super::lines::diff_of(&diffs, at.path) {
+            sent["old"] = super::lines::old_of(diff, at.from).into();
+            sent["endOld"] = super::lines::old_of(diff, at.to).filter(|_| range).into();
+        }
         self.sent(&query::note_on_line(range), sent, "createLatestDiffNote")
             .await
     }
@@ -106,6 +112,18 @@ impl Gitlab {
         let sent = serde_json::json!({ "thread": thread, "resolve": resolve });
         self.sent(&query::resolve(), sent, "discussionToggleResolve")
             .await
+    }
+
+    /// One note written again, by its global id.
+    pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
+        let sent = serde_json::json!({ "note": note, "body": body });
+        self.sent(&query::edit_note(), sent, "updateNote").await
+    }
+
+    /// One note taken away, by its global id.
+    pub async fn delete_note(&self, note: &str) -> Result<()> {
+        let sent = serde_json::json!({ "note": note });
+        self.sent(&query::delete_note(), sent, "destroyNote").await
     }
 
     /// A comment on the merge request itself, under no discussion.

@@ -1,38 +1,28 @@
-//! The sidebar from the keyboard: the arrows, Enter, Space, the folds, the lists, the box.
+//! The sidebar from the keyboard: the arrows, Enter, the folds, the lists, the box.
 
-use groove_controllers::{Command, workspace};
-use groove_types::{CommitEntry, Timestamp};
+use groove_controllers::Command;
 
 use super::*;
 use crate::Focus;
 use crate::input::Modifiers;
 use crate::tests::sidebar_ui;
-use crate::views::session::Pane;
+use crate::views::session::aside::held;
 
 fn key(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     press(key, Modifiers::default(), ui, app)
 }
 
 #[test]
-fn the_arrows_walk_the_changed_files_and_space_stages_one() {
+fn the_arrows_walk_the_changed_files_and_enter_hands_over_the_keys() {
     let app = with_files(&["a.rs", "b.rs"]);
     let mut ui = sidebar_ui();
     let moved = key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("a.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("a.rs".into())));
     assert!(moved.is_empty(), "the arrows only stand on a file");
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("b.rs".into())));
-    let staged = key(Key::Char(' '), &mut ui, &app);
-    assert!(matches!(
-        &staged[..],
-        [Command::Workspace(workspace::Command::Stage { path })] if path == "b.rs"
-    ));
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
     key(Key::Enter, &mut ui, &app);
-    assert_eq!(
-        ui.focus,
-        Focus::Workspace,
-        "Enter hands the keys to the code"
-    );
+    assert_eq!(ui.focus, Focus::Middle, "Enter hands the keys to the code");
 }
 
 #[test]
@@ -40,12 +30,12 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
     let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
     ui.focus = Focus::Sidebar;
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::Dir("src".into())));
+    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
     key(Key::Right, &mut ui, &app);
     assert!(ui.session.opened.contains("src"), "opened");
     key(Key::Down, &mut ui, &app);
     assert_eq!(
-        ui.hover,
+        held(&app, &ui),
         Some(Target::File("src/one.rs".into())),
         "into the folder"
     );
@@ -53,7 +43,7 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
     key(Key::Left, &mut ui, &app);
     assert!(!ui.session.opened.contains("src"), "shut");
     key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::File("top.rs".into())));
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
     let opened = key(Key::Enter, &mut ui, &app);
     assert!(
         opened.iter().any(|one| one.id() == "workspace.open_file"),
@@ -62,47 +52,40 @@ fn in_the_tree_left_and_right_fold_a_folder_and_enter_opens_a_file() {
 }
 
 #[test]
-fn the_commits_and_the_lists_are_walked_too() {
-    let mut app = with_files(&["a.rs"]);
-    app.workspace.log = vec![CommitEntry {
-        sha: "abc".into(),
-        short_sha: "abc".into(),
-        message: "feat: one".into(),
-        author: "T".into(),
-        at: Timestamp::new(0),
-        is_base: false,
-    }];
-    let mut ui = sidebar_ui();
-    key(Key::Char(']'), &mut ui, &app);
-    assert_eq!(ui.session.pane, Pane::Commits);
-    key(Key::Down, &mut ui, &app);
-    assert_eq!(ui.hover, Some(Target::Commit("abc".into())));
-    let shown = key(Key::Enter, &mut ui, &app);
-    assert_eq!(shown[0].id(), "workspace.open_commit");
-    key(Key::Char('['), &mut ui, &app);
-    assert_eq!(ui.session.pane, Pane::Files);
-}
-
-#[test]
-fn while_the_path_is_typed_the_arrows_walk_its_matches() {
-    let app = with_files(&["src/alpha.rs", "src/beta.rs"]);
-    let mut ui = sidebar_ui();
-    ui.session.bar.open(crate::views::session::Term::Path);
-    crate::tests::typed("rs", &mut ui, &app);
-    key(Key::Down, &mut ui, &app);
-    key(Key::Down, &mut ui, &app);
+fn j_walks_the_worktree_l_opens_the_folder_and_h_goes_up_then_shuts_it() {
+    let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
+    ui.focus = Focus::Sidebar;
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::Dir("src".into())));
+    key(Key::Char('l'), &mut ui, &app);
+    assert!(ui.session.opened.contains("src"), "l opens it");
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("src/one.rs".into())));
+    key(Key::Char('h'), &mut ui, &app);
     assert_eq!(
-        ui.hover,
-        Some(Target::File("src/beta.rs".into())),
-        "the second match"
+        held(&app, &ui),
+        Some(Target::Dir("src".into())),
+        "h goes up"
     );
-    assert!(ui.session.bar.typing.is_some(), "the bar keeps the keys");
-    let opened = key(Key::Enter, &mut ui, &app);
-    assert!(
-        opened.iter().any(|one| one.id() == "workspace.open_file"),
-        "{opened:?}"
-    );
-    assert!(ui.session.bar.typing.is_none(), "Enter leaves the bar");
+    assert!(ui.session.opened.contains("src"));
+    key(Key::Char('h'), &mut ui, &app);
+    assert!(!ui.session.opened.contains("src"), "h shuts it");
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
+    assert_eq!(ui.focus, Focus::Sidebar, "the keys stay");
+}
+
+#[test]
+fn the_file_held_stays_held_when_files_arrive_above_it() {
+    let app = with_files(&["b.rs", "c.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Char('j'), &mut ui, &app);
+    key(Key::Char('j'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("c.rs".into())));
+    let app = with_files(&["a.rs", "b.rs", "c.rs"]);
+    assert_eq!(held(&app, &ui), Some(Target::File("c.rs".into())));
+    key(Key::Char('k'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
 }
 
 #[test]
@@ -111,7 +94,7 @@ fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
     crate::tests::shows(&mut app, "a.rs", "a\n", "a\nb\n");
     crate::tests::shows(&mut app, "b.rs", "c\n", "c\nd\n");
     let mut ui = Ui::default();
-    (ui.session.tab, ui.focus) = (Tab::Files, Focus::Workspace);
+    (ui.session.view, ui.focus) = (View::Files, Focus::Middle);
     let ctrl = Modifiers {
         ctrl: true,
         ..Modifiers::default()
@@ -126,4 +109,45 @@ fn ctrl_tab_walks_the_open_files_and_ctrl_w_closes_the_active_one() {
         closed.iter().any(|one| one.id() == "workspace.close_file"),
         "{closed:?}"
     );
+}
+
+#[test]
+fn o_opens_the_file_held_and_the_sidebar_keeps_the_keys() {
+    let app = with_files(&["a.rs", "b.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Down, &mut ui, &app);
+    let entered = key(Key::Enter, &mut ui.clone(), &app);
+    let opened = key(Key::Char('o'), &mut ui, &app);
+    assert!(!opened.is_empty() && opened == entered, "{opened:?}");
+    assert_eq!(ui.focus, Focus::Sidebar);
+    key(Key::Down, &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("b.rs".into())));
+}
+
+#[test]
+fn shift_y_copies_the_held_file_s_absolute_path_and_t_lists_the_change_as_a_tree() {
+    let app = with_files(&["a.rs", "b.rs"]);
+    let mut ui = sidebar_ui();
+    key(Key::Down, &mut ui, &app);
+    let root = app.session.selected_worktree().map(|one| one.path.clone());
+    let text = format!("{}/a.rs", root.expect("a worktree"));
+    let copied = groove_controllers::workspace::Command::CopyText { text };
+    assert_eq!(
+        key(Key::Char('Y'), &mut ui, &app),
+        [Command::Workspace(copied)]
+    );
+    let flat = ui.session.flat;
+    key(Key::Char('t'), &mut ui, &app);
+    assert_eq!(ui.session.flat, !flat);
+}
+
+#[test]
+fn r_names_the_held_file_again_in_the_tree() {
+    let (app, mut ui) = super::explorer::browsing(&["src/one.rs", "top.rs"]);
+    ui.focus = Focus::Sidebar;
+    key(Key::Char('G'), &mut ui, &app);
+    assert_eq!(held(&app, &ui), Some(Target::File("top.rs".into())));
+    key(Key::Char('r'), &mut ui, &app);
+    let naming = ui.session.naming.as_ref().expect("the name field");
+    assert_eq!(naming.field.text(), "top.rs");
 }

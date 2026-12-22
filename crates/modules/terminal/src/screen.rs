@@ -87,7 +87,7 @@ fn blank(palette: &AnsiPalette) -> ScreenCell {
     }
 }
 
-fn convert(cell: &Cell, overrides: &Colors, palette: &AnsiPalette) -> ScreenCell {
+pub(crate) fn convert(cell: &Cell, overrides: &Colors, palette: &AnsiPalette) -> ScreenCell {
     let flags = cell.flags;
     let mut fg = resolve(cell.fg, overrides, palette);
     let mut bg = match cell.bg {

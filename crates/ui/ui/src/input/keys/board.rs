@@ -1,84 +1,97 @@
-//! The keys of the board's columns: walk the rows, open one, let it go.
+//! The keys of the board's panel: walk the rows, switch the list, find, reorder, act, close.
 
-use groove_controllers::{AppState, Command};
+use groove_controllers::{AppState, Command, task};
 
 use super::super::{Key, Modifiers};
+use super::inputs::escaped;
 use crate::Ui;
-use crate::hit::{Hits, Scroller};
-use crate::views::board::List;
+use crate::hit::Hits;
+use crate::keymap::{Action, Keymap};
+use crate::views::board::{self, BoardPane, Find, Item};
 use groove_ui_kit::base::ctx::Metrics;
 
-/// A key while the board is up: the rail's when it has the keys, else the column's.
-pub(super) fn on_board(
+/// The chords that still act while the panel stands: itself, the palette and Settings.
+pub(super) fn reaches(action: Action) -> bool {
+    matches!(action, Action::Board | Action::Palette | Action::Settings)
+}
+
+/// A key while the panel has the keys: its find row's first while it types.
+pub(super) fn in_board(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Vec<Command> {
-    if ui.focus == crate::Focus::Rail {
-        return super::panes::in_rail(key, ui, app);
+    let typing = ui.board.find.as_ref().is_some_and(|one| one.typing);
+    let keymap = Keymap::of(app.config.config.as_ref());
+    if typing && let Some(commands) = found((key, mods), ui, &keymap) {
+        return commands;
     }
-    chosen((key, mods), ui, app, seen)
-}
-
-/// The column picked, or the review table: the arrows walk it, Enter goes, ctrl+Enter stays.
-fn chosen(
-    (key, mods): (Key, Modifiers),
-    ui: &mut Ui,
-    app: &AppState,
-    (hits, metrics): (&Hits, Metrics),
-) -> Vec<Command> {
-    let list = ui.board.list.unwrap_or(List::Review);
-    let rows = crate::views::board::spans(app, ui, list, &metrics.tokens());
-    let at = rows
-        .iter()
-        .position(|(one, ..)| ui.hover.as_ref() == Some(one));
     match key {
-        Key::Up | Key::Down => {
-            let next = match at {
-                None => (!rows.is_empty()).then_some(0),
-                at => super::panes::stepped(key, at, rows.len()),
-            };
-            if let Some(next) = next {
-                ui.hover = Some(rows[next].0.clone());
-                followed(ui, list, (&rows, next), hits);
+        Key::Escape if ui.board.find.is_some() => *ui.board.find = None,
+        Key::Escape => ui.board.open = false,
+        Key::Tab => {
+            let list = ui.board.list.stepped(!mods.shift);
+            ui.board.show(list);
+        }
+        Key::Char('f') if mods.ctrl => {
+            ui.board.find.get_or_insert_with(Find::default).typing = true;
+        }
+        Key::Up | Key::Down if mods.alt => return moved(ui, app, key == Key::Up),
+        Key::Enter => return crate::input::pointer::board_went(ui, app, mods.ctrl),
+        key if !mods.ctrl && !mods.alt => {
+            let act = super::grid::bare(key);
+            let keyed = act.and_then(|act| super::grid::keyed::<BoardPane>(act, ui, app, seen));
+            return keyed.unwrap_or_default();
+        }
+        _ => {}
+    }
+    Vec::new()
+}
+
+/// The find row typed in: Escape closes it, Enter hands the keys back, the rest edits it.
+fn found((key, mods): (Key, Modifiers), ui: &mut Ui, keymap: &Keymap) -> Option<Vec<Command>> {
+    let find = ui.board.find.as_mut()?;
+    match key {
+        Key::Escape if escaped(&mut find.query) => {}
+        Key::Escape => *ui.board.find = None,
+        Key::Enter => find.typing = false,
+        Key::Up | Key::Down | Key::Tab => return None,
+        key => {
+            let took = super::inputs::typing((key, mods), &mut find.query, keymap);
+            if took.changed {
+                ui.board.let_go();
             }
-            Vec::new()
+            return Some(took.sent);
         }
-        Key::Enter => match at.map(|at| rows[at].0.clone()) {
-            Some(target) => crate::input::pointer::opened_from_board(target, ui, !mods.ctrl),
-            None => Vec::new(),
-        },
-        Key::Escape => {
-            ui.hover = None;
-            Vec::new()
-        }
-        _ => Vec::new(),
     }
+    Some(Vec::new())
 }
 
-/// The column scrolled as little as it takes to show row `at` whole.
-fn followed(
-    ui: &mut Ui,
-    list: List,
-    (rows, at): (&[(crate::hit::Target, f32, f32)], usize),
-    hits: &Hits,
-) {
-    let extent = hits.extent(Scroller::Column(list as u8));
-    let total = rows.last().map_or(0.0, |(_, top, tall)| top + tall);
-    let room = (total - extent).max(0.0);
-    let (_, top, tall) = &rows[at];
-    let offset = ui.board.scroll(list).min(*top).max(top + tall - room);
-    ui.board.scrolled(list, offset.clamp(0.0, extent.max(0.0)));
-}
-
-/// The offset that shows row `at`, moved as little as it can be.
-pub(super) fn kept(offset: f32, (at, row): (usize, f32), (count, extent): (usize, f32)) -> f32 {
-    if extent <= 0.0 {
-        return 0.0;
+/// The task selected in Up next moved a row up or down the user's order, while no header sorts it.
+fn moved(ui: &mut Ui, app: &AppState, up: bool) -> Vec<Command> {
+    if ui.board.sort().is_some() {
+        return Vec::new();
     }
-    let room = count as f32 * row - extent;
-    let top = at as f32 * row;
-    let offset = offset.min(top);
-    offset.max(top + row - room).clamp(0.0, extent)
+    let items = board::items(app, ui);
+    let id = |at: usize| match items.get(at) {
+        Some(Item::Next(one, _)) => Some(one.external_id.clone()),
+        _ => None,
+    };
+    let Some(at) = board::selected(app, ui) else {
+        return Vec::new();
+    };
+    let Some(external_id) = id(at) else {
+        return Vec::new();
+    };
+    let before = match up {
+        true if at > 0 => id(at - 1),
+        false if at + 1 < items.len() => id(at + 2),
+        _ => return Vec::new(),
+    };
+    let landing = task::Landing {
+        external_id,
+        before,
+    };
+    vec![Command::Task(task::Command::Plan(landing))]
 }

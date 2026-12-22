@@ -1,11 +1,11 @@
-//! What the Resources tab reads: the contexts and namespaces picked, the kind, the search.
+//! What the Kubernetes mode reads: the contexts and namespaces picked, the kind, the search.
 
 use std::collections::BTreeSet;
 
+use crate::components::Input;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, cluster};
 use groove_types::{Attached, KubeKind, Timestamp, WatchKey};
-use groove_ui_kit::widgets::Field;
 
 /// The whole cluster, where a namespace would stand in a short label.
 pub const WHOLE_MARK: &str = "*";
@@ -13,62 +13,46 @@ pub const WHOLE_MARK: &str = "*";
 /// The whole cluster, as a name under its context.
 pub const WHOLE_NAME: &str = "whole cluster";
 
-/// The one reader the tab holds its watchers under.
+/// The one reader the Kubernetes mode holds its watchers under.
 pub const READER: &str = "resources";
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ResourcesUi {
+    /// The view a second pane pins the open object to.
+    pub pinned: Option<super::ObjectView>,
     /// What the pickers leave out; nothing left out is everything the session holds.
-    pub hidden_contexts: BTreeSet<String>,
+    pub hidden_contexts: groove_types::Stamped<BTreeSet<String>>,
     /// The namespaces picked; a context with none picked shows all it holds.
     pub picked: BTreeSet<Attached>,
     /// The kind picked in the sidebar; none is the pods.
     pub kind: Option<KubeKind>,
     /// The list's find bar: words narrow by name, a word with `=` is a label selector.
-    pub search: Field,
+    pub search: Input,
     /// The find bar stands over the list, and has the keys.
     pub finding: bool,
     pub typing: bool,
-    /// The kind the arrows stand on, by its place among the kinds shown.
-    pub cursor: Option<usize>,
     /// The sidebar's headings folded shut.
-    pub folded: BTreeSet<groove_types::KindHeading>,
+    pub folded: groove_types::Stamped<BTreeSet<groove_types::KindHeading>>,
     /// The column the rows are ordered by, and whether downwards.
     pub sort: Option<(String, bool)>,
     /// The widths dragged in the list, by kind, then by column.
-    pub widths: std::collections::BTreeMap<String, std::collections::BTreeMap<String, f32>>,
+    pub widths: groove_types::Stamped<std::collections::BTreeMap<String, crate::columns::Widths>>,
     /// The widths dragged in an object's tab, by column.
-    pub tab_widths: std::collections::BTreeMap<String, f32>,
+    pub tab_widths: groove_types::Stamped<crate::columns::Widths>,
     /// The list's order as the last frame built it.
     pub kept: super::list::Kept,
+    /// The list's columns as the last frame fitted them.
+    pub(crate) table: super::list::Fitted,
     /// The objects open in tabs beside the list, and the one shown; none is the list.
-    pub opened: Vec<super::opened::Opened>,
+    pub opened: groove_types::Stamped<Vec<super::opened::Opened>>,
     pub showing: Option<usize>,
-    pub scroll: f32,
+    /// Where the list stands, and its rows counted.
+    pub place: crate::grid::Place,
+    pub counted: crate::grid::Counted,
     /// How far the list is scrolled sideways.
     pub across: f32,
-    /// How far the kinds sidebar is scrolled.
-    pub kinds: f32,
-}
-
-/// A column's edge held: its table, its label, where the press was, and its width then.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Dragged {
-    pub table: Columns,
-    pub label: String,
-    pub from: f32,
-    pub width: f32,
-}
-
-/// The table whose column widths a drag writes.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Columns {
-    /// The list of one kind.
-    Kind(String),
-    /// An object's own tab.
-    Tab,
-    /// A maintenance task's alerts.
-    Alerts,
+    /// Where the kinds sidebar stands.
+    pub kinds: crate::grid::Place,
 }
 
 /// The contexts the session holds, in the order first attached.
@@ -87,14 +71,6 @@ pub fn shown_contexts<'a>(open: &'a Open, ui: &ResourcesUi) -> Vec<&'a str> {
     let mut out = contexts(open);
     out.retain(|one| !ui.hidden_contexts.contains(*one));
     out
-}
-
-/// The pairs the session holds whose context is picked.
-pub fn offered<'a>(open: &'a Open, ui: &ResourcesUi) -> impl Iterator<Item = &'a Attached> {
-    let hidden = ui.hidden_contexts.clone();
-    open.clusters
-        .iter()
-        .filter(move |one| !hidden.contains(&one.context))
 }
 
 /// Whether the session lets the list read `pair`: held as it is, or within a whole cluster held.
@@ -131,11 +107,6 @@ pub fn held(open: &Open, ui: &ResourcesUi) -> Vec<Attached> {
         .collect()
 }
 
-/// Whether the list reads `pair` as it stands.
-pub fn shows(open: &Open, ui: &ResourcesUi, pair: &Attached) -> bool {
-    !ui.hidden_contexts.contains(&pair.context) && showing(open, ui, &pair.context).contains(pair)
-}
-
 /// The list on `pair` alone.
 pub fn focus(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
     held.hidden_contexts = contexts(open)
@@ -145,7 +116,7 @@ pub fn focus(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
         .collect();
     held.picked.retain(|one| one.context != pair.context);
     held.picked.insert(pair.clone());
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
 }
 
 /// `pair` shown or left out; a namespace picked under a whole cluster shown narrows it.
@@ -166,7 +137,7 @@ pub fn toggle(held: &mut ResourcesUi, open: &Open, pair: &Attached) {
         held.hidden_contexts.insert(context);
     }
     held.picked.extend(now);
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
 }
 
 /// The kind picked, or the pods of the first context whose kinds are known.

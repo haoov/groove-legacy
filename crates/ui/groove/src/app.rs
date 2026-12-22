@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use groove_controllers::{
     AppState, Command, Env, Event, Services, TokioSpawner, agent, apply, dispatch, workspace,
 };
-use groove_gfx::{Family, Renderer, Size};
-use groove_types::{Config, FontFamily, Panes, Timestamp};
+use groove_gfx::{Renderer, Size};
+use groove_types::{Config, Panes, Timestamp};
 use groove_ui::input::Input;
 use groove_ui::{Cursor, Hits, Metrics, Split, Ui};
 use winit::keyboard::ModifiersState;
@@ -103,6 +103,7 @@ impl App {
         self.ui.animate(&self.state, metrics.tick);
         self.prepare(metrics);
         groove_ui::input::land(&mut self.ui, &self.state, &self.hits, metrics);
+        groove_ui::input::reveal(&mut self.ui, &self.state, metrics);
         groove_ui::input::word(&mut self.ui, &self.state, metrics.tick);
         let Some(renderer) = &mut self.renderer else {
             return;
@@ -115,18 +116,19 @@ impl App {
         let rested = [
             groove_ui::input::rest(&mut self.ui, &self.state, metrics.tick),
             groove_ui::input::hovering(&mut self.ui, &self.state, metrics.tick),
+            groove_ui::input::shelled(&mut self.ui, &self.state),
         ];
         for asked in rested.into_iter().flatten() {
             dispatch(asked, &mut self.state, &self.services, &self.spawner);
         }
     }
 
-    /// The rows the frame drew, so their files can take their colours.
+    /// The rows of the worktree's change the frame drew, so their files can take their colours.
     fn showing(&mut self) {
-        let rows = self.hits.shown();
-        if rows == self.state.workspace.showing {
+        let drew = groove_ui::drew_change(&self.ui, &self.hits);
+        let Some(rows) = drew.filter(|one| *one != self.state.workspace.own.showing) else {
             return;
-        }
+        };
         let command = Command::Workspace(workspace::Command::Show { rows });
         dispatch(command, &mut self.state, &self.services, &self.spawner);
     }
@@ -183,18 +185,12 @@ impl App {
         };
         let scale = window.scale_factor() as f32;
         let config = &self.state.config;
-        let (text, terminal) = (config.text_size(), config.terminal_size());
-        let code = groove_ui::code_size(&self.state, &self.ui, (text, config.code_size()));
-        renderer.set_mono(family(config.mono_family()));
-        let fonts = renderer.fonts();
+        let text = config.text_size();
         Some(Metrics {
             size: size_of(window),
             scale,
             text,
-            code,
-            terminal,
-            cell: fonts.cell_size(terminal * scale),
-            advance: fonts.advance(code * scale),
+            cell: Metrics::cell(renderer.fonts(), scale, text),
             tick: self.started.elapsed().as_millis() as u64,
             now: Timestamp::now(),
         })
@@ -223,20 +219,14 @@ impl App {
     }
 
     fn apply(&mut self, event: Event) {
-        let damage = matches!(
-            event,
-            Event::Agent(groove_controllers::agent_service::Event::Damaged { .. })
-        );
         apply(event, &mut self.state);
-        if !damage {
-            self.watch();
-        }
+        self.watch();
         self.redraw();
     }
 
-    /// The routines told of what changed.
+    /// The agents idle too long ended.
     pub(super) fn watch(&mut self) {
-        groove_controllers::routine::watch(&mut self.state, &self.services, &self.spawner);
+        groove_controllers::agent::rest(&mut self.state, Timestamp::now());
     }
 }
 
@@ -259,13 +249,8 @@ fn icon_of(cursor: Cursor) -> CursorIcon {
         Cursor::ColResize => CursorIcon::ColResize,
         Cursor::RowResize => CursorIcon::RowResize,
         Cursor::Text => CursorIcon::Text,
-    }
-}
-
-fn family(family: FontFamily) -> Family {
-    match family {
-        FontFamily::Plex => Family::Plex,
-        FontFamily::JetBrainsMono => Family::JetBrainsMono,
-        FontFamily::Lilex => Family::Lilex,
+        Cursor::Grab => CursorIcon::Grab,
+        Cursor::Grabbing => CursorIcon::Grabbing,
+        Cursor::Resize => CursorIcon::NwseResize,
     }
 }

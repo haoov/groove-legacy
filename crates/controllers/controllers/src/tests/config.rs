@@ -1,10 +1,9 @@
 //! Preferences: a change reaches its readers and the file at once, and new sessions start from it.
 
 use groove_config_service::Preference;
-use groove_types::{FontFamily, ProviderId, Secret, ThemeName};
+use groove_types::{ProviderId, Secret, ThemeName};
 
 use crate::config::Command;
-use crate::session::Command as SessionCommand;
 use crate::{Command as Cmd, dispatch};
 
 #[test]
@@ -79,7 +78,9 @@ fn a_preference_set_is_read_at_once_and_written_to_the_file() {
         120,
         "every reader sees it now"
     );
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     let written = written.expect("the file is there");
     assert_eq!(written.preferences.poll_interval_secs, 120);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
@@ -88,36 +89,16 @@ fn a_preference_set_is_read_at_once_and_written_to_the_file() {
 #[test]
 fn a_theme_picked_is_the_one_drawn_and_the_one_written() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    let set = Command::SetPreference(Preference::Theme(ThemeName::Mocha));
+    let set = Command::SetPreference(Preference::Theme(ThemeName::Retro));
     dispatch(Cmd::Config(set), &mut state, &services, &spawner);
-    assert_eq!(state.config.theme(), ThemeName::Mocha);
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    assert_eq!(state.config.theme(), ThemeName::Retro);
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     assert_eq!(
         written.expect("the file is there").ui.theme,
-        ThemeName::Mocha
+        ThemeName::Retro
     );
-}
-
-#[test]
-fn a_mono_family_picked_is_read_and_written() {
-    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    let set = Command::SetPreference(Preference::MonoFamily(FontFamily::Lilex));
-    dispatch(Cmd::Config(set), &mut state, &services, &spawner);
-    assert_eq!(state.config.mono_family(), FontFamily::Lilex);
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
-    let ui = written.expect("the file is there").ui;
-    assert_eq!(ui.mono_font_family, "Lilex");
-}
-
-#[test]
-fn a_new_session_takes_the_auto_approve_default() {
-    let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    let set = Command::SetPreference(Preference::AutoApproveDefault(true));
-    dispatch(Cmd::Config(set), &mut state, &services, &spawner);
-    let explorer = SessionCommand::OpenExplorer { title: None };
-    dispatch(Cmd::Session(explorer), &mut state, &services, &spawner);
-    let open = state.session.selected().expect("the explorer is open");
-    assert!(open.state.auto_approve);
 }
 
 #[test]
@@ -137,7 +118,7 @@ fn the_window_s_boundaries_are_kept_for_the_next_run() {
     spawner.drain(&mut state, &services);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     let kept = std::fs::read_to_string(state.env.data_dir.join("panes.json")).unwrap();
-    assert!(kept.contains("480"), "{kept}");
+    assert!(kept.contains("300"), "{kept}");
 }
 
 #[test]

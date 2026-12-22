@@ -16,6 +16,12 @@ impl State {
         self.clusters().iter().find(|one| one.context == context)
     }
 
+    /// The context marked as the Argo CD hub, when one is.
+    pub fn argo_hub(&self) -> Option<&str> {
+        let hub = self.clusters().iter().find(|one| one.argo_hub);
+        hub.map(|one| one.context.as_str())
+    }
+
     /// The context added to Groove, or why it cannot be used.
     pub fn known_cluster(&self, context: &str) -> Result<&ClusterConfig, Error> {
         self.cluster(context).ok_or_else(|| {
@@ -44,6 +50,10 @@ impl State {
     /// One setting of an added context; a context not added changes nothing.
     pub fn change_cluster(&mut self, context: &str, change: ClusterChange) -> Option<&Config> {
         let held = &mut self.config.as_mut()?.clusters;
+        held.iter().find(|one| one.context == context)?;
+        if change == ClusterChange::ArgoHub(true) {
+            held.iter_mut().for_each(|one| one.argo_hub = false);
+        }
         let one = held.iter_mut().find(|one| one.context == context)?;
         one.change(change);
         self.config.as_ref()

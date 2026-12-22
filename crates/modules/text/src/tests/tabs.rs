@@ -74,3 +74,32 @@ fn a_tab_wide_as_eight_reads_as_eight() {
     assert_eq!(expand("\tx", 8), "        x");
     assert_eq!(display_of("\tx", 1, 8), 8);
 }
+
+#[test]
+fn a_wide_character_takes_two_cells_both_ways() {
+    let line = "a中b";
+    assert_eq!(
+        display_of(line, 2, WIDTH),
+        3,
+        "b stands after the two cells of 中"
+    );
+    assert_eq!(column_of(line, 1, WIDTH), 1, "the first cell of 中");
+    assert_eq!(column_of(line, 2, WIDTH), 2, "inside 中, as inside a tab");
+    assert_eq!(column_of(line, 3, WIDTH), 2);
+    assert_eq!(
+        expand("中\tx", WIDTH),
+        "中  x",
+        "the tab runs from the third cell"
+    );
+}
+
+#[test]
+fn the_cells_of_a_line_cut_on_whole_characters() {
+    use crate::bytes_of;
+    assert_eq!(bytes_of("abcdef", 2..4), (2..4, 0));
+    let line = "ab中cd";
+    assert_eq!(&line[bytes_of(line, 0..3).0], "ab中", "中 starts on cell 2");
+    let (rest, lead) = bytes_of(line, 3..6);
+    assert_eq!((&line[rest], lead), ("cd", 1), "cell 3 is inside 中");
+    assert_eq!(bytes_of(line, 9..12), (line.len()..line.len(), 0));
+}

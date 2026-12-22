@@ -3,7 +3,6 @@
 mod clusters;
 mod environment;
 mod mapping;
-mod routines;
 pub(crate) mod shared;
 mod sources;
 
@@ -50,14 +49,6 @@ pub enum Command {
     JoinShared { url: String, branch: String },
     /// `config.set_shared`: no shared repo any more.
     LeaveShared,
-    /// `config.switch_routine`: one routine on, its scope approved, or off.
-    SwitchRoutine { id: String, on: bool },
-    /// `config.switch_trigger`: one trigger of a routine on or off.
-    SwitchTrigger {
-        id: String,
-        trigger: groove_types::Trigger,
-        on: bool,
-    },
     /// `config.add_cluster`: a kubeconfig context Groove knows from now on, checked at once.
     AddCluster { context: String },
     /// `config.remove_cluster`: a context Groove no longer knows.
@@ -88,8 +79,6 @@ impl Command {
             Command::Map { .. } => "config.map",
             Command::Rebind(_) => "config.rebind",
             Command::JoinShared { .. } | Command::LeaveShared => "config.set_shared",
-            Command::SwitchRoutine { .. } => "config.switch_routine",
-            Command::SwitchTrigger { .. } => "config.switch_trigger",
             Command::AddCluster { .. } => "config.add_cluster",
             Command::RemoveCluster { .. } => "config.remove_cluster",
             Command::SetCluster { .. } => "config.set_cluster",
@@ -124,10 +113,6 @@ pub fn dispatch(
         Command::Rebind(keymap) => rebind(state, services, spawner, keymap),
         Command::JoinShared { url, branch } => shared::join(state, spawner, (url, branch)),
         Command::LeaveShared => shared::leave(state, services, spawner),
-        Command::SwitchRoutine { id, on } => routines::switch(state, services, spawner, (&id, on)),
-        Command::SwitchTrigger { id, trigger, on } => {
-            routines::trigger(state, services, spawner, (&id, trigger, on))
-        }
         Command::AddCluster { context } => clusters::add(state, services, spawner, &context),
         Command::RemoveCluster { context } => clusters::remove(state, services, spawner, &context),
         Command::SetCluster { context, change } => {
@@ -252,8 +237,7 @@ fn set_preference(
         crate::workspace::servers_reconfigured(state, spawner);
     }
     if let Preference::Theme(theme) = one {
-        let palette = groove_agent_service::palette(theme);
-        state.agent.recolor(palette);
+        let palette = groove_shell_service::palette(theme);
         state.shell.recolor(palette);
         if let Some(login) = &state.config.login {
             login.recolor(palette);

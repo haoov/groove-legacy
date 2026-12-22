@@ -1,5 +1,6 @@
 //! The cluster part of the app: the contexts found, their sign-in, the watched objects, and the writes.
 
+mod argo;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -7,14 +8,24 @@ mod writes;
 
 use std::path::PathBuf;
 
-use groove_types::{FollowKey, KubeContext, KubeKind, LogKey, Login, Result, Usage, WatchKey};
+use groove_types::{
+    FollowKey, KubeContext, KubeKind, LogKey, Login, Result, SchemaField, Usage, WatchKey,
+};
 
+pub use argo::{
+    argo_drift_once, argo_drifted_once, argo_refresh_once, argo_revision_once, argo_sync_once,
+    argo_tree, argo_tree_once, argo_windows_once,
+};
+pub use groove_argo_client::{ArgoApp, ArgoSync, Treed};
 pub use groove_contexts::paths;
 pub use groove_kubectl::{Answer, Checked, Exec, LONGEST, RUNS, SHELL, check as checked};
-pub use groove_objects::{Batch, Change, Delta, FRESH, Followed, Logged, Stop};
+pub use groove_objects::{
+    Batch, Change, Delta, DriftFile, FRESH, Followed, Logged, Stop, SyncResource,
+};
 pub use groove_objects::{Preview, edited};
 pub use store::{
-    CAP, Draft, Follow, Follows, Log, Logs, Named, Store, Streaming, Up, Watched, Yamls,
+    CAP, Draft, Follow, Follows, Log, Logs, Named, Revised, Revisions, Store, Streaming, Trees, Up,
+    Watched, Windows, Yamls,
 };
 pub use writes::{
     Allowed, Asked, delete, doomed, patch, preview, restart, restartable, scalable, scale, tried,
@@ -25,7 +36,7 @@ pub use writes::{
 #[derive(Debug, Default)]
 pub struct State {
     /// What the last scan found; `None` before the first one ends.
-    pub found: Option<Vec<KubeContext>>,
+    pub found: groove_types::Stamped<Option<Vec<KubeContext>>>,
     pub scanning: bool,
     /// Why the last scan could not read the files; `None` once one does.
     pub unread: Option<String>,
@@ -112,12 +123,16 @@ pub enum Event {
         key: Box<LogKey>,
         batch: Logged,
     },
+    Treed {
+        app: Box<Named>,
+        read: Treed,
+    },
 }
 
 pub fn apply(state: &mut State, event: Event) {
     match event {
         Event::Found(contexts) => {
-            state.found = Some(contexts);
+            *state.found = Some(contexts);
             state.scanning = false;
             state.unread = None;
         }
@@ -137,10 +152,16 @@ pub fn apply(state: &mut State, event: Event) {
         Event::Watched { key, batch } => state.store.apply(&key, batch),
         Event::Followed { key, batch } => state.store.follows.apply(&key, batch),
         Event::Logged { key, batch } => state.store.logs.apply(&key, batch),
+        Event::Treed { app, read } => state.store.trees.apply(&app, read),
     }
 }
 
 /// Every context the files name.
+/// The context the files make current and its namespace, `default` when it names none.
+pub async fn current(paths: Vec<PathBuf>) -> Option<(String, String)> {
+    groove_contexts::current(&paths).await
+}
+
 pub async fn scan(paths: Vec<PathBuf>) -> Result<Vec<KubeContext>> {
     groove_contexts::found(&paths).await
 }
@@ -153,6 +174,16 @@ pub async fn kinds(
     again: bool,
 ) -> Result<Vec<KubeKind>> {
     groove_objects::kinds(&paths, &context, &cache, again).await
+}
+
+/// The fields of `kind` as `context` serves it.
+pub async fn schema(
+    paths: Vec<PathBuf>,
+    context: String,
+    kind: KubeKind,
+    cache: PathBuf,
+) -> Result<Vec<SchemaField>> {
+    groove_objects::schema(&paths, &context, &kind, &cache).await
 }
 
 /// The names of every namespace of `context`.

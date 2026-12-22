@@ -1,28 +1,24 @@
-//! The parts the described view is made of: a section's heading, the conditions, the facts a
-//! line each, a key and its value, an event.
+//! The described view's rows: facts, conditions, keys and values, events.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
 use groove_types::{Condition, Described, EventRow, PodPart, Timestamp};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_of, row_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Heading, glass_hoverable};
 
 use super::super::around::{helm_release, lineage};
 use super::super::health::{colour, status_colour};
-use super::super::opened::{Link, Opened, Section};
-use super::copy;
-use super::describe::Tally;
-use crate::ctx::Ctx;
+use super::super::opened::{Link, Opened, Opens};
+use crate::grid::rule::cut_end;
+use crate::grid::{AGED, Face, Row, Since, Span, Table};
 use crate::hit::Target;
 
 /// One fact of the summary: its key, its value in its colour, the tab it opens.
 pub(super) struct Fact {
-    key: &'static str,
+    pub(super) key: &'static str,
     value: String,
     role: Role,
     open: Option<Link>,
+    aged: Option<Timestamp>,
 }
 
 impl Fact {
@@ -32,6 +28,18 @@ impl Fact {
             value,
             role,
             open: None,
+            aged: None,
+        }
+    }
+
+    fn opens(self, open: Option<Link>) -> Self {
+        Self { open, ..self }
+    }
+
+    fn aged(self, at: Timestamp) -> Self {
+        Self {
+            aged: Some(at),
+            ..self
         }
     }
 
@@ -46,126 +54,118 @@ impl Fact {
     }
 }
 
-/// The fold caret, the section's name and what it holds; a click folds it.
-pub(super) fn heading(ctx: &mut Ctx, rect: Rect, (section, shut): (Section, bool), tally: &Tally) {
-    let title = format!("{section:?}");
-    glass_hoverable(ctx, rect, Target::ResourceSection(section));
-    let heading = Heading::new(&title).fold(!shut);
-    let heading = match tally {
-        Tally::Count(count) => heading.count(*count),
-        Tally::Note(note) => heading.note(note),
-    };
-    let md = ctx.tokens.md;
-    heading.within(ctx, rect, rect.pad(Edges::across(md, md)));
+/// One fact a row, its key then its value; `y` copies the value.
+pub(super) fn facts(facts: Vec<Fact>) -> Vec<Row<'static>> {
+    let keys = facts.iter().map(|one| one.key.len()).max().unwrap_or(0) + 2;
+    facts.into_iter().map(|one| fact(one, keys)).collect()
 }
 
-/// One condition a line: a mark, its name in the key column, then why and since when where it
-/// is not met.
-pub(super) fn condition(ctx: &mut Ctx, rect: Rect, one: &Condition) {
-    let (mark, role, name) = match one.met {
-        true => ("✓", Role::Ok, Role::Muted),
-        false => ("✗", Role::Bad, Role::Text),
+fn fact(one: Fact, keys: usize) -> Row<'static> {
+    let key = Span::sign(one.key, Role::Ghost);
+    let mut row = Row::of(vec![Span::gap(2), key, Span::gap(keys - one.key.len())]);
+    let Some(copied) = one.copied().map(str::to_string) else {
+        row.push(Span::thin(one.value, one.role));
+        if let Some(at) = one.aged {
+            row.push(Span::since(Since::Aged(at), one.role));
+            row.push(Span::thin(" ago", one.role));
+        }
+        return row;
     };
-    let marked = Spec::default().width(ctx.tokens.icon);
-    let keyed = Spec::default().width(ctx.tokens.aside_mid);
-    let [at, kind, said] = row_in(rect, [marked, keyed, Spec::fill()]);
-    Label::new(mark, ctx.styles.small(role)).draw(ctx, at);
-    Label::new(&one.kind, ctx.styles.body(name)).draw(ctx, kind);
-    let since = one
-        .since
-        .map(|at| groove_types::human_age(at.age_at(ctx.now).as_secs()));
-    let why = [one.reason.clone().filter(|_| !one.met), since];
-    let why: Vec<String> = why.into_iter().flatten().collect();
-    Label::new(&why.join(" · "), ctx.styles.small(Role::Ghost)).draw(ctx, said);
+    let opens = one.open.clone().map(|link| Box::new(Opens::Object(link)));
+    let rest = one.value[copied.len()..].to_string();
+    let mut value = Span::thin(copied.clone(), one.role);
+    if one.open.is_some() {
+        value = value.face(Face::Link);
+    }
+    row.push(value.on(Target::ResourceCopy(copied, opens)).lit());
+    if !rest.is_empty() {
+        row.push(Span::sign(rest, one.role));
+    }
+    row.enter = one.open.map(|link| Target::ResourceOpen(Box::new(link)));
+    row
+}
+
+/// A condition a row: met or not, its name, why where it is not met; since when at the end.
+pub(super) fn conditions(all: &[Condition]) -> Vec<Row<'static>> {
+    let cells = all.iter().map(|one| {
+        let (mark, role, name) = match one.met {
+            true => (Mark::Met, Role::Ok, Role::Muted),
+            false => (Mark::Unmet, Role::Bad, Role::Text),
+        };
+        let why = one.reason.clone().filter(|_| !one.met).unwrap_or_default();
+        vec![
+            Span::icon(mark, role),
+            Span::named(one.kind.clone(), name),
+            Span::thin(why, Role::Muted),
+        ]
+    });
+    let since = all.iter().map(|one| one.since);
+    let rows = Table::listed(cells.collect()).into_iter().zip(since);
+    rows.map(|(cells, since)| ended(cells, since)).collect()
+}
+
+/// `cells` from cell 2, `end` against the right.
+pub(super) fn ended(cells: Vec<Span<'static>>, end: Option<Timestamp>) -> Row<'static> {
+    let mut row = Row::of(vec![Span::gap(2)]);
+    row.spans.extend(cells);
+    let aged = |at| Span {
+        kept: false,
+        ..Span::since(Since::Aged(at), Role::Ghost)
+    };
+    row.end = end.map(aged).into_iter().collect();
+    row
 }
 
 /// The summary's facts: a pod's state and place, a workload's replicas; the Helm release.
-pub(super) fn facts(app: &AppState, tab: &Opened, object: &Described, now: Timestamp) -> Vec<Fact> {
+pub(super) fn summary(app: &AppState, tab: &Opened, object: &Described) -> Vec<Fact> {
     let mut out = Vec::new();
-    let mut add = |key, value: String, role, open| {
-        out.push(Fact {
-            key,
-            value,
-            role,
-            open,
-        })
-    };
+    let mut add = |fact| out.push(fact);
     if let Some(pod) = &object.pod {
-        pod_facts(app, tab, pod, now, &mut add);
+        pod_facts(app, tab, pod, &mut add);
     } else if let Some((ready, desired)) = object.replicas {
         let role = colour(groove_types::count_health(ready, desired));
-        add("ready", format!("{ready}/{desired}"), role, None);
+        add(Fact::new("ready", format!("{ready}/{desired}"), role));
     }
     if let Some(created) = object.created {
-        add(
-            "created",
-            format!(
-                "{} ago",
-                groove_types::human_age(created.age_at(now).as_secs())
-            ),
-            Role::Text,
-            None,
-        );
+        add(Fact::new("created", String::new(), Role::Text).aged(created));
     }
     if let Some((namespace, name)) = helm_release(object, &lineage(app, &tab.link, object)) {
         let release = (tab.link.context.clone(), namespace, name.clone());
         let revision = app.cluster.store.follows.helm(&release).flatten();
         let value = revision.map_or(name.clone(), |one| format!("{name} · rev {one}"));
-        add("helm", value, Role::Text, None);
+        add(Fact::new("helm", value, Role::Text));
     }
     out
 }
 
-fn pod_facts(
-    app: &AppState,
-    tab: &Opened,
-    pod: &PodPart,
-    now: Timestamp,
-    add: &mut dyn FnMut(&'static str, String, Role, Option<Link>),
-) {
-    add(
+fn pod_facts(app: &AppState, tab: &Opened, pod: &PodPart, add: &mut dyn FnMut(Fact)) {
+    add(Fact::new(
         "status",
         pod.status.clone(),
         status_colour(&pod.status),
-        None,
-    );
+    ));
     let running = pod.containers.iter().filter(|one| !one.init);
     let (ready, all) = running.fold((0, 0), |(ready, all), one| {
         (ready + i64::from(one.ready), all + 1)
     });
     let role = colour(groove_types::count_health(ready, all));
-    add("ready", format!("{ready}/{all}"), role, None);
+    add(Fact::new("ready", format!("{ready}/{all}"), role));
     let restarts: u32 = pod.containers.iter().map(|one| one.restarts).sum();
+    let role = if restarts > 0 { Role::Bad } else { Role::Text };
     let last = pod
         .containers
         .iter()
         .filter_map(|one| one.last.as_ref()?.at)
         .max();
-    let when = last
-        .map(|at| {
-            format!(
-                " · last {} ago",
-                groove_types::human_age(at.age_at(now).as_secs())
-            )
-        })
-        .unwrap_or_default();
-    add(
-        "restarts",
-        format!("{restarts}{when}"),
-        if restarts > 0 { Role::Bad } else { Role::Text },
-        None,
-    );
-    placed(app, tab, pod, now, add);
+    add(match last {
+        Some(at) => Fact::new("restarts", format!("{restarts} · last "), role).aged(at),
+        None => Fact::new("restarts", restarts.to_string(), role),
+    });
+    placed(app, tab, pod, add);
 }
 
 /// Where the pod runs and since when.
-fn placed(
-    app: &AppState,
-    tab: &Opened,
-    pod: &PodPart,
-    now: Timestamp,
-    add: &mut dyn FnMut(&'static str, String, Role, Option<Link>),
-) {
+fn placed(app: &AppState, tab: &Opened, pod: &PodPart, add: &mut dyn FnMut(Fact)) {
     if let Some(node) = &pod.node {
         let open = app
             .cluster
@@ -177,88 +177,68 @@ fn placed(
                 namespace: None,
                 name: node.clone(),
             });
-        add("node", node.clone(), Role::Accent, open);
+        add(Fact::new("node", node.clone(), Role::Accent).opens(open));
     }
     let facts = [("pod ip", pod.ip.clone()), ("qos", pod.qos.clone())];
     for (key, value) in facts
         .into_iter()
         .filter_map(|(key, value)| Some((key, value?)))
     {
-        add(key, value, Role::Text, None);
+        add(Fact::new(key, value, Role::Text));
     }
     if let Some(started) = pod.started {
-        add(
-            "started",
-            format!(
-                "{} ago",
-                groove_types::human_age(started.age_at(now).as_secs())
-            ),
-            Role::Text,
-            None,
-        );
+        add(Fact::new("started", String::new(), Role::Text).aged(started));
     }
     if let Some((class, value)) = &pod.priority {
-        add("priority", format!("{class} · {value}"), Role::Muted, None);
+        add(Fact::new(
+            "priority",
+            format!("{class} · {value}"),
+            Role::Muted,
+        ));
     }
 }
 
-/// One fact a line, its key then its value.
-pub(super) fn grid(ctx: &mut Ctx, rect: Rect, facts: &[Fact], last: Option<&str>) {
-    let lines = column_of(
-        rect,
-        &vec![Spec::default().height(ctx.tokens.row); facts.len()],
-    );
-    for (line, fact) in lines.iter().zip(facts) {
-        let [key, value] = row_in(
-            *line,
-            [Spec::default().width(ctx.tokens.aside_near), Spec::fill()],
-        );
-        Label::new(fact.key, ctx.styles.small(Role::Ghost)).draw(ctx, key);
-        match fact.copied() {
-            Some(part) => {
-                copy::Copied::new(&fact.value, fact.role, last)
-                    .open(fact.open.clone())
-                    .copies(part)
-                    .draw(ctx, value);
-            }
-            None => {
-                Label::new(&fact.value, ctx.styles.body(fact.role)).draw(ctx, value);
-            }
-        }
-    }
+/// A key and its value a row, the keys at most half of `cols` wide; `y` copies the value.
+pub(super) fn pairs(all: &[(String, String)], cols: usize) -> Vec<Row<'static>> {
+    let widest = all.iter().map(|(key, _)| key.chars().count()).max();
+    let keys = (widest.unwrap_or(0) + 2).min(cols / 2).max(3);
+    let pair = |(key, value): &(String, String)| {
+        let shown = cut_end(key, keys - 2);
+        let pad = keys - shown.chars().count();
+        let copy = |text: &String| Target::ResourceCopy(text.clone(), None);
+        Row::of(vec![
+            Span::gap(2),
+            Span::sign(shown, Role::Ghost).on(copy(key)).lit(),
+            Span::gap(pad),
+            Span::thin(value.clone(), Role::Text).on(copy(value)).lit(),
+        ])
+    };
+    all.iter().map(pair).collect()
 }
 
-/// A key in the key column, `keys` wide, then its value.
-pub(super) fn pair(
-    ctx: &mut Ctx,
-    rect: Rect,
-    (key, value): &(String, String),
-    (keys, last): (f32, Option<&str>),
-) {
-    let [k, v] = row_in(rect, [Spec::default().width(keys), Spec::fill()]);
-    let copied = |text, role| copy::Copied::new(text, role, last);
-    copied(key, Role::Ghost).small().draw(ctx, k);
-    copied(value, Role::Text).draw(ctx, v);
-}
-
-/// One event: a warning's mark, its reason, how often, how long ago, and what it says.
-pub(super) fn event(ctx: &mut Ctx, rect: Rect, row: &EventRow, last: Option<&str>) {
-    let narrow = Spec::default().width(ctx.tokens.lg * 2.0);
-    let reason = ctx.tokens.aside_mid * ctx.tokens.text / ctx.tokens.small;
-    let wide = Spec::default().width(reason);
-    let mark = Spec::default().width(ctx.tokens.icon);
-    let [warned, reason, count, age, message] =
-        row_in(rect, [mark, wide, narrow, narrow, Spec::fill()]);
-    if row.warning {
-        Label::new("⚠", ctx.styles.small(Role::Warn)).draw(ctx, warned);
-    }
-    let role = if row.warning { Role::Text } else { Role::Muted };
-    Label::new(&row.reason, ctx.styles.body(role)).draw(ctx, reason);
-    Label::new(&format!("×{}", row.count), ctx.styles.small(Role::Ghost)).draw(ctx, count);
-    let when = row
-        .last
-        .map(|at| groove_types::human_age(at.age_at(ctx.now).as_secs()))
-        .unwrap_or_default();
-    Label::new(&when, ctx.styles.small(Role::Ghost)).draw(ctx, age);
-    copy::Copied::new(&row.message, role, last).draw(ctx, message);
+/// An event a row: a warning's mark, its reason, how often, how long ago, and what it says.
+pub(super) fn events(all: &[&EventRow]) -> Vec<Row<'static>> {
+    let cells = all.iter().map(|one| {
+        let (mark, role) = match one.warning {
+            true => (Span::icon(Mark::Warnings, Role::Warn), Role::Text),
+            false => (Span::gap(1), Role::Muted),
+        };
+        let when = match one.last {
+            Some(at) => Span::since_in(Since::Aged(at), Role::Ghost, AGED),
+            None => Span::gap(AGED),
+        };
+        let message = Target::ResourceCopy(one.message.clone(), None);
+        vec![
+            mark,
+            Span::sign(one.reason.clone(), role).face(Face::Named),
+            Span::sign(format!("×{}", one.count), Role::Ghost),
+            Span {
+                kept: false,
+                ..when
+            },
+            Span::thin(one.message.clone(), role).on(message).lit(),
+        ]
+    });
+    let rows = Table::listed(cells.collect()).into_iter();
+    rows.map(|cells| ended(cells, None)).collect()
 }

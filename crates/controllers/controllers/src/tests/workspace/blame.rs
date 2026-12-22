@@ -67,7 +67,6 @@ fn a_commit_only_a_blame_names_opens_as_its_change() {
         .of(&worktree, "a.txt", read)
         .expect("a blame")[0];
     let sha = line.sha.clone();
-    assert!(state.workspace.log.is_empty(), "the history is not read");
 
     let open = workspace::Command::OpenCommit { sha: sha.clone() };
     dispatch(Cmd::Workspace(open), &mut state, &services, &spawner);

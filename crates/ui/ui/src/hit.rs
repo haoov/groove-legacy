@@ -1,22 +1,16 @@
 //! What the pointer can reach: the last rect registered over a point wins.
 
-mod note;
+pub mod chat;
+mod pointing;
+pub mod read;
 mod target;
+mod wake;
 
-pub use note::{Composing, NoteButton};
+pub use pointing::{Answering, Picks};
 pub use target::Target;
 
+use crate::views::session::Surface;
 use groove_gfx::Rect;
-
-/// Which of the header's pickers was asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Picks {
-    Repo,
-    Branch,
-    /// The scope's contexts, and its namespaces.
-    Contexts,
-    Namespaces,
-}
 
 /// What the pointer looks like over a region.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +25,12 @@ pub enum Cursor {
     RowResize,
     /// Over code.
     Text,
+    /// Over what a drag moves.
+    Grab,
+    /// While a drag moves it.
+    Grabbing,
+    /// Over a corner a drag resizes.
+    Resize,
 }
 
 /// How the code surface laid its characters out, as the last frame drew it.
@@ -49,21 +49,33 @@ pub struct Chars {
 pub enum Scroller {
     Rail,
     Files,
-    Code,
-    /// The code surface's text, sideways.
-    Across,
+    /// A code surface's rows, down.
+    Code(Surface),
+    /// A code surface's text, sideways.
+    Across(Surface),
     Overview,
+    /// The MR tab's cards.
+    Mr,
     /// The rail's own log.
     Feed,
     Settings,
-    /// The Resources tab's list, or the object described.
+    /// The Kubernetes list, or the object described.
     Resources,
-    /// The Resources tab's kinds sidebar.
+    /// The Kubernetes sidebar.
     Kinds,
-    /// One of the board's columns.
-    Column(u8),
-    /// A maintenance task's alerts.
-    Alerts,
+    /// The agent's conversation, from its end.
+    Chat,
+    /// Groove's own prompt, from its first row.
+    Prompt,
+    /// The board's list.
+    Board,
+    /// The sidebar, on a mode whose body is not a list.
+    Aside,
+    /// The command the agent asks leave to run, on its card.
+    Asked,
+    /// The drawer's terminal, from its end.
+    Terminal,
+    Popup,
 }
 
 impl Scroller {
@@ -72,37 +84,96 @@ impl Scroller {
         match self {
             Scroller::Rail => 0,
             Scroller::Files => 1,
-            Scroller::Code => 2,
-            Scroller::Overview => 3,
-            Scroller::Feed => 4,
-            Scroller::Settings => 5,
-            Scroller::Across => 6,
-            Scroller::Resources => 7,
-            Scroller::Kinds => 8,
-            Scroller::Alerts => 9,
-            Scroller::Column(which) => OWN + which as usize,
+            Scroller::Overview => 2,
+            Scroller::Feed => 3,
+            Scroller::Settings => 4,
+            Scroller::Resources => 5,
+            Scroller::Code(surface) => SCROLLERS + surface.at(),
+            Scroller::Across(surface) => SCROLLERS + Surface::ALL.len() + surface.at(),
+            Scroller::Kinds => 6,
+            Scroller::Mr => 7,
+            Scroller::Chat => 8,
+            Scroller::Prompt => 9,
+            Scroller::Aside => 10,
+            Scroller::Board => 11,
+            Scroller::Asked => 13,
+            Scroller::Terminal => 14,
+            Scroller::Popup => 15,
         }
     }
 }
 
-/// The scrollers ahead of the board's columns.
-const OWN: usize = 10;
+/// How many scrollers there are, a code surface's two aside.
+const SCROLLERS: usize = 16;
+/// Every scroller, each code surface's two included.
+const EXTENTS: usize = SCROLLERS + 2 * Surface::ALL.len();
+
+/// What one code surface laid out this frame.
+#[derive(Debug, Default, Clone)]
+struct Coded {
+    rect: Option<Rect>,
+    shown: std::ops::Range<usize>,
+    chars: Chars,
+    caret: Option<(f32, f32)>,
+}
+
+/// The row a grid's prompt starts on and how far the rows above it are raised.
+pub type Lifted = Option<(usize, f32)>;
 
 /// Where everything was drawn this frame.
 #[derive(Debug, Default)]
 pub struct Hits {
     regions: Vec<(Rect, Target)>,
-    /// The rows the code surface drew.
-    shown: std::ops::Range<usize>,
-    wrap: usize,
     /// How far each column can scroll, one per `Scroller`.
-    extents: [f32; OWN + crate::views::board::List::ALL.len()],
-    chars: Chars,
-    /// Under the caret, where the code surface drew it.
-    caret: Option<(f32, f32)>,
+    extents: [f32; EXTENTS],
+    /// Each code surface drawn, by `Surface::at`.
+    coded: [Coded; 6],
+    /// The code surface laid out last.
+    laid: Option<Surface>,
+    read: Vec<read::Line>,
+    typed: read::Typed,
+    /// Each subagent's card, by the conversation's scroll that shows it whole.
+    sent: Vec<(String, f32)>,
+    chat: chat::Laid,
+    forge: chat::Laid,
+    overview: chat::Laid,
+    listed: chat::Laid,
+    board: chat::Laid,
+    settings: chat::Laid,
+    object: chat::Laid,
+    terminal: chat::Laid,
+    popup: chat::Laid,
+    asked: chat::Laid,
+    rail: chat::Laid,
+    fed: chat::Laid,
+    stream: chat::Laid,
+    job: chat::Laid,
+    aside: chat::Laid,
+    /// Where each terminal's grid starts, by its id, and the rows above its prompt lifted by so much.
+    grids: Vec<(u64, (f32, f32), Lifted)>,
+    /// When an age drawn next reads differently.
+    wake: Option<groove_types::Timestamp>,
 }
 
 impl Hits {
+    #[cfg(test)]
+    pub fn regions(&self) -> &[(Rect, Target)] {
+        &self.regions
+    }
+
+    /// The terminal `id`'s grid drawn from `origin`, its rows above `lifted`'s row raised by its height.
+    pub fn grid_at(&mut self, id: u64, origin: (f32, f32), lifted: Lifted) {
+        self.grids.push((id, origin, lifted));
+    }
+
+    /// Where the terminal `id`'s grid was drawn from, and its lifted rows.
+    pub fn grid(&self, id: u64) -> Option<((f32, f32), Lifted)> {
+        self.grids
+            .iter()
+            .find(|(one, ..)| *one == id)
+            .map(|(_, at, lifted)| (*at, *lifted))
+    }
+
     pub fn push(&mut self, rect: Rect, target: Target) {
         self.regions.push((rect, target));
     }
@@ -117,39 +188,73 @@ impl Hits {
         self.extents[which.at()]
     }
 
-    /// Which rows of the whole change the surface drew.
-    pub fn showing(&mut self, rows: std::ops::Range<usize>) {
-        self.shown = rows;
+    /// Where `surface` was drawn, which a click lands on.
+    pub fn code_at(&mut self, surface: Surface, rect: Rect) {
+        self.coded[surface.at()].rect = Some(rect);
     }
 
-    pub fn shown(&self) -> std::ops::Range<usize> {
-        self.shown.clone()
+    pub fn code_rect(&self, surface: Surface) -> Option<Rect> {
+        self.coded[surface.at()].rect
     }
 
-    /// How many characters a note row holds, as this frame measured it.
-    pub fn wraps(&mut self, cols: usize) {
-        self.wrap = cols;
+    /// Which rows `surface` drew.
+    pub fn showing(&mut self, surface: Surface, rows: std::ops::Range<usize>) {
+        self.coded[surface.at()].shown = rows;
     }
 
-    pub fn wrap(&self) -> usize {
-        self.wrap
+    pub fn shown(&self, surface: Surface) -> std::ops::Range<usize> {
+        self.coded[surface.at()].shown.clone()
     }
 
-    /// Where the open file's characters went, for the click that follows.
-    pub fn characters(&mut self, chars: Chars) {
-        self.chars = chars;
+    /// Where `surface`'s characters went, for the click that follows.
+    pub fn characters(&mut self, surface: Surface, chars: Chars) {
+        self.coded[surface.at()].chars = chars;
+        self.laid = Some(surface);
     }
 
-    pub fn chars(&self) -> Chars {
-        self.chars
+    pub fn laid(&self) -> Surface {
+        self.laid.unwrap_or(Surface::Diff)
     }
 
-    pub fn caret_at(&mut self, at: (f32, f32)) {
-        self.caret = Some(at);
+    pub fn chars(&self, surface: Surface) -> Chars {
+        self.coded[surface.at()].chars
     }
 
-    pub fn caret(&self) -> Option<(f32, f32)> {
-        self.caret
+    pub fn caret_at(&mut self, surface: Surface, at: (f32, f32)) {
+        self.coded[surface.at()].caret = Some(at);
+    }
+
+    pub fn caret(&self, surface: Surface) -> Option<(f32, f32)> {
+        self.coded[surface.at()].caret
+    }
+
+    /// The conversation's text, in reading order.
+    pub fn reading(&mut self, lines: Vec<read::Line>) {
+        self.read = read::ordered(lines);
+    }
+
+    pub fn read(&self) -> &[read::Line] {
+        &self.read
+    }
+
+    pub fn sent_at(&mut self, id: &str, scroll: f32) {
+        self.sent.push((id.to_string(), scroll));
+    }
+
+    /// The scroll that shows the subagent `id`'s card, as the last frame laid it.
+    pub fn sent(&self, id: &str) -> Option<f32> {
+        self.sent
+            .iter()
+            .find(|(one, _)| one == id)
+            .map(|(_, at)| *at)
+    }
+
+    pub fn typing(&mut self, typed: read::Typed) {
+        self.typed = typed;
+    }
+
+    pub fn typed(&self) -> &read::Typed {
+        &self.typed
     }
 
     /// The last thing drawn over this point.

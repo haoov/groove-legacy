@@ -4,7 +4,7 @@ use groove_controllers::Command;
 use groove_types::Edit;
 
 use super::super::{Key, Modifiers};
-use super::worded::asked_of_note;
+use super::inputs::{escaped, typing};
 use crate::Ui;
 use crate::keymap::Keymap;
 
@@ -14,18 +14,13 @@ pub(super) fn in_note(key: Key, mods: Modifiers, ui: &mut Ui, keymap: &Keymap) -
         return Vec::new();
     };
     match key {
-        Key::Escape => ui.session.noting = None,
+        Key::Escape if escaped(&mut noting.input) => {}
+        Key::Escape => *ui.session.noting = None,
         Key::Enter if mods.shift => {
-            noting.buffer.edit(&Edit::Newline);
+            noting.input.edit(&Edit::Newline);
         }
         Key::Enter => return sent(ui),
-        key => {
-            let asked = asked_of_note(&noting.buffer, keymap, key, mods);
-            if let Some(edit) = asked.edit {
-                noting.buffer.edit(&edit);
-            }
-            return asked.copied.into_iter().collect();
-        }
+        key => return typing((key, mods), &mut noting.input, keymap).sent,
     }
     Vec::new()
 }

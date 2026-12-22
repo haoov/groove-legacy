@@ -10,7 +10,7 @@ mod tests;
 
 use groove_gfx::Rect;
 
-pub use compact::{Row, compact, row};
+pub use compact::{Row, compact, row, thin_row};
 pub use draw::draw;
 pub use layout::{Laid, laid};
 pub use parse::blocks;
@@ -29,6 +29,18 @@ pub fn plain(text: &str) -> String {
         .collect::<String>()
         .trim()
         .to_string()
+}
+
+/// How tall `text` stands at `width`, as an earlier frame laid it when one did.
+pub fn height<A: App>(ctx: &mut Ctx<'_, A>, text: &str, width: f32, role: Role) -> f32 {
+    // Kept beside the wrapped rows, apart by a key no text starts with; the value is the height's bits.
+    let (key, style) = (format!("\u{0}{text}"), ctx.styles.prose(0, role));
+    if let Some(bits) = ctx.kept_rows(&key, &style, width) {
+        return f32::from_bits(bits as u32);
+    }
+    let height = laid(ctx, &blocks(text), width, role).height;
+    ctx.keep_rows(&key, &style, width, height.to_bits() as usize);
+    height
 }
 
 /// `text` from the top of `at`, `role` for its paragraphs; returns the height it stands.

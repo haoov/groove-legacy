@@ -6,7 +6,7 @@ pub enum Act {
     Close,
     CloseOthers,
     CloseAll,
-    Note,
+    Ask,
     NewFile,
     NewDirectory,
     Rename,
@@ -15,6 +15,8 @@ pub enum Act {
     Pause,
     Resume,
     MoveToTop,
+    /// A file opened in the other half of the middle.
+    OpenSplit,
 }
 
 impl Act {
@@ -24,7 +26,7 @@ impl Act {
             Act::Close => "close",
             Act::CloseOthers => "close others",
             Act::CloseAll => "close all",
-            Act::Note => "note",
+            Act::Ask => "ask the agent",
             Act::NewFile => "new file",
             Act::NewDirectory => "new directory",
             Act::Rename => "rename",
@@ -33,6 +35,7 @@ impl Act {
             Act::Pause => "pause session",
             Act::Resume => "resume session",
             Act::MoveToTop => "move to top",
+            Act::OpenSplit => "open in split",
         }
     }
 }

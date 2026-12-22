@@ -1,280 +1,171 @@
-//! The described view: one column of sections, each under a heading that folds it.
-
-use std::sync::Arc;
+//! The described view: a block each section, under a rule that folds it.
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
-use groove_types::{
-    AppCondition, AppSource, Condition, Container, Described, Operation, PodPart, SyncedResource,
-    Usage,
-};
+use groove_types::Described;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::{rounded_slice, scrolled};
 
 use super::super::opened::{Opened, Section};
-use super::argo;
-use super::containers;
-use super::destined;
-use super::read::{events, key_width, usage};
-use super::relations::{self, Line};
-use super::sections::{self, Fact};
-use crate::ctx::Ctx;
-use crate::hit::Scroller;
+use super::read::{events, usage};
+use super::{argo, containers, destined, managed, relations, revisions, sections};
+use crate::grid::{Fold, Ground, Itemed, Look, Row, Span, key_of, whole};
+use crate::hit::Target;
 
-/// One block of the column, stacked from the top.
-pub(super) enum Block<'a> {
-    Heading(Section, Tally),
-    Operation(&'a Operation),
-    Said(&'a str),
-    Broke(&'a SyncedResource),
-    AppCondition(&'a AppCondition),
-    Source(&'a AppSource),
-    Condition(&'a Condition),
-    Summary(Vec<Fact>),
-    /// A line of a table, under its header when it is the first.
-    Relation(Line, bool),
-    Container(&'a Container, bool),
-    /// A line of an unfolded container.
-    Detail((&'static str, String)),
-    Pair(&'a (String, String)),
-    Event(&'a groove_types::EventRow),
-    /// The room between two cards.
-    Gap,
+/// A section: what its rule says after the fold, the ground it stands on, its rows.
+pub(super) struct Part<'a> {
+    pub section: Section,
+    pub said: Vec<Span<'a>>,
+    pub ground: Ground,
+    /// Whether its rows stand on its ground, as its rule does.
+    pub whole: bool,
+    pub items: Itemed<'a>,
 }
 
-/// What a section's heading says after its name.
-pub(super) enum Tally {
-    Count(usize),
-    Note(String),
+impl<'a> Part<'a> {
+    pub(super) fn new(section: Section, rows: Vec<Row<'a>>) -> Self {
+        let title = match section {
+            Section::Policy => "SYNC POLICY".to_string(),
+            other => format!("{other:?}").to_uppercase(),
+        };
+        Self {
+            section,
+            said: vec![Span::named(title, Role::Text)],
+            ground: Ground::Plain,
+            whole: false,
+            items: whole(rows),
+        }
+    }
+
+    /// The section with each run of rows under one id an item of its own.
+    pub(super) fn keyed(
+        section: Section,
+        ids: impl IntoIterator<Item = u64>,
+        rows: Vec<Row<'a>>,
+    ) -> Self {
+        let mut part = Self::new(section, Vec::new());
+        part.items = items(ids, rows);
+        part
+    }
+
+    pub(super) fn count(mut self, count: usize) -> Self {
+        self.said
+            .push(Span::thin(format!(" · {count}"), Role::Faint));
+        self
+    }
+
+    pub(super) fn note(mut self, note: String, role: Role) -> Self {
+        self.said.extend([Span::gap(2), Span::thin(note, role)]);
+        self
+    }
 }
 
-pub(super) fn draw(
-    ctx: &mut Ctx,
-    body: Rect,
+/// Each section's rows, a block each under the section's key.
+pub(super) fn blocks(
     app: &AppState,
     (tab, object): (&Opened, &Described),
-) {
-    let events = events(app, tab, object);
-    let blocks = blocks(app, (tab, object), &events, ctx.now);
-    let md = ctx.tokens.md;
-    let usage = usage(app, tab);
-    let keys = key_width(ctx, object, body.w - (md + md) * 2.0);
-    let heights: Vec<f32> = blocks.iter().map(|one| height(ctx, one)).collect();
-    let indexed: Vec<(usize, &Block)> = blocks.iter().enumerate().collect();
-    let tint = tinted(object, &blocks);
-    let mut tip = None;
-    let extent = scrolled(
-        ctx,
-        body,
-        tab.scroll,
-        &indexed,
-        |(at, _)| heights[*at],
-        |ctx, line, (at, block)| {
-            if matches!(block, Block::Gap) {
-                return;
-            }
-            let card = line.pad(Edges::across(md, md));
-            let tinted = tint.filter(|(_, until)| at < until);
-            let gap = |one: Option<&Block>| matches!(one, None | Some(Block::Gap));
-            let ends = (gap(blocks.get(at.wrapping_sub(1))), gap(blocks.get(at + 1)));
-            carded(ctx, card, (block, ends), tinted.map(|(role, _)| role));
-            let rect = match block {
-                Block::Heading(..) => card,
-                Block::Container(..) | Block::Relation(..) | Block::Detail(_) => {
-                    card.pad(Edges::across(ctx.tokens.hairline, ctx.tokens.hairline))
-                }
-                _ => card.pad(Edges::across(md, md)),
-            };
-            let drawn = one(ctx, rect, block, (tab, keys, usage.as_ref()));
-            tip = drawn.or(tip.take());
-        },
-    );
-    ctx.app.hits.scrolls(Scroller::Resources, extent);
-    if let Some(tip) = &tip {
-        containers::tip(ctx, tip);
-    }
+    cols: usize,
+) -> Vec<(u64, Itemed<'static>)> {
+    let parts = parts(app, (tab, object), cols);
+    parts
+        .into_iter()
+        .map(|part| laid(part, tab, cols))
+        .collect()
 }
 
-/// A slice of its section's card: the sunk ground inside the panel's edge, the heading on its
-/// band, ruled off under it unless the section is folded to it alone. The operation's colour
-/// tints its card whole, its heading included.
-fn carded(ctx: &mut Ctx, card: Rect, (block, ends): (&Block, (bool, bool)), tint: Option<Role>) {
-    let ground = match tint {
-        Some(role) => ctx.styles.tint(role),
-        None => ctx.styles.band(),
-    };
-    rounded_slice(ctx, card, ends, (ground, Some(ctx.styles.panel_edge())));
-    if !matches!(block, Block::Heading(..)) {
-        return;
-    }
-    let alone = ends.1;
-    match tint {
-        None => groove_ui_kit::widgets::panel_head(ctx, card, alone),
-        Some(_) if !alone => groove_ui_kit::shape::hairline(ctx, card, ctx.styles.line()),
-        Some(_) => {}
-    }
-}
-
-/// One block in `rect`; a container's row returns the tip under the pointer.
-fn one(
-    ctx: &mut Ctx,
-    rect: Rect,
-    block: &Block,
-    (tab, keys, usage): (&Opened, f32, Option<&Usage>),
-) -> Option<containers::Tip> {
-    let last = tab.copied.as_deref();
-    match block {
-        Block::Heading(section, tally) => {
-            sections::heading(ctx, rect, (*section, tab.shut.contains(section)), tally)
-        }
-        Block::Operation(_) | Block::Said(_) | Block::Broke(_) => operated(ctx, rect, block),
-        Block::AppCondition(one) => argo::condition(ctx, rect, one, ctx.now),
-        Block::Source(one) => argo::source(ctx, rect, one, last),
-        Block::Condition(one) => sections::condition(ctx, rect, one),
-        Block::Summary(facts) => sections::grid(ctx, rect, facts, last),
-        Block::Relation(line, header) => relations::draw(ctx, rect, (line, *header), last),
-        Block::Container(one, header) => {
-            return containers::row(ctx, rect, (tab, *one, *header), usage);
-        }
-        Block::Detail(line) => containers::detail(ctx, rect, line, last),
-        Block::Pair(pair) => sections::pair(ctx, rect, pair, (keys, last)),
-        Block::Event(row) => sections::event(ctx, rect, row, last),
-        Block::Gap => {}
-    }
-    None
-}
-
-/// The operation's colour, and the blocks of the first card it tints.
-fn tinted(object: &Described, blocks: &[Block]) -> Option<(Role, usize)> {
-    let role = object.app.as_deref().and_then(argo::tint)?;
-    let until = blocks
-        .iter()
-        .skip(1)
-        .position(|one| matches!(one, Block::Gap));
-    Some((role, until.map_or(blocks.len(), |at| at + 1)))
-}
-
-/// A row of the operation.
-fn operated(ctx: &mut Ctx, rect: Rect, block: &Block) {
-    match block {
-        Block::Operation(one) => argo::operation(ctx, rect, one, ctx.now),
-        Block::Said(message) => argo::said(ctx, rect, message),
-        Block::Broke(one) => argo::broke(ctx, rect, one),
-        _ => {}
-    }
-}
-
-fn height(ctx: &Ctx, block: &Block) -> f32 {
-    let row = ctx.tokens.row;
-    match block {
-        Block::Summary(facts) => row * facts.len() as f32,
-        Block::Relation(_, true) | Block::Container(_, true) => row * 2.0,
-        Block::Heading(..) => row + ctx.tokens.xs,
-        Block::Source(one) => row * argo::source_rows(one) as f32,
-        Block::Gap => ctx.tokens.md,
-        _ => row,
-    }
-}
-
-/// Each section the object has, in order, its heading then what it holds unless folded.
-fn blocks<'a>(
-    app: &AppState,
-    (tab, object): (&Opened, &'a Described),
-    events: &'a [Arc<Described>],
-    now: groove_types::Timestamp,
-) -> Vec<Block<'a>> {
-    let parts = parts(app, (tab, object), events, now);
-    let mut out = vec![Block::Gap];
-    for (section, count, held) in parts {
-        if out.len() > 1 {
-            out.push(Block::Gap);
-        }
-        out.push(Block::Heading(section, count));
-        if !tab.shut.contains(&section) {
-            out.extend(held);
+/// The section's rule, then its rows unless it is folded, then a blank.
+fn laid<'a>(part: Part<'a>, tab: &Opened, cols: usize) -> (u64, Itemed<'a>) {
+    let open = !tab.shut.contains(&part.section);
+    let target = Target::ResourceSection(part.section);
+    let (ground, whole) = (part.ground, part.whole);
+    let fold = Fold::new(Look::Rule(Role::Ghost), part.said, (target, open));
+    let mut items = fold.items((cols, managed::RULE), || part.items);
+    for (at, (_, rows)) in items.iter_mut().enumerate() {
+        for row in rows.iter_mut().filter(|_| at == 0 || whole) {
+            row.ground = ground;
         }
     }
-    out.push(Block::Gap);
+    items.push((managed::BLANK, vec![Row::blank()]));
+    (key_of(part.section), items)
+}
+
+/// `rows` as items, each run under one id an item, an id met again taken anew.
+fn items<'a>(ids: impl IntoIterator<Item = u64>, rows: Vec<Row<'a>>) -> Itemed<'a> {
+    let mut out: Itemed = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut last = None;
+    for (mut id, row) in ids.into_iter().zip(rows) {
+        if last == Some(id)
+            && let Some((_, rows)) = out.last_mut()
+        {
+            rows.push(row);
+            continue;
+        }
+        last = Some(id);
+        while !seen.insert(id) {
+            id = key_of(id);
+        }
+        out.push((id, vec![row]));
+    }
     out
 }
 
-/// Each section with what it says of itself and what it holds.
-fn parts<'a>(
-    state: &AppState,
-    (tab, object): (&Opened, &'a Described),
-    events: &'a [Arc<Described>],
-    now: groove_types::Timestamp,
-) -> Vec<(Section, Tally, Vec<Block<'a>>)> {
+/// Each section the object has, in order.
+fn parts(app: &AppState, (tab, object): (&Opened, &Described), cols: usize) -> Vec<Part<'static>> {
     let pod = object.pod.as_deref();
-    let app = object.app.as_deref();
-    let mut parts: Vec<(Section, Tally, Vec<Block<'a>>)> = Vec::new();
-    parts.extend(app.map(argo::parts).unwrap_or_default());
+    let argo = object.app.as_deref();
+    let mut parts = argo.map(argo::parts).unwrap_or_default();
     if let Some(pod) = pod {
-        let lines = pod.conditions.iter().map(Block::Condition).collect();
-        parts.push((Section::Conditions, Tally::Count(0), lines));
+        let rows = sections::conditions(&pod.conditions);
+        let ids = pod.conditions.iter().map(|one| key_of(&one.kind));
+        parts.push(Part::keyed(Section::Conditions, ids, rows).count(pod.conditions.len()));
     }
-    let facts = match app {
+    parts.extend(argo.map(|one| revisions::part(app, tab, one)));
+    let windows = app.cluster.store.windows.get(&tab.link.pod());
+    parts.extend(argo.map(|one| argo::policy(one, windows.map(|(read, _)| read))));
+    let facts = match argo {
         Some(one) => {
-            let context = destined::context(state, &tab.link.context, &one.destination);
-            argo::facts(one, context, state.cluster.found.is_some())
+            let context = destined::context(app, &tab.link.context, &one.destination);
+            argo::facts(one, context, app.cluster.found.is_some())
         }
-        None => sections::facts(state, tab, object, now),
+        None => sections::summary(app, tab, object),
     };
-    parts.push((
-        Section::Summary,
-        Tally::Count(0),
-        vec![Block::Summary(facts)],
-    ));
-    parts.extend(app.map(argo::sourced));
+    let ids: Vec<u64> = facts.iter().map(|one| key_of(one.key)).collect();
+    parts.push(Part::keyed(Section::Summary, ids, sections::facts(facts)));
     if let Some(pod) = pod {
-        let count = Tally::Count(pod.containers.len());
-        parts.push((Section::Containers, count, contained(tab, pod)));
+        let (ids, rows) = containers::rows(tab, pod, usage(app, tab).as_ref());
+        parts.push(Part::keyed(Section::Containers, ids, rows).count(pod.containers.len()));
     }
-    let [labels, annotations, events] = around(object, events);
-    parts.extend([labels, annotations]);
-    if app.is_none() {
-        let lines = relations::lines(state, tab, object);
-        let count = Tally::Count(relations::total(&lines));
-        let blocks = lines.into_iter().enumerate();
-        let blocks = blocks.map(|(at, line)| Block::Relation(line, at == 0));
-        parts.push((Section::Relations, count, blocks.collect()));
+    for (section, pairs) in [
+        (Section::Labels, &object.labels),
+        (Section::Annotations, &object.annotations),
+    ] {
+        let ids = pairs.iter().map(|(key, _)| key_of(key));
+        let part = Part::keyed(section, ids, sections::pairs(pairs, cols));
+        parts.push(part.count(pairs.len()));
     }
-    parts.push(events);
+    if argo.is_none() {
+        let related = relations::related(app, tab, object);
+        let part = Part::keyed(Section::Relations, related.ids, related.rows);
+        let part = part.count(related.total);
+        parts.push(match related.owner {
+            Some(owner) => part.note(owner, Role::Faint),
+            None => part,
+        });
+    }
+    parts.push(happened(app, (tab, object)));
     parts
 }
 
-/// A row each container, the unfolded ones followed by their lines.
-fn contained<'a>(tab: &Opened, pod: &'a PodPart) -> Vec<Block<'a>> {
-    let mut out = Vec::new();
-    for (at, one) in pod.containers.iter().enumerate() {
-        out.push(Block::Container(one, at == 0));
-        if !containers::folded(tab, one) {
-            out.extend(containers::details(one).into_iter().map(Block::Detail));
-        }
+/// The events about the object, warnings first, and how many warn.
+fn happened(app: &AppState, (tab, object): (&Opened, &Described)) -> Part<'static> {
+    let events = events(app, tab, object);
+    let rows: Vec<_> = events.iter().filter_map(|one| one.event.as_ref()).collect();
+    let warned = rows.iter().filter(|one| one.warning).count();
+    let ids = rows
+        .iter()
+        .map(|one| key_of((&one.reason, &one.about, &one.message)));
+    let part = Part::keyed(Section::Events, ids, sections::events(&rows)).count(rows.len());
+    match warned {
+        0 => part,
+        _ => part.note(format!("{warned} warning"), Role::Warn),
     }
-    out
-}
-
-/// What every object has: its labels, its annotations, the events about it.
-fn around<'a>(
-    object: &'a Described,
-    events: &'a [Arc<Described>],
-) -> [(Section, Tally, Vec<Block<'a>>); 3] {
-    let rows = events.iter().filter_map(|one| one.event.as_ref());
-    let warned = rows.clone().filter(|one| one.warning).count();
-    let pairs = |all: &'a [(String, String)]| all.iter().map(Block::Pair).collect::<Vec<_>>();
-    let said = Tally::Note(format!("{} · {warned} warning", events.len()));
-    [
-        (
-            Section::Labels,
-            Tally::Count(object.labels.len()),
-            pairs(&object.labels),
-        ),
-        (
-            Section::Annotations,
-            Tally::Count(object.annotations.len()),
-            pairs(&object.annotations),
-        ),
-        (Section::Events, said, rows.map(Block::Event).collect()),
-    ]
 }

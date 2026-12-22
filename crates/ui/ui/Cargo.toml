@@ -11,8 +11,10 @@ groove-controllers = { path = "../../controllers/controllers" }
 groove-gfx = { path = "../../base/gfx" }
 groove-ui-kit = { path = "../kit" }
 groove-types = { path = "../../shared/types" }
+unicode-width.workspace = true
 
 [dev-dependencies]
+groove-ui-kit = { path = "../kit", features = ["sound"] }
 serde_json.workspace = true
 
 [lints]

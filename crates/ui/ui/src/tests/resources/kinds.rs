@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn a_kind_in_the_sidebar_is_listed_from_the_top() {
     let (app, mut ui) = listing();
-    ui.session.resources.scroll = 40.0;
+    ui.session.resources.place.scroll = 40.0;
     let (_, hits) = drawn(&app, &ui);
     let deployments = kind("apps", "Deployment", "deployments", true);
     let at = hits
@@ -13,7 +13,7 @@ fn a_kind_in_the_sidebar_is_listed_from_the_top() {
         .expect("the deployments row");
     click(at, &mut ui, &app, &hits);
     assert_eq!(ui.session.resources.kind, Some(deployments));
-    assert_eq!(ui.session.resources.scroll, 0.0);
+    assert_eq!(ui.session.resources.place.scroll, 0.0);
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn a_crd_stands_under_its_own_group_and_the_rbac_kinds_under_theirs() {
     assert!(at("RBAC") < at("POSTGRESQL.CNPG.IO") && at("POSTGRESQL.CNPG.IO") < at("CLUSTER"));
 }
 
-/// The kind palette's rows, as alt+k opens it and `query` narrows it.
+/// The `?` line's kind rows after alt+k and `query`.
 fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     let alt = crate::input::Modifiers {
         alt: true,
@@ -62,13 +62,12 @@ fn picked(app: &AppState, ui: &mut Ui, query: &str) -> Vec<String> {
     };
     press(crate::input::Key::Char('k'), alt, ui, app);
     typed(query, ui, app);
-    let palette = ui.palette().expect("the kind palette");
-    let rows = palette.options(app).into_iter().map(|(label, _)| label);
-    rows.collect()
+    let rows = crate::finder::line::rows(app, &ui.recent, &ui.agent.find.text());
+    rows.into_iter().map(|one| one.name).collect()
 }
 
 #[test]
-fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
+fn alt_k_finds_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     let (mut app, mut ui) = listing();
     let mut kinds = app.cluster.store.kinds("staging").expect("known").to_vec();
     kinds.push(kind("networking.k8s.io", "Ingress", "ingresses", true));
@@ -79,16 +78,19 @@ fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
     kinds.retain(|one| one.kind != "Pod" || !one.short_names.is_empty());
     kinds.push(kind("", "PodTemplate", "podtemplates", true));
     app.cluster.store.set_kinds("staging", kinds);
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Middle;
     let rows = picked(&app, &mut ui, "po");
     assert_eq!(
         rows.first().map(String::as_str),
         Some("Pod (po)"),
         "{rows:?}"
     );
-    ui.overlay = None;
+    ui.focus = crate::Focus::Middle;
     let rows = picked(&app, &mut ui, "networking");
-    assert_eq!(rows, ["Ingress \u{b7} networking.k8s.io"]);
+    assert_eq!(
+        rows.first().map(String::as_str),
+        Some("Ingress \u{b7} networking.k8s.io")
+    );
     press(crate::input::Key::Enter, Default::default(), &mut ui, &app);
     let listed = ui
         .session
@@ -97,47 +99,12 @@ fn alt_k_picks_a_kind_by_its_name_its_short_name_or_its_group_and_lists_it() {
         .as_ref()
         .map(|one| one.kind.as_str());
     assert_eq!(listed, Some("Ingress"));
-    assert!(ui.palette().is_none(), "the palette shuts");
+    assert!(ui.overlay.is_none(), "the finder shuts");
     assert_eq!(
-        (ui.session.tab, ui.focus),
-        (Tab::Resources, crate::Focus::Workspace),
+        (ui.session.view, ui.focus),
+        (View::KUBERNETES, crate::Focus::Middle),
         "the list takes the keys"
     );
-}
-
-#[test]
-fn in_the_sidebar_the_arrows_step_through_the_lines_enter_folds_a_heading_or_lists_a_kind() {
-    use crate::views::session::resources::{Line, shown};
-    let (app, mut ui) = listing();
-    ui.focus = crate::Focus::Sidebar;
-    let key = |key, ui: &mut Ui| {
-        press(key, Default::default(), ui, &app);
-    };
-    let lines = shown(&app, &ui);
-    let stood = |ui: &Ui| ui.session.resources.cursor.map(|at| lines[at].clone());
-    key(crate::input::Key::Down, &mut ui);
-    let Some(Line::Heading(heading, _)) = stood(&ui) else {
-        panic!("a heading first: {:?}", stood(&ui));
-    };
-    key(crate::input::Key::Enter, &mut ui);
-    assert!(ui.session.resources.folded.contains(&heading));
-    let under = shown(&app, &ui);
-    assert!(
-        under.len() < lines.len(),
-        "the folded heading's kinds are gone"
-    );
-    key(crate::input::Key::Enter, &mut ui);
-    assert!(
-        !ui.session.resources.folded.contains(&heading),
-        "Enter again opens it"
-    );
-    key(crate::input::Key::Down, &mut ui);
-    let Some(Line::Kind(kind)) = stood(&ui) else {
-        panic!("a kind below it: {:?}", stood(&ui));
-    };
-    key(crate::input::Key::Enter, &mut ui);
-    assert_eq!(ui.session.resources.kind, Some(kind));
-    assert_eq!(ui.focus, crate::Focus::Workspace);
 }
 
 #[test]
@@ -157,24 +124,6 @@ fn the_kind_listed_stands_on_a_square_held_ground() {
 }
 
 #[test]
-fn the_kind_the_keys_stand_on_is_lit_as_a_row_under_the_pointer_is() {
-    use crate::views::session::resources::{Line, shown};
-    use groove_ui_kit::base::style::Styles;
-    let (app, mut ui) = listing();
-    let lines = shown(&app, &ui);
-    let at = lines.iter().position(|one| matches!(one, Line::Kind(_)));
-    let Some(Line::Kind(stood)) = at.map(|at| lines[at].clone()) else {
-        panic!("a kind listed");
-    };
-    ui.session.resources.cursor = at;
-    let (frame, hits) = crate::view(&app, &ui, window(), &mut groove_gfx::Fonts::embedded());
-    let row = hits.rect_of(&Target::ResourceKind(stood)).expect("its row");
-    let lit = Styles::new(app.config.theme(), window().tokens()).glass_hover();
-    let mut quads = frame.layers().iter().flat_map(|layer| layer.quads.iter());
-    assert!(quads.any(|one| row.contains(one.rect.x, one.rect.y + 1.0) && one.color == lit));
-}
-
-#[test]
 fn the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight() {
     use crate::hit::Scroller;
     let (mut app, mut ui) = listing();
@@ -184,11 +133,10 @@ fn the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight() {
     });
     app.cluster.store.set_kinds("staging", many.collect());
     ui.focus = crate::Focus::Sidebar;
-    let lines = crate::views::session::resources::shown(&app, &ui).len();
     let (_, hits) = drawn(&app, &ui);
     let extent = hits.extent(Scroller::Kinds);
     assert!(extent > 0.0, "the kinds run past the sidebar");
-    for _ in 0..lines {
+    for _ in 0..100 {
         let (_, hits) = drawn(&app, &ui);
         let input = crate::input::Input::Key {
             key: crate::input::Key::Down,
@@ -196,6 +144,17 @@ fn the_arrows_scroll_the_kinds_to_keep_the_line_stood_on_in_sight() {
         };
         crate::input::handle(input, &mut ui, &app, &hits, window());
     }
-    assert_eq!(ui.session.resources.cursor, Some(lines - 1));
-    assert_eq!(ui.session.resources.kinds, extent, "the last line in sight");
+    let (_, hits) = drawn(&app, &ui);
+    let last = kind("example.io", "Thing9", "things9", true);
+    let stood = hits.rect_of(&crate::hit::Target::ResourceKind(last));
+    let sidebar = crate::layout::Layout::of(window(), &ui).sidebar;
+    let stood = stood.expect("the last line drawn");
+    assert!(
+        ui.session.resources.kinds.scroll > 0.0,
+        "the kinds scrolled"
+    );
+    assert!(
+        stood.bottom() <= sidebar.bottom() + 0.5,
+        "the last line in sight: {stood:?} in {sidebar:?}"
+    );
 }

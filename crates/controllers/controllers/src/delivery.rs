@@ -1,7 +1,8 @@
 //! The `delivery` controller: one function per user action on the `delivery` service.
 
+mod draft;
+mod job;
 pub(crate) mod mr;
-pub(crate) mod notes;
 pub(crate) mod poll;
 mod queue;
 pub(crate) mod threads;
@@ -11,7 +12,7 @@ use groove_types::{Repo, SessionId, Worktree, WorktreeId};
 
 use crate::{AppState, Services, Spawner};
 
-pub use notes::NoteAct;
+pub use draft::DraftAct;
 pub use poll::{known, poll, polls};
 pub use threads::{Say, ThreadAct};
 
@@ -23,20 +24,24 @@ pub enum Command {
     BrowseMr { url: String },
     /// `delivery.review_queue`: the MRs the forges ask this user to review.
     ReviewQueue,
-    /// `delivery.create_mr`: the worktree's branch offered to its base.
-    CreateMr,
-    /// `delivery.update_mr`: its title and body written again from the box.
-    UpdateMr,
     /// `delivery.close_mr`: closed, with nothing merged.
     CloseMr,
-    /// `delivery.get_notes`: the selected session's notes.
-    GetNotes,
-    /// One note of the selected session made, written again, resolved or taken away.
-    Note(NoteAct),
-    /// One note posted, or one of the MR's threads answered or resolved.
+    /// A thread opened on lines of the diff, or one of the MR's threads answered or resolved.
     Thread(ThreadAct),
     /// What the commit box says on the merge request: a comment, or a verdict.
     Say(Say),
+    /// The user's hand on the review the agent drafted, or the review posted.
+    Draft(DraftAct),
+    /// `delivery.read_job`: one pipeline job's log, read for the MR tab.
+    ReadJob { id: String, name: String },
+    /// `delivery.job_caret`: the caret moved in the job's log.
+    JobCaret { edit: groove_types::Edit },
+    /// `delivery.job_copy`: what the caret holds in the job's log, copied.
+    JobCopy,
+    /// `delivery.close_job`: the MR again in place of the job's log.
+    CloseJob,
+    /// `delivery.job_section`: one section of the job's log shown, or all of it.
+    JobSection { section: Option<usize> },
 }
 
 impl Command {
@@ -45,19 +50,21 @@ impl Command {
             Command::RefreshMr => "delivery.refresh_mr",
             Command::BrowseMr { .. } => "delivery.browse_mr",
             Command::ReviewQueue => "delivery.review_queue",
-            Command::CreateMr => "delivery.create_mr",
-            Command::UpdateMr => "delivery.update_mr",
             Command::CloseMr => "delivery.close_mr",
-            Command::GetNotes => "delivery.get_notes",
-            Command::Note(act) => act.id(),
             Command::Thread(act) => act.id(),
             Command::Say(say) => say.id(),
+            Command::Draft(act) => act.id(),
+            Command::ReadJob { .. } => "delivery.read_job",
+            Command::JobCaret { .. } => "delivery.job_caret",
+            Command::JobCopy => "delivery.job_copy",
+            Command::CloseJob => "delivery.close_job",
+            Command::JobSection { .. } => "delivery.job_section",
         }
     }
 
     /// Whether it writes on what the surface shows, which a commit never allows.
     fn writes(&self) -> bool {
-        matches!(self, Command::Note(_) | Command::Thread(_))
+        matches!(self, Command::Thread(_))
     }
 }
 
@@ -76,11 +83,17 @@ pub fn dispatch(
             groove_delivery_service::browse(&url).await
         }),
         Command::ReviewQueue => queue::read(state, services, spawner),
-        Command::CreateMr => mr::here(state, services, spawner, MrAct::Open),
-        Command::UpdateMr => mr::here(state, services, spawner, MrAct::Edit),
+        Command::Draft(act) => draft::act(state, services, spawner, act),
+        Command::ReadJob { id, name } => job::read(state, services, spawner, (id, name)),
+        Command::JobCaret { edit } => job::caret(state, &edit),
+        Command::JobCopy => job::copy(state, services, spawner),
+        Command::CloseJob => state.delivery.job = None,
+        Command::JobSection { section } => {
+            if let Some(job) = state.delivery.job.as_mut() {
+                job.show(section);
+            }
+        }
         Command::CloseMr => mr::here(state, services, spawner, MrAct::Close),
-        Command::GetNotes => notes::list_selected(state, services, spawner),
-        Command::Note(act) => notes::here(state, services, spawner, act),
         Command::Thread(act) => threads::here(state, services, spawner, act),
         Command::Say(say) => threads::say_here(state, services, spawner, say),
     }

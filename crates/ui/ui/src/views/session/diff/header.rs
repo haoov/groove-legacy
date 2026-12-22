@@ -1,128 +1,147 @@
-//! The band above the rows: on the diff, the whole change and its views; on a file, its path.
+//! The row above the rows, on the grid: the file, what it counts, then the views and the read box.
 
 use groove_controllers::AppState;
+use groove_controllers::workspace::Slot;
 use groove_controllers::workspace_service::Up;
-use groove_gfx::{Edges, Rect};
-use groove_types::{Config, DiffMode, DiffView, LanguageServer};
+use groove_gfx::Rect;
+use groove_types::{CommitEntry, Config, DiffMode, DiffView, LanguageServer};
+use groove_ui_kit::base::style::Role;
 
 use crate::Ui;
+use crate::components::cells::cell;
 use crate::ctx::Ctx;
+use crate::grid::rule::{Piece, ends, pieces};
+use crate::grid::{Row, Span, paint};
 use crate::hit::Target;
-use crate::views::session::{Tab, files};
-use groove_ui_kit::base::mark::Mark;
-use groove_ui_kit::base::style::Role;
-use groove_ui_kit::shape::{from_left, square};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets;
+use groove_ui_kit::grid::tab;
 
-/// The band over the diff or over the open file.
-pub(super) fn draw(ctx: &mut Ctx, band: Rect, app: &AppState, ui: &Ui, path: &str) {
-    if ui.session.tab == Tab::Diff {
-        let mut room = band.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-        totals(ctx, &mut room, app);
-        switch(ctx, &mut room, ui.session.view);
-        if !app.workspace.readonly() {
-            from_left(&mut room, ctx.tokens.sm, 0.0);
-            modes(ctx, &mut room, app.workspace.mode);
-        }
-        return;
+/// `alpha.rs  src/a +2 -1 ✗1 ⚠2`, then the views, what it is read against and `[x]` at the right.
+pub(super) fn changed(ctx: &mut Ctx, line: Rect, app: &AppState, ui: &Ui) {
+    let path = super::diffed(app, ui).changes.focused().map(str::to_string);
+    let mut row = Row::blank();
+    row.end = switches(app, ui);
+    let Some(path) = path else {
+        return paint(ctx, line, &row);
+    };
+    let read = super::row::is_read(app, &path);
+    let (mark, role) = if read {
+        ("[x]", Role::Accent)
+    } else {
+        ("[ ]", Role::Faint)
+    };
+    row.end.push(Span::gap(2));
+    row.end
+        .push(Span::named(mark, role).on(Target::Read(path.clone())));
+    let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
+    let name_role = if read { Role::Faint } else { Role::Text };
+    let mut start = vec![(name.to_string(), name_role, None)];
+    if !folder.is_empty() {
+        start.push((format!("  {folder}"), Role::Faint, None));
     }
-    named(ctx, band, app, path);
+    start.extend(counts((app, ui.session.slot()), &path));
+    row.spans = start.into_iter().map(spanned).collect();
+    paint(ctx, line, &row);
 }
 
-/// The file's path from the left, then what stands beside it: unsaved, changed, faults, servers.
-fn named(ctx: &mut Ctx, band: Rect, app: &AppState, path: &str) {
-    let (sm, md) = (ctx.tokens.sm, ctx.tokens.md);
-    let mut room = band.pad(Edges::across(md, md));
-    let style = ctx.styles.code(Role::Muted);
-    let counts = super::row::counted(app, path).unwrap_or_default();
-    let tally = super::faults::tally(app, path);
-    let servers = servers_of(app, path);
+/// A piece of the line as a span on the grid.
+fn spanned((text, role, target): Piece) -> Span<'static> {
+    let span = Span::named(text, role);
+    match target {
+        Some(target) => span.on(target),
+        None => span,
+    }
+}
+
+/// `src/a/alpha.rs ● +2 -1 ✗1 ⚠2  ● rust-analyzer`: the open file, its path cut from the left.
+pub(super) fn written(ctx: &mut Ctx, line: Rect, app: &AppState, path: &str) {
     let dirty = app
         .workspace
         .buffer(path)
         .is_some_and(|open| open.new.dirty());
-    let after = beside(ctx, (dirty, counts, tally), &servers);
-    let wide = ctx.measure(path, &style).min((room.w - after).max(0.0));
-    let slot = from_left(&mut room, wide, sm);
-    Label::new(path, style).cut_start().draw(ctx, slot);
-    let size = ctx.styles.small(Role::Warn).size;
+    let mut after: Vec<Piece> = Vec::new();
     if dirty {
-        let dot = from_left(&mut room, size, sm);
-        groove_ui_kit::widgets::icon(ctx, square(dot, size), Mark::Modified, Role::Warn);
+        after.push((" ●".into(), Role::Warn, None));
     }
-    for (count, role, sign) in [(counts.0, Role::Ok, '+'), (counts.1, Role::Bad, '-')] {
-        if count > 0 {
-            let text = format!("{sign}{count}");
-            Label::new(&text, ctx.styles.code(role)).left(ctx, &mut room, sm);
+    after.extend(counts((app, Slot::Worktree), path));
+    for (name, up) in servers_of(app, path) {
+        let role = match up {
+            Up::Ready => Role::Ok,
+            Up::Starting => Role::Working,
+            Up::Down => Role::Bad,
+        };
+        after.push(("  ●".into(), role, None));
+        after.push((format!(" {name}"), Role::Faint, None));
+    }
+    let cols = (line.w / cell(ctx)).floor() as usize;
+    let wide: usize = after.iter().map(|(text, ..)| text.chars().count()).sum();
+    let mut start = vec![(
+        cut_start(path, cols.saturating_sub(wide)),
+        Role::Muted,
+        None,
+    )];
+    start.extend(after);
+    pieces(ctx, line, 0, start);
+}
+
+/// `commit 3f2a91c  fix(ui): light tints · Alex`, then `← working tree` at the right.
+pub(super) fn committed(ctx: &mut Ctx, line: Rect, one: &CommitEntry) {
+    let subject = one.message.lines().next().unwrap_or_default();
+    let start = vec![
+        ("commit ".into(), Role::Accent, None),
+        (one.short_sha.clone(), Role::Text, None),
+        (format!("  {subject} · {}", one.author), Role::Muted, None),
+    ];
+    let end = vec![("← working tree".into(), Role::Accent, Some(Target::Working))];
+    ends(ctx, line, (start, end));
+}
+
+/// The views, then what the change is read against unless it is read-only.
+fn switches(app: &AppState, ui: &Ui) -> Vec<Span<'static>> {
+    let mut end = Vec::new();
+    let view = ui.session.layout;
+    for one in DiffView::ALL {
+        let label = one.label().to_uppercase();
+        end.extend(tab(label, (one == view, Target::Layout(one))));
+    }
+    if !super::readonly(app, ui) {
+        end.push(Span::gap(1));
+        let mode = app.workspace.mode;
+        for one in DiffMode::ALL {
+            let label = one.label().to_uppercase();
+            end.extend(tab(label, (one == mode, Target::Against(one))));
         }
     }
-    if let Some(tally) = tally {
-        let wide = widgets::faults_room(ctx, tally);
-        let mut slot = from_left(&mut room, wide, md);
-        widgets::faults(ctx, &mut slot, tally);
-    }
-    for (name, up) in servers {
-        server(ctx, &mut room, &name, up);
-    }
+    end
 }
 
-/// How wide what stands beside the path is.
-fn beside(
-    ctx: &mut Ctx,
-    (dirty, counts, tally): (bool, (u32, u32), Option<(u32, u32)>),
-    servers: &[(String, Up)],
-) -> f32 {
-    let (sm, md, xs) = (ctx.tokens.sm, ctx.tokens.md, ctx.tokens.xs);
-    let style = ctx.styles.code(Role::Faint);
-    let size = ctx.styles.small(Role::Warn).size;
-    let mut wide = if dirty { size + sm } else { 0.0 };
-    for (count, sign) in [(counts.0, '+'), (counts.1, '-')] {
-        if count > 0 {
-            wide += ctx.measure(&format!("{sign}{count}"), &style) + sm;
-        }
-    }
-    if let Some(tally) = tally {
-        wide += widgets::faults_room(ctx, tally) + md;
-    }
-    for (name, _) in servers {
-        wide += size + xs + ctx.measure(name, &style) + md;
-    }
-    wide + sm
+/// ` +2 -1 ✗1 ⚠2`, each only where it counts something.
+fn counts((app, slot): (&AppState, Slot), path: &str) -> Vec<Piece> {
+    let (added, deleted) = super::row::counted((app, slot), path).unwrap_or_default();
+    let (errors, warnings) = super::faults::tally(app, path).unwrap_or_default();
+    let shown = [
+        (" +", added, Role::Ok),
+        (" -", deleted, Role::Bad),
+        (" ✗", errors, Role::Bad),
+        (" ⚠", warnings, Role::Warn),
+    ];
+    let counted = shown.into_iter().filter(|(_, count, _)| *count > 0);
+    counted
+        .map(|(sign, count, role)| (format!("{sign}{count}"), role, None))
+        .collect()
 }
 
-/// The views after the totals, the current one held.
-fn switch(ctx: &mut Ctx, room: &mut Rect, current: DiffView) {
-    let tabs = DiffView::ALL
-        .map(|view| widgets::Tab::new(view.label(), Target::View(view), view == current));
-    widgets::tab_group(ctx, room, tabs.into(), (widgets::Side::Left, ctx.tokens.xs));
-}
-
-/// What the change is read against, the one in use held.
-fn modes(ctx: &mut Ctx, room: &mut Rect, current: DiffMode) {
-    let tabs = DiffMode::ALL
-        .map(|mode| widgets::Tab::new(mode.label(), Target::Mode(mode), mode == current));
-    widgets::tab_group(ctx, room, tabs.into(), (widgets::Side::Left, ctx.tokens.xs));
-}
-
-/// How many files the change touches, then what it added and removed in all, from the left.
-fn totals(ctx: &mut Ctx, room: &mut Rect, app: &AppState) {
-    let files = files::changed(app);
-    let added: u32 = files.iter().map(|file| file.added).sum();
-    let deleted: u32 = files.iter().map(|file| file.deleted).sum();
-    let said = match files.len() {
-        1 => "1 file".to_string(),
-        many => format!("{many} files"),
-    };
-    let sm = ctx.tokens.sm;
-    Label::new(&said, ctx.styles.body(Role::Muted)).left(ctx, room, sm);
-    for (count, role, sign) in [(added, Role::Ok, '+'), (deleted, Role::Bad, '-')] {
-        if count > 0 {
-            let text = format!("{sign}{count}");
-            Label::new(&text, ctx.styles.code(role)).left(ctx, room, sm);
-        }
+/// `text` cut to `cols` characters from its start, `…` where it was cut.
+fn cut_start(text: &str, cols: usize) -> String {
+    let count = text.chars().count();
+    if count <= cols {
+        return text.to_string();
     }
-    from_left(room, ctx.tokens.sm, 0.0);
+    let kept: String = text.chars().skip(count + 1 - cols.max(1)).collect();
+    if cols == 0 {
+        kept
+    } else {
+        format!("…{kept}")
+    }
 }
 
 /// The servers of the open file's language that have started, and where each stands.
@@ -143,18 +162,4 @@ fn servers_of(app: &AppState, path: &str) -> Vec<(String, Up)> {
         .filter(|one| one.serves(language.id()))
         .filter_map(|one| states.iter().find(|(name, _)| *name == one.name).cloned())
         .collect()
-}
-
-/// A server's dot, in the colour of where it stands, then its name, from the left of `room`.
-fn server(ctx: &mut Ctx, room: &mut Rect, name: &str, up: Up) {
-    let role = match up {
-        Up::Ready => Role::Ok,
-        Up::Starting => Role::Working,
-        Up::Down => Role::Bad,
-    };
-    let size = ctx.styles.small(role).size;
-    let dot = from_left(room, size, ctx.tokens.xs);
-    groove_ui_kit::widgets::icon(ctx, square(dot, size), Mark::Modified, role);
-    let style = ctx.styles.code(Role::Faint);
-    Label::new(name, style).left(ctx, room, ctx.tokens.md);
 }

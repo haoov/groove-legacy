@@ -1,5 +1,6 @@
-//! A write a list row asks before it lands: a scale to a count, a restart or a delete.
+//! A write a list row asks before it lands: a scale, a restart, a delete, or an Application's sync.
 
+use groove_controllers::cluster_service::SyncResource;
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command, cluster};
 use groove_types::SessionId;
@@ -13,6 +14,8 @@ pub struct Written {
     pub uid: String,
     pub link: Link,
     pub write: Write,
+    /// The Application's resources a sync is kept to; none for the whole of it.
+    pub resources: Vec<SyncResource>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +23,14 @@ pub enum Write {
     Restart,
     Scale(u32),
     Delete,
+    /// An Application synced through Argo CD, deleting what left its sources when `prune`.
+    Sync {
+        prune: bool,
+    },
+    /// Runs at once: it changes nothing live.
+    Refresh {
+        hard: bool,
+    },
 }
 
 impl Write {
@@ -29,41 +40,58 @@ impl Write {
             Write::Restart => "restart",
             Write::Scale(_) => "scale",
             Write::Delete => "delete",
+            Write::Sync { prune: false } => "sync",
+            Write::Sync { prune: true } => "sync with prune",
+            Write::Refresh { hard: false } => "refresh",
+            Write::Refresh { hard: true } => "hard refresh",
         }
+    }
+
+    pub fn immediate(self) -> bool {
+        matches!(self, Write::Refresh { .. })
     }
 }
 
 impl Written {
-    /// `restart api?`, or `scale api to`, the count after it.
-    pub fn question(&self) -> String {
-        match self.write {
-            Write::Restart => format!("restart {}?", self.link.name),
-            Write::Scale(_) => format!("scale {} to", self.link.name),
-            Write::Delete => format!("delete {}?", self.link.name),
-        }
-    }
-
     pub fn command(self) -> Command {
-        let link = self.link;
-        let target = Box::new(groove_types::Target {
-            context: link.context,
-            kind: link.kind,
-            namespace: link.namespace,
-            name: link.name,
-            subresource: None,
-        });
-        let session = self.session;
+        let (session, link) = (self.session, self.link);
         let asked = match self.write {
-            Write::Restart => cluster::Command::Restart { session, target },
+            Write::Sync { prune } => cluster::Command::ArgoSync {
+                session,
+                app: link.pod(),
+                prune,
+                resources: self.resources,
+            },
+            Write::Refresh { hard } => cluster::Command::ArgoRefresh {
+                app: link.pod(),
+                hard,
+            },
+            Write::Restart => cluster::Command::Restart {
+                session,
+                target: target(link),
+            },
             Write::Scale(replicas) => cluster::Command::Scale {
                 session,
-                target,
+                target: target(link),
                 replicas,
             },
-            Write::Delete => cluster::Command::Delete { session, target },
+            Write::Delete => cluster::Command::Delete {
+                session,
+                target: target(link),
+            },
         };
         Command::Cluster(asked)
     }
+}
+
+fn target(link: Link) -> Box<groove_types::Target> {
+    Box::new(groove_types::Target {
+        context: link.context,
+        kind: link.kind,
+        namespace: link.namespace,
+        name: link.name,
+        subresource: None,
+    })
 }
 
 /// The count a row's ready cell wants, `2` of `1/2`.

@@ -1,4 +1,4 @@
-//! The agent's patches: queued with their diff even under auto-approve, stored on the version shown.
+//! The agent's patches: queued with their diff, stored on the version shown.
 
 use groove_agent_service::{Call, Reply};
 use groove_types::{Attached, ClusterChange, TimelineKind};
@@ -104,7 +104,6 @@ fn session(
         context: "kind".into(),
     }));
     let id = fixture::explorer(state, services, spawner);
-    fixture::auto_approve(state, &id);
     let open = state.session.get_mut(&id).expect("the explorer");
     open.clusters.push(Attached {
         context: "kind".into(),
@@ -147,7 +146,7 @@ fn asking(
 }
 
 #[test]
-fn a_patch_waits_with_its_diff_under_auto_approve_and_lands_once_approved() {
+fn a_patch_waits_with_its_diff_and_lands_once_approved() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let server = server(&spawner, 200);
     let id = session(home.path(), &server, (&mut state, &services, &spawner));
@@ -160,12 +159,11 @@ fn a_patch_waits_with_its_diff_under_auto_approve_and_lands_once_approved() {
         ask.text
     );
 
-    assert!(ask.reviewed, "approved only from the band");
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    let file = &state.workspace.files[0];
-    assert_eq!(file.path, "kind/paxone/deployments/api.yaml");
+    let file = &state.workspace.diff(crate::workspace::Slot::Write).files[0];
+    assert_eq!(file.path, "kind/paxone/Deployment/api.yaml");
     assert_eq!((file.added, file.deleted), (1, 1));
 
     crate::tools::allow(&mut state, &services, &spawner, &ask.id);
@@ -198,6 +196,15 @@ fn an_object_that_moved_before_the_approval_is_not_overwritten() {
     let id = session(home.path(), &server, (&mut state, &services, &spawner));
     let mut answered = queued(&mut state, &services, &spawner, &id);
     let ask = waiting(&state, &id)[0].id.clone();
+    crate::tools::allow(&mut state, &services, &spawner, &ask);
+    assert_eq!(
+        waiting(&state, &id).len(),
+        1,
+        "not allowed before it is shown"
+    );
+    fixture::until(&spawner, &services, &mut state, |s| {
+        s.workspace.reviewed() == Some(ask.as_str())
+    });
     crate::tools::allow(&mut state, &services, &spawner, &ask);
     let answer = settled(&spawner, &services, &mut state, &mut answered);
     assert!(
@@ -264,11 +271,15 @@ fn a_delete_waits_with_the_object_going_and_lands_on_the_version_shown() {
     let mut answered = asking(asked, &id, ("kube_delete", named));
     let ask = waiting(&state, &id)[0].clone();
     let going = ask.text.contains("-  replicas: 1");
-    assert!(ask.reviewed && going, "{}", ask.text);
+    assert!(going, "{}", ask.text);
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    assert_eq!(state.workspace.files[0].added, 0, "the whole object goes");
+    assert_eq!(
+        state.workspace.diff(crate::workspace::Slot::Write).files[0].added,
+        0,
+        "the whole object goes"
+    );
     crate::tools::allow(&mut state, &services, &spawner, &ask.id);
     let answer = settled(&spawner, &services, &mut state, &mut answered);
     assert!(!answer.failed, "{}", answer.text);
@@ -318,13 +329,14 @@ fn followed(state: &mut AppState) -> groove_types::FollowKey {
 }
 
 #[test]
-fn an_edit_of_the_yaml_is_reviewed_then_lands_on_its_version_and_ends_the_draft() {
+fn an_edit_of_the_yaml_is_reviewed_with_the_agent_asleep_then_lands_and_ends_the_draft() {
     use groove_types::Edit;
     let (home, spawner, services, mut state) = fixture::fresh();
     let server = server(&spawner, 200);
     let id = session(home.path(), &server, (&mut state, &services, &spawner));
     let key = followed(&mut state);
     let session = groove_types::SessionId::new(&id);
+    state.agent.sleep(&session);
     let run = |command: crate::cluster::Command, state: &mut AppState| {
         dispatch(Cmd::Cluster(command), state, &services, &spawner);
         spawner.drain(state, &services);
@@ -345,12 +357,15 @@ fn an_edit_of_the_yaml_is_reviewed_then_lands_on_its_version_and_ends_the_draft(
         crate::cluster::Command::ApplyYaml { session, key }
     };
     run(apply, &mut state);
+    let asleep = groove_types::SessionId::new(&id);
     fixture::until(&spawner, &services, &mut state, |s| {
-        !waiting(s, &id).is_empty()
+        s.agent.reviewed(&asleep).is_some()
     });
-    let ask = waiting(&state, &id)[0].clone();
+    let ask = state.agent.reviewed(&asleep).expect("the edit").clone();
     assert_eq!(ask.op, "apply_edit");
-    assert!(ask.reviewed, "{:?}", state.errors);
+    fixture::until(&spawner, &services, &mut state, |s| {
+        s.workspace.reviewed() == Some(ask.id.as_str())
+    });
     crate::tools::allow(&mut state, &services, &spawner, &ask.id);
     fixture::until(&spawner, &services, &mut state, |s| {
         s.cluster.store.follows.yamls.draft(&key).is_none()

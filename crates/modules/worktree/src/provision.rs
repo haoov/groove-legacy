@@ -40,7 +40,7 @@ impl Pool {
             });
         }
         let point = fetched(&clone, repo, spec, &mut notes).await?;
-        let path = self.placed(session, repo, &branch)?;
+        let path = self.placed(session, repo, &branch).await?;
         let adopted = cut(
             &clone,
             &path,
@@ -66,11 +66,16 @@ impl Pool {
     }
 
     /// Where the worktree goes, its parent made.
-    fn placed(&self, session: &Session, repo: &Repo, branch: &str) -> Result<std::path::PathBuf> {
+    async fn placed(
+        &self,
+        session: &Session,
+        repo: &Repo,
+        branch: &str,
+    ) -> Result<std::path::PathBuf> {
         let path = self
             .layout
             .worktree_dir(session.id.as_str(), &repo.project, branch);
-        make_parent(&path)?;
+        make_parent(&path).await?;
         Ok(path)
     }
 
@@ -140,14 +145,16 @@ struct Cutting<'a> {
     point: &'a str,
 }
 
-fn make_parent(path: &std::path::Path) -> Result<()> {
+async fn make_parent(path: &std::path::Path) -> Result<()> {
     let Some(parent) = path.parent() else {
         return Ok(());
     };
-    std::fs::create_dir_all(parent).map_err(|source| Error::Io {
-        path: parent.to_path_buf(),
-        source,
-    })
+    tokio::fs::create_dir_all(parent)
+        .await
+        .map_err(|source| Error::Io {
+            path: parent.to_path_buf(),
+            source,
+        })
 }
 
 /// Adds the worktree, on a branch tracked, adopted or newly cut. True when adopted.

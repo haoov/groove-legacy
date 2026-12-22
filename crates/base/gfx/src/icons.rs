@@ -48,13 +48,16 @@ pub enum Icon {
     Person,
     People,
     Play,
+    Pencil,
+    Square,
+    Diamond,
 }
 
 impl Icon {
     /// Rotations an icon can be drawn at: eighths of a turn.
     pub const TURNS: u8 = 8;
 
-    pub(crate) const ALL: [Icon; 41] = [
+    pub(crate) const ALL: [Icon; 44] = [
         Icon::Flag,
         Icon::Compass,
         Icon::Eye,
@@ -96,6 +99,9 @@ impl Icon {
         Icon::Person,
         Icon::People,
         Icon::Play,
+        Icon::Pencil,
+        Icon::Square,
+        Icon::Diamond,
     ];
 
     fn svg(self) -> &'static [u8] {
@@ -141,6 +147,9 @@ impl Icon {
             Icon::Person => include_bytes!("../../../../assets/icons/user.svg"),
             Icon::People => include_bytes!("../../../../assets/icons/users.svg"),
             Icon::Play => include_bytes!("../../../../assets/icons/play.svg"),
+            Icon::Pencil => include_bytes!("../../../../assets/icons/pencil-simple.svg"),
+            Icon::Square => include_bytes!("../../../../assets/icons/square-fill.svg"),
+            Icon::Diamond => include_bytes!("../../../../assets/icons/diamond-fill.svg"),
         }
     }
 

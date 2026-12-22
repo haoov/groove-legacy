@@ -1,4 +1,4 @@
-//! What moves when the user opens something over the window: a palette, a menu, a scope panel
+//! What moves when the user opens something over the window: the finder, a menu, a scope panel
 //! appearing. Nothing moves by itself; with reduced motion, nothing moves.
 
 use groove_controllers::AppState;
@@ -20,18 +20,14 @@ pub struct Motion {
 /// What opens over the window and appears as it does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Over {
-    Palette,
     Menu,
-    Scope,
 }
 
 impl Over {
     fn of(overlay: &Overlay) -> Option<Self> {
         match overlay {
-            Overlay::Palette(_) => Some(Over::Palette),
             Overlay::Menu(_) => Some(Over::Menu),
-            Overlay::Scope(_) => Some(Over::Scope),
-            Overlay::Losing(_) | Overlay::Examining(_) => None,
+            Overlay::Asking(_) => None,
         }
     }
 }

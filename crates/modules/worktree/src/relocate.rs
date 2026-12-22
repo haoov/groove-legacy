@@ -41,12 +41,6 @@ impl Pool {
         Ok(relocated)
     }
 
-    /// `from`'s directory taken away when the moves left it holding nothing.
-    pub async fn prune(&self, from: &SessionId) {
-        let dir = self.layout.session_dir(from.as_str());
-        let _ = tokio::task::spawn_blocking(move || emptied(&dir)).await;
-    }
-
     async fn plan(
         &self,
         from: &SessionId,
@@ -171,16 +165,4 @@ async fn undo(done: &[Step]) {
                 .await;
         }
     }
-}
-
-fn emptied(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        if entry.path().is_dir() {
-            emptied(&entry.path());
-        }
-    }
-    let _ = std::fs::remove_dir(dir);
 }

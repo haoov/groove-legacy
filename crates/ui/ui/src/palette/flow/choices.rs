@@ -1,7 +1,7 @@
 //! What a prompt offers to pick: clones, sessions, repos, worktrees, and a base branch.
 
 use groove_controllers::{AppState, session_service::Open};
-use groove_types::{RepoId, SessionId};
+use groove_types::RepoId;
 
 use super::{CLONE, CLONE_LABEL, Prompt};
 
@@ -30,19 +30,6 @@ pub(super) fn session_choices(app: &AppState) -> Vec<(String, String)> {
                 one.session.id.to_string(),
             )
         })
-        .collect()
-}
-
-/// Every open session but `current`, as the rail lists them.
-pub(super) fn open_choices(app: &AppState, current: &SessionId) -> Vec<(String, String)> {
-    let others = app
-        .session
-        .open
-        .iter()
-        .filter(|one| one.session.id != *current);
-    let label = |one: &Open| format!("{} \u{b7} {}", one.session.title, one.session.id);
-    others
-        .map(|one| (label(one), one.session.id.to_string()))
         .collect()
 }
 
@@ -77,6 +64,5 @@ pub(super) fn base_prompt(app: &AppState, repo: &RepoId) -> Prompt {
         options: heads,
         free: true,
         allow_empty: true,
-        exact: false,
     }
 }

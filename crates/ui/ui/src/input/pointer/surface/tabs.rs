@@ -4,11 +4,11 @@ use groove_controllers::{AppState, Command, workspace};
 
 use crate::Ui;
 use crate::hit::{Hits, Target};
-use crate::views::session::Tab;
+use crate::views::session::View;
 
-/// The file active in the Files tab, from its top when it was not already.
+/// The file active in the Files mode, from its top when it was not already.
 pub(in crate::input) fn in_files(ui: &mut Ui, app: &AppState, path: String) -> Vec<Command> {
-    ui.session.tab = Tab::Files;
+    ui.session.bring(View::Files);
     if app.workspace.active().is_none_or(|one| one.path != path) {
         ui.session.file = 0.0;
         ui.session.file_across = 0.0;
@@ -30,6 +30,10 @@ pub(crate) fn middle(x: f32, y: f32, ui: &mut Ui, app: &AppState, hits: &Hits) -
     }
     match hits.at(x, y) {
         Some(Target::OpenTab(path) | Target::CloseTab(path)) => closing(ui, app, path),
+        Some(Target::ResourceTab(at) | Target::ResourceClose(at)) => {
+            ui.session.resources.close(at);
+            Vec::new()
+        }
         _ => Vec::new(),
     }
 }
@@ -41,7 +45,7 @@ pub(in crate::input) fn closing(ui: &mut Ui, app: &AppState, path: String) -> Ve
         .buffer(&path)
         .is_some_and(|one| one.new.dirty());
     if owes {
-        ui.overlay = Some(crate::Overlay::Losing(crate::Losing::Tab(path)));
+        ui.ask(crate::Asking::Tab(path));
         return Vec::new();
     }
     vec![Command::Workspace(workspace::Command::CloseFile { path })]

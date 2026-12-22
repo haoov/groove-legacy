@@ -4,32 +4,10 @@ use super::*;
 use crate::tests::render;
 
 #[test]
-fn the_diff_header_counts_the_whole_change_and_names_no_file() {
-    let app = opened();
-    let ui = on_diff();
-    let (frame, hits) = view_of(&app, &ui);
-    let band = hits
-        .rect_of(&Target::View(DiffView::Inline))
-        .expect("the switch");
-    let header: Vec<&str> = frame.layers()[0]
-        .texts
-        .iter()
-        .filter(|text| (text.y - band.y).abs() < band.h)
-        .map(|text| text.text.as_str())
-        .collect();
-    assert!(header.contains(&"1 file"), "{header:?}");
-    assert!(
-        header.contains(&"+1") && header.contains(&"-1"),
-        "{header:?}"
-    );
-    assert!(!header.iter().any(|t| t.contains("lib.rs")), "{header:?}");
-}
-
-#[test]
 fn the_files_header_names_the_open_file() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     let drawn = texts(&app, &ui);
     assert!(drawn.iter().any(|t| t == "src/lib.rs"), "{drawn:?}");
 }
@@ -54,13 +32,15 @@ fn the_switch_names_the_two_views_and_picks_one() {
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     for view in DiffView::ALL {
         assert!(
-            hits.rect_of(&Target::View(view)).is_some(),
+            hits.rect_of(&Target::Layout(view)).is_some(),
             "{view:?} can be picked"
         );
     }
-    let split = hits.rect_of(&Target::View(DiffView::Split)).expect("split");
+    let split = hits
+        .rect_of(&Target::Layout(DiffView::Split))
+        .expect("split");
     assert!(click(split, &mut ui, &app, &hits).is_empty());
-    assert_eq!(ui.session.view, DiffView::Split);
+    assert_eq!(ui.session.layout, DiffView::Split);
 
     let (texts, _) = render(&app, &ui, window());
     for named in ["INLINE", "SPLIT"] {
@@ -72,10 +52,10 @@ fn the_switch_names_the_two_views_and_picks_one() {
 fn the_files_tab_has_no_view_to_switch() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     for view in DiffView::ALL {
-        assert!(hits.rect_of(&Target::View(view)).is_none(), "{view:?}");
+        assert!(hits.rect_of(&Target::Layout(view)).is_none(), "{view:?}");
     }
 }
 
@@ -83,16 +63,16 @@ fn the_files_tab_has_no_view_to_switch() {
 fn the_header_says_when_the_file_owes_the_disk() {
     let app = opened();
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let band = crate::layout::Layout::of(window(), &ui).workspace;
+    let band = crate::layout::Layout::of(window(), &ui).agent;
     let marks = |app: &AppState| {
         let (frame, _) = view_of(app, &ui);
         frame.layers()[0]
-            .icons
+            .texts
             .iter()
-            .filter(|icon| icon.color == styles.color(groove_ui_kit::base::style::Role::Warn))
-            .filter(|icon| icon.rect.y < band.y + Tokens::new(1.0).row * 4.0)
+            .filter(|run| run.style.color == styles.color(groove_ui_kit::base::style::Role::Warn))
+            .filter(|run| run.text.trim() == "●" && run.y < band.y + Tokens::new(1.0).row * 4.0)
             .count()
     };
     assert_eq!(marks(&app), 0, "nothing is owed yet");

@@ -1,4 +1,4 @@
-//! The cluster write the selected session waits on: its change shown in place of the worktree's until it is answered.
+//! The cluster write the selected session waits on: its change held apart until it is answered.
 
 use groove_types::{ApprovalId, Error, SessionId};
 use serde_json::Value;
@@ -17,11 +17,12 @@ pub(crate) fn show(state: &mut AppState, spawner: &dyn Spawner) -> bool {
     if state.workspace.reviewed() == Some(id.as_str()) {
         return true;
     }
-    let Some(pair) = pair_of(&approval.payload) else {
+    let pairs = pairs_of(&approval.payload);
+    if pairs.is_empty() {
         return false;
-    };
+    }
     spawner.spawn(Box::pin(async move {
-        let prepared = groove_workspace_service::prepared(vec![pair]).await;
+        let prepared = groove_workspace_service::prepared(pairs).await;
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             if !waits(state, &session, &id) || state.workspace.reviewed() == Some(id.as_str()) {
                 return;
@@ -33,6 +34,17 @@ pub(crate) fn show(state: &mut AppState, spawner: &dyn Spawner) -> bool {
         }) as Continuation
     }));
     true
+}
+
+/// The selected session's cluster write shown, another session's let go.
+pub(crate) fn reshow(state: &mut AppState, spawner: &dyn Spawner) {
+    let selected = state.session.selected.as_ref();
+    let waiting = selected.and_then(|one| state.agent.reviewed(one));
+    let mine = waiting.map(|one| one.id.as_str().to_string());
+    if state.workspace.reviewed().is_some() && state.workspace.reviewed() != mine.as_deref() {
+        state.workspace.write = None;
+    }
+    show(state, spawner);
 }
 
 /// Refused while `session` waits on a cluster write: it is approved or refused first.
@@ -55,9 +67,14 @@ fn waits(state: &AppState, session: &SessionId, id: &ApprovalId) -> bool {
             .is_some_and(|one| &one.id == id)
 }
 
-/// The file the change stands as, its YAML before and after, from what the ask carries.
-fn pair_of(payload: &Value) -> Option<(String, String, String)> {
-    let change = &payload["change"];
-    let text = |at: usize| change[at].as_str().map(str::to_string);
-    Some((text(0)?, text(1)?, text(2)?))
+/// Each file the change stands as, its YAML before and after: an object's one, or a sync's several.
+fn pairs_of(payload: &Value) -> Vec<(String, String, String)> {
+    let pair = |change: &Value| {
+        let text = |at: usize| change[at].as_str().map(str::to_string);
+        Some((text(0)?, text(1)?, text(2)?))
+    };
+    match payload["changes"].as_array() {
+        Some(all) => all.iter().filter_map(pair).collect(),
+        None => pair(&payload["change"]).into_iter().collect(),
+    }
 }

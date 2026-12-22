@@ -5,22 +5,16 @@ One line a term. The other docs link here at a term's first use.
 ## The work
 
 ### Session
-One unit of work in the window: its repos, worktrees, agent, terminals and log. Its kind is task, explorer or review.
+One unit of work in the window: its repos, worktrees, agent and terminals. A task is bound to it, or none yet.
 
 ### Task
-A session that works a ticket from a provider. It has a branch and usually ends in an MR.
+A session bound to a ticket from a provider. It has a branch and usually ends in an MR.
 
 ### Explorer
-A session with no ticket yet. Filing a ticket and adopting it turns it into a task.
+A session with no task bound yet. Binding one makes it that task's session, in place.
 
 ### Review
-A session on someone else's MR, checked out to read and annotate.
-
-### Maintenance task
-A task the user marked as maintenance in Groove. It spawns children, and their entries land on its log.
-
-### Child session
-An explorer a maintenance task spawned, which starts from a brief. It keeps its parent when it becomes a task.
+An explorer holding someone else's MR, checked out to read and review.
 
 ### Worktree
 A git worktree cut from a repo's clone for one session, at `<root>/worktrees/<session>/<project>/<branch>`.
@@ -40,16 +34,22 @@ Where MRs live: GitLab or GitHub. Its host decides which one.
 One of the five top-level parts of Groove: Tasks, Agent, Sessions, Workspace, Config.
 
 ### Tool set
-A feature of a capability the user can name, such as Diff or Routines. Never a surface, never a module.
+A feature of a capability the user can name, such as Diff or Kubernetes. Never a surface, never a module.
 
 ### Surface
-A region the user sees: the board, the rail, the session, the review sheet, settings.
+A region the user sees: the board, the rail, the session, settings.
+
+### Mode
+What a pane of the middle shows, picked from its status line's tabs: Overview, Agent, Change or Kubernetes.
+
+### Pane
+One view in the middle; the middle is a tree of panes, each cut beside or under, no view shown twice.
+
+### Key mode
+NORMAL, where a bare key commands, INSERT, where it types, or RESIZE, where hjkl move a boundary; the region with the keys holds one.
 
 ### Ask
-A write from the agent that waits for the user to approve, review or refuse it.
-
-### Auto-approve
-A per-session switch: when it is on, an ask is approved as it arrives. A cluster write still waits.
+A cluster write from the agent that waits for the user to review, then approve or refuse it.
 
 ### Feed
 The rail's log of what the open sessions did, newest first.
@@ -66,7 +66,7 @@ The crate that owns one part of the app: its slice of `AppState` and the operati
 The module that holds one function per user action and calls the services in order.
 
 ### Command
-One variant per controller function. Input, the palette, a keybinding and an agent tool all produce one.
+One variant per controller function. Input, the `:` line, a keybinding and an agent tool all produce one.
 
 ### `dispatch`
 The one match that runs a `Command`: the sync part now, the async part through the `Spawner`.
@@ -81,7 +81,7 @@ A closure a job returns, run on the main thread, which writes the job's result i
 The number a read carries so its continuation can tell a newer read started. A stale answer is dropped.
 
 ### Event
-Input from the outside world that no command asked for, applied by `apply`: a hook, a file change, window focus.
+Input from the outside world that no command asked for, applied by `apply`: an agent stream record, a file change, window focus.
 
 ### Frame
 The display list `ui` draws from `&AppState` each frame, and `gfx` renders.

@@ -1,13 +1,13 @@
-//! What a click on the Resources tab does: a kind is listed, an object opened.
+//! What a click in the Kubernetes mode does: a kind is listed, an object opened.
 
-use groove_controllers::{AppState, Command, cluster, workspace};
+use groove_controllers::{AppState, Command, cluster, session, workspace};
 
+use crate::columns::{Columns, hold};
 use crate::hit::{Hits, Target};
-use crate::views::session::Tab;
-use crate::views::session::resources::{self, Columns, Dragged, How, Opens, ResourcesUi};
+use crate::views::session::View;
+use crate::views::session::resources::{self, Opens, ResourcesUi};
 use crate::{Corner, Menu, Of};
-use crate::{Held, Overlay, Ui};
-use groove_ui_kit::base::ctx::Metrics;
+use crate::{Overlay, Ui};
 
 pub(super) fn acted(
     target: &Target,
@@ -16,8 +16,33 @@ pub(super) fn acted(
     hits: &Hits,
 ) -> Option<Vec<Command>> {
     logs(target, ui, hits)
+        .or_else(|| viewed(target, ui))
+        .or_else(|| pinned(target, ui, app))
         .or_else(|| drafted(target, ui, app))
+        .or_else(|| argo(target, ui, app))
         .or_else(|| listed(target, ui, app))
+}
+
+/// The band's pin toggled, a pinned list shown, or let go by its cross.
+fn pinned(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+    let open = app.session.selected()?;
+    let held = &mut ui.session.resources;
+    match target {
+        Target::ResourcePin => Some(resources::pins::toggled(app, held)),
+        Target::PinnedList(pin) => {
+            resources::pins::restore(held, app, open, pin);
+            Some(Vec::new())
+        }
+        Target::Unpin(pin) => {
+            let session = open.session.id.clone();
+            let pin = (**pin).clone();
+            Some(vec![Command::Session(session::Command::Unpin {
+                session,
+                pin,
+            })])
+        }
+        _ => None,
+    }
 }
 
 /// A click on the YAML's bar: EDIT, APPLY or DISCARD.
@@ -37,12 +62,59 @@ fn drafted(target: &Target, ui: &Ui, app: &AppState) -> Option<Vec<Command>> {
     Some(vec![Command::Cluster(asked)])
 }
 
+/// The Application tab's SYNC, asked over its diff, and its REFRESH, run at once.
+fn argo(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
+    let tab = ui.session.resources.tab_mut()?;
+    let write = match target {
+        Target::ArgoSync => resources::Write::Sync { prune: false },
+        Target::ArgoRefresh => resources::Write::Refresh { hard: false },
+        _ => return None,
+    };
+    let written = resources::Written {
+        session: app.session.selected.clone()?,
+        uid: String::new(),
+        link: tab.link.clone(),
+        write,
+        resources: Vec::new(),
+    };
+    if write.immediate() {
+        return Some(vec![written.command()]);
+    }
+    tab.show(resources::ObjectView::Diff);
+    ui.ask(crate::Asking::Row(Box::new(written)));
+    Some(Vec::new())
+}
+
+/// The sync of a list row's Application, asked in the popup.
+fn synced(ui: &mut Ui, app: &AppState, uid: &str) -> Option<()> {
+    let open = app.session.selected()?;
+    let link = resources::row_link(app, open, &ui.session.resources, uid)?;
+    let written = resources::Written {
+        session: open.session.id.clone(),
+        uid: uid.to_string(),
+        link,
+        write: resources::Write::Sync { prune: false },
+        resources: Vec::new(),
+    };
+    ui.ask(crate::Asking::Row(Box::new(written)));
+    Some(())
+}
+
+/// The sync of an Application's resource alone, by its drift path, asked in the popup.
+fn alone(ui: &mut Ui, app: &AppState, path: &str) -> Option<()> {
+    let session = app.session.selected()?.session.id.clone();
+    let target = Target::ResourceDrift(path.to_string(), None);
+    let written = super::synced::one(ui, app, &session, &target).pop()?;
+    ui.ask(crate::Asking::Row(Box::new(written)));
+    Some(())
+}
+
 /// A click on the sidebar, the list, or an object's tab.
 fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> {
     let held = &mut ui.session.resources;
     match target {
         Target::ResourceKind(kind) => {
-            (held.kind, held.scroll, held.showing) = (Some(kind.clone()), 0.0, None);
+            (held.kind, held.place.scroll, held.showing) = (Some(kind.clone()), 0.0, None);
         }
         Target::ResourceSearch => held.typing = true,
         Target::ResourceGroup(group) => {
@@ -50,26 +122,33 @@ fn listed(target: &Target, ui: &mut Ui, app: &AppState) -> Option<Vec<Command>> 
         }
         Target::ResourceSort(label) => {
             let sort = match held.tab_mut() {
-                Some(tab) => &mut tab.sort,
+                Some(tab) => &mut *tab.sort,
                 None => &mut held.sort,
             };
-            *sort = match sort.take() {
-                Some((at, descending)) if at == *label => Some((at, !descending)),
-                _ => Some((label.clone(), false)),
-            };
+            *sort = groove_ui_kit::widgets::sort_clicked(sort.take(), label.clone());
         }
+        Target::ResourceFollow(opens) => return Some(followed(ui, (**opens).clone())),
         Target::ResourceCopy(text, _) => {
-            if let Some(tab) = held.tab_mut() {
-                tab.copied = Some(text.clone());
-            }
             let copy = groove_controllers::cluster::Command::CopyValue { text: text.clone() };
             return Some(vec![Command::Cluster(copy)]);
         }
-        Target::ResourceList => held.showing = None,
+        Target::ResourceDrift(path, _) => {
+            let tab = held.tab_mut()?;
+            tab.show(resources::ObjectView::Diff);
+            tab.argo.landing = Some(path.clone());
+        }
         Target::ResourceRow(uid) => {
             let open = app.session.selected()?;
             let link = resources::row_link(app, open, &ui.session.resources, uid)?;
             ui.session.resources.open(link);
+        }
+        Target::ResourceSync(uid) => synced(ui, app, uid)?,
+        Target::ResourceSyncOne(path) => alone(ui, app, path)?,
+        Target::ResourceShow(uid, view) => {
+            let open = app.session.selected()?;
+            let link = resources::row_link(app, open, &ui.session.resources, uid)?;
+            ui.session.resources.open(link);
+            ui.session.resources.tab_mut()?.show(*view);
         }
         _ if tabbed(target, held) => {}
         _ => return None,
@@ -90,11 +169,11 @@ pub(super) fn followed(ui: &mut Ui, opens: Opens) -> Vec<Command> {
             Vec::new()
         }
         Opens::Repo { repo, target } => {
-            ui.session.going = Some((Tab::Files, None));
+            ui.session.going = Some((View::Files, None));
             shown(repo, target, None)
         }
         Opens::Revision { repo, target, sha } => {
-            ui.session.going = Some((Tab::Diff, Some(sha.clone())));
+            ui.session.going = Some((View::Diff, Some(sha.clone())));
             shown(repo, target, Some(sha))
         }
     }
@@ -108,6 +187,8 @@ fn logs(target: &Target, ui: &mut Ui, hits: &Hits) -> Option<Vec<Command>> {
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
+                acts: Vec::new(),
                 of: Of::LogRanges,
             }));
             Some(Vec::new())
@@ -124,7 +205,7 @@ pub(super) fn ranged(ui: &mut Ui, at: usize) {
     }
 }
 
-/// A click on an object's tab, in the strip or inside it. False for any other target.
+/// A click on an open object's row, or inside the object. False for any other target.
 fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
     match target {
         Target::ResourceOpen(link) => held.open((**link).clone()),
@@ -135,13 +216,18 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
                 return false;
             };
             match target {
-                Target::ResourceView(view) => (tab.view, tab.scroll) = (*view, 0.0),
+                Target::ResourceView(view) => tab.show(*view),
+                Target::SchemaField(path) => {
+                    let key = crate::views::session::resources::schema_key(path);
+                    let open = tab.toggled.get(&key).copied().unwrap_or(false);
+                    tab.toggled.insert(key, !open);
+                }
                 Target::LogSource(source) => tab.logs.source = Some(source.clone()),
                 Target::LogPrevious(previous) => tab.logs.previous = *previous,
                 Target::LogFollow => tab.logs.following = true,
                 Target::ArgoSearch => tab.argo.typing = true,
                 Target::ArgoFilter(filter) => {
-                    (tab.argo.filter, tab.scroll) = (Some(*filter), 0.0);
+                    (tab.argo.filter, tab.place) = (Some(*filter), Default::default());
                     tab.toggled.clear();
                 }
                 Target::ResourceFold(key, shut) => tab.fold(key, *shut),
@@ -153,20 +239,6 @@ fn tabbed(target: &Target, held: &mut ResourcesUi) -> bool {
         }
     }
     true
-}
-
-/// A click while a scope panel is open: a line chosen, its × detaching; outside, the panel shuts.
-pub(super) fn scoped(target: Option<Target>, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let how = match target {
-        Some(Target::ScopeLine(at)) => (at, How::Toggle),
-        Some(Target::ScopeDetach(at)) => (at, How::Detach),
-        Some(Target::ScopePanel) => return Vec::new(),
-        _ => {
-            ui.overlay = None;
-            return Vec::new();
-        }
-    };
-    super::super::keys::pick(how, ui, app)
 }
 
 /// A press on a column's edge holds it, at the width its header was drawn.
@@ -190,28 +262,14 @@ pub(super) fn held(
     Vec::new()
 }
 
-/// The column's edge held, at the width its header was drawn.
-pub(super) fn hold(ui: &mut Ui, table: Columns, label: String, (from, width): (f32, f32)) {
-    ui.held = Some(Held::Column(Dragged {
-        table,
-        label,
-        from,
-        width,
-    }));
-}
-
-/// The held column follows the pointer, never narrower than a mark.
-pub(super) fn dragged(ui: &mut Ui, x: f32, metrics: Metrics) {
-    let Some(Held::Column(drag)) = ui.held.clone() else {
-        return;
+/// A view picked in a pane pinned to one: the pane moves to it, the object's own view kept.
+fn viewed(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
+    let Target::ResourceView(view) = target else {
+        return None;
     };
-    let least = metrics.tokens().icon * 2.0;
-    let width = (drag.width + x - drag.from).max(least);
-    let held = &mut ui.session.resources;
-    let widths = match drag.table {
-        Columns::Kind(kind) => held.widths.entry(kind).or_default(),
-        Columns::Tab => &mut held.tab_widths,
-        Columns::Alerts => &mut ui.alerts.widths,
+    let View::Kubernetes(Some(_)) = ui.session.view else {
+        return None;
     };
-    widths.insert(drag.label, width);
+    ui.session.view = View::Kubernetes(Some(*view));
+    Some(Vec::new())
 }

@@ -69,10 +69,10 @@ fn first() -> Config {
         keymap: Default::default(),
         shared: None,
         skills_off: Vec::new(),
-        routines: Default::default(),
         clusters: Vec::new(),
         language_servers: None,
-        alerts: None,
+        sandbox_hosts: Vec::new(),
+        shell: Default::default(),
     }
 }
 

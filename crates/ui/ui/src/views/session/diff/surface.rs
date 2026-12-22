@@ -1,267 +1,90 @@
 //! Where the rows are drawn: one column, or the two sides beside each other.
 
-use groove_gfx::Rect;
-use groove_types::{DiffView, RowKind};
+use std::ops::Range;
 
 use groove_controllers::AppState;
+use groove_gfx::Rect;
+use groove_types::DiffView;
 
+mod filed;
+pub(super) mod marks;
 mod measure;
+mod streamed;
 
-pub(super) use measure::note_cols;
-
-use super::notes::{Inline, Slot};
-use super::row::{Drawn, Side, count, drawn};
-use super::words::{Words, words_of};
+use super::row::Side;
+use super::wrapping::{UNWRAPPED, line_of, wrap_of};
 use crate::Ui;
-use crate::components::{
-    Acting, Gutters, Line, Noted, Outline, across_extent, chars_of, height, visible,
-};
+use crate::components::{Gutters, across_extent, chars_of, height};
 use crate::ctx::Ctx;
 use crate::hit::{Scroller, Target};
 use crate::views::session::Face;
 
-pub(super) fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) {
+pub(super) fn rows(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
     match ui.session.face() {
-        Face::Stream(DiffView::Split) => beside(ctx, body, app, ui, inline),
-        _ => surface(ctx, body, app, ui, inline, (Side::New, true)),
+        Face::Stream(DiffView::Split) => beside(ctx, body, app, ui),
+        Face::File => filed::surface(ctx, body, app, ui),
+        Face::Stream(_) => streamed::surface(ctx, body, (app, ui), (Side::New, true)),
     }
-}
-
-/// The old side's rect and the new side's, a hairline between them.
-fn halves(ctx: &Ctx, body: Rect) -> (Rect, Rect) {
-    groove_ui_kit::shape::halves(body, ctx.tokens.hairline)
 }
 
 /// The old on the left, the new on the right, one alignment between them.
-fn beside(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui, inline: &Inline) {
-    let (left, right) = halves(ctx, body);
+fn beside(ctx: &mut Ctx, body: Rect, app: &AppState, ui: &Ui) {
+    let (left, right) = groove_ui_kit::shape::halves(body, ctx.tokens.hairline);
     let rule = ctx.styles.line();
     groove_ui_kit::shape::side_rule(ctx, body, left.right(), rule);
-    surface(ctx, left, app, ui, inline, (Side::Old, false));
-    surface(ctx, right, app, ui, inline, (Side::New, true));
-    super::heads::across(ctx, body, app, ui, inline);
-}
-
-/// Draws the rows the surface has room for, and says where a click can land.
-fn surface(
-    ctx: &mut Ctx,
-    rect: Rect,
-    app: &AppState,
-    ui: &Ui,
-    inline: &Inline,
-    (side, clickable): (Side, bool),
-) {
-    let view = measure::code_cols(ctx, (app, ui), rect);
-    let total = inline.total(count(app, ui, view));
-    let scroll = scroll_of(ctx, ui, rect, total);
-    let window = visible(ctx, rect, total, scroll);
-    let slots: Vec<Slot> = window.clone().map(|row| inline.slot(row)).collect();
-    let code_rows = inline.code_window(window.clone());
-    let rows = drawn(app, ui, view, side, code_rows.clone());
-    let gutters = gutters_of(&rows);
-    let words = words_in(app, ui, &slots, inline);
-    let said = super::blame::shown(ctx, app, ui, side != Side::Old);
-    let held = Held {
-        slots: &slots,
-        rows: &rows,
-        gutters: &gutters,
-        words: &words,
-        marks: &inline.marks(app, &slots),
-        first: code_rows.start,
-        notes: side != Side::Old,
-        said: said.as_ref(),
-        heads: view != Face::Stream(DiffView::Split),
-    };
-    let lines = lines_of(ctx, app, held);
-    let numbers = numbers(app, ui, view);
-    let across = across_of(ctx, (app, ui), numbers, rect, &rows);
-    if clickable {
-        asks(ctx, rect, code_rows.clone(), numbers, (scroll, across));
-    }
-    let laid = (&lines[..], window.start, numbers, across);
-    let drawn = super::cards::painted(ctx, rect, laid, (side, &slots), scroll);
-    if clickable {
-        let at = (numbers, view, side, rect);
-        super::offers::marks(ctx, &drawn, &slots, &rows, code_rows.start, at);
-    }
-}
-
-/// The words each slot of the window draws.
-fn words_in(app: &AppState, ui: &Ui, slots: &[Slot], inline: &Inline) -> Vec<Words> {
-    slots
-        .iter()
-        .map(|slot| words_of(app, ui, *slot, inline))
-        .collect()
+    streamed::surface(ctx, left, (app, ui), (Side::Old, false));
+    streamed::surface(ctx, right, (app, ui), (Side::New, true));
 }
 
 /// How far the surface is scrolled down, inside what its `total` rows allow.
 fn scroll_of(ctx: &mut Ctx, ui: &Ui, rect: Rect, total: usize) -> f32 {
     let extent = (height(ctx, total) - rect.h).max(0.0);
-    ctx.app.hits.scrolls(Scroller::Code, extent);
+    ctx.app
+        .hits
+        .scrolls(Scroller::Code(ui.session.surface()), extent);
     ui.session.scroll().min(extent)
 }
 
-/// How far the rows in view are scrolled sideways, inside what their widest allows.
+/// How far the rows in view are scrolled sideways, inside what the `widest` of them allows.
 fn across_of(
     ctx: &mut Ctx,
     (app, ui): (&AppState, &Ui),
     numbers: Gutters,
     rect: Rect,
-    rows: &[Drawn],
+    widest: usize,
 ) -> f32 {
-    let wraps = super::wrapping::wrap_of(app, ui)
-        .is_some_and(|(_, cols)| cols < super::wrapping::UNWRAPPED);
+    let wraps = wrap_of(app, ui).is_some_and(|(_, cols)| cols < UNWRAPPED);
     let reach = match wraps {
         true => 0.0,
-        false => across_extent(ctx, numbers, rect, rows.iter().map(|row| row.text.as_str())),
+        false => across_extent(ctx, numbers, rect, widest),
     };
-    ctx.app.hits.scrolls(Scroller::Across, reach);
+    ctx.app
+        .hits
+        .scrolls(Scroller::Across(ui.session.surface()), reach);
     ui.session.across().min(reach)
-}
-
-/// What every row of the view says in its number columns.
-fn gutters_of(rows: &[Drawn]) -> Vec<Vec<&str>> {
-    rows.iter()
-        .map(|row| row.gutters.iter().map(String::as_str).collect())
-        .collect()
 }
 
 /// The rows in view, and where a caret can land in them.
 fn asks(
     ctx: &mut Ctx,
-    rect: Rect,
-    rows: std::ops::Range<usize>,
-    numbers: Gutters,
-    (scroll, across): (f32, f32),
+    (surface, rect): (crate::views::session::Surface, Rect),
+    (rows, numbers, (scroll, across)): (Range<usize>, Gutters, (f32, f32)),
 ) {
-    ctx.app.hits.showing(rows);
+    ctx.app.hits.showing(surface, rows);
     ctx.hit(rect, Target::Code);
+    ctx.app.hits.code_at(surface, rect);
     let chars = chars_of(ctx, numbers, rect, (scroll, across));
-    ctx.app.hits.characters(chars);
+    ctx.app.hits.characters(surface, chars);
 }
 
-/// What the surface holds for the rows it is about to draw.
-struct Held<'a> {
-    slots: &'a [Slot],
-    rows: &'a [Drawn],
-    gutters: &'a [Vec<&'a str>],
-    words: &'a [Words],
-    /// Which rows of the window a note stands on, and the tile each carries.
-    marks: &'a [(bool, Option<super::notes::Tiled>)],
-    /// The row of the view the first of `rows` is.
-    first: usize,
-    /// Whether this side draws the notes; the old side of a split keeps their rows blank.
-    notes: bool,
-    /// The blame of the line the caret rests on.
-    said: Option<&'a super::blame::Said>,
-    /// Whether this side draws the heads; split leaves them to one row across both sides.
-    heads: bool,
-}
-
-/// Every row of the window as the code widget takes it.
-fn lines_of<'a>(ctx: &mut Ctx, app: &AppState, held: Held<'a>) -> Vec<Line<'a>> {
-    let mut lines: Vec<Line<'a>> = held
-        .slots
-        .iter()
-        .enumerate()
-        .map(|(on, slot)| match slot {
-            Slot::Note { .. } | Slot::Acts { .. } | Slot::Typed { .. } | Slot::Pad { .. }
-                if !held.notes =>
-            {
-                Line::new("")
-            }
-            Slot::Code(at) => match held.rows.get(at - held.first) {
-                Some(row) if row.head && (!held.heads || row.part.0 > 0 && on > 0) => {
-                    Line::covered()
-                }
-                Some(row) => lined(ctx, row, &held.gutters[at - held.first])
-                    .noted(held.marks[on].0)
-                    .tile(held.marks[on].1.clone().filter(|_| held.notes))
-                    .blame(super::blame::on(row, held.said)),
-                None => Line::new(""),
-            },
-            Slot::Note { at, .. } => {
-                let resolved = app.delivery.shown.get(*at).is_some_and(|one| one.resolved);
-                said(&held.words[on], resolved)
-            }
-            Slot::Pad { room } => Line::pad(*room),
-            Slot::Chips | Slot::Footer { .. } => match held.words[on].composed.clone() {
-                Some(composed) => Line::composed(composed),
-                None => Line::new(""),
-            },
-            Slot::Acts { at } => match app.delivery.shown.get(*at) {
-                Some(note) => Line::acting(acting_of(app, note)),
-                None => Line::new(""),
-            },
-            Slot::Typed { .. } => said(&held.words[on], false)
-                .caret(held.words[on].caret)
-                .held(held.words[on].held),
-        })
-        .collect();
-    super::notes::floated(&mut lines, held.slots);
-    lines
-}
-
-/// A row of a note, from what it says.
-fn said(words: &Words, resolved: bool) -> Line<'_> {
-    let noted = Noted {
-        author: &words.author,
-        lines: &words.lines,
-        resolved,
-        prose: words.prose.as_ref(),
-        head: words.head.as_ref(),
-        field: words.field,
+/// The lines the rows in `window` show.
+fn lines_of(window: Range<usize>, starts: Option<&[usize]>) -> Range<usize> {
+    let Some(starts) = starts else {
+        return window;
     };
-    Line::note(&words.body, noted)
-}
-
-/// What a note's own row of buttons acts on.
-fn acting_of(app: &AppState, note: &groove_types::Note) -> Acting {
-    Acting {
-        origin: note.origin.clone(),
-        resolved: note.resolved,
-        thread: !note.is_local(),
-        post: app
-            .session
-            .selected_worktree()
-            .is_some_and(|worktree| app.delivery.has_mr(&worktree.id)),
-    }
-}
-
-/// One row as the code widget takes it: a head, a gap, or a line of text.
-fn lined<'a>(ctx: &mut Ctx, row: &'a Drawn, gutters: &'a [&'a str]) -> Line<'a> {
-    if row.head {
-        return Line::head(&row.text)
-            .folded(row.folded)
-            .read(row.read)
-            .part(row.part)
-            .counts(row.counts)
-            .tally(row.tally);
-    }
-    if let RowKind::Gap(_) = row.kind {
-        return Line::banner(&row.text);
-    }
-    let line = Line::new(&row.text)
-        .gutters(gutters)
-        .spans(&row.spans)
-        .words(&row.words, ctx.styles.word(row.kind, row.mark))
-        .found(&row.found)
-        .standing(row.standing)
-        .faults(&row.faults)
-        .mark(row.mark.map(|mark| ctx.styles.mark(mark)))
-        .gutter(ctx.styles.gutter(row.kind))
-        .empty(row.empty)
-        .caret(row.caret)
-        .held(row.held)
-        .outline(Outline {
-            occurs: &row.outline.occurs,
-            guides: &row.outline.guides,
-            fold: row.outline.fold,
-        });
-    match ctx.styles.row_ground(row.kind) {
-        Some(color) => line.ground(color),
-        None => line,
-    }
+    let first = line_of(starts, window.start).0;
+    let last = line_of(starts, window.end.saturating_sub(1)).0;
+    first..(last + 1).max(first)
 }
 
 /// How wide the line numbers stand: one column a side in split and file, two in inline.
@@ -271,7 +94,7 @@ pub(super) fn numbers(app: &AppState, ui: &Ui, view: Face) -> Gutters {
             Some(editor) => editor.buffer.lines().to_string().len(),
             None => 1,
         },
-        _ => app.workspace.changes.digits(),
+        _ => super::diffed(app, ui).changes.digits(),
     };
     Gutters {
         cells: match view {
@@ -279,7 +102,7 @@ pub(super) fn numbers(app: &AppState, ui: &Ui, view: Face) -> Gutters {
             _ => 1,
         },
         digits,
-        marks: !app.workspace.readonly(),
+        marks: !super::readonly(app, ui),
         folds: view == Face::File,
     }
 }

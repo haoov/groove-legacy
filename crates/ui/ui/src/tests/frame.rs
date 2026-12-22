@@ -1,16 +1,15 @@
 use groove_controllers::AppState;
-use groove_gfx::{CellSize, Palette, Size};
+use groove_gfx::Palette;
 use groove_types::{Rgb, Screen, ScreenCell};
 
 use crate::input::{Key, Modifiers, encode};
-use crate::layout::{Layout, Split};
 use crate::tests::{all_texts, metrics, press};
+use crate::views::session::agent_pane::Band;
 use crate::{Ui, view};
-use groove_ui_kit::base::tokens::Tokens;
 use groove_ui_kit::widgets::grid_of;
 
 #[test]
-fn with_nothing_open_the_board_is_the_window_and_says_how_to_start() {
+fn with_nothing_open_the_window_says_how_to_start() {
     let (frame, _) = view(
         &AppState::default(),
         &Ui::default(),
@@ -22,58 +21,40 @@ fn with_nothing_open_the_board_is_the_window_and_says_how_to_start() {
     let floating = (rail.x, rail.w);
     assert_eq!(
         floating,
-        (8.0, 204.0),
+        {
+            let tokens = metrics(1280, 800, 1.0).tokens();
+            (tokens.sm, tokens.rail - tokens.sm * 2.0)
+        },
         "a pane floating in the rail's place"
     );
     let texts = all_texts(&frame);
-    assert!(texts.iter().any(|t| t == "Board"));
-    assert!(texts.iter().any(|t| t == "LIVE"), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("SESSIONS")), "{texts:?}");
     assert!(
-        texts.iter().any(|t| t.starts_with("nothing here")),
+        texts.iter().any(|t| t.starts_with("No session open")),
         "{texts:?}"
     );
 }
 
 #[test]
 fn hidpi_scales_the_layout() {
-    let (frame, _) = view(
-        &AppState::default(),
-        &Ui::default(),
-        metrics(2560, 1600, 2.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let rail = crate::tests::panes(&frame, &AppState::default())[0].1;
-    assert_eq!(rail.w, 408.0);
-    let board = frame.layers()[0]
-        .texts
-        .iter()
-        .find(|run| run.text == "Board");
-    assert_eq!(
-        board.expect("the Board row").style.size,
-        26.0,
-        "13 logical, doubled"
-    );
-}
-
-#[test]
-fn the_agent_pane_grid_follows_the_cell_size() {
-    let tokens = Tokens::new(1.0);
-    let layout = Layout::new(Size::new(1280, 800), &tokens, Split::default(), false);
-    let (cols, rows) = layout.agent_grid(
-        &tokens,
-        CellSize {
-            width: 8.0,
-            height: 17.0,
-        },
-    );
-    let pane = layout.agent;
-    assert_eq!(pane.w, Split::default().agent, "a width, not a share");
-    assert_eq!(cols, ((pane.w - 16.0) / 8.0).floor() as u16);
-    assert_eq!(
-        rows,
-        ((pane.h - 16.0) / 17.0).floor() as u16,
-        "the screen takes the whole pane"
-    );
+    let size = |scale: f32| {
+        let (wide, tall) = (1280.0 * scale, 800.0 * scale);
+        let (frame, _) = view(
+            &AppState::default(),
+            &Ui::default(),
+            metrics(wide as u32, tall as u32, scale),
+            &mut groove_gfx::Fonts::embedded(),
+        );
+        let rail = crate::tests::panes(&frame, &AppState::default())[0].1;
+        let head = frame.layers()[0]
+            .texts
+            .iter()
+            .find(|run| run.text.starts_with("SESSIONS"));
+        (rail.w, head.expect("the sessions' header").style.size)
+    };
+    let ((one, small), (two, large)) = (size(1.0), size(2.0));
+    assert_eq!(two, one * 2.0);
+    assert_eq!(large, small * 2.0, "the text doubled");
 }
 
 #[test]
@@ -103,13 +84,18 @@ fn a_screen_becomes_a_grid_with_a_swapped_cursor_cell() {
         cursor: Some((0, 1)),
         selected: Vec::new(),
     };
-    let grid = grid_of(&screen, 10.0, 20.0, 12.5, Palette::MOCHA.base);
+    let grid = grid_of(
+        &screen,
+        (10.0, 20.0),
+        (12.5, crate::tests::window().cell),
+        Palette::DEFENSE.base,
+    );
     assert_eq!((grid.cols, grid.rows), (3, 2));
     assert_eq!(grid.cell(0, 0).ch, 'a');
     assert_eq!(grid.cell(2, 0).ch, groove_gfx::WIDE_SPACER);
     let cursor = grid.cell(0, 1);
     assert_eq!(cursor.bg, groove_gfx::Color::hex(0xcdd6f4));
-    assert_eq!(cursor.fg, Palette::MOCHA.base);
+    assert_eq!(cursor.fg, Palette::DEFENSE.base);
 }
 
 #[test]
@@ -142,25 +128,16 @@ fn keys_encode_as_a_terminal_sends_them() {
 
 #[test]
 fn chords_are_grooves_and_the_rest_is_the_agents() {
-    let app = AppState::default();
+    let app = crate::tests::full_app();
     let mut ui = Ui::default();
-    let opened = press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
-    assert_eq!(opened.len(), 1, "opening refreshes the pool");
-    assert_eq!(opened[0].id(), "session.list_repos");
-    assert!(ui.palette().is_some());
-    let (frame, _) = view(
-        &app,
-        &ui,
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    assert_eq!(frame.layers().len(), 2);
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
+    assert!(ui.prompting() && ui.agent.band == Band::Command);
     assert!(
         press(Key::Char('a'), Modifiers::default(), &mut ui, &app).is_empty(),
-        "a typed key never leaks past the palette"
+        "a typed key never leaks past the `:` line"
     );
-    press(Key::Escape, Modifiers::default(), &mut ui, &app);
-    assert!(ui.palette().is_none());
+    press(Key::Char(';'), crate::tests::ALT_SHIFT, &mut ui, &app);
+    assert_eq!(ui.focus, crate::Focus::Middle);
 
     let open = press(Key::Char('n'), crate::tests::ALT_SHIFT, &mut ui, &app);
     assert_eq!(open[0].id(), "session.open_explorer");

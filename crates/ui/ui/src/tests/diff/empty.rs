@@ -11,26 +11,17 @@ fn nothing() -> (AppState, Ui) {
         groove_controllers::workspace_service::from_text("src/new.rs", "", ""),
     );
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
-    ui.focus = crate::Focus::Workspace;
+    ui.session.view = crate::views::session::View::Files;
+    ui.focus = crate::Focus::Middle;
     (app, ui)
 }
 
 #[test]
 fn the_editor_stands_one_row_tall_on_an_empty_file() {
     let (app, ui) = nothing();
+    assert_eq!(diff::rows_of(&app, &ui), 1, "there is a line to type on");
     assert_eq!(
-        diff::rows_of(&app, &ui, drawn_cols(&app, &ui)),
-        1,
-        "there is a line to type on"
-    );
-    assert_eq!(
-        diff::line_at(
-            &app,
-            &ui,
-            (crate::views::session::Face::File, drawn_cols(&app, &ui)),
-            0
-        ),
+        diff::line_at(&app, &ui, crate::views::session::Face::File, 0),
         Some(("src/new.rs".to_string(), 0, 0)),
         "and a click on it lands on that line"
     );
@@ -40,7 +31,7 @@ fn the_editor_stands_one_row_tall_on_an_empty_file() {
 fn the_caret_shows_on_the_one_line_of_an_empty_file() {
     let (app, ui) = nothing();
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let workspace = crate::layout::Layout::of(window(), &ui).workspace;
+    let workspace = crate::layout::Layout::of(window(), &ui).agent;
     let (frame, _) = view(&app, &ui, window(), &mut Fonts::embedded());
     let bar = Tokens::new(1.0).hairline * 2.0;
     let carets = frame.layers()[0]

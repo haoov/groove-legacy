@@ -182,11 +182,7 @@ pub struct TimeSummary {
     pub unlogged_seconds: i64,
 }
 
-impl TimeSummary {
-    pub fn unlogged_hours(self) -> f32 {
-        hours(self.unlogged_seconds)
-    }
-}
+impl TimeSummary {}
 
 /// Seconds as the hours a tenth is read in.
 pub fn hours(seconds: i64) -> f32 {

@@ -15,16 +15,16 @@ fn a_file_in_the_sidebar_opens_on_a_click() {
         .expect("the sidebar lists it");
     let commands = click(rect, &mut ui, &app, &hits);
     assert_eq!(commands.len(), 1);
-    assert_eq!(commands[0].id(), "workspace.open_file");
+    assert_eq!(commands[0].id(), "workspace.focus", "the Diff on that file");
 }
 
 #[test]
 fn the_wheel_over_the_workspace_scrolls_the_file() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let workspace = crate::layout::Layout::of(window(), &ui).workspace;
+    let workspace = crate::layout::Layout::of(window(), &ui).agent;
     let wheel = |pixels: f32, ui: &mut Ui| {
         handle(
             Input::Scroll {
@@ -43,7 +43,10 @@ fn the_wheel_over_the_workspace_scrolls_the_file() {
     };
     wheel(-40.0, &mut ui);
     assert_eq!(ui.session.scroll(), 40.0);
-    assert_eq!(ui.session.files, 0.0, "the sidebar stayed where it was");
+    assert_eq!(
+        ui.session.aside.files.scroll, 0.0,
+        "the sidebar stayed where it was"
+    );
 
     wheel(-40_000.0, &mut ui);
     let bottom = ui.session.scroll();
@@ -63,12 +66,7 @@ fn a_click_in_the_file_lands_on_a_row_and_a_column() {
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
     let tokens = Tokens::new(1.0);
-    let point = (
-        code.x + tokens.sm + 1.0,
-        code.y
-            + tokens.code_line * (groove_controllers::workspace_service::HEAD_ROWS + 2) as f32
-            + 1.0,
-    );
+    let point = (code.x + tokens.sm + 1.0, code.y + tokens.line * 2.0 + 1.0);
     let commands = handle(
         Input::Press {
             x: point.0,
@@ -98,9 +96,7 @@ fn a_click_on_a_removed_line_takes_no_caret() {
     let commands = handle(
         Input::Press {
             x: code.x + tokens.sm + 1.0,
-            y: code.y
-                + tokens.code_line * (groove_controllers::workspace_service::HEAD_ROWS + 1) as f32
-                + 1.0,
+            y: code.y + tokens.line + 1.0,
             mods: Default::default(),
         },
         &mut ui,
@@ -122,7 +118,7 @@ fn a_point_outside_the_rows_lands_nowhere() {
     let rect = Rect::new(0.0, 0.0, 100.0, 100.0);
     assert!(code_at(&tokens, chars, rect, (-1.0, 10.0)).is_none());
     let scrolled = Chars {
-        scroll: tokens.code_line,
+        scroll: tokens.line,
         ..chars
     };
     assert_eq!(
@@ -139,7 +135,7 @@ fn a_click_lands_on_the_character_it_points_at() {
     let ui = on_diff();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let rect = hits.rect_of(&Target::Code).expect("the rows are drawn");
-    let chars = hits.chars();
+    let chars = hits.chars(hits.laid());
     assert!(
         chars.left > rect.x + Tokens::new(1.0).sm,
         "the text starts past the gutter, not at the surface edge"
@@ -164,41 +160,38 @@ fn a_click_lands_on_the_character_it_points_at() {
 fn the_caret_shows_only_where_the_keyboard_is() {
     let app = opened();
     let mut ui = on_diff();
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let rules = |ui: &Ui| {
+    let grounds = |ui: &Ui| {
         let (frame, hits) = view_of(&app, ui);
         let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
         frame.layers()[0]
             .quads
             .iter()
-            .filter(|quad| quad.color == styles.here() && quad.rect.h == Tokens::new(1.0).hairline)
+            .filter(|quad| {
+                quad.color == styles.here_ground() && quad.rect.h == Tokens::new(1.0).line
+            })
             .filter(|quad| code.contains(quad.rect.x + 1.0, quad.rect.y))
             .count()
     };
-    assert_eq!(rules(&ui), 2, "a rule above the caret's row and one below");
-    ui.focus = crate::Focus::Agent;
-    assert_eq!(rules(&ui), 0, "and none once the keyboard leaves");
+    assert_eq!(
+        grounds(&ui),
+        1,
+        "the caret's row stands on the selected ground"
+    );
+    ui.focus = crate::Focus::Rail;
+    assert_eq!(grounds(&ui), 0, "and on none once the keyboard leaves");
 }
 
 #[test]
 fn what_is_held_reads_apart_from_the_row_the_caret_is_on() {
     let app = opened();
-    let ui = on_diff();
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let tokens = Tokens::new(1.0);
     assert_ne!(
         styles.held(),
-        styles.here(),
+        styles.here_ground(),
         "a selection and a caret row are told apart by colour"
     );
-    let (frame, _) = view_of(&app, &ui);
-    let rows = frame.layers()[0]
-        .quads
-        .iter()
-        .filter(|quad| quad.rect.h == tokens.code_line && quad.color == styles.here())
-        .count();
-    assert_eq!(rows, 0, "the caret's row carries no ground of its own");
 }
 
 #[test]
@@ -210,7 +203,8 @@ fn the_sidebar_says_which_file_is_open() {
         .rect_of(&Target::File("src/lib.rs".into()))
         .expect("the file's row");
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), Tokens::new(1.0));
-    let held = frame.layers()[0].quads.iter().any(|quad| {
+    let quads = frame.layers().iter().flat_map(|layer| layer.quads.iter());
+    let held = quads.into_iter().any(|quad| {
         quad.color == styles.glass_chosen() && row.contains(quad.rect.x, quad.rect.y + 1.0)
     });
     assert!(held, "the open file's row stands on a rounded held ground");
@@ -220,26 +214,25 @@ fn the_sidebar_says_which_file_is_open() {
 fn changing_the_view_keeps_the_same_line_in_view() {
     let app = long();
     let mut ui = on_diff();
-    ui.session.view = DiffView::Inline;
-    let height = Tokens::new(1.0).code_line;
+    ui.session.layout = DiffView::Inline;
+    let height = Tokens::new(1.0).line;
     ui.session.diff = height * 6.0;
     let (_, hits) = view_of(&app, &ui);
     let top = |ui: &Ui| {
-        let row = crate::components::first(height, ui.session.diff);
-        crate::views::session::diff::line_at(
-            &app,
-            ui,
-            (ui.session.face(), drawn_cols(&app, ui)),
-            row,
-        )
+        let row = (ui.session.diff / height).floor() as usize;
+        crate::views::session::diff::line_at(&app, ui, ui.session.face(), row)
     };
     let before = top(&ui);
-    let split = hits.rect_of(&Target::View(DiffView::Split)).expect("split");
+    let split = hits
+        .rect_of(&Target::Layout(DiffView::Split))
+        .expect("split");
     assert!(click(split, &mut ui, &app, &hits).is_empty());
-    assert_eq!(ui.session.view, DiffView::Split);
+    assert_eq!(ui.session.layout, DiffView::Split);
     assert_eq!(top(&ui), before, "the same line stands at the top");
 
-    let inline = hits.rect_of(&Target::View(DiffView::Inline)).expect("back");
+    let inline = hits
+        .rect_of(&Target::Layout(DiffView::Inline))
+        .expect("back");
     assert!(click(inline, &mut ui, &app, &hits).is_empty());
     assert_eq!(
         ui.session.diff,
@@ -252,9 +245,9 @@ fn changing_the_view_keeps_the_same_line_in_view() {
 fn a_wheel_notch_over_the_file_moves_one_code_line() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let workspace = crate::layout::Layout::of(window(), &ui).workspace;
+    let workspace = crate::layout::Layout::of(window(), &ui).agent;
     handle(
         Input::Scroll {
             x: workspace.x + 1.0,
@@ -272,7 +265,7 @@ fn a_wheel_notch_over_the_file_moves_one_code_line() {
     let tokens = Tokens::new(1.0);
     assert_eq!(
         ui.session.scroll(),
-        tokens.code_line,
+        tokens.line,
         "a code row, not a list row of {}",
         tokens.row
     );
@@ -286,12 +279,7 @@ fn a_click_lands_when_the_scroll_sits_past_what_the_file_has() {
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
     let code = hits.rect_of(&Target::Code).expect("the rows are drawn");
     let tokens = Tokens::new(1.0);
-    let point = (
-        code.x + tokens.sm + 1.0,
-        code.y
-            + tokens.code_line * (groove_controllers::workspace_service::HEAD_ROWS + 2) as f32
-            + 1.0,
-    );
+    let point = (code.x + tokens.sm + 1.0, code.y + tokens.line * 2.0 + 1.0);
     let commands = handle(
         Input::Press {
             x: point.0,
@@ -315,10 +303,10 @@ fn a_click_lands_when_the_scroll_sits_past_what_the_file_has() {
 fn the_files_tab_draws_from_where_it_is_scrolled() {
     let app = many(200);
     let mut ui = on_diff();
-    ui.session.tab = crate::views::session::Tab::Files;
-    ui.session.file = Tokens::new(1.0).code_line * 50.0;
+    ui.session.view = crate::views::session::View::Files;
+    ui.session.file = Tokens::new(1.0).line * 50.0;
     let (frame, _) = view_of(&app, &ui);
-    let workspace = crate::layout::Layout::of(window(), &ui).workspace;
+    let workspace = crate::layout::Layout::of(window(), &ui).agent;
     let numbers: Vec<u32> = frame.layers()[0]
         .texts
         .iter()

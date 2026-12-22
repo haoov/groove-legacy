@@ -1,10 +1,10 @@
-//! The branch's commits, one of them shown, and the writes it refuses.
+//! A commit shown by its sha, and the writes it refuses.
 
 use groove_types::{Caret, Edit, Motion};
 
 use super::*;
 
-/// The fixture with a worktree and its two commits read.
+/// The fixture with a worktree on its seed commit.
 fn logged() -> (
     tempfile::TempDir,
     SyncSpawner,
@@ -15,26 +15,14 @@ fn logged() -> (
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
     let dir = worktree(&mut state, &services, &spawner);
-    send(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::GetCommits,
-    );
     (home, spawner, state, services, dir.into())
 }
 
-#[test]
-fn the_log_holds_the_commits_of_the_branch() {
-    let (_home, _spawner, state, _, _) = logged();
-    assert!(state.errors.is_empty(), "{:?}", state.errors);
-    let said: Vec<&str> = state
-        .workspace
-        .log
-        .iter()
-        .map(|one| one.message.as_str())
-        .collect();
-    assert_eq!(said, ["first"], "the seed's own commit");
+/// The sha `back` commits under the worktree's head.
+fn head(dir: &std::path::Path, back: usize) -> String {
+    sh(dir, &["rev-parse", &format!("HEAD~{back}")])
+        .trim()
+        .to_string()
 }
 
 #[test]
@@ -43,13 +31,7 @@ fn a_commit_opened_shows_what_it_changed() {
     std::fs::write(dir.join("b.txt"), "b\n").unwrap();
     sh(&dir, &["add", "."]);
     sh(&dir, &["commit", "-m", "second"]);
-    send(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::GetCommits,
-    );
-    let sha = state.workspace.log[0].sha.clone();
+    let sha = head(&dir, 0);
 
     send(
         &mut state,
@@ -65,6 +47,7 @@ fn a_commit_opened_shows_what_it_changed() {
     assert!(state.workspace.readonly(), "a commit is never written");
     let paths: Vec<&str> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|file| file.path.as_str())
@@ -78,7 +61,7 @@ fn nothing_writes_while_a_commit_is_shown() {
     let file = dir.join("a.txt");
     std::fs::write(&file, "one\ntwo\n").unwrap();
     send(&mut state, &services, &spawner, workspace::Command::Load);
-    let sha = state.workspace.log[0].sha.clone();
+    let sha = head(&dir, 0);
     send(
         &mut state,
         &services,
@@ -89,9 +72,6 @@ fn nothing_writes_while_a_commit_is_shown() {
     for one in [
         workspace::Command::Edit(Edit::Insert("x".into())),
         workspace::Command::SaveFile,
-        workspace::Command::Stage {
-            path: "a.txt".into(),
-        },
     ] {
         send(&mut state, &services, &spawner, one);
     }
@@ -108,7 +88,7 @@ fn leaving_the_commit_brings_the_working_tree_back() {
     let (_home, spawner, mut state, services, dir) = logged();
     std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
     send(&mut state, &services, &spawner, workspace::Command::Load);
-    let sha = state.workspace.log[0].sha.clone();
+    let sha = head(&dir, 0);
     send(
         &mut state,
         &services,
@@ -165,13 +145,7 @@ fn a_shown_commit_leaves_the_open_files_as_the_disk_holds_them() {
             at: None,
         },
     );
-    send(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::GetCommits,
-    );
-    let sha = state.workspace.log[0].sha.clone();
+    let sha = head(&dir, 0);
 
     send(
         &mut state,
@@ -182,6 +156,7 @@ fn a_shown_commit_leaves_the_open_files_as_the_disk_holds_them() {
     assert_eq!(buffer(&state), "working\n", "the open file is the disk's");
     let rows = state
         .workspace
+        .own
         .changes
         .get("a.txt")
         .expect("the commit's change");
@@ -197,16 +172,7 @@ fn of_two_commits_clicked_in_a_row_the_second_is_shown() {
     std::fs::write(dir.join("b.txt"), "b\n").unwrap();
     sh(&dir, &["add", "."]);
     sh(&dir, &["commit", "-m", "second"]);
-    send(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::GetCommits,
-    );
-    let (second, first) = (
-        state.workspace.log[0].sha.clone(),
-        state.workspace.log[1].sha.clone(),
-    );
+    let (second, first) = (head(&dir, 0), head(&dir, 1));
     for sha in [first, second.clone()] {
         let open = Cmd::Workspace(workspace::Command::OpenCommit { sha });
         dispatch(open, &mut state, &services, &spawner);
@@ -214,4 +180,27 @@ fn of_two_commits_clicked_in_a_row_the_second_is_shown() {
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     let shown = state.workspace.commit.as_ref().map(|one| one.sha.clone());
     assert_eq!(shown, Some(second));
+}
+
+#[test]
+fn a_short_sha_a_forge_gives_opens_its_commit() {
+    let (_home, spawner, mut state, services, dir) = logged();
+    std::fs::write(dir.join("b.txt"), "b\n").unwrap();
+    sh(&dir, &["add", "."]);
+    sh(&dir, &["commit", "-m", "second"]);
+    let sha = head(&dir, 0);
+    let short = sha[..7].to_string();
+    send(
+        &mut state,
+        &services,
+        &spawner,
+        workspace::Command::OpenCommit { sha: short },
+    );
+    assert!(state.errors.is_empty(), "{:?}", state.errors);
+    let shown = state
+        .workspace
+        .commit
+        .as_ref()
+        .expect("the commit is shown");
+    assert_eq!(shown.message, "second");
 }

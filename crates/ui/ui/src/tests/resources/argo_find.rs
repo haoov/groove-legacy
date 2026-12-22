@@ -17,7 +17,7 @@ fn the_find_key_opens_the_bar_and_its_words_narrow_the_rows_by_name() {
         managed("Deployment", "billing-api", "OutOfSync", 0),
     ];
     let (app, mut ui) = opened_application(object);
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let ctrl = Modifiers {
         ctrl: true,
         ..Default::default()
@@ -30,9 +30,10 @@ fn the_find_key_opens_the_bar_and_its_words_narrow_the_rows_by_name() {
     assert!(shown.iter().any(|one| one == "billing-web"), "{shown:?}");
     assert!(!shown.iter().any(|one| one == "billing-api"), "{shown:?}");
     assert!(
-        shown.iter().any(|one| one == "OUT OF SYNC · 2"),
+        shown.iter().any(|one| one == "out of sync · 2"),
         "a filter counts what it holds, the bar aside: {shown:?}"
     );
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
     press(Key::Escape, Modifiers::default(), &mut ui, &app);
     let argo = &ui.session.resources.tab().expect("its tab").argo;
     assert!(argo.finding && !argo.typing, "a bar with words stays");

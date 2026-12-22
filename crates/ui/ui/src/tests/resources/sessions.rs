@@ -9,7 +9,7 @@ use super::{clustered, key, on, pods};
 use crate::hit::Target;
 use crate::tests::click;
 use crate::tests::drawn;
-use crate::views::session::Tab;
+use crate::views::session::View;
 
 #[test]
 fn a_session_holding_no_cluster_shows_its_overview_not_the_last_object() {
@@ -24,7 +24,7 @@ fn a_session_holding_no_cluster_shows_its_overview_not_the_last_object() {
     assert!(asked.contains(&select), "{asked:?}");
     app.session.select(&b, Timestamp::new(0));
     ui.settle(&app);
-    assert_eq!(ui.session.tab, Tab::Overview);
+    assert_eq!(ui.session.view, View::Agent);
     let (texts, _) = drawn(&app, &ui);
     assert!(!texts.iter().any(|one| one == "CONDITIONS"), "{texts:?}");
 }
@@ -69,42 +69,13 @@ fn a_session_closed_and_opened_again_starts_its_kubernetes_tab_clean() {
     ui.settle(&app);
     let closed = app.session.close(&a).expect("a was open");
     ui.settle(&app);
-    app.session.open.push(closed);
+    app.session.open.push(closed.into());
     app.session.select(&a, Timestamp::new(0));
     ui.settle(&app);
     assert!(
         ui.session.resources.opened.is_empty(),
         "the tabs of the session closed went with it"
     );
-}
-
-/// Explorer `a` made the task's session `task`, as the controller does.
-fn promote(app: &mut groove_controllers::AppState) -> SessionId {
-    let a = SessionId::new("a");
-    let mut session = app.session.get(&a).expect("a is open").session.clone();
-    session.id = SessionId::new("task");
-    let worktrees = app.session.get(&a).expect("a").worktrees.clone();
-    app.session.promoted(&a, session, worktrees);
-    SessionId::new("task")
-}
-
-#[test]
-fn an_explorer_made_a_task_s_session_keeps_its_kubernetes_tabs() {
-    let (mut app, mut ui) = opened();
-    ui.settle(&app);
-    promote(&mut app);
-    ui.settle(&app);
-    assert_eq!(ui.session.resources.opened.len(), 1, "shown, it keeps them");
-
-    let (mut app, mut ui) = opened();
-    ui.settle(&app);
-    app.session.select(&SessionId::new("b"), Timestamp::new(0));
-    ui.settle(&app);
-    let task = promote(&mut app);
-    ui.settle(&app);
-    app.session.select(&task, Timestamp::new(0));
-    ui.settle(&app);
-    assert_eq!(ui.session.resources.opened.len(), 1, "kept aside, too");
 }
 
 #[test]

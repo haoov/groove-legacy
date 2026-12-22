@@ -7,6 +7,11 @@ use groove_gfx::{Rect, TextStyle};
 use crate::base::ctx::{App, Ctx};
 use crate::base::tokens::ELIDE_SLACK as SLACK;
 
+mod wrap;
+
+pub(crate) use wrap::words;
+pub use wrap::{rows, wrapped};
+
 const ELLIPSIS: char = '\u{2026}';
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
@@ -125,62 +130,14 @@ pub fn elide_start<A: App>(
     format!("{ELLIPSIS}{}", &text[cuts[low]..])
 }
 
-/// The text as lines that fit `width`, broken at spaces and at its own newlines.
-pub fn wrapped<A: App>(
-    ctx: &mut Ctx<'_, A>,
-    text: &str,
-    style: &TextStyle,
-    width: f32,
-) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    let mut x = 0.0;
-    for word in words(text) {
-        let full = x > 0.0 && x + ctx.measure(word.trim_end(), style) > width;
-        if word == "\n" || full {
-            lines.push(String::new());
-            x = 0.0;
-        }
-        if word == "\n" || (x == 0.0 && word.trim().is_empty()) {
-            continue;
-        }
-        x += ctx.measure(word, style);
-        if let Some(line) = lines.last_mut() {
-            line.push_str(word);
-        }
-    }
-    for line in &mut lines {
-        line.truncate(line.trim_end().len());
-    }
-    lines
-}
-
-/// How many lines `wrapped` breaks the text into, as an earlier frame counted them when one did.
-pub fn rows<A: App>(ctx: &mut Ctx<'_, A>, text: &str, style: &TextStyle, width: f32) -> usize {
-    if let Some(rows) = ctx.kept_rows(text, style, width) {
-        return rows;
-    }
-    let rows = wrapped(ctx, text, style, width).len();
-    ctx.keep_rows(text, style, width, rows);
-    rows
-}
-
-/// The text cut after each space, a line break its own word.
-pub(crate) fn words(text: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut from = 0;
-    for (at, one) in text.char_indices() {
-        if one == '\n' {
-            out.extend((from < at).then(|| &text[from..at]));
-            out.push("\n");
-            from = at + 1;
-        } else if one == ' ' {
-            out.push(&text[from..=at]);
-            from = at + 1;
-        }
-    }
-    out.extend((from < text.len()).then(|| &text[from..]));
-    out
-}
+/// Each range of `ago`: below which age, counted in what, under which unit.
+const UNITS: [(u64, u64, &str); 5] = [
+    (HOUR, MINUTE, "m"),
+    (DAY, HOUR, "h"),
+    (WEEK, DAY, "d"),
+    (MONTH, WEEK, "w"),
+    (YEAR, MONTH, "mo"),
+];
 
 /// How long ago, in as few characters as it takes: `now`, `2m`, `6h`, `5d`, `3w`, `4mo`, `2y`.
 pub fn ago(age: Duration) -> String {
@@ -188,19 +145,46 @@ pub fn ago(age: Duration) -> String {
     if seconds < MINUTE {
         return "now".to_string();
     }
-    let units = [
-        (HOUR, MINUTE, "m"),
-        (DAY, HOUR, "h"),
-        (WEEK, DAY, "d"),
-        (MONTH, WEEK, "w"),
-        (YEAR, MONTH, "mo"),
-    ];
-    for (below, each, unit) in units {
+    for (below, each, unit) in UNITS {
         if seconds < below {
             return format!("{}{unit}", seconds / each);
         }
     }
     format!("{}y", seconds / YEAR)
+}
+
+/// `ago` as a phrase: `now`, `2m ago`.
+pub fn since(age: Duration) -> String {
+    match ago(age).as_str() {
+        "now" => "now".to_string(),
+        one => format!("{one} ago"),
+    }
+}
+
+/// How long until `ago` of `age` reads differently.
+pub fn ago_turn(age: Duration) -> Duration {
+    let seconds = age.as_secs();
+    let (below, each) = std::iter::once((MINUTE, MINUTE))
+        .chain(UNITS.map(|(below, each, _)| (below, each)))
+        .find(|(below, _)| seconds < *below)
+        .unwrap_or((u64::MAX, YEAR));
+    Duration::from_secs((each - seconds % each).min(below - seconds))
+}
+
+/// How long until `lasted` of `took` reads differently.
+pub fn lasted_turn(took: Duration) -> Duration {
+    let each = if took.as_secs() < HOUR { 1 } else { MINUTE };
+    Duration::from_secs(each - took.as_secs() % each)
+}
+
+/// How long something took: `12s`, `1m 05s`, `2h 03m`.
+pub fn lasted(took: Duration) -> String {
+    let seconds = took.as_secs();
+    match (seconds / HOUR, seconds / MINUTE % MINUTE, seconds % MINUTE) {
+        (0, 0, s) => format!("{s}s"),
+        (0, m, s) => format!("{m}m {s:02}s"),
+        (h, m, _) => format!("{h}h {m:02}m"),
+    }
 }
 
 /// One line of text, elided to the room it is drawn in.

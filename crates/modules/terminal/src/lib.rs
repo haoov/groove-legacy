@@ -1,9 +1,16 @@
 //! A terminal: a reader thread feeds the grid, a writer thread owns the PTY's input.
 
+mod bash;
 mod color;
+mod commands;
+mod lines;
 mod listener;
+mod marks;
+mod mouse;
 mod reader;
 mod screen;
+mod select;
+mod shed;
 mod size;
 mod writer;
 
@@ -11,20 +18,26 @@ mod writer;
 mod tests;
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point};
-use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::grid::Scroll;
+use alacritty_terminal::selection::Selection;
 use alacritty_terminal::term::{Config, Term, TermMode};
+pub use bash::{Rc, bash};
+pub use commands::{KEPT, Run, Told};
 pub use groove_exec::pty::PtySpec;
 pub use groove_exec::{Error, Result};
+use groove_types::Revision;
 pub use groove_types::{AnsiPalette, Screen, ScreenCell};
+pub use lines::Shape;
+pub use select::Select;
 
+use commands::Commands;
 use groove_sync::lock;
 use listener::Listener;
+use mouse::{DRAGGING, LEFT, WHEEL_DOWN, WHEEL_UP, report};
 use size::Size;
 use writer::Op;
 
@@ -43,6 +56,9 @@ pub struct Terminal {
     size: Arc<Size>,
     palette: Arc<Mutex<AnsiPalette>>,
     held: Mutex<Option<Selection>>,
+    commands: Arc<Mutex<Commands>>,
+    shed: Arc<shed::Shed>,
+    revision: Arc<AtomicU64>,
 }
 
 impl Terminal {
@@ -62,7 +78,16 @@ impl Terminal {
         let listener = Listener::new(ops.clone(), size.clone(), palette.clone());
         let term = Term::new(Config::default(), &size.dims(), listener);
         let term = Arc::new(Mutex::new(term));
-        reader::start(spawned.reader, spawned.child, term.clone(), hooks)?;
+        let commands = Arc::new(Mutex::new(Commands::default()));
+        let revision = Arc::new(AtomicU64::new(Revision::next().get()));
+        let shed = Arc::new(shed::Shed::default());
+        let fed = (
+            term.clone(),
+            commands.clone(),
+            shed.clone(),
+            revision.clone(),
+        );
+        reader::start(spawned.reader, spawned.child, fed, hooks)?;
         Ok(Self {
             term,
             ops,
@@ -70,6 +95,9 @@ impl Terminal {
             size,
             palette,
             held: Mutex::new(None),
+            commands,
+            shed,
+            revision,
         })
     }
 
@@ -85,7 +113,19 @@ impl Terminal {
         }
         self.size.set(cols, rows);
         lock(&self.term).resize(self.size.dims());
+        self.shed.moved();
+        self.moved();
         self.send(Op::Resize { cols, rows })
+    }
+
+    /// Moves each time its lines, its cursor or its selection change.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
+    }
+
+    fn moved(&self) {
+        self.revision
+            .store(Revision::next().get(), Ordering::Relaxed);
     }
 
     pub fn size(&self) -> (u16, u16) {
@@ -98,59 +138,47 @@ impl Terminal {
         screen::snapshot(&lock(&self.term), &palette)
     }
 
+    /// The folder, the branch and the last command the shell last reported.
+    pub fn told(&self) -> Told {
+        lock(&self.commands).told.clone()
+    }
+
+    /// The shell's `KUBECONFIG` at its last prompt; empty when unset, `None` before any prompt.
+    pub fn kubeconfig(&self) -> Option<String> {
+        lock(&self.commands).kubeconfig.clone()
+    }
+
+    /// The commands that ended so far.
+    pub fn runs(&self) -> u64 {
+        lock(&self.commands).runs
+    }
+
+    /// A marked command runs.
+    pub fn running(&self) -> bool {
+        lock(&self.commands).running()
+    }
+
+    /// The row in sight the prompt starts on, while the shell waits on a line.
+    pub fn prompt_from(&self) -> Option<usize> {
+        let term = lock(&self.term);
+        lock(&self.commands).prompt_from(&term)
+    }
+
+    /// The commands sent to the agent that ended since the last call.
+    pub fn take_sent(&self) -> Vec<Run> {
+        std::mem::take(&mut lock(&self.commands).sent)
+    }
+
     /// The colours the next screen and the next colour query read.
     pub fn recolor(&self, palette: AnsiPalette) {
         *lock(&self.palette) = palette;
+        self.shed.moved();
+        self.moved();
     }
 
     /// Whether the program in it reads the mouse itself.
     pub fn reads_mouse(&self) -> bool {
         lock(&self.term).mode().intersects(TermMode::MOUSE_MODE)
-    }
-
-    /// A selection begun at a cell: one press, one word, or one line.
-    pub fn select_from(&self, cell: (usize, usize), kind: Select) {
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        let side = alacritty_terminal::index::Side::Left;
-        let one = Selection::new(kind.own(), point(&term, cell), side);
-        term.selection = Some(one.clone());
-        *held = Some(one);
-    }
-
-    /// The selection carried to another cell.
-    pub fn select_to(&self, cell: (usize, usize)) {
-        self.apply();
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        let to = point(&term, cell);
-        if let Some(one) = term.selection.as_mut() {
-            one.update(to, alacritty_terminal::index::Side::Right);
-        }
-        *held = term.selection.clone();
-    }
-
-    /// The grid's selection, which scrolls with its text, kept; put back when a repaint drops it.
-    fn apply(&self) {
-        let mut held = lock(&self.held);
-        let mut term = lock(&self.term);
-        match &term.selection {
-            Some(now) => *held = Some(now.clone()),
-            None => term.selection = held.clone(),
-        }
-    }
-
-    /// What is selected, or nothing at all.
-    pub fn selected(&self) -> Option<String> {
-        self.apply();
-        lock(&self.term)
-            .selection_to_string()
-            .filter(|one| !one.is_empty())
-    }
-
-    pub fn select_nothing(&self) {
-        *lock(&self.held) = None;
-        lock(&self.term).selection = None;
     }
 
     /// The wheel at `cell`: to a program that reads the mouse, else the held lines scroll.
@@ -172,6 +200,8 @@ impl Terminal {
         }
         if !mode.contains(TermMode::ALT_SCREEN) {
             term.scroll_display(Scroll::Delta(lines));
+            drop(term);
+            self.moved();
         }
         Ok(())
     }
@@ -226,59 +256,4 @@ impl fmt::Debug for Terminal {
         let (cols, rows) = self.size.get();
         write!(f, "Terminal({cols}x{rows})")
     }
-}
-
-/// What one press begins: the cells it crosses, the word under it, or its lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Select {
-    Cells,
-    Word,
-    Line,
-}
-
-impl Select {
-    fn own(self) -> SelectionType {
-        match self {
-            Select::Cells => SelectionType::Simple,
-            Select::Word => SelectionType::Semantic,
-            Select::Line => SelectionType::Lines,
-        }
-    }
-}
-
-/// A cell of the grid as a point of it, the lines it holds above included.
-fn point<L: EventListener>(term: &Term<L>, cell: (usize, usize)) -> Point {
-    let scrolled = term.grid().display_offset() as i32;
-    let row = cell.1 as i32 - scrolled;
-    let col = cell.0.min(term.columns().saturating_sub(1));
-    Point::new(Line(row), Column(col))
-}
-
-/// The buttons a report names.
-const LEFT: u8 = 0;
-const DRAGGING: u8 = 32;
-const WHEEL_UP: u8 = 64;
-const WHEEL_DOWN: u8 = 65;
-
-/// One mouse report at a cell, as the program asked to be told.
-fn report(button: u8, cell: (usize, usize), pressed: bool, sgr: bool) -> Vec<u8> {
-    let (col, row) = (cell.0 + 1, cell.1 + 1);
-    if sgr {
-        let end = match pressed {
-            true => 'M',
-            false => 'm',
-        };
-        return format!("\x1b[<{button};{col};{row}{end}").into_bytes();
-    }
-    let button = match pressed {
-        true => button,
-        false => 3,
-    };
-    x10(button, col, row)
-}
-
-/// The older encoding: one raw byte a coordinate, which cannot go past 223.
-fn x10(button: u8, col: usize, row: usize) -> Vec<u8> {
-    let byte = |one: usize| 32u8.saturating_add(one.min(223) as u8);
-    vec![0x1b, b'[', b'M', 32 + button, byte(col), byte(row)]
 }

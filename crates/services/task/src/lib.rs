@@ -1,29 +1,26 @@
-//! The task capability: the tasks and their sources, the plan, the clock and hours, attention.
+//! The task capability: the tasks and their sources, the plan, the clock and hours.
 
 use std::sync::Arc;
 
 mod asked;
-mod attention;
 mod filing;
 mod order;
 mod service;
+mod started;
 mod timer;
 
 #[cfg(test)]
 mod tests;
 
-pub use groove_browser::browse;
 pub use groove_plan::Placed;
 pub use groove_provider::{Fetched, Github, Notion, Source, Token};
 use groove_types::{
-    Attention, Config, ExternalId, GithubConfig, NotionConfig, ProviderId, Session, Task,
-    TimeSummary,
+    Config, ExternalId, GithubConfig, NotionConfig, ProviderId, Session, Task, TimeSummary,
 };
 
 pub use asked::{
     connect_github, connect_notion, fetch, list, log_hours, schema, set_status, template,
 };
-pub use attention::folded;
 pub use filing::{Filing, filing};
 pub use order::{Planned, moved, ordered};
 pub use service::Service;
@@ -32,23 +29,22 @@ pub use timer::{IDLE, Timer, working};
 /// The `task` slice of `AppState`.
 #[derive(Debug, Default)]
 pub struct State {
-    pub tasks: Vec<Task>,
+    pub tasks: groove_types::Stamped<Vec<Task>>,
     /// The body each read task carries, by short id.
-    pub bodies: std::collections::BTreeMap<String, String>,
-    /// A read of the sources is out, and another was asked for meanwhile.
+    pub bodies: groove_types::Stamped<std::collections::BTreeMap<String, String>>,
+    /// A read of the sources is out.
     pub reading: bool,
+    /// Another read was asked for while one was out.
     pub again: bool,
     /// The tasks a read is out for.
     pub syncing: std::collections::BTreeSet<ExternalId>,
     /// The order the user gave them.
-    pub plan: Vec<Placed>,
-    /// What needs the user, by task.
-    pub attention: std::collections::BTreeMap<ExternalId, Vec<Attention>>,
+    pub plan: groove_types::Stamped<Vec<Placed>>,
     /// What each task has measured, and the clock that measures it.
     pub time: std::collections::BTreeMap<ExternalId, TimeSummary>,
     pub timer: Timer,
-    /// The day the attention rules last read the tasks for.
-    pub attended: Option<groove_types::Day>,
+    /// The day the start dates were last filled for.
+    pub dated: Option<groove_types::Day>,
     built: Built,
 }
 
@@ -70,7 +66,7 @@ impl std::fmt::Debug for Built {
 impl State {
     /// The tasks a read brought back, newest read wins.
     pub fn loaded(&mut self, tasks: Vec<Task>) {
-        self.tasks = tasks;
+        *self.tasks = tasks;
         self.reading = false;
     }
 
@@ -107,21 +103,11 @@ impl State {
 
     /// The task a session works, as the slice holds it.
     pub fn worked(&self, session: &Session) -> Option<&Task> {
-        self.by_external(session.kind.task()?)
+        self.by_external(session.task()?)
     }
 
     pub fn body(&self, short_id: &str) -> Option<&str> {
         self.bodies.get(short_id).map(String::as_str)
-    }
-
-    /// Why one task needs the user, if it does.
-    pub fn needs(&self, id: &ExternalId) -> &[Attention] {
-        self.attention.get(id).map_or(&[], Vec::as_slice)
-    }
-
-    /// Whether one task needs the user at all.
-    pub fn asks(&self, id: &ExternalId) -> bool {
-        !self.needs(id).is_empty()
     }
 
     /// The sources the config turns on, the same ones while the config stays the same.

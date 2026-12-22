@@ -10,6 +10,7 @@ publish.workspace = true
 groove-exec = { path = "../../base/exec" }
 groove-types = { path = "../../shared/types" }
 thiserror.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
 tempfile.workspace = true

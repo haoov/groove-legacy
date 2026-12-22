@@ -2,8 +2,8 @@
 
 Three crates, top down: `groove` is the binary (the winit loop, the one writer of
 `AppState`), `ui` holds the views and turns input into `Command`s, `kit` holds the
-context, tokens, styles, layout and widgets on plain data. A view draws `&AppState` into
-a `Frame`; it calls no service and decides no order, it sends a `Command`.
+context, tokens, styles, layout, widgets on plain data and the grid engine. A view draws
+`&AppState` into a `Frame`; it calls no service and decides no order, it sends a `Command`.
 
 ## Writing a view
 

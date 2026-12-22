@@ -7,11 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+groove-sync = { path = "../sync" }
 groove-grep = { path = "../grep" }
 groove-types = { path = "../../shared/types" }
 ignore.workspace = true
 notify.workspace = true
-tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 tempfile.workspace = true

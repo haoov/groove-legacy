@@ -1,6 +1,6 @@
 //! What a session's row remembers, and the board's list of every session.
 
-use groove_types::{Error, SessionId, Timestamp};
+use groove_types::{Error, SessionId};
 
 use crate::spawn::record;
 use crate::{AppState, Continuation, Services, Spawner};
@@ -46,33 +46,19 @@ pub fn rename_explorer(
     });
 }
 
-/// Every session that lives on disk, for the board's Live column.
+/// Every session that lives on disk, for the board's Live list.
 pub fn list(services: &Services, spawner: &dyn Spawner) {
     let service = services.session.clone();
     spawner.spawn(Box::pin(async move {
         let read = service.living().await;
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             match read {
-                Ok(living) => state.session.living = living,
+                Ok(living) => state.session.living = living.into(),
                 Err(e) => state.failed(e),
             }
-            crate::task::attention::reread(state, Timestamp::now());
+            crate::task::dates::fill(state);
         }) as Continuation
     }));
-}
-
-/// Writes the session's auto-approve flag to its leaf.
-pub(crate) fn set_auto_approve(
-    services: &Services,
-    spawner: &dyn Spawner,
-    id: &SessionId,
-    on: bool,
-) {
-    let (service, id) = (services.session.clone(), id.clone());
-    record(
-        spawner,
-        async move { service.set_auto_approve(&id, on).await },
-    );
 }
 
 /// Writes the row's selected worktree to its leaf.

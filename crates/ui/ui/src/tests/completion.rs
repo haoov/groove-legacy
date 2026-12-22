@@ -40,6 +40,13 @@ fn listed(app: &AppState, ui: &Ui) -> Vec<String> {
     top.texts.iter().map(|run| run.text.clone()).collect()
 }
 
+/// The open file in INSERT, where the list stands.
+fn typing(app: &AppState) -> Ui {
+    let mut ui = on_file();
+    press(Key::Char('i'), Modifiers::default(), &mut ui, app);
+    ui
+}
+
 fn edit(one: Edit) -> Command {
     Command::Workspace(workspace::Command::Edit(one))
 }
@@ -70,7 +77,7 @@ fn the_list_stands_only_while_the_caret_does() {
 #[test]
 fn down_chooses_the_next_and_tab_types_it_over_the_word() {
     let app = offered();
-    let mut ui = on_file();
+    let mut ui = typing(&app);
     let none = Modifiers::default();
     assert!(press(Key::Down, none, &mut ui, &app).is_empty());
     let typed = press(Key::Tab, none, &mut ui, &app);
@@ -84,7 +91,7 @@ fn down_chooses_the_next_and_tab_types_it_over_the_word() {
 #[test]
 fn escape_puts_the_list_away_and_enter_stays_a_newline() {
     let app = offered();
-    let mut ui = on_file();
+    let mut ui = typing(&app);
     let none = Modifiers::default();
     let dismissed = press(Key::Escape, none, &mut ui, &app);
     assert_eq!(
@@ -117,7 +124,7 @@ fn an_item_that_names_its_range_replaces_it_past_the_caret_too() {
     let mut whole = item("None");
     whole.range = Some((Caret::new(0, 4), Caret::new(0, 8)));
     app.workspace.servers.offers(asked, vec![whole]);
-    let typed = press(Key::Tab, Modifiers::default(), &mut on_file(), &app);
+    let typed = press(Key::Tab, Modifiers::default(), &mut typing(&app), &app);
     let edits = [
         Edit::Move(Motion::To(Caret::new(0, 8))),
         Edit::Extend(Motion::To(Caret::new(0, 4))),

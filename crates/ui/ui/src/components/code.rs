@@ -1,165 +1,68 @@
-//! The code surface: a row's parts, and the gutters every row shares.
+//! Where the code surface's rows and characters stand, and what a point lands on.
 
-mod built;
-mod header;
-mod place;
-mod row;
-mod rows;
+use std::ops::Range;
 
-use groove_gfx::Color;
-use groove_types::{Highlight, Severity};
+use groove_gfx::Rect;
 
-pub use self::header::{Composed, Field, Header, Noted, Room, label_role};
-pub use self::place::{across_extent, chars_of, code_at, first, height, visible};
-pub(crate) use self::row::card_across;
-pub use self::rows::{Rows, code};
-pub use groove_ui_kit::widgets::code::{Block, Gutters, Outline, Tile, head_mark, head_of};
+use crate::ctx::Ctx;
+use crate::hit::Chars;
+use groove_ui_kit::base::tokens::Tokens;
+pub use groove_ui_kit::widgets::code::{Block, Gutters};
 
-/// The buttons a note's last row carries, and the note they act on.
-#[derive(Debug, Clone)]
-pub struct Acting {
-    pub origin: groove_types::NoteOrigin,
-    pub resolved: bool,
-    /// The MR holds it.
-    pub thread: bool,
-    /// It can be posted.
-    pub post: bool,
+/// The row at the top of a surface scrolled this far.
+fn first(line: f32, scroll: f32) -> usize {
+    (scroll / line).floor().max(0.0) as usize
 }
 
-/// One row of code: what its gutters say, its text, and the colour over it.
-pub struct Line<'a> {
-    pub gutters: &'a [&'a str],
-    pub text: &'a str,
-    pub spans: &'a [Highlight],
-    pub ground: Option<Color>,
-    /// The gutter's own ground and its numbers' colour.
-    pub gutter: Option<Color>,
-    /// A bar at the row's left edge, for what a gutter number cannot say.
-    pub mark: Option<Color>,
-    /// A row across the whole width with no gutters: a gap, a note.
-    pub banner: bool,
-    /// A row that names a file, at the head of its own rows.
-    pub head: bool,
-    /// A head row that hides its file's rows.
-    pub folded: bool,
-    /// A head row whose file has been read.
-    pub read: bool,
-    /// Which of its head's rows a head row is, and how many the head takes.
-    pub part: (usize, usize),
-    /// What a head row's file added and removed, and its errors and warnings.
-    pub counts: Option<(u32, u32)>,
-    pub tally: Option<(u32, u32)>,
-    /// A row the one above it already draws over: a head's later rows.
-    pub covered: bool,
-    /// A side of a split row with no line on it.
-    pub empty: bool,
-    pub pad: Option<Room>,
-    pub composed: Option<Composed>,
-    /// The notes this line carries, and the resolved one a click on them opens.
-    pub tile: Option<(Tile, Option<groove_types::NoteOrigin>)>,
-    /// Where the caret sits on this row, in characters.
-    pub caret: Option<usize>,
-    /// What is held on this row: from, to, and whether it runs past the line.
-    pub held: Option<(usize, usize, bool)>,
-    /// What a search found on this row, in columns of its text.
-    pub found: &'a [(usize, usize)],
-    /// The columns the row it pairs with does not have, and the colour over them.
-    pub words: &'a [(usize, usize)],
-    pub word: Option<Color>,
-    /// The one of them it stands on, drawn as a selection is.
-    pub standing: Option<(usize, usize)>,
-    /// What a language server found, in columns of its text.
-    pub faults: &'a [(usize, usize, Severity)],
-    /// One row of a note left on the line above it.
-    pub said: Option<Noted<'a>>,
-    /// The buttons under what a note says.
-    pub acting: Option<Acting>,
-    /// A row of code a note stands on.
-    pub noted: bool,
-    /// Who last changed the line, after its end, and the commit a click opens.
-    pub blame: Option<(&'a str, Option<&'a str>)>,
-    /// Its fold names the line it opens.
-    pub outline: Outline<'a, usize>,
-    /// A row of a read note's card, drawn over the rows on glass, not among them.
-    pub float: bool,
+/// Where a surface with these gutters puts its characters in `rect`, scrolled `across`.
+pub fn chars_of(
+    ctx: &mut Ctx,
+    gutters: Gutters,
+    rect: Rect,
+    (scroll, across): (f32, f32),
+) -> Chars {
+    Chars {
+        left: Block::of(ctx, gutters).content(ctx, rect) - across,
+        advance: ctx.cell.width,
+        scroll,
+    }
 }
 
-impl<'a> Line<'a> {
-    pub fn composed(composed: Composed) -> Self {
-        Self {
-            composed: Some(composed),
-            ..Self::new("")
-        }
-    }
+/// The rows `rect` has room for at `scroll`, among `total`.
+pub fn visible(ctx: &Ctx, rect: Rect, total: usize, scroll: f32) -> Range<usize> {
+    let height = ctx.tokens.line;
+    let first = first(height, scroll).min(total);
+    let shown = (rect.h / height).ceil() as usize + 1;
+    first..(first + shown).min(total)
+}
 
-    pub fn pad(room: Room) -> Self {
-        Self {
-            pad: Some(room),
-            ..Self::new("")
-        }
-    }
+/// How tall the rows stand together.
+pub fn height(ctx: &Ctx, lines: usize) -> f32 {
+    ctx.tokens.line * lines as f32
+}
 
-    pub fn covered() -> Self {
-        Self {
-            covered: true,
-            ..Self::new("")
-        }
-    }
+/// How far a row `widest` cells wide runs past the room its text has in `rect`.
+pub fn across_extent(ctx: &mut Ctx, gutters: Gutters, rect: Rect, widest: usize) -> f32 {
+    let advance = ctx.cell.width;
+    let room = rect.right() - Block::of(ctx, gutters).content(ctx, rect) - ctx.tokens.md;
+    (widest as f32 * advance - room).max(0.0)
+}
 
-    pub fn outline(mut self, outline: Outline<'a, usize>) -> Self {
-        self.outline = outline;
-        self
+/// The row and the column a point lands on, counted from the first row.
+pub fn code_at(
+    tokens: &Tokens,
+    chars: Chars,
+    rect: Rect,
+    point: (f32, f32),
+) -> Option<(usize, usize)> {
+    if !rect.contains(point.0, point.1) {
+        return None;
     }
-
-    pub fn new(text: &'a str) -> Self {
-        Self {
-            gutters: &[],
-            text,
-            spans: &[],
-            ground: None,
-            gutter: None,
-            mark: None,
-            banner: false,
-            head: false,
-            folded: false,
-            read: false,
-            part: (0, 1),
-            counts: None,
-            tally: None,
-            covered: false,
-            empty: false,
-            pad: None,
-            composed: None,
-            tile: None,
-            caret: None,
-            held: None,
-            found: &[],
-            words: &[],
-            word: None,
-            standing: None,
-            faults: &[],
-            said: None,
-            acting: None,
-            noted: false,
-            blame: None,
-            outline: Outline::default(),
-            float: false,
-        }
-    }
-
-    /// One row of a note, under the line it was left on.
-    pub fn note(text: &'a str, said: Noted<'a>) -> Self {
-        Self {
-            said: Some(said),
-            ..Self::new(text)
-        }
-    }
-
-    /// The row of buttons under what a note says.
-    pub fn acting(acting: Acting) -> Self {
-        Self {
-            acting: Some(acting),
-            ..Self::new("")
-        }
-    }
+    let row = ((point.1 - rect.y + chars.scroll) / tokens.line)
+        .floor()
+        .max(0.0);
+    let column = ((point.0 - chars.left) / chars.advance.max(1.0))
+        .round()
+        .max(0.0);
+    Some((row as usize, column as usize))
 }

@@ -1,11 +1,12 @@
 //! The clipboard into whatever holds the keyboard, and where a paste would land.
 
-use groove_controllers::{AppState, Command, agent};
+use groove_controllers::{AppState, Command};
 
 use super::keys;
 use super::typed::{self, Typed};
 use crate::hit::Hits;
-use crate::{Focus, Overlay, Surface, Ui};
+use crate::views::session::agent_pane::Band;
+use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
 type Seen<'a> = (&'a Hits, Metrics);
@@ -13,9 +14,8 @@ type Seen<'a> = (&'a Hits, Metrics);
 /// What holds the keyboard for a paste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sink {
-    Scope,
-    Palette,
     Settings,
+    Board,
     Field(Typed),
     Find,
     Agent,
@@ -35,10 +35,7 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
     let sink = sink(ui, app);
     let session = app.session.selected.clone();
     let shell = match sink {
-        Some(Sink::Terminal) => session
-            .as_ref()
-            .and_then(|one| app.shell.shells(one))
-            .and_then(|one| one.focused()),
+        Some(Sink::Terminal) => session.as_ref().and_then(|one| app.shell.held(one)),
         _ => None,
     };
     Aim {
@@ -49,17 +46,14 @@ pub fn aim(ui: &Ui, app: &AppState) -> Aim {
 }
 
 fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
-    if matches!(ui.overlay, Some(Overlay::Scope(_))) {
-        return Some(Sink::Scope);
-    }
-    if ui.palette().is_some() {
-        return Some(Sink::Palette);
+    if ui.on_line() {
+        return Some(Sink::Agent);
     }
     if ui.settings.open {
         return Some(Sink::Settings);
     }
-    if ui.showing(app) == Surface::Board {
-        return None;
+    if ui.board.open {
+        return Some(Sink::Board);
     }
     if let Some(typed) = typed::keyed(ui, app) {
         return Some(Sink::Field(typed));
@@ -69,8 +63,8 @@ fn sink(ui: &Ui, app: &AppState) -> Option<Sink> {
         return Some(Sink::Find);
     }
     Some(match ui.focus {
-        Focus::Agent => Sink::Agent,
-        Focus::Terminal => Sink::Terminal,
+        Focus::Middle if ui.session.view == crate::View::Agent => Sink::Agent,
+        Focus::Drawer => Sink::Terminal,
         _ => Sink::Buffer,
     })
 }
@@ -81,22 +75,24 @@ pub(super) fn pasted(text: &str, ui: &mut Ui, app: &AppState, seen: Seen) -> Vec
         return Vec::new();
     }
     match sink(ui, app) {
-        Some(Sink::Scope) => {
-            if let Some(Overlay::Scope(scoping)) = &mut ui.overlay {
-                scoping.query.paste(text);
-            }
-            keys::scope_changed(ui);
-        }
-        Some(Sink::Palette) => {
-            if let Some(palette) = ui.palette_mut() {
-                palette.query.paste(text);
-                palette.selected = 0;
-            }
-        }
         Some(Sink::Settings) => return pasted_in_settings(text, ui, app),
+        Some(Sink::Board) => {
+            let find = ui.board.find.get_or_insert_with(Default::default);
+            find.query.paste(text);
+            find.typing = true;
+            ui.board.let_go();
+        }
         Some(Sink::Field(typed)) => return pasted_in_field(typed, text, ui),
         Some(Sink::Find) => return pasted_in_find(text, ui, app, seen),
-        Some(Sink::Agent) => return typed_at_agent(text, app),
+        Some(Sink::Agent) => {
+            let edit = match ui.agent.band {
+                Band::Agent => lines(text),
+                _ => groove_types::Edit::Insert(one_line(text)),
+            };
+            ui.agent.line_mut().edit(&edit);
+            ui.focus = Focus::Drawer;
+            ui.set_input(Some(ui.agent.band));
+        }
         Some(Sink::Terminal) => return typed_at_shell(text, app),
         Some(Sink::Buffer) => return pasted_in_buffer(text, ui, app),
         None => {}
@@ -115,21 +111,22 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
         }
         Typed::Noting => {
             if let Some(noting) = session.noting.as_mut() {
-                noting.buffer.edit(&lines(text));
+                noting.input.paste(text);
             }
-        }
-        Typed::Bar(term) => {
-            session.bar.of(term).paste(text);
-            return keys::searches(ui);
         }
         Typed::Search => {
             session.resources.search.paste(text);
             keys::search_changed(ui);
         }
+        Typed::Planning => {
+            if let Some(planning) = session.planning.as_mut() {
+                planning.field.paste(text);
+            }
+        }
         Typed::ArgoSearch => {
             if let Some(tab) = session.resources.tab_mut() {
                 tab.argo.search.paste(text);
-                tab.scroll = 0.0;
+                tab.place = Default::default();
             }
         }
     }
@@ -137,6 +134,12 @@ fn pasted_in_field(typed: Typed, text: &str, ui: &mut Ui) -> Vec<Command> {
 }
 
 /// Text for a buffer of many lines: as pasted, its carriage returns gone.
+/// The pasted lines joined by a space, as the `:` line holds one.
+fn one_line(text: &str) -> String {
+    let lines = text.lines().map(str::trim).filter(|one| !one.is_empty());
+    lines.collect::<Vec<_>>().join(" ")
+}
+
 fn lines(text: &str) -> groove_types::Edit {
     groove_types::Edit::Insert(text.replace('\r', ""))
 }
@@ -159,10 +162,16 @@ fn pasted_in_buffer(text: &str, ui: &Ui, app: &AppState) -> Vec<Command> {
 /// The clipboard in the search while typing, else at a running sign-in.
 fn pasted_in_settings(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     if ui.settings.typing {
-        ui.settings.search.paste(text);
+        ui.settings.form.search.paste(text);
         return Vec::new();
     }
-    if let Some(field) = ui.settings.draft.as_mut().and_then(|one| one.focused()) {
+    if let Some(field) = ui
+        .settings
+        .form
+        .draft
+        .as_mut()
+        .and_then(|one| one.focused())
+    {
         field.paste(text.trim());
         return Vec::new();
     }
@@ -175,12 +184,12 @@ fn pasted_in_settings(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     vec![Command::Config(paste)]
 }
 
-/// The clipboard at the open session's selected terminal.
+/// The clipboard at the open session's terminal.
 fn typed_at_shell(text: &str, app: &AppState) -> Vec<Command> {
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    let Some(id) = app.shell.shells(&session).and_then(|one| one.focused()) else {
+    let Some(id) = app.shell.held(&session) else {
         return Vec::new();
     };
     let text = text.to_string();
@@ -188,16 +197,5 @@ fn typed_at_shell(text: &str, app: &AppState) -> Vec<Command> {
         session,
         id,
         text,
-    })]
-}
-
-/// The clipboard at the agent of the open session.
-fn typed_at_agent(text: &str, app: &AppState) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone() else {
-        return Vec::new();
-    };
-    vec![Command::Agent(agent::Command::Paste {
-        session,
-        text: text.to_string(),
     })]
 }

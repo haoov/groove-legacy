@@ -1,4 +1,4 @@
-//! A CLI's browser login, `claude` or `inc`, on a terminal of its own.
+//! The `claude` browser login, on a terminal of its own.
 
 use std::path::Path;
 
@@ -11,8 +11,6 @@ pub enum SignIn {
     /// `claude auth login`, from Setup.
     #[default]
     Claude,
-    /// `inc auth login`, from Alerts.
-    Inc,
 }
 
 /// That CLI's login on a terminal of `cols` by `rows`.
@@ -24,7 +22,6 @@ pub async fn login(
 ) -> Result<Terminal, Error> {
     let spec = match which {
         SignIn::Claude => groove_agent_launch::login(home, cols, rows).await,
-        SignIn::Inc => groove_agent_launch::inc_login(home, cols, rows),
     };
     Terminal::spawn(spec, palette, hooks)
         .await

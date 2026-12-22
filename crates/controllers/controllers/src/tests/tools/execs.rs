@@ -1,4 +1,4 @@
-//! The agent's commands in a pod: waiting with the command shown, even under auto-approve; refused read-only.
+//! The agent's commands in a pod: waiting with the command shown; refused read-only.
 
 use groove_types::{Attached, ClusterChange};
 use serde_json::{Value, json};
@@ -20,7 +20,6 @@ fn session(home: &std::path::Path, parts: (&mut AppState, &Services, &SyncSpawne
         context: "kind".into(),
     }));
     let id = fixture::explorer(state, services, spawner);
-    fixture::auto_approve(state, &id);
     let open = state.session.get_mut(&id).expect("the explorer");
     open.clusters.push(Attached {
         context: "kind".into(),
@@ -31,25 +30,28 @@ fn session(home: &std::path::Path, parts: (&mut AppState, &Services, &SyncSpawne
 
 fn psql() -> Value {
     json!({ "context": "kind", "namespace": "paxone", "pod": "db-0",
-        "container": "postgres", "command": ["psql", "-c", "select 'a'"] })
+        "container": "postgres", "command": ["psql", "-c", "select 'a'"],
+        "reason": "Checks the database answers." })
 }
 
 #[test]
-fn a_command_waits_with_what_it_runs_under_auto_approve() {
+fn a_command_waits_with_what_it_runs() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = session(home.path(), (&mut state, &services, &spawner));
     let none = waited(&mut state, &services, &spawner, &id, "kube_exec", psql());
     assert!(none.is_none(), "nothing runs before the user approves");
     let ask = waiting(&state, &id)[0].clone();
-    assert!(ask.reviewed, "approved only from the band");
     assert_eq!(ask.subject, "kind · paxone/pods/db-0");
     let shown = ask.text.contains(r"psql -c 'select '\''a'\'''");
     assert!(shown, "{}", ask.text);
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(ask.id.as_str())
     });
-    let file = &state.workspace.files[0];
+    let file = &state.workspace.diff(crate::workspace::Slot::Write).files[0];
     assert_eq!(file.path, "kind/paxone/db-0/postgres.sh");
+    let session = groove_types::SessionId::new(&id);
+    let held = state.agent.reviewed(&session).expect("the ask");
+    assert_eq!(held.payload["reason"], "Checks the database answers.");
 }
 
 #[test]
@@ -86,4 +88,34 @@ fn once_one_write_is_answered_the_next_one_s_change_is_shown() {
     fixture::until(&spawner, &services, &mut state, |s| {
         s.workspace.reviewed() == Some(second.as_str())
     });
+}
+
+#[test]
+fn a_command_asked_on_another_session_shows_once_that_session_is_selected() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let id = session(home.path(), (&mut state, &services, &spawner));
+    let other = fixture::explorer(&mut state, &services, &spawner);
+    assert!(waited(&mut state, &services, &spawner, &id, "kube_exec", psql()).is_none());
+    assert_eq!(
+        state.workspace.reviewed(),
+        None,
+        "not on the session in view"
+    );
+
+    let back = crate::session::Command::Select {
+        session: groove_types::SessionId::new(&id),
+    };
+    dispatch(Cmd::Session(back), &mut state, &services, &spawner);
+    let ask = waiting(&state, &id)[0].id.clone();
+    fixture::until(&spawner, &services, &mut state, |s| {
+        s.workspace.reviewed() == Some(ask.as_str())
+    });
+
+    let away = crate::session::Command::Select { session: other };
+    dispatch(Cmd::Session(away), &mut state, &services, &spawner);
+    assert_eq!(
+        state.workspace.reviewed(),
+        None,
+        "let go on another session"
+    );
 }

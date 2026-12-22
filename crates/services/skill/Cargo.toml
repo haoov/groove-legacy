@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 groove-git = { path = "../../modules/git" }
-groove-routines = { path = "../../modules/routines" }
 groove-skills = { path = "../../modules/skills" }
 groove-types = { path = "../../shared/types" }
 tokio = { workspace = true, features = ["fs"] }

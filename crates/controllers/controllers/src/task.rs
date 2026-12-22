@@ -1,12 +1,12 @@
 //! The `task` controller: one function per user action on the `task` service.
 
-mod adopt;
-pub mod attention;
+mod bind;
+pub(crate) mod dates;
 mod finish;
 mod plan;
 mod status;
 
-pub use adopt::adopt;
+pub use bind::bind;
 pub(crate) use finish::finish;
 pub use plan::Landing;
 pub(crate) use time::log_hours;
@@ -15,7 +15,7 @@ pub mod time;
 use crate::asker::Asker;
 use groove_session_service::task_session;
 use groove_task_service::{fetch, list};
-use groove_types::{ExternalId, SessionId, SessionKind, StatusIntent, Task, TaskKey, Timestamp};
+use groove_types::{SessionId, StatusIntent, Task, TaskKey, Timestamp};
 
 use crate::{AppState, Continuation, Services, Spawner, session};
 
@@ -25,19 +25,12 @@ pub(crate) const NOT_A_TASK: &str = "this session works no task";
 pub enum Command {
     /// `task.load`: every task the configured sources hold.
     Load,
-    /// `task.sync`: one task, read again from its source.
-    Sync { key: TaskKey },
     /// `task.open`: the session that works this task, created or selected.
     Open { short_id: String },
-    /// `task.log_hours`: what the clock measured and the source has not been told.
-    LogHours { external_id: ExternalId },
+    /// `task.start`: the task's session opened, beside or selected, its agent sent the start-task skill.
+    Start { short_id: String, beside: bool },
     /// `task.finish`: the task done at its source, and its session taken away.
     Finish { session: SessionId },
-    /// `task.set_status`: by lifecycle only, in progress on open and done on finish.
-    SetStatus {
-        external_id: ExternalId,
-        intent: StatusIntent,
-    },
     /// `task.plan`: one task moved above another, or to the end of its own side.
     Plan(Landing),
     /// `task.browse`: the task's page at its source, in the browser.
@@ -48,11 +41,9 @@ impl Command {
     pub fn id(&self) -> &'static str {
         match self {
             Command::Load => "task.load",
-            Command::Sync { .. } => "task.sync",
             Command::Open { .. } => "task.open",
-            Command::LogHours { .. } => "task.log_hours",
+            Command::Start { .. } => "task.start",
             Command::Finish { .. } => "task.finish",
-            Command::SetStatus { .. } => "task.set_status",
             Command::Plan { .. } => "task.plan",
             Command::Browse { .. } => "task.browse",
         }
@@ -67,29 +58,19 @@ pub fn dispatch(
 ) {
     match command {
         Command::Load => load(state, services, spawner),
-        Command::Sync { key } => sync(state, spawner, key),
         Command::Open { short_id } => open(state, services, spawner, &short_id),
-        Command::LogHours { external_id } => {
-            time::log_hours(state, services, spawner, &external_id, Asker::Ui)
-        }
+        Command::Start { short_id, beside } => start(state, services, spawner, (&short_id, beside)),
         Command::Finish { session } => {
             finish::finish(state, services, spawner, &session, Asker::Ui)
         }
-        Command::SetStatus {
-            external_id,
-            intent,
-        } => status::set(state, spawner, &external_id, intent),
         Command::Plan(landing) => plan::reorder(state, services, spawner, &landing),
-        Command::Browse { url } => {
-            crate::spawn::record(
-                spawner,
-                async move { groove_task_service::browse(&url).await },
-            )
-        }
+        Command::Browse { url } => crate::spawn::record(spawner, async move {
+            groove_delivery_service::browse(&url).await
+        }),
     }
 }
 
-/// The session that works this task: the one it has, or a new one with its agent started.
+/// The session that works this task: the one it has, or a new one.
 pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, short_id: &str) {
     open_with(
         state,
@@ -98,6 +79,23 @@ pub fn open(state: &mut AppState, services: &Services, spawner: &dyn Spawner, sh
         short_id,
         session::Start::default(),
     );
+}
+
+/// What a task's agent is first sent to orient on it.
+pub const START_TASK: &str = "/groove:start-task";
+
+/// The task's session opened, beside the selection or selected, its agent started on `START_TASK`.
+pub fn start(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &dyn Spawner,
+    (short_id, beside): (&str, bool),
+) {
+    let start = session::Start {
+        prompt: Some(START_TASK.to_string()),
+        beside,
+    };
+    open_with(state, services, spawner, short_id, start);
 }
 
 /// The same, a new session started as `start` says.
@@ -112,20 +110,22 @@ pub(crate) fn open_with(
         return;
     };
     if let Some(id) = working(state, &task) {
+        if start.beside {
+            return;
+        }
         return session::select(state, services, spawner, &id);
     }
     let now = Timestamp::now();
     let session = task_session(&task, now);
     let beside = start.beside;
-    let auto = session::begun_with(state, spawner, session.clone(), now, start);
+    session::begun_with(state, spawner, session.clone(), now, start);
     if !beside {
         follow(state, spawner);
     }
     status::set(state, spawner, &task.external_id, StatusIntent::InProgress);
     let service = services.session.clone();
     session::listed(spawner, async move {
-        service.create_task(&session, &task, now).await?;
-        service.set_auto_approve(&session.id, auto).await
+        service.create_task(&session, &task, now).await
     });
 }
 
@@ -134,7 +134,7 @@ pub fn follow(state: &mut AppState, spawner: &dyn Spawner) {
     let Some(open) = state.session.selected() else {
         return;
     };
-    let SessionKind::Task { external_id } = &open.session.kind else {
+    let Some(external_id) = &open.session.task else {
         return;
     };
     let external_id = external_id.clone();
@@ -165,7 +165,7 @@ fn stored(services: &Services, spawner: &dyn Spawner) {
         let time = service.time().await;
         Box::new(move |state: &mut AppState, _: &Services, _: &dyn Spawner| {
             match read {
-                Ok(order) => state.task.plan = order,
+                Ok(order) => state.task.plan = order.into(),
                 Err(e) => state.failed(e),
             }
             match time {
@@ -202,7 +202,7 @@ pub fn load(state: &mut AppState, services: &Services, spawner: &dyn Spawner) {
                     Ok(tasks) => state.task.loaded(tasks),
                     Err(e) => state.failed(e),
                 }
-                attention::reread(state, Timestamp::now());
+                dates::fill(state);
                 if std::mem::take(&mut state.task.again) {
                     load(state, services, spawner);
                 }
@@ -228,7 +228,7 @@ fn sync(state: &mut AppState, spawner: &dyn Spawner, key: TaskKey) {
                 Ok(read) => state.task.synced(read),
                 Err(e) => state.failed(e),
             }
-            attention::reread(state, Timestamp::now());
+            dates::fill(state);
         }) as Continuation
     }));
 }

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use groove_cluster_service::Event as ClusterEvent;
-use groove_types::{Error, WatchKey};
+use groove_types::{Error, KubeKind, WatchKey};
 
 use crate::{AppState, Continuation, Event, Services, Spawner, apply};
 
@@ -58,6 +58,35 @@ pub(super) fn namespaces(state: &mut AppState, spawner: &dyn Spawner, context: S
             move |state: &mut AppState, _: &Services, _: &dyn Spawner| match names {
                 Ok(names) => state.cluster.store.set_namespaces(&context, names),
                 Err(e) => state.failed(e),
+            },
+        ) as Continuation
+    }));
+}
+
+/// The fields of a kind, read once; a failed read is let go of for the next to try again.
+pub(super) fn schema(
+    state: &mut AppState,
+    spawner: &dyn Spawner,
+    (context, kind): (String, KubeKind),
+) {
+    if !known(state, &context) || !state.cluster.store.begin_schema(&context, &kind) {
+        return;
+    }
+    let paths = state.env.kubeconfig.clone();
+    let cache = state.env.cache_dir.join("kube").join("schemas");
+    spawner.spawn(Box::pin(async move {
+        let read =
+            groove_cluster_service::schema(paths, context.clone(), kind.clone(), cache).await;
+        Box::new(
+            move |state: &mut AppState, _: &Services, _: &dyn Spawner| match read {
+                Ok(fields) => state
+                    .cluster
+                    .store
+                    .set_schema(&context, &kind, Some(fields)),
+                Err(e) => {
+                    state.cluster.store.set_schema(&context, &kind, None);
+                    state.failed(e);
+                }
             },
         ) as Continuation
     }));

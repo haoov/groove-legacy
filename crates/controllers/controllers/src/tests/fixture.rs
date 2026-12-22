@@ -11,14 +11,45 @@ use crate::{
     workspace,
 };
 
-/// Prints its first flag; echoes one line, or its cwd when the line is `pwd`; exits 7.
-const FAKE_CLAUDE: &str = "#!/bin/sh
-printf 'ready %s\\n' \"$1\"
-read line
-if [ \"$line\" = pwd ]; then line=$(pwd); fi
-printf 'got %s\\n' \"$line\"
-exit 7
-";
+/// Speaks the stream: keeps where it ran and its flags, then every line it reads, beside its
+/// launch files in the test's own home; a message saying `exit` ends it with 7.
+const FAKE_CLAUDE: &str = r#"#!/bin/sh
+prompt=""
+last=""
+for one in "$@"; do
+  [ "$last" = "--append-system-prompt-file" ] && prompt="$one"
+  last="$one"
+done
+[ -n "$prompt" ] || exec cat > /dev/null
+run="$(dirname "$prompt")/fake-$$"
+{ pwd; printf '%s\n' "$@"; } > "$run.args"
+: > "$run.heard"
+while read line; do
+  printf '%s\n' "$line" >> "$run.heard"
+  case "$line" in *'"content":"exit"'*) exit 7;; esac
+done
+"#;
+
+/// The last run of the fake `claude` for `session`: where it ran, then the words of each message it heard.
+pub fn heard(home: &Path, session: &str) -> Option<(String, Vec<String>)> {
+    let runs = std::fs::read_dir(home.join("data/agent-launch")).ok()?;
+    let args = runs
+        .filter_map(Result::ok)
+        .filter(|one| one.path().extension().is_some_and(|ext| ext == "args"));
+    let mine = args.filter_map(|one| {
+        let text = std::fs::read_to_string(one.path()).ok()?;
+        let at = one.metadata().ok()?.modified().ok()?;
+        text.contains(&format!("/{session}."))
+            .then_some((at, one.path(), text))
+    });
+    let (_, path, text) = mine.max_by_key(|(at, _, _)| *at)?;
+    let lines = std::fs::read_to_string(path.with_extension("heard")).unwrap_or_default();
+    let words = lines.lines().filter_map(|line| {
+        let record: serde_json::Value = serde_json::from_str(line).ok()?;
+        Some(record.pointer("/message/content")?.as_str()?.to_string())
+    });
+    Some((text.lines().next()?.to_string(), words.collect()))
+}
 
 /// An `AppState` whose `<home>/.local/bin/claude` is the fake.
 pub fn state(home: &Path) -> AppState {
@@ -31,7 +62,6 @@ pub fn state(home: &Path) -> AppState {
         home: home.to_path_buf(),
         config_dir: home.join("config"),
         data_dir: home.join("data"),
-        hooks: None,
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: vec![home.join(".kube/config")],
@@ -56,23 +86,27 @@ pub fn fresh() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
 /// `fresh` with one explorer, `explorer-1`, open in memory and no agent.
 pub fn with_explorer() -> (tempfile::TempDir, SyncSpawner, Services, AppState) {
     let (home, spawner, services, mut state) = fresh();
-    state.session.open.push(groove_session_service::Open {
-        session: groove_types::Session {
-            id: groove_types::SessionId::new("explorer-1"),
-            title: "try".into(),
-            kind: groove_types::SessionKind::Explorer,
-            created_at: groove_types::Timestamp::new(0),
-        },
-        state: groove_types::SessionState::default(),
-        repos: vec![],
-        worktrees: vec![],
-        status: Default::default(),
-        read: Default::default(),
-        clusters: vec![],
-        children: vec![],
-        log: vec![],
-        alerted: vec![],
-    });
+    state.session.open.push(
+        groove_session_service::Open {
+            session: groove_types::Session {
+                id: groove_types::SessionId::new("explorer-1"),
+                title: "try".into(),
+                task: None,
+                created_at: groove_types::Timestamp::new(0),
+            },
+            state: groove_types::SessionState::default(),
+            repos: vec![],
+            worktrees: Default::default(),
+            status: Default::default(),
+            read: Default::default(),
+            clusters: vec![],
+            pins: vec![],
+            plan: Default::default(),
+            resuming: false,
+            drafts: Default::default(),
+        }
+        .into(),
+    );
     (home, spawner, services, state)
 }
 
@@ -162,6 +196,20 @@ pub fn sh(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+/// The session's agent started, and on its stream.
+pub fn started(
+    state: &mut AppState,
+    services: &Services,
+    spawner: &SyncSpawner,
+    id: &groove_types::SessionId,
+) {
+    let start = crate::agent::Command::Start {
+        session: id.clone(),
+    };
+    dispatch(Cmd::Agent(start), state, services, spawner);
+    until(spawner, services, state, |s| s.agent.stream(id).is_some());
+}
+
 /// An explorer open, its agent started; returns its id.
 pub fn explorer(
     state: &mut AppState,
@@ -177,7 +225,7 @@ pub fn explorer(
         spawner,
     );
     let id = state.session.selected.clone().expect("a session");
-    until(spawner, services, state, |s| s.agent.agent(&id).is_some());
+    started(state, services, spawner, &id);
     id
 }
 
@@ -267,14 +315,7 @@ pub fn until(
             "timed out; it failed: {:?}",
             state.errors
         );
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
-/// The session's writes run without asking.
-pub fn auto_approve(state: &mut AppState, session: &groove_types::SessionId) {
-    if let Some(open) = state.session.get_mut(session) {
-        open.state.auto_approve = true;
+        spawner.settle(Duration::from_millis(10), state, services);
     }
 }
 

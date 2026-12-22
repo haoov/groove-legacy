@@ -1,6 +1,8 @@
 //! A cluster's kinds, cached on disk, and its objects as Table rows: listed, watched, edited, patched and deleted.
 
 mod argo;
+mod argo_drift;
+mod argo_tree;
 mod changed;
 mod describe;
 mod discovery;
@@ -9,6 +11,7 @@ mod follow;
 mod logs;
 mod reads;
 mod retry;
+mod schema;
 mod watch;
 mod writes;
 mod yaml;
@@ -16,12 +19,16 @@ mod yaml;
 #[cfg(test)]
 mod tests;
 
+pub use argo_drift::{DriftFile, argo_drift_once, argo_drifted_once};
+pub use argo_tree::{argo_tree, argo_tree_once};
 pub use describe::describe;
 pub use discovery::{FRESH, kinds, namespaces};
 pub use edited::edited;
 pub use follow::{Change, Followed, follow};
+pub use groove_argocd::Resource as SyncResource;
 pub use logs::{Logged, logs};
 pub use reads::{helm_revision, usage};
+pub use schema::schema;
 pub use watch::{Batch, Delta, Stop, watch};
 pub use writes::{Preview, delete, doomed, patch, preview};
 

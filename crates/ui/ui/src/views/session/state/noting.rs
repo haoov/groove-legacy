@@ -1,94 +1,108 @@
-//! A note being typed in the surface, and what its words become.
+//! A reply being typed under a thread of the MR, and what its words become.
 
-use groove_controllers::delivery::{self, NoteAct, ThreadAct};
-use groove_controllers::workspace_service::Buffer;
+use groove_controllers::delivery::{self, DraftAct, ThreadAct};
 use groove_types::Anchor;
 
-/// A note being typed in the surface: the lines it is about, and its words.
+/// A reply being typed: the lines its thread hangs on in the surface, if any, the thread, its words.
 #[derive(Debug, Clone)]
 pub struct Noting {
-    pub anchor: Anchor,
-    pub buffer: Buffer,
-    pub writing: Writing,
+    pub anchor: Option<Anchor>,
+    pub input: crate::components::Input,
+    pub thread: String,
+    /// The user's own note written again, in place of a new reply.
+    pub editing: Option<String>,
+    /// A part of the review draft written again, in place of a note.
+    pub drafted: Option<Drafted>,
+}
+
+/// The part of the review draft a box writes again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drafted {
+    Says,
+    Finding(usize),
 }
 
 impl PartialEq for Noting {
     fn eq(&self, other: &Self) -> bool {
-        let held = |one: &Self| (one.buffer.text(), one.buffer.selections().to_vec());
-        (&self.anchor, &self.writing) == (&other.anchor, &other.writing)
-            && held(self) == held(other)
+        let whose = (&self.anchor, &self.thread, &self.editing, self.drafted);
+        let theirs = (&other.anchor, &other.thread, &other.editing, other.drafted);
+        whose == theirs && self.input == other.input
     }
 }
 
 impl Eq for Noting {}
 
-/// What the words being typed become.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub enum Writing {
-    #[default]
-    New,
-    /// The note they replace.
-    Over(groove_types::AnnotationId),
-    /// The thread they answer.
-    Reply(String),
-}
-
 impl Noting {
-    pub fn new(anchor: Anchor) -> Self {
-        Self {
-            anchor,
-            buffer: Buffer::default(),
-            writing: Writing::New,
-        }
-    }
-
-    /// A note's own words, opened to be written again.
-    pub fn over(anchor: Anchor, id: groove_types::AnnotationId, said: &str) -> Self {
-        Self {
-            anchor,
-            buffer: Buffer::plain(said),
-            writing: Writing::Over(id),
-        }
-    }
-
     /// An empty row under a thread, for the words that answer it.
     pub fn reply(anchor: Anchor, thread: String) -> Self {
         Self {
-            anchor,
-            buffer: Buffer::default(),
-            writing: Writing::Reply(thread),
+            anchor: Some(anchor),
+            input: crate::components::Input::lines(""),
+            thread,
+            editing: None,
+            drafted: None,
         }
     }
 
-    /// The note it stands over, when it stands over one.
-    pub fn over_id(&self) -> Option<&groove_types::AnnotationId> {
-        match &self.writing {
-            Writing::Over(id) => Some(id),
-            _ => None,
+    /// An empty row under a thread of the MR tab's activity.
+    pub fn under(thread: String) -> Self {
+        Self {
+            anchor: None,
+            input: crate::components::Input::lines(""),
+            thread,
+            editing: None,
+            drafted: None,
         }
     }
 
-    /// What the note says, with nothing around it.
+    /// A part of the review draft, its words ready to be written again.
+    pub fn drafting(part: Drafted, said: &str) -> Self {
+        Self {
+            anchor: None,
+            input: crate::components::Input::lines(said),
+            thread: String::new(),
+            editing: None,
+            drafted: Some(part),
+        }
+    }
+
+    /// The user's own note `note` of `thread`, its words ready to be written again.
+    pub fn edit(thread: String, note: String, body: &str) -> Self {
+        Self {
+            anchor: None,
+            input: crate::components::Input::lines(body),
+            thread,
+            editing: Some(note),
+            drafted: None,
+        }
+    }
+
+    /// What the reply says, with nothing around it.
     pub fn said(&self) -> String {
-        self.buffer.text().trim().to_string()
+        self.input.text().trim().to_string()
     }
 
-    /// What its words ask of the session's notes, or nothing while they say nothing.
+    /// The reply sent under its thread, or nothing while it says nothing.
     pub fn sent(&self) -> Option<delivery::Command> {
-        let said = self.said();
-        if said.is_empty() {
+        let body = self.said();
+        if let Some(part) = self.drafted {
+            let act = match part {
+                Drafted::Says => DraftAct::Says(body),
+                Drafted::Finding(_) if body.is_empty() => return None,
+                Drafted::Finding(at) => DraftAct::Finding(at, body),
+            };
+            return Some(delivery::Command::Draft(act));
+        }
+        if body.is_empty() {
             return None;
         }
-        let act = match self.writing.clone() {
-            Writing::Over(id) => delivery::Command::Note(NoteAct::Update { id, content: said }),
-            Writing::Reply(thread) => {
-                delivery::Command::Thread(ThreadAct::Reply { thread, body: said })
-            }
-            Writing::New => delivery::Command::Note(NoteAct::Create {
-                anchor: self.anchor.clone(),
-                content: said,
-            }),
+        let act = match self.editing.clone() {
+            Some(note) => ThreadAct::Edit { note, body },
+            None => ThreadAct::Reply {
+                thread: self.thread.clone(),
+                body,
+            },
         };
-        Some(act)
+        Some(delivery::Command::Thread(act))
     }
 }

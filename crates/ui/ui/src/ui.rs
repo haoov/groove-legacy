@@ -2,26 +2,25 @@
 
 use groove_controllers::{AppState, Command};
 
-use crate::{
-    BoardUi, Drag, Focus, Menu, RailUi, SessionUi, Split, Surface, Target, palette, views,
-};
+use crate::{BoardUi, Drag, Focus, Menu, RailUi, SessionUi, Split, Target, palette, views};
+
+pub use views::session::agent_pane::AgentUi;
 
 /// What is the ui's alone: each view's part, focus, the overlay, the pointer, the caches. Never in `AppState`.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Ui {
-    /// Which surface the window is showing.
-    pub surface: Surface,
-    /// The surface shown when last settled.
-    pub shown: Surface,
     pub focus: Focus,
+    /// The region whose key mode was switched from its first, and to what.
+    pub switched: Option<((Focus, crate::keymode::Region), crate::keymode::KeyMode)>,
     /// What stands over the surface and takes the next key or click.
     pub overlay: Option<Overlay>,
+    /// Where the rows of the menu or the popup open stand.
+    pub popup: views::overlays::PopupGrid,
     pub session: SessionUi,
     pub rail: RailUi,
     pub board: BoardUi,
     pub settings: views::settings::SettingsUi,
     pub agent: AgentUi,
-    pub alerts: views::alerts::AlertsUi,
     pub split: Split,
     /// What the pointer's button holds while it is down.
     pub held: Option<Held>,
@@ -30,30 +29,29 @@ pub struct Ui {
     /// What the pointer is over, for the row under it to say so, and where it stands.
     pub hover: Option<Target>,
     pub at: (f32, f32),
-    /// The colours and the tree the last frames built, kept while they still hold.
-    pub painted: views::session::diff::painted::Painted,
-    pub walked: views::session::files::walked::Walked,
-    pub wrapping: views::session::diff::wrapping::Wrapping,
-    pub narrowing: views::session::files::Narrowing,
-    pub spoken: views::session::diff::popup::Spoken,
-    pub blocked: views::session::diff::blocks::Blocked,
-    pub compacted: views::session::diff::wrap::Compacted,
     /// What the user moved and is still moving.
     pub motion: crate::Motion,
+    /// What the finder's sources had picked lately.
+    pub recent: crate::finder::Recent,
+    /// What `/` searches on the pane that has the keys.
+    pub slash: Option<crate::grid::Slash>,
+    /// The keys of a prefix pressed, waiting for the key after them.
+    pub prefix: String,
+    /// When its first key was pressed, in the frame's ticks.
+    pub prefixed: u64,
+    /// RESIZE mode is on.
+    pub resizing: bool,
+    /// The count typed before a motion.
+    pub count: Option<usize>,
 }
 
 /// What stands over the surface, one at a time.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Overlay {
-    Palette(palette::Palette),
     /// What the right button opened, and where.
     Menu(Menu),
     /// A change about to be thrown away, or a cluster written to, asking first.
-    Losing(Losing),
-    /// The write the review sheet shows.
-    Examining(groove_types::ApprovalId),
-    /// A scope picker's panel: what the session holds, then what it could attach.
-    Scope(views::session::resources::Scoping),
+    Asking(Asking),
 }
 
 /// What the pointer's button holds while it is down.
@@ -65,8 +63,15 @@ pub enum Held {
     Text,
     /// The change map's lens.
     Lens,
-    /// A task of the plan, carried to another line.
-    Task(groove_types::ExternalId),
+    /// A list's scrollbar thumb.
+    Thumb(crate::hit::Scroller),
+    /// A task of Up next, pressed at `from`, carried to another line.
+    Task {
+        id: groove_types::ExternalId,
+        from: f32,
+    },
+    /// A step of the plan, pressed at `from`, carried before another.
+    Step { id: u32, from: f32 },
     /// A session of the rail, pressed at `from`, `grip` below its row's top, the pointer now at `at`.
     Session {
         id: groove_types::SessionId,
@@ -78,45 +83,37 @@ pub enum Held {
     Selecting(Grid),
     /// A terminal's grid, its program sent the reports.
     Clicking(Grid),
-    /// A column of the Resources list being made wider or narrower.
-    Column(views::session::resources::Dragged),
+    /// A table's column being made wider or narrower.
+    Column(crate::columns::Dragged),
+    /// Text of the agent's conversation, being selected.
+    Reading,
+    /// A cut's hairline in the middle, by its number; true while its panes stand beside.
+    PaneRule(usize, bool),
+    /// Text of Groove's own prompt, being selected.
+    Prompt,
 }
 
-/// A terminal's grid: the agent's, or one of the session's shells.
+/// The terminal's grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grid {
-    Agent,
     Shell(u64),
-}
-
-/// What the pointer is doing to the agent's screen.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct AgentUi {
-    /// Wheel pixels not yet worth a line.
-    pub carried: f32,
-    /// Shift was held: the selection is ours even where the program reads the mouse.
-    pub bypassed: bool,
 }
 
 /// What is asked before a change is thrown away, or a cluster written to.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Losing {
+pub enum Asking {
     /// One open file's tab, with the edits it owes the disk.
     Tab(String),
     /// One path of the explorer, with everything under it.
     Path(String),
     /// A write on the object of a list row.
     Row(Box<views::session::resources::Written>),
-}
-
-impl Losing {
-    /// The menu row that asks it.
-    pub fn act(&self) -> &'static str {
-        match self {
-            Losing::Row(written) => written.write.act(),
-            _ => "discard",
-        }
-    }
+    /// A task source turned off, its token and names with it.
+    TurnOff(groove_types::ProviderId),
+    /// The shared repo let go, its copy with it.
+    Unshare,
+    /// One skill of the user's own deleted, by its id.
+    DeleteSkill(String),
 }
 
 /// A press, and how many the pointer has made in the same place in a row.
@@ -129,30 +126,40 @@ pub struct Click {
 }
 
 impl Ui {
-    /// The surface the window shows. With no session open, the board is the window.
-    pub fn showing(&self, app: &AppState) -> Surface {
-        match app.session.open.is_empty() {
-            true => Surface::Board,
-            false => self.surface,
-        }
-    }
-
     pub fn dragging(&self) -> bool {
         matches!(self.held, Some(Held::Edge(_)))
     }
 
-    pub fn palette(&self) -> Option<&palette::Palette> {
-        match &self.overlay {
-            Some(Overlay::Palette(one)) => Some(one),
-            _ => None,
-        }
+    /// The command line's input: the line of `band`, or its terminal.
+    pub fn set_input(&mut self, band: Option<views::session::agent_pane::Band>) {
+        self.agent.shell = band.is_none();
+        self.agent.band = band.unwrap_or_default();
     }
 
-    pub fn palette_mut(&mut self) -> Option<&mut palette::Palette> {
-        match &mut self.overlay {
-            Some(Overlay::Palette(one)) => Some(one),
-            _ => None,
-        }
+    /// The line the command line shows, if not its terminal.
+    pub fn input(&self) -> Option<views::session::agent_pane::Band> {
+        (!self.agent.shell).then_some(self.agent.band)
+    }
+
+    pub fn prompting(&self) -> bool {
+        !self.agent.shell
+    }
+
+    /// Whether the line stands in sight: over the board or Settings, only the `:` line does.
+    pub fn line_shown(&self) -> bool {
+        let covered = self.board.open || self.settings.open;
+        let command = self.agent.band == views::session::agent_pane::Band::Command;
+        self.prompting() && (!covered || command)
+    }
+
+    /// Whether a line of the command line has the keys.
+    pub fn on_line(&self) -> bool {
+        self.focus == Focus::Drawer && self.line_shown()
+    }
+
+    /// Whether the command line's terminal has the keys.
+    pub fn on_terminal(&self) -> bool {
+        self.focus == Focus::Drawer && !self.prompting()
     }
 
     pub fn menu(&self) -> Option<&Menu> {
@@ -162,34 +169,21 @@ impl Ui {
         }
     }
 
-    pub fn losing(&self) -> Option<&Losing> {
+    /// `ask` asked in the popup.
+    pub(crate) fn ask(&mut self, ask: Asking) {
+        self.overlay = Some(Overlay::Asking(ask));
+        self.popup.asked = groove_types::Revision::next();
+    }
+
+    pub fn asking(&self) -> Option<&Asking> {
         match &self.overlay {
-            Some(Overlay::Losing(one)) => Some(one),
+            Some(Overlay::Asking(one)) => Some(one),
             _ => None,
         }
     }
 
-    pub fn examining(&self) -> Option<&groove_types::ApprovalId> {
-        match &self.overlay {
-            Some(Overlay::Examining(one)) => Some(one),
-            _ => None,
-        }
-    }
-
-    /// The review sheet opened on one write.
-    pub(crate) fn examine(&mut self, id: groove_types::ApprovalId) {
-        self.overlay = Some(Overlay::Examining(id));
-    }
-
-    /// What a palette key did, applied: the palette down, Settings up; its commands returned.
-    pub(crate) fn closed_palette(
-        &mut self,
-        outcome: palette::Outcome,
-        app: &AppState,
-    ) -> Vec<Command> {
-        if outcome.close {
-            self.overlay = None;
-        }
+    /// What a `:` line ran, applied: Settings up, the window's act done; its commands returned.
+    pub(crate) fn ran(&mut self, outcome: palette::Outcome, app: &AppState) -> Vec<Command> {
         let mut commands = outcome.commands;
         if outcome.settings {
             commands.extend(self.open_settings());
@@ -219,7 +213,7 @@ impl Ui {
         self.settings.offered = true;
         if views::settings::rows::setup_left(app) > 0 {
             self.settings.open = true;
-            self.settings.section = views::settings::Section::Setup;
+            self.settings.form.section = views::settings::Section::Setup;
             self.overlay = None;
         }
     }
@@ -227,8 +221,7 @@ impl Ui {
     /// Back to the window; a sign-in still running ends with it.
     pub(crate) fn close_settings(&mut self) -> Vec<Command> {
         let settings = &mut self.settings;
-        (settings.open, settings.typing, settings.binding) = (false, false, None);
-        (settings.leaving, settings.unsharing, settings.deleting) = (None, false, None);
+        (settings.open, settings.typing, settings.form.binding) = (false, false, None);
         vec![Command::Config(
             groove_controllers::config::Command::EndLogin,
         )]
@@ -245,7 +238,7 @@ impl Ui {
     /// The task a drag of the plan carries.
     pub fn carried(&self) -> Option<&groove_types::ExternalId> {
         match &self.held {
-            Some(Held::Task(id)) => Some(id),
+            Some(Held::Task { id, .. }) => Some(id),
             _ => None,
         }
     }

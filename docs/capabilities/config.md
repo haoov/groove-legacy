@@ -47,10 +47,10 @@ reads the tasks again.
 context's name; the credentials stay in the kubeconfig, exec plugins included. A context
 Groove does not know cannot be attached.
 
-**Each context has a configuration of its own**: a hue and read-only. A new context takes
-the first hue no other context holds. Read-only refuses every write to the context, the
-user's and the agent's, before any request leaves. Enforced by
-`a_read_only_context_refuses_the_patch_before_any_request`.
+**Each context has a configuration of its own**: a hue, read-only, and whether it is the
+Argo CD hub. A new context takes the first hue no other context holds. Read-only refuses
+every write to the context, the user's and the agent's, before any request leaves. Enforced
+by `a_read_only_context_refuses_the_patch_before_any_request`.
 Namespaces belong to the session that attaches the context, not to the context.
 
 **The kubeconfig is read again each time Settings opens**, and every added context is
@@ -59,33 +59,31 @@ terminal.
 
 ## Agent
 
-The auto-approve default, which a new session takes; the shared repo; the skills with
-their switches; the routines, as [../shared.md](../shared.md) describes them.
+The shared repo; the skills with their switches, as [../shared.md](../shared.md) describes them.
 
 ## Appearance
 
-**The theme repaints everything at once**, the running agent and shell terminals
-included.
+**The theme repaints everything at once**, the shell terminals included: Defense, Defense
+light or Retro. A file naming a theme Groove no longer has loads as Defense.
 
-**The UI font is Inter.** The mono font is IBM Plex Mono, JetBrains Mono or Lilex,
-all vendored, and draws code, the diff, the agent and the shells. Mono draws no
-ligatures. An empty or unknown family is IBM Plex Mono. A change redraws at once.
+**Every text is Lilex**, vendored: the interface, code, the diff, the agent and the shells.
+It draws no ligatures. A file that still names a font family loads, and the field is ignored.
 
-**Three sizes**, stepped by one point: the interface, the editor (code and diff), and the
-terminals (agent and shells). An unset terminal size is the editor's.
+**One size**, stepped by one point, draws the interface, code, the diff, the agent and the
+terminal. Every grid and the terminal stand on one cell of the mono font at that size. A
+file that still sets `terminal_font_size` loads, and the field is ignored.
 
 ## Preferences
 
 | Setting | Read by |
 |---|---|
-| attention thresholds — review waiting, due soon, approved unmerged, in days | the task capability's attention fold |
 | poll interval, no shorter than ten seconds | the forge poll |
 | stale threshold: an MR read longer ago reads as old, as a failed read does | the forge poll |
 
 ## Keymap
 
 **One table in `ui` holds every action** with its group, its ring and its default chords.
-The palette and Settings read their labels from it. The config's `keymap` block holds
+Settings reads its labels from it. The config's `keymap` block holds
 only what the user rebound.
 
 **Three rings, heard in this order:**
@@ -94,7 +92,7 @@ only what the user rebound.
 |---|---|---|
 | app | `alt`, `alt+shift` | from any pane; in a terminal only these chords are taken, every other alt key passes through |
 | code | `ctrl`, `ctrl+shift` | by the focused pane: the editor, the diff, find |
-| terminal | `ctrl+shift+c`, `ctrl+shift+v` | in the agent and the shells, which take every other key |
+| terminal | `ctrl+shift+c`, `ctrl+shift+v` | in the shells, which take every other key |
 
 **A chord matches the key without its modifier**, so it stays on its key whatever the
 layout, AltGr or Option make of it.

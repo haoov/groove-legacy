@@ -39,6 +39,9 @@ pub struct Snapshot {
     pub details: MrDetails,
     pub ci: Option<CiStatus>,
     pub threads: Vec<MrThread>,
+    /// Oldest first.
+    pub events: Vec<groove_types::MrEvent>,
+    pub revision: groove_types::Revision,
 }
 
 /// What a new merge request says and where it goes.
@@ -165,6 +168,30 @@ impl Remote {
         match self {
             Remote::Github(github) => github.reply_to(thread, body).await,
             Remote::Gitlab(gitlab) => gitlab.reply_to(repo, number, thread, body).await,
+        }
+    }
+
+    /// One job's log as plain text.
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        match self {
+            Remote::Github(github) => github.job_log(repo, job).await,
+            Remote::Gitlab(gitlab) => gitlab.job_log(repo, job).await,
+        }
+    }
+
+    /// One note written again.
+    pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
+        match self {
+            Remote::Github(github) => github.edit_note(note, body).await,
+            Remote::Gitlab(gitlab) => gitlab.edit_note(note, body).await,
+        }
+    }
+
+    /// One note taken away, its thread with it when it was the only one.
+    pub async fn delete_note(&self, note: &str) -> Result<()> {
+        match self {
+            Remote::Github(github) => github.delete_note(note).await,
+            Remote::Gitlab(gitlab) => gitlab.delete_note(note).await,
         }
     }
 

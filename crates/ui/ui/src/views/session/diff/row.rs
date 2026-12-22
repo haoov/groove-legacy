@@ -1,17 +1,20 @@
 //! What one row says: its text, its colours, its numbers and its mark.
 
 mod file;
-mod levels;
+mod piece;
+
 mod stream;
 
 use std::ops::Range;
 
 use groove_controllers::AppState;
-use groove_controllers::workspace_service::{At, Buffer, Opened, display_of, shown};
-use groove_types::{Caret, Highlight, LineMark, RowKind};
+use groove_controllers::workspace::Slot;
+use groove_controllers::workspace_service::{Buffer, Opened, display_of};
+use groove_types::{Caret, LineMark};
 
-use self::file::whole;
-use self::stream::streamed;
+pub(super) use self::file::{Filed, filed};
+pub(super) use self::stream::{Streamed, blank, kind, marked, source, tall};
+use crate::components::cells::Wrap;
 use crate::editor::{Editing, Editor};
 use crate::views::session::Face;
 use crate::{Focus, Ui};
@@ -23,35 +26,16 @@ pub(super) enum Side {
     New,
 }
 
-/// A row as the surface needs it, owned.
+/// What a row draws besides its text, in the columns the row draws.
 #[derive(Default)]
-pub(super) struct Drawn {
-    pub(super) text: String,
-    pub(super) spans: Vec<Highlight>,
-    pub(super) gutters: Vec<String>,
-    pub(super) kind: RowKind,
+pub(super) struct Marks {
     /// The caret's column, when the caret is on this row.
     pub(super) caret: Option<usize>,
     /// The columns a selection covers on this row, and whether it carries on.
     pub(super) held: Option<(usize, usize, bool)>,
     /// What the file view says happened to this line.
     pub(super) mark: Option<LineMark>,
-    /// The row a file starts on, which names it instead of showing a line.
-    pub(super) head: bool,
-    /// A head row whose file hides its rows.
-    pub(super) folded: bool,
-    /// A head row whose file has been read.
-    pub(super) read: bool,
-    /// Which of its head's rows a head row is, and how many the head takes.
-    pub(super) part: (usize, usize),
-    /// What a head row's file added and removed, and its errors and warnings.
-    pub(super) counts: Option<(u32, u32)>,
-    pub(super) tally: Option<(u32, u32)>,
-    /// A side of a split row with no line on it.
-    pub(super) empty: bool,
-    /// The file a head row names.
-    pub(super) file: Option<String>,
-    /// What a search found on this row, in the columns the row draws.
+    /// What a search found on this row.
     pub(super) found: Vec<(usize, usize)>,
     /// The columns the row it pairs with does not have.
     pub(super) words: Vec<(usize, usize)>,
@@ -78,28 +62,14 @@ impl Outline {
     }
 }
 
-/// The rows of one view inside `window`: the open file, or every changed file in turn.
-pub(super) fn drawn(
-    app: &AppState,
-    ui: &Ui,
-    view: Face,
-    side: Side,
-    window: Range<usize>,
-) -> Vec<Drawn> {
-    match view {
-        Face::File => whole(app, ui, window),
-        Face::Stream(view) => streamed(app, ui, view, side, window),
-    }
-}
-
 /// How many rows the view stands, all of it.
 pub(super) fn count(app: &AppState, ui: &Ui, view: Face) -> usize {
+    if let Some((starts, _)) = super::wrapping::wrap_of(app, ui) {
+        return starts.last().copied().unwrap_or(0);
+    }
     match view {
-        Face::File => match super::wrapping::wrap_of(app, ui) {
-            Some((starts, _)) => starts.last().copied().unwrap_or(0),
-            None => edited(app, ui).map_or(0, |one| one.buffer.lines().max(1)),
-        },
-        _ => app.workspace.changes.rows(),
+        Face::File => edited(app, ui).map_or(0, |one| one.buffer.lines().max(1)),
+        _ => super::diffed(app, ui).changes.rows(),
     }
 }
 
@@ -166,41 +136,52 @@ pub(crate) fn is_read(app: &AppState, path: &str) -> bool {
 
 /// Where the caret is, while the workspace holds the keyboard.
 pub(super) fn caret(ui: &Ui, buffer: &Buffer) -> Option<Caret> {
-    let here = ui.focus == Focus::Workspace && !ui.session.typing();
+    let here = ui.focus == Focus::Middle && !ui.session.typing();
     here.then(|| buffer.caret())
 }
 
-/// The file and new-side line a row shows, and the column its piece starts at; a note's row shows none.
+/// The file and new-side line a row shows, and the column its piece starts at.
 pub(crate) fn line_at(
     app: &AppState,
     ui: &Ui,
-    (view, cols): (Face, usize),
+    view: Face,
     row: usize,
 ) -> Option<(String, usize, usize)> {
-    let super::notes::Slot::Code(row) = super::notes::Inline::of(app, ui, view, cols).slot(row)
-    else {
-        return None;
+    let wrap = super::wrapping::wrap_of(app, ui);
+    let (row, part) = match &wrap {
+        Some((starts, _)) => super::wrapping::line_of(starts, row),
+        None => (row, 0),
+    };
+    let from = |text: &str, width| match &wrap {
+        Some((_, cols)) => Wrap::of(text, width, *cols).cells(part).start,
+        None => 0,
     };
     match view {
         Face::File => {
             let editor = edited(app, ui)?;
-            let (row, part) = match super::wrapping::wrap_of(app, ui) {
-                Some((starts, cols)) => {
-                    let (line, part) = super::wrapping::line_of(&starts, row);
-                    (line, part * cols)
-                }
-                None => (row, 0),
-            };
-            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, part))
+            let width = editor.buffer.document().indent().width();
+            let start = from(&text_of(editor.buffer, row), width);
+            (row < editor.buffer.lines().max(1)).then(|| (editor.path.to_string(), row, start))
         }
-        _ => match app.workspace.changes.at(row)? {
-            At::Head(_) => None,
-            At::Row(file, at) => {
-                let line = file.row(at)?.new?;
-                Some((file.path.clone(), line as usize, 0))
-            }
-        },
+        _ => {
+            let (file, at) = super::diffed(app, ui).changes.at(row)?;
+            let line = file.row(at)?.new?;
+            let start = from(&file.text(at), file.indent);
+            Some((file.path.clone(), line as usize, start))
+        }
     }
+}
+
+/// Whether row `at` of the diff's view is a gap of hidden lines.
+pub(crate) fn gap_at(app: &AppState, ui: &Ui, at: usize) -> bool {
+    if ui.session.face() == Face::File {
+        return false;
+    }
+    let row = super::diffed(app, ui)
+        .changes
+        .at(at)
+        .and_then(|(file, at)| file.row(at));
+    row.is_some_and(|one| matches!(one.kind, groove_types::RowKind::Gap(_)))
 }
 
 /// A line of any changed file, and how wide a tab reads in it.
@@ -213,17 +194,25 @@ pub(crate) fn text_at(
         let width = editor.buffer.document().indent().width();
         return Some((text_of(editor.buffer, line), width));
     }
-    let file = app.workspace.changes.get(path)?;
+    let file = super::diffed(app, ui).changes.get(path)?;
     let at = file.hunked.layout.position(line as u32)?;
     Some((file.text(at), file.indent))
 }
 
 /// What a caret holds on `line`, in the columns the row draws.
 pub(super) fn held(buffer: &Buffer, ui: &Ui, line: usize) -> Option<(usize, usize, bool)> {
-    if ui.focus != Focus::Workspace {
+    held_in(buffer, ui, (line, &text_of(buffer, line)))
+}
+
+/// What a caret holds on `line`, whose text is `text`, in the columns the row draws.
+pub(super) fn held_in(
+    buffer: &Buffer,
+    ui: &Ui,
+    (line, text): (usize, &str),
+) -> Option<(usize, usize, bool)> {
+    if ui.focus != Focus::Middle {
         return None;
     }
-    let text = text_of(buffer, line);
     let chars = text.chars().count();
     let (from, to, through) = buffer
         .selections()
@@ -231,8 +220,8 @@ pub(super) fn held(buffer: &Buffer, ui: &Ui, line: usize) -> Option<(usize, usiz
         .find_map(|one| one.on(line, chars))?;
     let width = buffer.document().indent().width();
     Some((
-        display_of(&text, from, width),
-        display_of(&text, to, width),
+        display_of(text, from, width),
+        display_of(text, to, width),
         through,
     ))
 }
@@ -243,8 +232,8 @@ pub(super) fn text_of(buffer: &Buffer, line: usize) -> String {
 }
 
 /// What the summary says a file added and removed.
-pub(super) fn counted(app: &AppState, path: &str) -> Option<(u32, u32)> {
-    crate::views::session::files::changed(app)
+pub(super) fn counted((app, slot): (&AppState, Slot), path: &str) -> Option<(u32, u32)> {
+    crate::views::session::files::changed(app, slot)
         .iter()
         .find(|file| file.path == path)
         .map(|file| (file.added, file.deleted))

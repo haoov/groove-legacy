@@ -138,6 +138,29 @@ impl Github {
         self.api.ask(&query, sent).await?;
         Ok(())
     }
+
+    /// A review comment or a comment on the pull request written again, by its node.
+    pub async fn edit_note(&self, note: &str, body: &str) -> Result<()> {
+        let query = match note.starts_with("IC_") {
+            true => query::edit_comment(),
+            false => query::edit_review_comment(),
+        };
+        let sent = serde_json::json!({ "note": note, "body": body });
+        self.api.ask(&query, sent).await?;
+        Ok(())
+    }
+
+    /// A review comment or a comment on the pull request, by its node.
+    pub async fn delete_note(&self, note: &str) -> Result<()> {
+        let query = match note.starts_with("IC_") {
+            true => query::delete_comment(),
+            false => query::delete_review_comment(),
+        };
+        self.api
+            .ask(&query, serde_json::json!({ "note": note }))
+            .await?;
+        Ok(())
+    }
 }
 
 impl Github {

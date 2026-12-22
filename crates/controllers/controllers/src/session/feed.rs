@@ -17,7 +17,7 @@ pub(crate) fn read(state: &AppState, services: &Services, spawner: &dyn Spawner)
         let read = service.feed(&sessions).await;
         Box::new(
             move |state: &mut AppState, _: &Services, _: &dyn Spawner| match read {
-                Ok(feed) => state.session.feed = feed,
+                Ok(feed) => state.session.feed = feed.into(),
                 Err(e) => state.failed(e),
             },
         ) as Continuation

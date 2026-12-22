@@ -4,6 +4,7 @@ mod blame;
 mod commits;
 mod diff;
 mod editor;
+mod focused;
 mod gaps;
 mod git;
 mod paths;
@@ -26,7 +27,9 @@ pub(super) fn editing(
     let dir = worktree(state, services, spawner);
     let file = std::path::Path::new(&dir).join("a.txt");
     std::fs::write(&file, "one\ntwo\n").unwrap();
-    until(spawner, services, state, |s| !s.workspace.files.is_empty());
+    until(spawner, services, state, |s| {
+        !s.workspace.own.files.is_empty()
+    });
     dispatch(
         Cmd::Workspace(workspace::Command::OpenFile {
             at: None,
@@ -68,6 +71,7 @@ pub(super) fn buffer(state: &crate::AppState) -> String {
 pub(super) fn changed(state: &crate::AppState) -> Vec<(String, Option<bool>)> {
     let mut rows: Vec<(String, Option<bool>)> = state
         .workspace
+        .own
         .files
         .iter()
         .map(|file| (file.path.clone(), file.staged))

@@ -1,9 +1,9 @@
 //! The scope pickers' panel: the contexts held and those to attach, or every `context/namespace`.
 
+use crate::components::Input;
 use groove_controllers::session_service::Open;
-use groove_controllers::{AppState, Command, cluster, session};
+use groove_controllers::{AppState, Command, session};
 use groove_types::{Attached, fuzzy};
-use groove_ui_kit::widgets::Field;
 
 use super::scope::{ResourcesUi, WHOLE_MARK, contexts, focus, toggle};
 use crate::hit::Picks;
@@ -12,7 +12,7 @@ use crate::hit::Picks;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scoping {
     pub which: Picks,
-    pub query: Field,
+    pub query: Input,
     /// None stands on the first line that acts.
     pub cursor: Option<usize>,
 }
@@ -50,30 +50,9 @@ impl Scoping {
     pub fn new(which: Picks) -> Self {
         Self {
             which,
-            query: Field::default(),
+            query: Input::default(),
             cursor: None,
         }
-    }
-
-    /// The namespace panel, or the context one while the session holds no cluster.
-    pub fn asked(open: &Open) -> Self {
-        match !open.holds_clusters() {
-            true => Self::new(Picks::Contexts),
-            false => Self::new(Picks::Namespaces),
-        }
-    }
-
-    /// The panel opened: the namespaces of every whole cluster held listed again.
-    pub fn opened(self, open: &Open) -> (Self, Vec<Command>) {
-        let list = |context: &str| {
-            let context = context.to_string();
-            Command::Cluster(cluster::Command::ListNamespaces { context })
-        };
-        let commands = match self.which {
-            Picks::Contexts => Vec::new(),
-            _ => wholes(open).into_iter().map(list).collect(),
-        };
-        (self, commands)
     }
 }
 
@@ -162,7 +141,7 @@ pub fn choose(
     how: How,
     (open, held, scoping): (&Open, &mut ResourcesUi, &mut Scoping),
 ) -> Vec<Command> {
-    held.scroll = 0.0;
+    held.place.scroll = 0.0;
     match line {
         ScopeLine::Heading(_) => Vec::new(),
         ScopeLine::Held(context) => kept(context, how, open, held),
@@ -171,7 +150,7 @@ pub fn choose(
                 held.hidden_contexts = contexts(open).into_iter().map(String::from).collect();
             }
             held.picked.retain(|one| one.context != *context);
-            (scoping.query, scoping.cursor) = (Field::default(), None);
+            (scoping.query, scoping.cursor) = (Input::default(), None);
             let attach = session::Command::AttachCluster {
                 session: open.session.id.clone(),
                 attached: Attached {

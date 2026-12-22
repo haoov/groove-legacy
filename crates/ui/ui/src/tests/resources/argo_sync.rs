@@ -9,7 +9,7 @@ use super::fixture::runs;
 use crate::Ui;
 use crate::hit::Target;
 use crate::tests::click;
-use crate::views::session::resources::{Filter, Link, View};
+use crate::views::session::resources::{Filter, Link, ObjectView};
 
 pub(super) fn managed(kind: &str, name: &str, sync: &str, wave: i64) -> AppResource {
     AppResource {
@@ -38,9 +38,11 @@ fn result(kind: &str, name: &str, hook: bool, hook_phase: &str) -> SyncedResourc
     }
 }
 
-/// The Application's tab open on its resources view.
+/// The Application's tab open on its resources view, its context the Argo CD hub.
 pub(super) fn opened_application(object: Described) -> (AppState, Ui) {
     let (mut app, mut ui) = listed();
+    let hub = groove_types::ClusterChange::ArgoHub(true);
+    app.config.change_cluster("staging", hub);
     let link = Link {
         context: "staging".into(),
         kind: applications(),
@@ -51,7 +53,7 @@ pub(super) fn opened_application(object: Described) -> (AppState, Ui) {
     let reset = Followed::Reset(vec![object]);
     app.cluster.store.follows.apply(&link.key(), reset);
     ui.session.resources.open(link);
-    hit(&app, &mut ui, Target::ResourceView(View::Resources));
+    hit(&app, &mut ui, Target::ResourceView(ObjectView::Resources));
     (app, ui)
 }
 
@@ -68,7 +70,7 @@ fn texts(app: &AppState, ui: &Ui) -> Vec<String> {
 }
 
 #[test]
-fn resources_open_on_what_needs_attention_and_all_folds_the_healthy_kinds() {
+fn resources_open_on_what_is_out_of_sync_and_all_folds_the_quiet_kinds() {
     let mut object = failing();
     let part = object.app.as_mut().expect("its part");
     let operation = part.operation.as_mut().expect("its sync");
@@ -87,22 +89,21 @@ fn resources_open_on_what_needs_attention_and_all_folds_the_healthy_kinds() {
     let shown = texts(&app, &ui);
     for one in [
         "RESOURCES",
-        "NEEDS ATTENTION · 2",
-        "OUT OF SYNC · 1",
-        "SYNCING · 0",
-        "Deployment",
+        "degraded · 0",
+        "out of sync · 1",
+        "syncing · 0",
+        "DEPLOYMENT",
         "billing-api",
         "1 out of sync",
-        "1 failed",
-        "field is immutable",
-        "billing-migrate",
     ] {
         assert!(shown.iter().any(|text| text == one), "{one}: {shown:?}");
     }
-    assert!(!shown.iter().any(|text| text == "ConfigMap"), "{shown:?}");
+    assert!(!shown.iter().any(|text| text == "CONFIGMAP"), "{shown:?}");
     hit(&app, &mut ui, Target::ArgoFilter(Filter::All));
     let shown = texts(&app, &ui);
-    assert!(shown.iter().any(|text| text == "ConfigMap"), "{shown:?}");
+    for one in ["CONFIGMAP", "1 failed", "field is immutable"] {
+        assert!(shown.iter().any(|text| text == one), "{one}: {shown:?}");
+    }
     assert!(
         !shown.iter().any(|text| text == "billing-config"),
         "a kind with nothing to see stands folded"
@@ -137,7 +138,7 @@ fn a_running_sync_opens_on_its_stages_and_counts_what_it_has_applied() {
     let (app, ui) = opened_application(object);
     let shown = texts(&app, &ui);
     for one in [
-        "SYNCING · 2",
+        "syncing · 2",
         "Syncing",
         "1 of 3",
         "PreSync hooks",
@@ -182,7 +183,7 @@ fn a_header_sorts_each_kind_s_rows_and_leaves_the_list_s_order_be() {
     );
     assert!(api > worker, "the second click turns the order round");
     let tab = ui.session.resources.tab().expect("its tab");
-    assert_eq!(tab.sort, Some(("NAME".to_string(), true)));
+    assert_eq!(*tab.sort, Some(("NAME".to_string(), true)));
     assert_eq!(
         ui.session.resources.sort, None,
         "the list keeps its own order"
@@ -206,7 +207,7 @@ fn a_hook_job_left_after_its_sync_is_neither_out_of_sync_nor_skipped() {
     let (app, mut ui) = opened_application(object);
     let shown = texts(&app, &ui);
     assert!(
-        shown.iter().any(|text| text == "OUT OF SYNC · 0"),
+        shown.iter().any(|text| text == "out of sync · 0"),
         "{shown:?}"
     );
     hit(&app, &mut ui, Target::ArgoFilter(Filter::Syncing));
@@ -260,23 +261,22 @@ fn a_sync_hook_runs_in_the_wave_the_application_lists_it_at() {
         wave.is_some() && seed > wave,
         "the hook under wave 1: {shown:?}"
     );
-    assert!(
-        shown.iter().any(|text| text == "1 applying · 1 waiting"),
-        "{shown:?}"
-    );
+    for one in ["1 applying", "1 waiting"] {
+        assert!(shown.iter().any(|text| text == one), "{one}: {shown:?}");
+    }
     assert!(
         shown.iter().any(|text| text == "Sync Hook"),
-        "its badge: {shown:?}"
+        "its kind: {shown:?}"
     );
 }
 
 #[test]
 fn a_narrow_pane_keeps_the_application_s_badges_clear_of_its_views() {
     let (app, ui) = opened_application(failing());
-    for width in [1100, 1300] {
+    for width in [1100, 1600] {
         let metrics = crate::tests::metrics(width, 800, 1.0);
         let (frame, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
-        let views = hits.rect_of(&Target::ResourceView(View::Describe));
+        let views = hits.rect_of(&Target::ResourceView(ObjectView::Describe));
         let views = views.expect("the views drawn");
         let mut texts = frame.layers().iter().flat_map(|layer| layer.texts.clone());
         let badge = texts.rfind(|one| one.text == "Degraded");
@@ -298,7 +298,7 @@ fn a_source_s_credentials_are_never_drawn() {
     let part = object.app.as_mut().expect("its part");
     part.sources[0].repo = "https://ci:s3cr3t@gitlab.example.com/billing-eu-deploy.git".into();
     let (app, mut ui) = opened_application(object);
-    ui.session.resources.opened[0].view = crate::views::session::resources::View::Describe;
+    ui.session.resources.opened[0].view = crate::views::session::resources::ObjectView::Describe;
     let shown = texts(&app, &ui);
     assert!(!shown.iter().any(|one| one.contains("s3cr3t")), "{shown:?}");
     assert!(
@@ -307,4 +307,39 @@ fn a_source_s_credentials_are_never_drawn() {
             .any(|one| one == "gitlab.example.com/billing-eu-deploy"),
         "{shown:?}"
     );
+}
+
+#[test]
+fn the_filters_and_header_stay_pinned_and_tab_on_the_filters_moves_them() {
+    let mut object = failing();
+    let part = object.app.as_mut().expect("its part");
+    part.operation = None;
+    let names: Vec<String> = (0..80).map(|at| format!("billing-{at:02}")).collect();
+    part.resources = names
+        .iter()
+        .map(|name| managed("Deployment", name, "OutOfSync", 0))
+        .collect();
+    let (app, mut ui) = opened_application(object);
+    ui.focus = crate::Focus::Middle;
+    let key = |c: char, ui: &mut Ui| {
+        let metrics = crate::tests::metrics(1920, 1080, 1.0);
+        let (_, hits) = crate::view(&app, ui, metrics, &mut groove_gfx::Fonts::embedded());
+        crate::input::handle(crate::tests::typed_key(c), ui, &app, &hits, metrics);
+    };
+    key('G', &mut ui);
+    let shown = texts(&app, &ui);
+    for one in ["billing-79", "out of sync · 80", "NAME"] {
+        assert!(shown.iter().any(|text| text == one), "{one}: {shown:?}");
+    }
+    assert!(!shown.iter().any(|text| text == "billing-00"), "scrolled");
+    let filter = |ui: &Ui| ui.session.resources.tab().and_then(|one| one.argo.filter);
+    key('g', &mut ui);
+    key('g', &mut ui);
+    key('j', &mut ui);
+    key('\t', &mut ui);
+    assert_eq!(filter(&ui), Some(Filter::Syncing));
+    key('\t', &mut ui);
+    assert_eq!(filter(&ui), Some(Filter::All), "the row stays held");
+    key('⇤', &mut ui);
+    assert_eq!(filter(&ui), Some(Filter::Syncing));
 }

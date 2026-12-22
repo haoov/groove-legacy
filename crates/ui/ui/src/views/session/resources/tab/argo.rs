@@ -1,36 +1,33 @@
 //! An Argo CD Application's sections: its last sync on its outcome's colour, its conditions, its summary.
 
-use groove_gfx::Rect;
-use groove_types::{AppCondition, AppPart, AppSource, Operation, SyncedResource, Timestamp};
+use groove_types::{AppCondition, AppPart, Operation, Retry, SyncWindows};
+use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::layout::{Spec, column_in, column_of, row_in};
-use groove_ui_kit::shape::Panel;
-use groove_ui_kit::text::Label;
 
-use super::super::opened::{Opens, Section};
-use super::describe::{Block, Tally};
-use super::sections::Fact;
-use crate::ctx::Ctx;
+use super::super::opened::Section;
+use super::describe::Part;
+use super::sections::{self, Fact};
+use crate::grid::{Ground, Row, Since, Span, Table, key_of};
 
-/// The operation, then the conditions where there are some.
-pub(super) fn parts(app: &AppPart) -> Vec<(Section, Tally, Vec<Block<'_>>)> {
+/// The operation on its colour, then the conditions where there are some.
+pub(super) fn parts(app: &AppPart) -> Vec<Part<'static>> {
     let mut out = Vec::new();
     if let Some(operation) = &app.operation {
-        let mut held = vec![Block::Operation(operation)];
-        if !operation.message.is_empty() {
-            held.push(Block::Said(&operation.message));
-        }
-        held.extend(operation.failed.iter().map(Block::Broke));
-        let said = match operation.running() {
+        let note = match operation.running() {
             true => "running",
             false => "last sync",
         };
-        out.push((Section::Operation, Tally::Note(said.to_string()), held));
+        let mut part = Part::new(Section::Operation, operated(operation));
+        (part.ground, part.whole) = (tint(app).map_or(Ground::Plain, Ground::Tint), true);
+        out.push(part.note(note.into(), Role::Faint));
     }
     if !app.conditions.is_empty() {
-        let count = Tally::Count(app.conditions.len());
-        let held = app.conditions.iter().map(Block::AppCondition).collect();
-        out.push((Section::Conditions, count, held));
+        let rows = conditions(&app.conditions);
+        let ids = app
+            .conditions
+            .iter()
+            .map(|one| key_of((&one.kind, &one.message)));
+        out.push(Part::keyed(Section::Conditions, ids, rows).count(app.conditions.len()));
     }
     out
 }
@@ -45,96 +42,114 @@ pub(super) fn tint(app: &AppPart) -> Option<Role> {
     }
 }
 
-/// A row of the operation, on its colour.
-pub(super) fn ground(ctx: &mut Ctx, line: Rect, role: Role) {
-    Panel::default()
-        .ground(ctx.styles.tint(role))
-        .draw(ctx, line);
+/// The operation's row, what it says, then each resource it could not apply.
+fn operated(operation: &Operation) -> Vec<Row<'static>> {
+    let mut first = Row::of(vec![Span::gap(2)]);
+    first.spans.extend(stated(operation));
+    let mut out = vec![first];
+    if !operation.message.is_empty() {
+        let said = Span::thin(operation.message.clone(), Role::Text);
+        out.push(Row::of(vec![Span::gap(4), said]));
+    }
+    let broke = operation.failed.iter().map(|one| {
+        let tag = match one.hook {
+            true => format!("{} · hook", one.kind),
+            false => one.kind.clone(),
+        };
+        vec![
+            Span::icon(Mark::Unmet, Role::Bad),
+            Span::sign(tag, Role::Ghost),
+            Span::named(one.name.clone(), Role::Text),
+            Span::thin(one.message.clone(), Role::Bad),
+        ]
+    });
+    for cells in Table::listed(broke.collect()) {
+        let mut row = Row::of(vec![Span::gap(4)]);
+        row.spans.extend(cells);
+        out.push(row);
+    }
+    out
 }
 
-/// `✗ Sync failed to a1b2c3d · started 4m ago by auto-sync · 38s · retry 2`.
-pub(super) fn operation(ctx: &mut Ctx, rect: Rect, operation: &Operation, now: Timestamp) {
-    let (said, role) = match operation.phase.as_str() {
-        "Failed" => ("✗ Sync failed", Role::Bad),
-        "Error" => ("✗ Sync error", Role::Bad),
-        "Running" => ("Syncing", Role::Working),
-        "Terminating" => ("Stopping", Role::Working),
-        _ => ("✓ Synced", Role::Ok),
+/// `✗ Sync failed  to a1b2c3d · started 4m ago by auto-sync · 38s · retry 2`.
+pub(super) fn stated(operation: &Operation) -> Vec<Span<'static>> {
+    let (mark, said, role) = match operation.phase.as_str() {
+        "Failed" => (Mark::Unmet, "Sync failed", Role::Bad),
+        "Error" => (Mark::Unmet, "Sync error", Role::Bad),
+        "Running" => (Mark::Busy, "Syncing", Role::Working),
+        "Terminating" => (Mark::Busy, "Stopping", Role::Working),
+        _ => (Mark::Met, "Synced", Role::Ok),
     };
-    let mut room = rect;
-    if operation.running() {
-        room = turning(ctx, room, role);
+    let mut out = vec![
+        Span::icon(mark, role),
+        Span::gap(1),
+        Span::named(said, role),
+        Span::gap(2),
+    ];
+    for (at, part) in about(operation).into_iter().enumerate() {
+        if at > 0 {
+            out.push(Span::thin(" · ", Role::Faint));
+        }
+        out.extend(part);
     }
-    Label::new(said, ctx.styles.body(role)).left(ctx, &mut room, ctx.tokens.sm);
-    let mut about = Vec::new();
+    out
+}
+
+/// What the operation's row says after its outcome, a part each.
+fn about(operation: &Operation) -> Vec<Vec<Span<'static>>> {
+    let faint = |text: String| Span::thin(text, Role::Faint);
+    let mut out = Vec::new();
     if let Some(revision) = &operation.revision {
-        about.push(format!("to {}", groove_types::short_sha(revision)));
+        out.push(vec![faint(format!(
+            "to {}",
+            groove_types::short_sha(revision)
+        ))]);
     }
-    if let Some(started) = operation.started {
-        let by = match operation.by.is_empty() {
-            true => String::new(),
-            false => format!(" by {}", operation.by),
-        };
-        about.push(format!(
-            "started {} ago{by}",
-            groove_types::human_age(started.age_at(now).as_secs())
-        ));
-    }
-    let ended = operation.finished.or(operation.running().then_some(now));
-    if let (Some(started), Some(ended)) = (operation.started, ended) {
-        about.push(groove_types::human_age(started.age_at(ended).as_secs()));
+    let Some(started) = operation.started else {
+        return out;
+    };
+    let by = match operation.by.is_empty() {
+        true => String::new(),
+        false => format!(" by {}", operation.by),
+    };
+    let ago = Span::since(Since::Aged(started), Role::Faint);
+    out.push(vec![
+        faint("started ".into()),
+        ago,
+        faint(format!(" ago{by}")),
+    ]);
+    match operation.finished {
+        Some(ended) => {
+            let took = started.age_at(ended).as_secs();
+            out.push(vec![faint(groove_types::human_age(took))]);
+        }
+        None if operation.running() => {
+            out.push(vec![Span::since(Since::Aged(started), Role::Faint)]);
+        }
+        None => {}
     }
     if operation.retries > 0 {
-        about.push(format!("retry {}", operation.retries));
+        out.push(vec![faint(format!("retry {}", operation.retries))]);
     }
-    Label::new(&about.join(" · "), ctx.styles.small(Role::Faint)).draw(ctx, room);
+    out
 }
 
-/// The busy mark turning at the left of `room`; returns the room after it.
-pub(super) fn turning(ctx: &mut Ctx, room: Rect, role: Role) -> Rect {
-    let size = Spec::default().width(ctx.tokens.small);
-    let gap = Spec::default().width(ctx.tokens.xs);
-    let [mark, _, rest] = row_in(room, [size, gap, Spec::fill()]);
-    let tall = Spec::default().height(ctx.tokens.small);
-    let [_, mark, _] = column_in(mark, [Spec::fill(), tall, Spec::fill()]);
-    groove_ui_kit::widgets::busy(ctx, mark, role);
-    rest
-}
-
-pub(super) fn said(ctx: &mut Ctx, rect: Rect, message: &str) {
-    Label::new(message, ctx.styles.body(Role::Text)).draw(ctx, rect);
-}
-
-/// A resource the sync could not apply: its kind and name, then why.
-pub(super) fn broke(ctx: &mut Ctx, rect: Rect, one: &SyncedResource) {
-    let mark = Spec::default().width(ctx.tokens.lg);
-    let kind = Spec::default().width(ctx.tokens.aside_near);
-    let name = ctx.tokens.aside_mid * ctx.tokens.text / ctx.tokens.small;
-    let name = Spec::default().width(name);
-    let [at, of, named, why] = row_in(rect, [mark, kind, name, Spec::fill()]);
-    Label::new("✗", ctx.styles.small(Role::Bad)).draw(ctx, at);
-    let tag = match one.hook {
-        true => format!("{} · hook", one.kind.to_lowercase()),
-        false => one.kind.to_lowercase(),
-    };
-    Label::new(&tag, ctx.styles.small(Role::Ghost)).draw(ctx, of);
-    Label::new(&one.name, ctx.styles.body(Role::Text)).draw(ctx, named);
-    Label::new(&one.message, ctx.styles.body(Role::Bad)).draw(ctx, why);
-}
-
-/// A condition: a warning in yellow, an error in red, then what it says and since when.
-pub(super) fn condition(ctx: &mut Ctx, rect: Rect, one: &AppCondition, now: Timestamp) {
-    let role = match one.kind.ends_with("Warning") {
-        true => Role::Warn,
-        false => Role::Bad,
-    };
-    let mut room = rect;
-    Label::new(&one.kind, ctx.styles.body(role)).left(ctx, &mut room, ctx.tokens.md);
-    if let Some(at) = one.at {
-        let since = format!("{} ago", groove_types::human_age(at.age_at(now).as_secs()));
-        Label::new(&since, ctx.styles.small(Role::Ghost)).right(ctx, &mut room, ctx.tokens.md);
-    }
-    Label::new(&one.message, ctx.styles.body(Role::Text)).draw(ctx, room);
+/// A condition: a warning in yellow, an error in red, what it says, and since when.
+fn conditions(all: &[AppCondition]) -> Vec<Row<'static>> {
+    let cells = all.iter().map(|one| {
+        let role = match one.kind.ends_with("Warning") {
+            true => Role::Warn,
+            false => Role::Bad,
+        };
+        vec![
+            Span::named(one.kind.clone(), role),
+            Span::thin(one.message.clone(), Role::Text),
+        ]
+    });
+    let since = all.iter().map(|one| one.at);
+    let rows = Table::listed(cells.collect()).into_iter().zip(since);
+    rows.map(|(cells, since)| sections::ended(cells, since))
+        .collect()
 }
 
 /// Where it syncs to and on which context, once the kubeconfig is `read`, and how.
@@ -142,11 +157,6 @@ pub(super) fn facts(app: &AppPart, context: Option<String>, read: bool) -> Vec<F
     let to = &app.destination;
     let cluster = to.name.clone().or(to.server.clone()).unwrap_or_default();
     let namespace = to.namespace.clone().unwrap_or_default();
-    let said = groove_types::sync_policy(app.automated);
-    let role = match app.automated.is_some() {
-        true => Role::Ok,
-        false => Role::Muted,
-    };
     let context = match context {
         Some(name) => Some(Fact::new("context", name, Role::Text)),
         None if read => Some(Fact::new(
@@ -165,100 +175,83 @@ pub(super) fn facts(app: &AppPart, context: Option<String>, read: bool) -> Vec<F
         ),
     ];
     out.extend(context);
-    out.push(Fact::new("auto-sync", said, role));
     out
 }
 
-/// What it syncs from: a row a source, each with the revision it synced to.
-pub(super) fn sourced(app: &AppPart) -> (Section, Tally, Vec<Block<'_>>) {
-    let count = Tally::Count(app.sources.len());
-    (
-        Section::Sources,
-        count,
-        app.sources.iter().map(Block::Source).collect(),
-    )
-}
-
-/// How many lines a source takes: what it is, where it lives, and its value files when it has some.
-pub(super) fn source_rows(one: &AppSource) -> usize {
-    2 + usize::from(!one.values.is_empty())
-}
-
-/// A source: its name, what it follows and what it synced to; under it, its address and value files.
-pub(super) fn source(ctx: &mut Ctx, rect: Rect, one: &AppSource, last: Option<&str>) {
-    let row = Spec::default().height(ctx.tokens.row);
-    let lines = column_of(rect, &vec![row; source_rows(one)]);
-    let tag = Spec::default().width(ctx.tokens.aside_near);
-    let [kind, head] = row_in(lines[0], [tag, Spec::fill()]);
-    let is_chart = one.chart.is_some();
-    let said = if is_chart { "chart" } else { "git" };
-    Label::new(said, ctx.styles.small(Role::Ghost)).draw(ctx, kind);
-    let mut room = head;
-    let gap = ctx.tokens.md;
-    Label::new(&named(one), ctx.styles.body(Role::Text)).left(ctx, &mut room, gap);
-    Label::new(&one.target, ctx.styles.body(Role::Muted)).left(ctx, &mut room, gap);
-    if let Some(revision) = &one.synced {
-        Label::new("synced", ctx.styles.small(Role::Ghost)).left(ctx, &mut room, ctx.tokens.sm);
-        synced(ctx, &mut room, (one, revision), last);
-    }
-    let [_, under] = row_in(lines[1], [tag, Spec::fill()]);
-    let mut room = under;
-    let bare = bare(&one.repo);
-    let opens = (!is_chart).then(|| Opens::Repo {
-        repo: one.repo.clone(),
-        target: one.target.clone(),
-    });
-    let role = if is_chart { Role::Faint } else { Role::Accent };
-    let address = super::copy::Copied::new(&bare, role, last).opens(opens);
-    address.left(ctx, &mut room, gap);
-    if let Some(name) = &one.reference {
-        let said = format!("· referenced as ${name}");
-        Label::new(&said, ctx.styles.small(Role::Ghost)).draw(ctx, room);
-    }
-    if let Some(line) = lines.get(2) {
-        let [_, values] = row_in(*line, [tag, Spec::fill()]);
-        let said = format!("values  {}", one.values.join(", "));
-        Label::new(&said, ctx.styles.small(Role::Faint)).draw(ctx, values);
-    }
-}
-
-/// The revision a source synced to, short; a git commit links to its diff.
-fn synced(ctx: &mut Ctx, room: &mut Rect, (one, revision): (&AppSource, &str), last: Option<&str>) {
-    let opens = (one.chart.is_none() && groove_types::is_sha(revision)).then(|| Opens::Revision {
-        repo: one.repo.clone(),
-        target: one.target.clone(),
-        sha: revision.to_string(),
-    });
-    let role = if opens.is_some() {
-        Role::Accent
-    } else {
-        Role::Text
+/// How it syncs: by itself or by hand, the options every sync applies, and how a failure retries.
+pub(super) fn policy(
+    app: &AppPart,
+    windows: Option<&Result<SyncWindows, String>>,
+) -> Part<'static> {
+    let on = |set: bool| if set { "on" } else { "off" };
+    let automated = match app.automated {
+        Some((prune, heal)) => {
+            let said = format!("on · prune {} · self-heal {}", on(prune), on(heal));
+            Fact::new("automated", said, Role::Ok)
+        }
+        None => Fact::new("automated", "off: it syncs when asked".into(), Role::Muted),
     };
-    let shown = groove_types::short_sha(revision);
-    let synced = super::copy::Copied::new(&shown, role, last).copies(revision);
-    synced.opens(opens).left(ctx, room, ctx.tokens.md);
-}
-
-/// What a source is called: its chart, or its repository's name and the path in it.
-fn named(one: &AppSource) -> String {
-    if let Some(chart) = &one.chart {
-        return chart.clone();
-    }
-    let repo = bare(&one.repo);
-    let name = repo.rsplit('/').next().unwrap_or(&repo).to_string();
-    match &one.path {
-        Some(path) => format!("{name} · {path}"),
-        None => name,
-    }
-}
-
-/// A repository's address without its scheme, its credentials and `.git`.
-fn bare(repo: &str) -> String {
-    let path = repo.split_once("://").map_or(repo, |(_, rest)| rest);
-    let host = path.find('/').unwrap_or(path.len());
-    let path = match path[..host].rfind('@') {
-        Some(at) => &path[at + 1..],
-        None => path,
+    let options = match app.options.is_empty() {
+        true => Fact::new("options", "none".into(), Role::Muted),
+        false => Fact::new("options", app.options.join(" · "), Role::Text),
     };
-    path.trim_end_matches(".git").to_string()
+    let retry = match &app.retry {
+        Some(retry) => Fact::new("retry", retried(retry), Role::Text),
+        None => Fact::new("retry", "none".into(), Role::Muted),
+    };
+    let facts = vec![automated, options, retry, windowed(windows)];
+    let ids: Vec<u64> = facts.iter().map(|one| key_of(one.key)).collect();
+    Part::keyed(Section::Policy, ids, sections::facts(facts))
+}
+
+/// `shut · deny 0 22 * * * for 8h Europe/Paris, by hand passes, active`.
+fn windowed(windows: Option<&Result<SyncWindows, String>>) -> Fact {
+    let (said, role) = match windows {
+        None => ("reading".to_string(), Role::Faint),
+        Some(Err(why)) => (why.clone(), Role::Bad),
+        Some(Ok(read)) if read.assigned.is_empty() => ("none".to_string(), Role::Muted),
+        Some(Ok(read)) => {
+            let each = read.assigned.iter().map(|one| {
+                let mut said = format!("{} {} for {}", one.kind, one.schedule, one.duration);
+                if !one.time_zone.is_empty() {
+                    said.push_str(&format!(" {}", one.time_zone));
+                }
+                if one.manual {
+                    said.push_str(", by hand passes");
+                }
+                if read.active.contains(one) {
+                    said.push_str(", active");
+                }
+                said
+            });
+            let each: Vec<String> = each.collect();
+            match read.can_sync {
+                true => (format!("open · {}", each.join(" · ")), Role::Ok),
+                false => (format!("shut · {}", each.join(" · ")), Role::Warn),
+            }
+        }
+    };
+    Fact::new("windows", said, role)
+}
+
+/// `5 times · 5s backoff ×2 up to 3m`.
+fn retried(retry: &Retry) -> String {
+    let mut said = vec![match retry.limit {
+        limit if limit < 0 => "without end".to_string(),
+        1 => "once".to_string(),
+        limit => format!("{limit} times"),
+    }];
+    if let Some(backoff) = &retry.backoff {
+        let factor = retry
+            .factor
+            .map(|one| format!(" ×{one}"))
+            .unwrap_or_default();
+        let max = retry
+            .max
+            .as_ref()
+            .map(|one| format!(" up to {one}"))
+            .unwrap_or_default();
+        said.push(format!("{backoff} backoff{factor}{max}"));
+    }
+    said.join(" · ")
 }

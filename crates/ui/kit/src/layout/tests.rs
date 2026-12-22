@@ -24,13 +24,10 @@ fn with_ctx<R>(draw: impl FnOnce(&mut Ctx<'_, Nothing>) -> R) -> R {
         size: Size::new(1280, 800),
         scale: 1.0,
         text: design.text,
-        code: design.code,
-        terminal: design.code,
         cell: CellSize {
             width: 8.0,
             height: 16.0,
         },
-        advance: 8.0,
         tick: 0,
         now: Timestamp::new(0),
     };
@@ -129,6 +126,21 @@ fn a_solve_keeps_the_rows_it_wrapped_for_the_next_frame() {
         layout.solve(ctx, root, Rect::new(0.0, 0.0, 120.0, 800.0));
         let rows = wrapped(ctx, WORDS, &style, 120.0).len();
         assert_eq!(ctx.kept_rows(WORDS, &style, 120.0), Some(rows));
+    });
+}
+
+#[test]
+fn a_word_wider_than_the_width_breaks_between_its_characters() {
+    with_ctx(|ctx| {
+        let style = ctx.styles.code(Role::Text);
+        let path = "/home/someone/a/very/long/path/with/no/space/in/it/at/all.rs";
+        let lines = wrapped(ctx, path, &style, 120.0);
+        assert!(lines.len() > 2, "{lines:?}");
+        assert!(
+            lines.iter().all(|one| ctx.measure(one, &style) <= 120.0),
+            "{lines:?}"
+        );
+        assert_eq!(lines.concat(), path, "nothing lost");
     });
 }
 

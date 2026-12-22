@@ -1,8 +1,8 @@
-//! The agent's cluster tools: reads checked against the session, attach and detach through the queue.
+//! The agent's cluster tools: reads checked against the session, attach and detach.
 
 use serde_json::json;
 
-use super::{asked, waited, waiting};
+use super::asked;
 use crate::tests::fixture::{self, kubeconfig};
 use crate::{AppState, Command as Cmd, Services, SyncSpawner, dispatch};
 
@@ -51,22 +51,10 @@ fn a_read_takes_its_arguments_as_a_list() {
 }
 
 #[test]
-fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
+fn an_attach_runs_at_once_then_the_session_reads_the_cluster() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
     let attach = json!({ "context": "kind", "namespace": "api" });
-    let pending = waited(
-        &mut state,
-        &services,
-        &spawner,
-        &id,
-        "attach_cluster",
-        attach.clone(),
-    );
-    assert!(pending.is_none(), "the attach waits on the user");
-    assert_eq!(waiting(&state, &id).len(), 1);
-
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
     let answer = asked(
         &mut state,
         &services,
@@ -83,7 +71,8 @@ fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
     assert!(
         open.clusters
             .iter()
-            .any(|one| one.context == "kind" && one.namespace.as_deref() == Some("api"))
+            .any(|one| one.context == "kind" && one.namespace.is_none()),
+        "the whole cluster, whatever namespace is asked"
     );
 
     let write = json!({ "context": "kind", "args": ["delete", "pod", "api-0", "-n", "api"] });
@@ -93,20 +82,12 @@ fn an_attach_waits_on_the_user_then_the_session_reads_the_cluster() {
         "{}",
         refused.text
     );
-    let other = json!({ "context": "kind", "args": ["get", "pods", "-n", "kube-system"] });
-    let refused = asked(&mut state, &services, &spawner, &id, "kube", other);
-    assert!(
-        refused.failed && refused.text.contains("kube-system"),
-        "{}",
-        refused.text
-    );
 }
 
 #[test]
 fn a_context_groove_does_not_know_is_never_attached() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
     let attach = json!({ "context": "elsewhere" });
     let answer = asked(
         &mut state,
@@ -124,11 +105,10 @@ fn a_context_groove_does_not_know_is_never_attached() {
 }
 
 #[test]
-fn only_what_the_session_holds_is_let_go() {
+fn a_context_held_is_let_go_whole_and_one_not_held_is_refused() {
     let (home, spawner, services, mut state) = fixture::fresh();
     let id = known(home.path(), (&mut state, &services, &spawner));
-    fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
-    let held = json!({ "context": "kind", "namespace": "api" });
+    let held = json!({ "context": "kind" });
     asked(
         &mut state,
         &services,
@@ -137,7 +117,7 @@ fn only_what_the_session_holds_is_let_go() {
         "attach_cluster",
         held.clone(),
     );
-    let other = json!({ "context": "kind", "namespace": "web" });
+    let other = json!({ "context": "elsewhere" });
     let answer = asked(
         &mut state,
         &services,
@@ -147,7 +127,7 @@ fn only_what_the_session_holds_is_let_go() {
         other,
     );
     assert!(
-        answer.failed && answer.text.contains("kind/api"),
+        answer.failed && answer.text.contains("kind"),
         "{}",
         answer.text
     );
@@ -158,4 +138,42 @@ fn only_what_the_session_holds_is_let_go() {
         .get(&groove_types::SessionId::new(&id))
         .unwrap();
     assert!(open.clusters.is_empty());
+}
+
+#[test]
+fn an_argo_health_read_waits_for_a_hub_that_the_session_holds() {
+    let (home, spawner, services, mut state) = fixture::fresh();
+    let id = known(home.path(), (&mut state, &services, &spawner));
+    let read = json!({ "app": "argocd/shop" });
+    let answer = asked(
+        &mut state,
+        &services,
+        &spawner,
+        &id,
+        "argo_health",
+        read.clone(),
+    );
+    assert!(
+        answer.failed && answer.text.contains("Settings › Clusters"),
+        "{}",
+        answer.text
+    );
+    let hub = crate::config::Command::SetCluster {
+        context: "kind".into(),
+        change: groove_types::ClusterChange::ArgoHub(true),
+    };
+    dispatch(Cmd::Config(hub), &mut state, &services, &spawner);
+    let answer = asked(&mut state, &services, &spawner, &id, "argo_health", read);
+    assert!(
+        answer.failed && answer.text.contains("does not hold the Argo CD hub kind"),
+        "{}",
+        answer.text
+    );
+    let unnamed = json!({ "app": "shop" });
+    let refused = asked(&mut state, &services, &spawner, &id, "argo_health", unnamed);
+    assert!(
+        refused.failed && refused.text.contains("<namespace>/<name>"),
+        "{}",
+        refused.text
+    );
 }

@@ -18,7 +18,7 @@ pub fn caret_bar<A: App>(ctx: &mut Ctx<'_, A>, x: f32, span: Rect, color: Color)
 pub fn wavy<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (start, end): (f32, f32), color: Color) {
     let step = ctx.tokens.hairline;
     let foot = rect.bottom() - step * 2.0;
-    let (mut x, end) = (rect.x + start, rect.x + end.max(start + ctx.advance));
+    let (mut x, end) = (rect.x + start, rect.x + end.max(start + ctx.cell.width));
     for rise in [0, 1, 2, 1].into_iter().cycle() {
         if x >= end {
             break;
@@ -32,6 +32,5 @@ pub fn wavy<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (start, end): (f32, f32), 
 /// A band of `color` under `rect`, from `start` to `end` across it.
 pub fn text_band<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, (start, end): (f32, f32), color: Color) {
     let band = Rect::new(rect.x + start, rect.y, (end - start).max(1.0), rect.h);
-    let round = ctx.tokens.xs.min(band.w / 2.0);
-    ctx.rounded(band, color, round);
+    ctx.quad(band, color);
 }

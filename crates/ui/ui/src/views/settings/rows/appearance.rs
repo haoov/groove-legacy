@@ -1,11 +1,11 @@
-//! The Appearance section's rows: the theme to pick, the mono family, a size per font.
+//! The Appearance section's rows: the theme to pick and the type size.
 
 use groove_controllers::AppState;
-use groove_controllers::config_service::{Font, MIN_FONT, Preference};
-use groove_types::{FontFamily, ThemeName};
+use groove_controllers::config_service::{MIN_FONT, Preference};
+use groove_types::ThemeName;
 
 use super::preferences::count;
-use super::{Row, Section, Value, grouped};
+use super::{Row, Section, choice, grouped, toggle};
 
 pub(super) fn appearance(app: &AppState) -> Vec<Row> {
     let ui = app
@@ -16,37 +16,18 @@ pub(super) fn appearance(app: &AppState) -> Vec<Row> {
         .unwrap_or_default();
     let section = Section::Appearance;
     let themes = ThemeName::ALL.map(|one| (one.label(), one == ui.theme, Preference::Theme(one)));
-    let words = "latte frappe macchiato mocha colour dark light";
-    let theme = Row::new(section, "theme", words, Value::Choice(themes.to_vec()));
-    let held = app.config.mono_family();
-    let mono = |one: FontFamily| (one.label(), one == held, Preference::MonoFamily(one));
-    let plex = Value::Text {
-        text: "ibm plex sans".into(),
-        mono: false,
-    };
-    let mut fonts = vec![
-        Row::new(section, "ui font", "family type plex", plex),
-        Row::new(
-            section,
-            "mono font",
-            "family code diff agent terminal shell plex jetbrains lilex",
-            Value::Choice(FontFamily::ALL.map(mono).to_vec()),
-        ),
-    ];
-    fonts.extend(sizes(app));
+    let words = "defense retro tube colour dark light";
+    let theme = Row::new(section, "theme", words, choice(&themes));
     let mut out = grouped("Theme", vec![theme]);
-    out.extend(grouped("Fonts", fonts));
+    out.extend(grouped("Fonts", sizes(app)));
     out.extend(switches(&ui));
     out
 }
 
-/// Long lines wrapping, and motion reduced.
+/// Long lines wrapping, motion reduced, and the main region's modes.
 fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
     let section = Section::Appearance;
-    let wrap = Value::Toggle {
-        on: ui.wrap_code,
-        flip: Preference::WrapCode(!ui.wrap_code),
-    };
+    let wrap = toggle(ui.wrap_code, Preference::WrapCode(!ui.wrap_code));
     let wrapping = Row::new(
         section,
         "wrap long lines",
@@ -54,10 +35,10 @@ fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
         wrap,
     );
     let mut out = grouped("Code", vec![wrapping]);
-    let still = Value::Toggle {
-        on: ui.reduce_motion,
-        flip: Preference::ReduceMotion(!ui.reduce_motion),
-    };
+    let still = toggle(
+        ui.reduce_motion,
+        Preference::ReduceMotion(!ui.reduce_motion),
+    );
     let motion = Row::new(
         section,
         "reduce motion",
@@ -69,18 +50,16 @@ fn switches(ui: &groove_types::UiConfig) -> Vec<Row> {
 }
 
 fn sizes(app: &AppState) -> Vec<Row> {
-    let fonts = [
-        (Font::Interface, "ui size", "font text points"),
-        (Font::Editor, "editor size", "font code diff points"),
-        (Font::Terminal, "terminal size", "font agent shell points"),
-    ];
-    let row = |(font, label, words)| {
-        let at = app.config.size(font);
-        let set = move |size| Preference::FontSize(font, size);
-        Row {
-            section: Section::Appearance,
-            ..count(label, words, (at, 1.0, MIN_FONT), "pt", set)
-        }
-    };
-    fonts.into_iter().map(row).collect()
+    let at = app.config.text_size();
+    let words = "font text code diff agent shell terminal points";
+    vec![Row {
+        section: Section::Appearance,
+        ..count(
+            "size",
+            words,
+            (at, 1.0, MIN_FONT),
+            "pt",
+            Preference::FontSize,
+        )
+    }]
 }

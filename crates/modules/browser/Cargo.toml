@@ -10,5 +10,8 @@ publish.workspace = true
 groove-exec = { path = "../../base/exec" }
 groove-types = { path = "../../shared/types" }
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt"] }
+
 [lints]
 workspace = true

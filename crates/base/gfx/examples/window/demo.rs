@@ -1,8 +1,10 @@
 //! The session layout as a frame: rail, header, terminal grid, sidebar, palette.
 
-use groove_gfx::{CellGrid, Color, Font, Frame, Palette, Rect, Renderer, Size, TextStyle, Weight};
+use groove_gfx::{
+    CellGrid, CellSize, Color, Font, Frame, Palette, Rect, Renderer, Size, TextStyle, Weight,
+};
 
-const P: Palette = Palette::MOCHA;
+const P: Palette = Palette::DEFENSE;
 
 /// The demo's own type scale. The app's lives in the ui crate.
 struct Theme {
@@ -58,7 +60,7 @@ pub fn frame(renderer: &mut Renderer, size: Size, scale: f32, palette: bool) -> 
 
 fn sans(size: f32, weight: Weight, color: Color) -> TextStyle {
     TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight,
         size,
         color,
@@ -163,11 +165,15 @@ fn draw_terminal(
     rect: Rect,
 ) {
     let font_size = theme.mono * scale;
-    let cell = renderer.fonts().cell_size(font_size);
+    let advance = renderer.fonts().advance(font_size);
+    let cell = CellSize {
+        width: advance,
+        height: (font_size * 1.35).round(),
+    };
     let pad = 8.0 * scale;
     let cols = ((rect.w - 2.0 * pad) / cell.width).max(1.0) as usize;
     let rows = ((rect.h - 2.0 * pad) / cell.height).max(1.0) as usize;
-    let mut grid = CellGrid::new(rect.x + pad, rect.y + pad, cols, rows, font_size);
+    let mut grid = CellGrid::new(rect.x + pad, rect.y + pad, cols, rows, font_size, cell);
     let lines = [
         ("$ cargo test -p groove-gfx", P.text, false),
         ("   Compiling groove-gfx v0.1.0", P.green, true),

@@ -11,7 +11,10 @@ alacritty_terminal.workspace = true
 groove-exec = { path = "../../base/exec" }
 groove-sync = { path = "../../modules/sync" }
 groove-types = { path = "../../shared/types" }
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "fs"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,5 +1,7 @@
 //! GitLab merge requests: what a branch has, and what a write leaves behind.
 
+mod events;
+pub(crate) mod lines;
 mod query;
 mod ranges;
 mod read;
@@ -108,16 +110,22 @@ impl Gitlab {
     }
 }
 
-/// One merge request's REST address.
-fn mr_url(host: &str, repo: &Repo, number: &str) -> String {
-    let project = urlencoding(&path(repo));
-    let root = groove_types::Forge::root(host);
-    format!("{root}/api/v4/projects/{project}/merge_requests/{number}")
+impl Gitlab {
+    /// One job's trace, by the number its global id ends on.
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        let number = job.rsplit('/').next().unwrap_or(job);
+        let project = groove_types::percent_encoded(&path(repo));
+        let root = groove_types::Forge::root(&self.host);
+        let url = format!("{root}/api/v4/projects/{project}/jobs/{number}/trace");
+        Ok(self.api.beside().text(&url).await?)
+    }
 }
 
-/// A path as one segment of a url: only the slash needs saying.
-fn urlencoding(path: &str) -> String {
-    path.replace('/', "%2F")
+/// One merge request's REST address.
+fn mr_url(host: &str, repo: &Repo, number: &str) -> String {
+    let project = groove_types::percent_encoded(&path(repo));
+    let root = groove_types::Forge::root(host);
+    format!("{root}/api/v4/projects/{project}/merge_requests/{number}")
 }
 
 /// GitLab's own name for a repo: its group path and its project.

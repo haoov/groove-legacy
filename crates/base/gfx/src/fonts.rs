@@ -22,46 +22,19 @@ pub(crate) fn one_paragraph(text: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-const SANS: &str = "Inter";
-const MONO: &str = "IBM Plex Mono";
-const JETBRAINS: &str = "JetBrainsMonoNL Nerd Font Mono";
-const LILEX: &str = "Lilex";
+const MONO: &str = "Lilex";
 
-const FACES: [&[u8]; 12] = [
-    include_bytes!("../../../../assets/fonts/Inter-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-Medium.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-Bold.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-Italic.ttf"),
-    include_bytes!("../../../../assets/fonts/IBMPlexMono-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/IBMPlexMono-Bold.ttf"),
-    include_bytes!("../../../../assets/fonts/JetBrainsMonoNLNerdFontMono-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/JetBrainsMonoNLNerdFontMono-Bold.ttf"),
+const FACES: [&[u8]; 7] = [
     include_bytes!("../../../../assets/fonts/Lilex-Light.ttf"),
     include_bytes!("../../../../assets/fonts/Lilex-Regular.ttf"),
     include_bytes!("../../../../assets/fonts/Lilex-Bold.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-Medium.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-SemiBold.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-Italic.ttf"),
+    include_bytes!("../../../../assets/fonts/Lilex-BoldItalic.ttf"),
 ];
 
-/// A vendored mono family.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Family {
-    #[default]
-    Plex,
-    JetBrainsMono,
-    Lilex,
-}
-
-impl Family {
-    fn name(self) -> &'static str {
-        match self {
-            Family::Plex => MONO,
-            Family::JetBrainsMono => JETBRAINS,
-            Family::Lilex => LILEX,
-        }
-    }
-}
-
-/// The monospace cell in whole pixels.
+/// One cell of the mono font: its advance and its line.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct CellSize {
     pub width: f32,
@@ -97,7 +70,8 @@ pub struct Fonts {
     pub(crate) swash: SwashCache,
     /// What a face already measured, by the text it measured.
     widths: HashMap<Face, Kept<f32>>,
-    mono: Family,
+    /// Whether the mono family draws a character itself, by character.
+    covered: HashMap<char, bool>,
     /// How many rows a text took, by its face, then the width it was wrapped to.
     rows: HashMap<Face, HashMap<u32, Kept<usize>>>,
     /// How many strings were shaped to be measured.
@@ -123,37 +97,24 @@ impl Fonts {
         if system_fonts {
             db.load_system_fonts();
         }
-        db.set_sans_serif_family(SANS);
         db.set_monospace_family(MONO);
         Self {
             system: FontSystem::new_with_locale_and_db("en-US".into(), db),
             swash: SwashCache::new(),
             widths: HashMap::new(),
-            mono: Family::Plex,
+            covered: HashMap::new(),
             rows: HashMap::new(),
             measured: 0,
         }
     }
 
-    /// `true` when the family changed.
-    pub fn set_mono(&mut self, mono: Family) -> bool {
-        if mono == self.mono {
-            return false;
-        }
-        self.mono = mono;
-        self.widths.clear();
-        self.rows.clear();
-        true
-    }
-
     pub(crate) fn attrs(&self, font: Font, weight: Weight) -> Attrs<'static> {
-        let (family, style) = match font {
-            Font::Sans => (SANS, Style::Normal),
-            Font::Italic => (SANS, Style::Italic),
-            Font::Mono => (self.mono.name(), Style::Normal),
+        let style = match font {
+            Font::Italic => Style::Italic,
+            Font::Mono => Style::Normal,
         };
         Attrs::new()
-            .family(glyphon::Family::Name(family))
+            .family(glyphon::Family::Name(MONO))
             .style(style)
             .weight(weight.into())
             .font_features(no_ligatures())
@@ -217,18 +178,40 @@ impl Fonts {
         buf.layout_runs().map(|run| run.line_w).fold(0.0, f32::max)
     }
 
+    /// Whether every character of `text` is drawn from Lilex itself, none from a fallback.
+    pub fn covers(&mut self, text: &str, weight: Weight) -> bool {
+        let mut buf = Buffer::new(&mut self.system, Metrics::new(16.0, 16.0));
+        let attrs = self.attrs(Font::Mono, weight);
+        buf.set_text(text, &attrs, Shaping::Advanced, None);
+        buf.shape_until_scroll(&mut self.system, false);
+        let runs = buf.layout_runs();
+        let glyphs: Vec<_> = runs
+            .flat_map(|run| run.glyphs.iter().map(|one| (one.font_id, one.glyph_id)))
+            .collect();
+        glyphs.into_iter().all(|(id, glyph)| {
+            let face = self.system.db().face(id);
+            let lilex = face.is_some_and(|face| face.families.iter().any(|(name, _)| name == MONO));
+            lilex && glyph != 0
+        })
+    }
+
+    /// Whether Lilex draws `ch` itself, asked once a character.
+    pub fn covers_char(&mut self, ch: char) -> bool {
+        if ch.is_ascii_graphic() {
+            return true;
+        }
+        if let Some(kept) = self.covered.get(&ch) {
+            return *kept;
+        }
+        let mut text = [0u8; 4];
+        let kept = self.covers(ch.encode_utf8(&mut text), Weight::Regular);
+        self.covered.insert(ch, kept);
+        kept
+    }
+
     /// One character's width of the mono font at `size`, as the text is drawn.
     pub fn advance(&mut self, size: f32) -> f32 {
         self.measure("M", Font::Mono, Weight::Regular, size)
-    }
-
-    /// The cell of the mono font at `size`: its advance and 1.35 em, both rounded.
-    pub fn cell_size(&mut self, size: f32) -> CellSize {
-        let advance = self.advance(size);
-        CellSize {
-            width: advance.round().max(1.0),
-            height: (size * 1.35).round().max(1.0),
-        }
     }
 }
 

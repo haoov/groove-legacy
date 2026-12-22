@@ -1,0 +1,84 @@
+//! The MR mode: the selected worktree's merge request on a card, then its activity.
+
+use groove_controllers::AppState;
+use groove_controllers::delivery_service::Snapshot;
+use groove_gfx::Rect;
+use groove_types::Worktree;
+
+use crate::Ui;
+use crate::ctx::Ctx;
+use crate::grid::drawn;
+
+mod act;
+pub(crate) mod activity;
+pub mod aside;
+pub(crate) mod grid;
+mod job;
+mod pane;
+mod pipeline;
+mod state;
+
+pub use act::MrAct;
+pub use activity::Shown;
+pub(crate) use pane::ForgePane;
+pub use state::ForgeUi;
+
+pub(crate) const MR: &str = "mr";
+pub(crate) const ACTIVITY: &str = "activity";
+pub(crate) const REVIEW: &str = "review";
+
+/// The selected worktree, while its MR is known.
+pub(crate) fn held(app: &AppState) -> Option<&Worktree> {
+    let worktree = app.session.selected_worktree()?;
+    app.delivery.held(&worktree.id)?.mr.as_ref()?;
+    Some(worktree)
+}
+
+/// Whether a reply is typed under one of the MR's threads.
+pub(crate) fn replying(app: &AppState, ui: &Ui) -> bool {
+    let Some(draft) = ui
+        .session
+        .noting
+        .as_ref()
+        .filter(|one| one.anchor.is_none())
+    else {
+        return false;
+    };
+    if draft.drafted.is_some() {
+        return draft_of(app).is_some();
+    }
+    read(app).is_some_and(|read| read.threads.iter().any(|one| one.id == draft.thread))
+}
+
+/// The review the agent drafted on the selected worktree's MR.
+pub(crate) fn draft_of(app: &AppState) -> Option<&groove_types::ReviewDraft> {
+    let worktree = held(app)?;
+    app.session.selected()?.drafts.get(&worktree.id)
+}
+
+/// Whether the review section stands: over someone else's MR, or wherever a draft is.
+fn stands(app: &AppState, read: &Snapshot) -> bool {
+    !read.details.mine || draft_of(app).is_some()
+}
+
+/// The selected worktree's MR as its forge last read it.
+pub(crate) fn read(app: &AppState) -> Option<&Snapshot> {
+    app.delivery.held(&held(app)?.id)?.read.as_ref()
+}
+
+/// The MR's rows in sight at the scroll, from the top of the pane.
+pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
+    _ = drawn::<ForgePane>(ctx, app, ui, area);
+}
+
+/// The open job's log, the Change view that stands while one is open.
+pub fn job_pane(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
+    let Some(read) = read(app) else {
+        return draw(ctx, app, ui, area);
+    };
+    let job = app.delivery.job.as_ref();
+    match job.is_some_and(|one| job::holds(read, &one.id)) {
+        true => job::draw(ctx, (app, ui), area),
+        false => draw(ctx, app, ui, area),
+    }
+}

@@ -2,14 +2,13 @@
 
 use groove_controllers::AppState;
 use groove_controllers::delivery_service::{Delivered, Snapshot};
-use groove_gfx::Icon;
 use groove_types::{
     CiState, CiStatus, Forge, Mr, MrApproval, MrDetails, MrId, MrNote, MrState, MrThread,
     ReviewState, Reviewer, SessionId, Timestamp, WorktreeId,
 };
 
 use crate::tests::{full_app, metrics};
-use crate::{Ui, view};
+use crate::view;
 use groove_ui_kit::base::style::{Role, Styles};
 use groove_ui_kit::base::tokens::Tokens;
 
@@ -26,7 +25,7 @@ fn mr(worktree: &WorktreeId, state: MrState) -> Mr {
 }
 
 /// A read of the MR in this state: its run, no reviewer yet, two threads nobody resolved.
-fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
+pub(crate) fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
     let mut read = read();
     read.details.state = state;
     read.details.approval = None;
@@ -35,6 +34,7 @@ fn snapshot(state: MrState, ci: Option<CiState>) -> Snapshot {
         state,
         url: String::new(),
         finished_at: None,
+        stages: Vec::new(),
     });
     read.threads = vec![thread("t1"), thread("t2")];
     read
@@ -44,6 +44,8 @@ fn thread(id: &str) -> MrThread {
     MrThread {
         id: id.into(),
         notes: vec![MrNote {
+            id: "n1".into(),
+            mine: false,
             author: "reviewer".into(),
             body: "issue: this drops the error".into(),
             created_at: Timestamp::new(0),
@@ -55,7 +57,7 @@ fn thread(id: &str) -> MrThread {
 }
 
 /// The fixture's worktree, its MR read as the poll leaves it.
-fn showing(state: MrState, read: Snapshot) -> AppState {
+pub(crate) fn showing(state: MrState, read: Snapshot) -> AppState {
     let mut app = full_app();
     let worktree = app
         .session
@@ -82,26 +84,36 @@ fn open_with(ci: Option<CiState>) -> AppState {
     showing(MrState::Open, snapshot(MrState::Open, ci))
 }
 
-fn drawn(app: &AppState) -> (Vec<String>, Vec<Icon>) {
+fn drawn(app: &AppState) -> Vec<String> {
     let (frame, _) = view(
         app,
-        &Ui::default(),
+        &super::overviewed(),
         metrics(1280, 800, 1.0),
         &mut groove_gfx::Fonts::embedded(),
     );
-    let layer = &frame.layers()[0];
-    (
-        layer.texts.iter().map(|t| t.text.clone()).collect(),
-        layer.icons.iter().map(|i| i.icon).collect(),
-    )
+    let layers = frame.layers().iter();
+    layers
+        .flat_map(|layer| layer.texts.iter().map(|t| t.text.clone()))
+        .collect()
 }
 
 #[test]
 fn an_open_mr_shows_its_number_and_its_notes() {
     let app = open_with(None);
-    let (texts, icons) = drawn(&app);
+    let texts = drawn(&app);
     assert!(texts.iter().any(|t| t == "#7"), "{texts:?}");
-    assert!(icons.contains(&Icon::Chat), "the notes mark");
+    let (frame, _) = view(
+        &app,
+        &super::overviewed(),
+        metrics(1280, 800, 1.0),
+        &mut groove_gfx::Fonts::embedded(),
+    );
+    let icons = frame.layers().iter().flat_map(|layer| layer.icons.iter());
+    let note = groove_ui_kit::base::mark::Mark::Note.shape();
+    assert!(
+        icons.into_iter().any(|one| one.icon == note),
+        "the notes mark"
+    );
     assert!(texts.iter().any(|t| t == "2"), "two notes: {texts:?}");
 }
 
@@ -109,7 +121,7 @@ fn an_open_mr_shows_its_number_and_its_notes() {
 fn colour_of(app: &AppState, word: &str) -> Option<groove_gfx::Color> {
     let (frame, _) = view(
         app,
-        &Ui::default(),
+        &super::overviewed(),
         metrics(1280, 800, 1.0),
         &mut groove_gfx::Fonts::embedded(),
     );
@@ -131,34 +143,8 @@ fn ci_is_a_word_in_the_colour_of_its_run() {
         (CiState::Canceled, Role::Ghost),
     ] {
         let app = open_with(Some(ci));
-        assert_eq!(colour_of(&app, "CI"), role(&app, wanted), "{ci:?}");
+        assert_eq!(colour_of(&app, "ci"), role(&app, wanted), "{ci:?}");
     }
-}
-
-#[test]
-fn ci_stands_on_a_rounded_ground_and_edge_of_its_colour() {
-    use groove_ui_kit::base::tokens::{BADGE_EDGE, BADGE_GROUND};
-    let app = open_with(Some(CiState::Failed));
-    let bad = role(&app, Role::Bad).expect("a colour");
-    let (frame, _) = view(
-        &app,
-        &Ui::default(),
-        metrics(1280, 800, 1.0),
-        &mut groove_gfx::Fonts::embedded(),
-    );
-    let layer = &frame.layers()[0];
-    let word = layer.texts.iter().find(|t| t.text == "CI").expect("CI");
-    let under = |alpha: u8, stroked: bool| {
-        layer.quads.iter().any(|q| {
-            q.color == bad.with_alpha(alpha)
-                && q.shape.radius > 0.0
-                && (q.shape.stroke > 0.0) == stroked
-                && q.rect.x <= word.x
-                && word.x <= q.rect.right()
-        })
-    };
-    assert!(under(BADGE_GROUND, false), "the ground");
-    assert!(under(BADGE_EDGE, true), "the edge");
 }
 
 #[test]
@@ -168,14 +154,14 @@ fn a_merged_mr_says_merged_in_purple_in_place_of_its_review_and_its_run() {
         snapshot(MrState::Merged, Some(CiState::Success)),
     );
     assert_eq!(colour_of(&app, "merged"), role(&app, Role::Merged));
-    assert!(colour_of(&app, "CI").is_none());
+    assert!(colour_of(&app, "ci").is_none());
 }
 
 #[test]
 fn a_worktree_with_no_mr_draws_nothing_of_one() {
-    let (texts, icons) = drawn(&full_app());
+    let texts = drawn(&full_app());
     assert!(!texts.iter().any(|t| t.starts_with('#')), "{texts:?}");
-    assert!(!icons.contains(&Icon::Chat));
+    assert!(!texts.iter().any(|t| t.contains('✎')));
 }
 
 /// The fixture's MR with one reviewer standing at `state`, approved when it says so.
@@ -184,7 +170,6 @@ fn reviewed(state: ReviewState, approved: bool) -> AppState {
     read.details.reviewers = vec![Reviewer {
         name: "reviewer".into(),
         state,
-        at: None,
     }];
     read.details.approval = Some(MrApproval {
         approved,
@@ -221,6 +206,7 @@ fn read() -> Snapshot {
         node: "PR_node".into(),
         number: "7".into(),
         details: MrDetails {
+            mine: true,
             title: "fix(forge): read the checks".into(),
             description: String::new(),
             author: "haoov".into(),
@@ -239,17 +225,21 @@ fn read() -> Snapshot {
             reviewers: vec![Reviewer {
                 name: "reviewer".into(),
                 state: ReviewState::Approved,
-                at: None,
             }],
         },
         ci: Some(CiStatus {
             state: CiState::Failed,
             url: "https://github.com/acme/groove/runs/2".into(),
             finished_at: None,
+            stages: Vec::new(),
         }),
+        events: Vec::new(),
+        revision: groove_types::Revision::next(),
         threads: vec![MrThread {
             id: "THREAD_1".into(),
             notes: vec![MrNote {
+                id: "n1".into(),
+                mine: false,
                 author: "reviewer".into(),
                 body: "issue: this drops the error".into(),
                 created_at: Timestamp::new(0),
@@ -265,7 +255,7 @@ fn read() -> Snapshot {
 fn a_comment_nobody_can_resolve_is_not_an_open_note() {
     let mut read = snapshot(MrState::Open, None);
     read.threads[1].notes[0].resolvable = false;
-    let (texts, _) = drawn(&showing(MrState::Open, read));
+    let texts = drawn(&showing(MrState::Open, read));
     assert!(texts.iter().any(|t| t == "1"), "one open note: {texts:?}");
     assert!(!texts.iter().any(|t| t == "2"), "{texts:?}");
 }
@@ -273,11 +263,11 @@ fn a_comment_nobody_can_resolve_is_not_an_open_note() {
 #[test]
 fn the_mr_stands_after_the_branch_and_opens_its_page() {
     let app = open_with(None);
-    let mut ui = Ui::default();
+    let mut ui = super::overviewed();
     let window = metrics(1280, 800, 1.0);
     let (_, hits) = view(&app, &ui, window, &mut groove_gfx::Fonts::embedded());
     let (frame, _) = view(&app, &ui, window, &mut groove_gfx::Fonts::embedded());
-    let info = crate::layout::Layout::of(window, &ui).info;
+    let info = crate::layout::Layout::of(window, &ui).agent;
     let mut branches = frame.layers()[0].texts.iter();
     let branch = branches
         .find(|run| run.text == "explorer/alpha" && info.contains(run.x, run.y + 1.0))
@@ -317,11 +307,11 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
     let window = metrics(1280, 800, 1.0);
     let (frame, _) = view(
         &app,
-        &Ui::default(),
+        &super::overviewed(),
         window,
         &mut groove_gfx::Fonts::embedded(),
     );
-    let workspace = crate::layout::Layout::of(window, &Ui::default()).workspace;
+    let workspace = crate::layout::Layout::of(window, &super::overviewed()).agent;
     let layer = &frame.layers()[0];
     let over = layer
         .texts
@@ -337,51 +327,62 @@ fn a_long_branch_is_cut_so_the_row_never_reaches_past_its_area() {
     assert_eq!(icons, 0, "so does every mark");
 }
 
-#[test]
-fn the_header_offers_to_read_the_mr_again() {
-    let app = open_with(None);
-    let mut ui = Ui::default();
+/// The view and commands `key` gives on the last worktree row, walked up from the foot.
+fn entered(
+    app: &AppState,
+    keys: &[crate::input::Key],
+) -> (
+    crate::views::session::View,
+    Vec<groove_controllers::Command>,
+) {
+    let mut ui = super::overviewed();
+    ui.focus = crate::Focus::Middle;
     let window = metrics(1280, 800, 1.0);
-    let (_, hits) = view(&app, &ui, window, &mut groove_gfx::Fonts::embedded());
-    let box_ = hits
-        .rect_of(&crate::hit::Target::Refresh)
-        .expect("the refresh button");
-    let commands = crate::input::handle(
-        crate::input::Input::Press {
-            x: box_.x + box_.w / 2.0,
-            y: box_.y + box_.h / 2.0,
+    let press = |key, ui: &mut crate::Ui| {
+        let (_, hits) = view(app, ui, window, &mut groove_gfx::Fonts::embedded());
+        let input = crate::input::Input::Key {
+            key,
             mods: Default::default(),
-        },
-        &mut ui,
-        &app,
-        &hits,
-        window,
-    );
+        };
+        crate::input::handle(input, ui, app, &hits, window)
+    };
+    press(crate::input::Key::Char('G'), &mut ui);
+    for _ in 0..3 {
+        let sent: Vec<_> = keys.iter().flat_map(|key| press(*key, &mut ui)).collect();
+        if ui.session.view != crate::views::session::View::Overview || sent.iter().any(selects) {
+            return (ui.session.view, sent);
+        }
+        press(crate::input::Key::Char('k'), &mut ui);
+    }
+    (ui.session.view, Vec::new())
+}
+
+#[test]
+fn o_on_a_worktree_opens_forge_with_an_mr_and_diff_without() {
+    use crate::input::Key;
+    use crate::views::session::View;
+    let app = open_with(None);
+    let (view, sent) = entered(&app, &[Key::Char(','), Key::Char('o')]);
+    assert_eq!(view, View::Forge);
+    assert!(sent.iter().any(selects), "{sent:?}");
     assert_eq!(
-        commands,
-        vec![groove_controllers::Command::Delivery(
-            groove_controllers::delivery::Command::RefreshMr
-        )]
+        entered(&full_app(), &[Key::Char(','), Key::Char('o')]).0,
+        View::Diff
     );
 }
 
 #[test]
-fn a_review_s_overview_reads_the_mr_s_description() {
-    let mut read = snapshot(MrState::Open, None);
-    read.details.description = "Reads the checks off the head commit.".into();
-    let mut app = showing(MrState::Open, read);
-    if let Some(open) = app.session.get_mut(&SessionId::new("a")) {
-        open.session.kind = groove_types::SessionKind::Review {
-            project: "acme/groove".into(),
-            iid: 7,
-        };
-    }
-    let (texts, _) = drawn(&app);
-    assert!(texts.iter().any(|t| t == "DESCRIPTION"), "{texts:?}");
-    assert!(
-        texts
-            .iter()
-            .any(|t| t == "Reads the checks off the head commit."),
-        "{texts:?}"
-    );
+fn enter_on_a_worktree_selects_it_and_stays_on_the_overview() {
+    let (view, sent) = entered(&open_with(None), &[crate::input::Key::Enter]);
+    assert!(sent.iter().any(selects), "{sent:?}");
+    assert_eq!(view, crate::views::session::View::Overview);
+}
+
+fn selects(one: &groove_controllers::Command) -> bool {
+    matches!(
+        one,
+        groove_controllers::Command::Session(
+            groove_controllers::session::Command::SelectWorktree { .. }
+        )
+    )
 }

@@ -1,114 +1,74 @@
-//! The rows of the whole change: every file under its own head, in the view's own side.
+//! The rows of the change: what each draws besides its text, in the view's own side.
 
-use std::collections::BTreeMap;
 use std::ops::Range;
-use std::rc::Rc;
 
 use groove_controllers::AppState;
-use groove_controllers::workspace_service::{
-    Aligned, At, Colours, HEAD_ROWS, Opened, display_of, shown,
-};
-use groove_types::{Caret, DiffView, Highlight, Row, RowKind};
+use groove_controllers::workspace_service::{Aligned, Opened, display_of};
+use groove_types::{Caret, DiffView, Row, RowKind};
 
-use super::{
-    Drawn, Side, caret, columns_in, counted, held, is_read, matched, open, standing, text_of,
-};
+use super::{Marks, Side, caret, columns_in, held, matched, open, standing, text_of};
 use crate::Ui;
 
-/// Every changed file's rows, each under a row naming the file.
-pub(super) fn streamed(
+/// A row of the change as its marks need it: its text as typed, its cells, numbers and kind.
+#[derive(Default)]
+pub(in crate::views::session::diff) struct Streamed {
+    pub(in crate::views::session::diff) text: String,
+    pub(in crate::views::session::diff) cells: usize,
+    pub(in crate::views::session::diff) gutters: Vec<String>,
+    pub(in crate::views::session::diff) kind: RowKind,
+    /// A side of a split row with no line on it.
+    pub(in crate::views::session::diff) empty: bool,
+    pub(in crate::views::session::diff) marks: Marks,
+}
+
+/// How many rows each row of the change takes at `cols` characters a row: its longer side's.
+pub(in crate::views::session::diff) fn tall(
+    (app, ui): (&AppState, &Ui),
+    view: DiffView,
+    cols: usize,
+) -> Vec<usize> {
+    let changes = &super::super::diffed(app, ui).changes;
+    let parts = super::super::wrapping::parts;
+    (0..changes.rows())
+        .map(|row| {
+            let Some((file, at)) = changes.at(row) else {
+                return 1;
+            };
+            let Some(one) = file
+                .row(at)
+                .filter(|one| !matches!(one.kind, RowKind::Gap(_)))
+            else {
+                return 1;
+            };
+            let sides = match view {
+                DiffView::Split => vec![Side::Old, Side::New],
+                DiffView::Inline => vec![source(&one, view, Side::New)],
+            };
+            let text = |side| text_on(app, (file, at), &one, (view, side));
+            let each = sides
+                .into_iter()
+                .map(|side| parts(&text(side), file.indent, cols));
+            each.max().unwrap_or(1)
+        })
+        .collect()
+}
+
+/// The marks of the change's rows in `rows`, read from the side the view asks for; no colour read.
+pub(in crate::views::session::diff) fn marked(
     app: &AppState,
     ui: &Ui,
-    view: DiffView,
-    side: Side,
-    window: Range<usize>,
-) -> Vec<Drawn> {
-    let changes = &app.workspace.changes;
-    let colours = coloured(app, ui, window.clone());
-    window
-        .map(|row| match changes.at(row) {
-            Some(At::Head(file)) => head(app, file, row),
-            Some(At::Row(file, at)) => {
-                let side = file.row(at).map_or(side, |one| source(&one, view, side));
-                one(
-                    app,
-                    ui,
-                    file,
-                    (row, at),
-                    view,
-                    side,
-                    colours.get(file.path.as_str()),
-                )
-            }
-            None => Drawn::default(),
-        })
-        .collect()
-}
-
-/// The colours of every file the window touches, asked for once a file a side.
-fn coloured<'a>(
-    app: &'a AppState,
-    ui: &Ui,
-    window: Range<usize>,
-) -> BTreeMap<&'a str, (Rc<Colours>, Rc<Colours>)> {
-    let changes = &app.workspace.changes;
-    let mut bounds: BTreeMap<&str, (Range<usize>, Range<usize>)> = BTreeMap::new();
-    for row in window {
-        let Some(At::Row(file, at)) = changes.at(row) else {
-            continue;
-        };
-        let Some(one) = file.row(at) else {
-            continue;
-        };
-        let (old, new) = bounds.entry(file.path.as_str()).or_default();
-        stretch(old, one.old);
-        stretch(new, one.new);
-    }
-    bounds
-        .into_iter()
-        .filter_map(|(path, (old, new))| {
-            let (before, after) = app.workspace.sides(path)?;
-            let stamp = (app.workspace.stamp, painted(app, path));
-            let before = ui.painted.of(before, path, true, (stamp.0, (0, 0)), old);
-            let after = ui.painted.of(after, path, false, stamp, new);
-            Some((path, (before, after)))
-        })
-        .collect()
-}
-
-/// What the buffer of this file has been painted from, when it is the open one.
-fn painted(app: &AppState, path: &str) -> (u64, u64) {
-    open(app)
-        .filter(|open| open.path == path)
-        .map_or((0, 0), |open| open.new.painted())
-}
-
-/// The range grown to hold one more line.
-fn stretch(range: &mut Range<usize>, line: Option<u32>) {
-    let Some(at) = line.map(|at| at as usize) else {
-        return;
-    };
-    *range = match range.start == range.end {
-        true => at..at + 1,
-        false => range.start.min(at)..range.end.max(at + 1),
-    };
-}
-
-/// The row that names a file, standing above its own rows.
-fn head(app: &AppState, file: &Aligned, row: usize) -> Drawn {
-    let changes = &app.workspace.changes;
-    let at = changes.head_of(&file.path).map_or(0, |head| row - head);
-    Drawn {
-        text: file.path.clone(),
-        head: true,
-        folded: changes.is_folded(&file.path),
-        read: is_read(app, &file.path),
-        part: (at, HEAD_ROWS),
-        counts: counted(app, &file.path),
-        tally: super::super::faults::tally(app, &file.path),
-        file: Some(file.path.clone()),
-        ..Drawn::default()
-    }
+    (view, side): (DiffView, Side),
+    rows: Range<usize>,
+) -> Vec<Streamed> {
+    let changes = &super::super::diffed(app, ui).changes;
+    rows.map(|row| match changes.at(row) {
+        Some((file, at)) => {
+            let side = file.row(at).map_or(side, |one| source(&one, view, side));
+            one(app, ui, file, (row, at), (view, side))
+        }
+        None => Streamed::default(),
+    })
+    .collect()
 }
 
 /// One row of one file, read from the side the view asks for.
@@ -117,12 +77,10 @@ fn one(
     ui: &Ui,
     file: &Aligned,
     (on, at): (usize, usize),
-    view: DiffView,
-    side: Side,
-    colours: Option<&(Rc<Colours>, Rc<Colours>)>,
-) -> Drawn {
+    (view, side): (DiffView, Side),
+) -> Streamed {
     let Some(row) = &file.row(at) else {
-        return Drawn::default();
+        return Streamed::default();
     };
     let line = match side {
         Side::Old => row.old,
@@ -130,12 +88,7 @@ fn one(
     };
     let here = open(app).filter(|open| open.path == file.path);
     let empty = blank(row, view, side);
-    let text = match empty {
-        true => String::new(),
-        false => live(here, side, line).unwrap_or_else(|| file.text(at)),
-    };
-    let spans = spans_of(colours, side, line);
-    let (drawn, spans) = shown(&text, &spans, file.indent);
+    let text = text_on(app, (file, at), row, (view, side));
     let faults = match (side, line) {
         (Side::New, Some(line)) if !empty => {
             let found = super::super::faults::of(app, &file.path, line as usize);
@@ -143,21 +96,42 @@ fn one(
         }
         _ => Vec::new(),
     };
-    Drawn {
+    let marks = Marks {
         faults,
         outline: super::worded(ui, &text, file.indent),
         words: columns_in(file.words(at), &text, file.indent),
         found: matched(ui, on, &text, file.indent),
         standing: standing(ui, on, &text, file.indent),
-        text: drawn,
-        spans,
-        gutters: gutters(row, view, side),
-        kind: kind(row, view, side),
         caret: here.and_then(|open| on_row(caret(ui, &open.new), row, open, file.indent)),
         held: here.and_then(|open| row.new.and_then(|line| held(&open.new, ui, line as usize))),
+        mark: None,
+    };
+    Streamed {
+        cells: display_of(&text, text.chars().count(), file.indent),
+        text,
+        gutters: gutters(row, view, side),
+        kind: kind(row, view, side),
         empty,
-        ..Drawn::default()
+        marks,
     }
+}
+
+/// What a row shows on `side`: the buffer's line for the file being edited, else the change's.
+fn text_on(
+    app: &AppState,
+    (file, at): (&Aligned, usize),
+    row: &Row,
+    (view, side): (DiffView, Side),
+) -> String {
+    if blank(row, view, side) {
+        return String::new();
+    }
+    let line = match side {
+        Side::Old => row.old,
+        Side::New => row.new,
+    };
+    let here = open(app).filter(|open| open.path == file.path);
+    live(here, side, line).unwrap_or_else(|| file.text(at))
 }
 
 /// The row's line as the buffer holds it now, for the file being edited.
@@ -171,27 +145,12 @@ fn live(open: Option<&Opened>, side: Side, line: Option<u32>) -> Option<String> 
 }
 
 /// A row with nothing on this side shows nothing, whatever its own side holds.
-fn blank(row: &Row, view: DiffView, side: Side) -> bool {
+pub(in crate::views::session::diff) fn blank(row: &Row, view: DiffView, side: Side) -> bool {
     let has = match side {
         Side::Old => row.old.is_some(),
         Side::New => row.new.is_some(),
     };
     view == DiffView::Split && !has
-}
-
-fn spans_of(
-    colours: Option<&(Rc<Colours>, Rc<Colours>)>,
-    side: Side,
-    line: Option<u32>,
-) -> Vec<Highlight> {
-    let (Some(colours), Some(line)) = (colours, line) else {
-        return Vec::new();
-    };
-    let found = match side {
-        Side::Old => colours.0.of(line as usize),
-        Side::New => colours.1.of(line as usize),
-    };
-    found.to_vec()
 }
 
 /// The caret's column when this row is its line; a removed line takes none.
@@ -203,7 +162,7 @@ fn on_row(caret: Option<Caret>, row: &Row, file: &Opened, width: usize) -> Optio
 }
 
 /// The file a row's line is read from: a pane's own side in split, else the row's side.
-fn source(row: &Row, view: DiffView, side: Side) -> Side {
+pub(in crate::views::session::diff) fn source(row: &Row, view: DiffView, side: Side) -> Side {
     match (view, row.kind) {
         (DiffView::Split, _) => side,
         (_, RowKind::Removed) => Side::Old,
@@ -212,7 +171,7 @@ fn source(row: &Row, view: DiffView, side: Side) -> Side {
 }
 
 /// In split a row with nothing on this side draws blank and carries no ground.
-fn kind(row: &Row, view: DiffView, side: Side) -> RowKind {
+pub(in crate::views::session::diff) fn kind(row: &Row, view: DiffView, side: Side) -> RowKind {
     match (view, row.kind, side) {
         (DiffView::Split, RowKind::Added, Side::Old) => RowKind::Context,
         (DiffView::Split, RowKind::Removed, Side::New) => RowKind::Context,

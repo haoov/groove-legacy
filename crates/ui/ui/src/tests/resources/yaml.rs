@@ -17,11 +17,11 @@ fn the_yaml_view_reads_as_a_file_and_closing_the_tab_brings_the_list_back() {
     let (_, hits) = drawn(&app, &ui);
     let yaml = hits
         .rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("the yaml view");
     click(yaml, &mut ui, &app, &hits);
-    let (texts, hits) = drawn(&app, &ui);
+    let (texts, _hits) = drawn(&app, &ui);
     for shown in ["1", "2", "3", "4"] {
         assert!(
             texts.iter().any(|one| one == shown),
@@ -46,6 +46,8 @@ fn the_yaml_view_reads_as_a_file_and_closing_the_tab_brings_the_list_back() {
         styles.color(groove_ui_kit::base::style::Role::Text),
         "the key coloured"
     );
+    ui.hover = Some(Target::ResourceTab(0));
+    let (_, hits) = drawn(&app, &ui);
     let close = hits
         .rect_of(&Target::ResourceClose(0))
         .expect("the tab's close mark");
@@ -75,7 +77,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
     let (_, hits) = drawn(&app, &ui);
     click(
         hits.rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("the yaml view"),
         &mut ui,
@@ -102,7 +104,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
         ),
         "{landed:?}"
     );
-    assert_eq!(ui.focus, crate::Focus::Workspace);
+    assert_eq!(ui.focus, crate::Focus::Middle);
     let press = |ui: &mut Ui, key, mods| crate::tests::press(key, mods, ui, &app);
     assert_eq!(
         press(&mut ui, crate::input::Key::Down, Default::default()),
@@ -115,7 +117,11 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
             key: Box::new(key.clone())
         })]
     );
-    press(&mut ui, crate::input::Key::Char('f'), ctrl());
+    press(
+        &mut ui,
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+    );
     assert!(
         ui.session.resources.tab().is_some()
             && ui.session.find.as_ref().is_some_and(|find| find.typing)
@@ -137,6 +143,7 @@ fn in_the_yaml_a_click_lands_the_caret_keys_move_it_and_ctrl_f_finds_and_holds_a
         ]
     );
     press(&mut ui, crate::input::Key::Escape, Default::default());
+    press(&mut ui, crate::input::Key::Escape, Default::default());
     assert!(ui.session.resources.tab().is_some() && ui.session.find.is_none());
 }
 
@@ -157,9 +164,9 @@ fn a_long_yaml_line_scrolls_sideways_by_the_wheel_and_follows_the_caret() {
         }],
     );
     if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = crate::views::session::resources::View::Yaml;
+        tab.view = crate::views::session::resources::ObjectView::Yaml;
     }
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     let metrics = crate::tests::metrics(1920, 1080, 1.0);
     let (_, hits) = crate::view(&app, &ui, metrics, &mut groove_gfx::Fonts::embedded());
     let rows = hits.rect_of(&Target::Code).expect("the yaml rows");
@@ -224,12 +231,16 @@ fn a_search_matching_often_in_a_long_line_draws_at_once() {
     let (_, hits) = drawn(&app, &ui);
     let yaml = hits
         .rect_of(&Target::ResourceView(
-            crate::views::session::resources::View::Yaml,
+            crate::views::session::resources::ObjectView::Yaml,
         ))
         .expect("yaml");
     click(yaml, &mut ui, &app, &hits);
     let press = |ui: &mut Ui, key, mods| crate::tests::press(key, mods, ui, &app);
-    press(&mut ui, crate::input::Key::Char('f'), ctrl());
+    press(
+        &mut ui,
+        crate::input::Key::Char('/'),
+        crate::input::Modifiers::default(),
+    );
     for c in "annota".chars() {
         press(&mut ui, crate::input::Key::Char(c), Default::default());
     }
@@ -246,14 +257,14 @@ fn the_word_the_caret_rests_in_is_grounded_in_the_yaml_too() {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     let (_, hits) = drawn(&app, &ui);
-    let yaml = Target::ResourceView(crate::views::session::resources::View::Yaml);
+    let yaml = Target::ResourceView(crate::views::session::resources::ObjectView::Yaml);
     click(
         hits.rect_of(&yaml).expect("the yaml view"),
         &mut ui,
         &app,
         &hits,
     );
-    ui.focus = crate::Focus::Workspace;
+    ui.focus = crate::Focus::Middle;
     crate::input::word(&mut ui, &app, 0);
     crate::input::word(&mut ui, &app, groove_ui_kit::base::tokens::WORD_MS);
     let word = ui.session.word.clone().expect("the word at the caret");
@@ -272,7 +283,7 @@ fn the_yaml_stands_read_only_until_edit_is_pressed() {
     let (mut app, mut ui) = opened();
     lands(&mut app, &link("api-0", pods()).key(), vec![crashing()]);
     if let Some(tab) = ui.session.resources.tab_mut() {
-        tab.view = crate::views::session::resources::View::Yaml;
+        tab.view = crate::views::session::resources::ObjectView::Yaml;
     }
     let (texts, hits) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "EDIT"), "{texts:?}");

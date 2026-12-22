@@ -1,19 +1,37 @@
 //! Where the wheel leaves each column that scrolls.
 
-use groove_controllers::{AppState, Command, agent};
+use groove_controllers::{AppState, Command};
 
 use super::Delta;
+use crate::Ui;
 use crate::hit::{Hits, Scroller, Target};
 use crate::layout::Layout;
-use crate::views::session::Tab;
-use crate::views::session::resources::View;
-use crate::{Surface, Ui};
-use groove_gfx::Rect;
+use crate::views::session::View;
+use crate::views::session::resources::ObjectView;
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::tokens::Tokens;
 
-/// The column under the pointer scrolls; wheel down is rows up.
+/// The column under the pointer scrolls, in whichever half of a split it stands.
 pub(super) fn scroll(
+    point: (f32, f32),
+    delta: Delta,
+    ui: &mut Ui,
+    app: &AppState,
+    hits: &Hits,
+    metrics: Metrics,
+) -> Vec<Command> {
+    let half = super::pointer::half_under(ui, hits, point);
+    let Some(mode) = half.filter(|one| *one != ui.session.view) else {
+        return routed(point, delta, ui, app, hits, metrics);
+    };
+    let kept = std::mem::replace(&mut ui.session.view, mode);
+    let out = routed(point, delta, ui, app, hits, metrics);
+    ui.session.view = kept;
+    out
+}
+
+/// The column under the pointer scrolls; wheel down is rows up.
+fn routed(
     point: (f32, f32),
     delta: Delta,
     ui: &mut Ui,
@@ -25,73 +43,101 @@ pub(super) fn scroll(
     let layout = Layout::of(metrics, ui);
     let tokens = metrics.tokens();
     let pixels = |height: f32| delta.down(height);
-    if ui.settings.open {
-        ui.wheeled(Scroller::Settings, pixels(tokens.row), hits);
+    if overlaid(ui, delta, point, (hits, metrics)) {
         return Vec::new();
     }
-    if ui.overlay.is_some() {
+    if let Some(cards) = carded(ui, &layout, point) {
+        ui.wheeled(cards, pixels(tokens.row), hits);
         return Vec::new();
     }
-    if ui.showing(app) == Surface::Session && layout.alerts.contains(x, y) {
-        ui.wheeled(Scroller::Alerts, pixels(tokens.row), hits);
+    if middled(ui) && layout.agent.contains(x, y) {
+        in_tab(ui, hits, delta, &tokens);
         return Vec::new();
     }
     // The agent or the board first: with the rail folded, they run across the rail's column.
-    if ui.showing(app) == Surface::Session && layout.agent.contains(x, y) {
-        return agent(ui, app, delta, point, &layout, metrics);
-    }
-    if ui.showing(app) == Surface::Board && layout.lists.contains(x, y) {
-        column(x, pixels(tokens.row), ui, hits, layout.lists);
+    if layout.agent.contains(x, y) {
+        agent(ui, delta, point, (hits, metrics));
         return Vec::new();
     }
     if x <= layout.rail.right() {
-        in_rail(y, pixels(tokens.line), pixels(tokens.row), ui, hits);
+        in_rail(pixels(tokens.line), pixels(tokens.row), ui, hits);
         return Vec::new();
     }
-    if ui.showing(app) == Surface::Session && layout.manual.contains(x, y) {
+    if layout.manual.contains(x, y) {
         return shelled(ui, app, delta, point, hits, metrics);
     }
     if !layout.sidebar.is_empty() && x >= layout.sidebar.x {
-        ui.wheeled(beside(ui), pixels(tokens.row), hits);
+        ui.wheeled(beside(app, ui), pixels(tokens.row), hits);
         return Vec::new();
     }
     in_tab(ui, hits, delta, &tokens);
     Vec::new()
 }
 
-/// The open tab's own column.
+/// The wheel over the settings, the floating prompt or another overlay; whether one took it.
+fn overlaid(
+    ui: &mut Ui,
+    delta: Delta,
+    point: (f32, f32),
+    (hits, metrics): (&Hits, Metrics),
+) -> bool {
+    if ui.settings.open {
+        ui.wheeled(Scroller::Settings, delta.down(metrics.tokens().row), hits);
+        return true;
+    }
+    if ui.prompting() && hits.at(point.0, point.1) == Some(Target::Prompt) {
+        agent(ui, delta, point, (hits, metrics));
+        return true;
+    }
+    if ui.board.open && ui.overlay.is_none() {
+        ui.wheeled(Scroller::Board, delta.down(metrics.tokens().row), hits);
+        return true;
+    }
+    ui.overlay.is_some()
+}
+
+/// The column of cards the wheel stands over: the Overview's or the MR's.
+fn carded(ui: &Ui, layout: &Layout, (x, y): (f32, f32)) -> Option<Scroller> {
+    let cards = match ui.session.view {
+        View::Overview => Scroller::Overview,
+        View::Forge => Scroller::Mr,
+        _ => return None,
+    };
+    layout.agent.contains(x, y).then_some(cards)
+}
+
+/// The middle's own column: the cluster's list, or the code.
 fn in_tab(ui: &mut Ui, hits: &Hits, delta: Delta, tokens: &Tokens) {
     let pixels = |height: f32| delta.down(height);
-    match ui.session.tab {
-        Tab::Overview => ui.wheeled(Scroller::Overview, pixels(tokens.row), hits),
-        Tab::Resources if ui.session.face() != crate::views::session::Face::File => {
-            ui.wheeled(Scroller::Resources, pixels(tokens.row), hits)
-        }
-        Tab::Resources | Tab::Diff | Tab::Files => coded(
-            ui,
-            hits,
-            (pixels(tokens.code_line), delta.across(tokens.code_line)),
-        ),
+    let listed = ui.session.face() != crate::views::session::Face::File;
+    match ui.session.view {
+        View::Kubernetes(_) if listed => ui.wheeled(Scroller::Resources, pixels(tokens.line), hits),
+        _ => coded(ui, hits, (pixels(tokens.line), delta.across(tokens.line))),
     }
 }
 
-/// What the sidebar holds: the kinds on the Kubernetes tab, else the files.
-fn beside(ui: &Ui) -> Scroller {
-    match ui.session.tab {
-        Tab::Resources => Scroller::Kinds,
-        _ => Scroller::Files,
-    }
+/// Whether the middle is a column of its own: the code, or the cluster's.
+fn middled(ui: &Ui) -> bool {
+    use crate::views::session::files::moded::{coding, kubing};
+    coding(ui) || kubing(ui)
+}
+
+/// What the sidebar's body scrolls.
+fn beside(app: &AppState, ui: &Ui) -> Scroller {
+    use crate::views::session::aside::{scroller, side};
+    scroller(side(app, ui))
 }
 
 /// The wheel over the code surface, both ways; logs pause above their end and follow at it.
 fn coded(ui: &mut Ui, hits: &Hits, (down, across): (f32, f32)) {
-    let bottom = hits.extent(Scroller::Code);
+    let surface = ui.session.surface();
+    let bottom = hits.extent(Scroller::Code(surface));
     let logs = followed(ui);
     if logs == Some(true) {
         *ui.session.scroll_mut() = bottom;
     }
-    ui.wheeled(Scroller::Code, down, hits);
-    ui.wheeled(Scroller::Across, across, hits);
+    ui.wheeled(Scroller::Code(surface), down, hits);
+    ui.wheeled(Scroller::Across(surface), across, hits);
     if logs.is_some() && ui.session.scroll() >= bottom {
         follow(ui);
     }
@@ -103,8 +149,9 @@ fn followed(ui: &Ui) -> Option<bool> {
         .session
         .resources
         .tab()
-        .filter(|_| ui.session.tab == Tab::Resources)?;
-    (tab.view == View::Logs).then_some(tab.logs.following)
+        .filter(|_| ui.session.view.kube())?;
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    (view == ObjectView::Logs).then_some(tab.logs.following)
 }
 
 /// The logs shown follow their last line again.
@@ -114,34 +161,25 @@ fn follow(ui: &mut Ui) {
     }
 }
 
-/// The wheel over the agent's screen. What is not yet worth a line is carried on.
-fn agent(
-    ui: &mut Ui,
-    app: &AppState,
-    delta: Delta,
-    point: (f32, f32),
-    layout: &Layout,
-    metrics: Metrics,
-) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone() else {
-        return Vec::new();
-    };
+/// The wheel over the agent's pane: the prompt's rows under the pointer, else the conversation.
+fn agent(ui: &mut Ui, delta: Delta, point: (f32, f32), (hits, metrics): (&Hits, Metrics)) {
     let tokens = metrics.tokens();
-    let lines = turned(ui, delta, tokens.line);
-    if lines == 0 {
-        return Vec::new();
+    match hits.at(point.0, point.1) {
+        Some(Target::Prompt) => {
+            ui.agent.line_mut().scroll = hits.typed().scroll;
+            return ui.wheeled(Scroller::Prompt, delta.down(tokens.line), hits);
+        }
+        Some(Target::AskedCommand(id)) => {
+            ui.agent.card_on(&id);
+            return ui.wheeled(Scroller::Asked, delta.down(tokens.row), hits);
+        }
+        _ => {}
     }
-    let origin = layout.agent_origin(&tokens);
-    let (col, row) = crate::layout::cell_at(origin, metrics.cell, point);
-    vec![Command::Agent(agent::Command::Scroll {
-        session,
-        lines,
-        col,
-        row,
-    })]
+    let far = hits.extent(Scroller::Chat);
+    ui.agent.place.scroll = (ui.agent.place.scroll + delta.down(tokens.row)).clamp(0.0, far);
 }
 
-/// The wheel over one terminal of the manual section, at the cell it stands on.
+/// The wheel over the terminal: to a program that reads the mouse, else its rows scroll.
 fn shelled(
     ui: &mut Ui,
     app: &AppState,
@@ -155,7 +193,14 @@ fn shelled(
     else {
         return Vec::new();
     };
-    let Some((col, row)) = super::selection::shell_cell(id, point, hits, metrics) else {
+    let terminal = app.shell.terminal(&session, id);
+    if !terminal.is_some_and(|one| one.reads_mouse()) {
+        let far = hits.extent(Scroller::Terminal);
+        let place = &mut ui.session.grids.place;
+        place.scroll = (place.scroll + delta.down(metrics.cell.height)).clamp(0.0, far);
+        return Vec::new();
+    }
+    let Some((col, row)) = super::selection::screen_cell(app, id, point, (hits, metrics)) else {
         return Vec::new();
     };
     let lines = turned(ui, delta, metrics.tokens().line);
@@ -178,25 +223,16 @@ fn turned(ui: &mut Ui, delta: Delta, line: f32) -> i32 {
         Delta::Lines { down, .. } => down * line * groove_ui_kit::base::tokens::NOTCH,
         Delta::Pixels { down, .. } => down,
     };
-    let carried = pixels + ui.agent.carried;
+    let carried = pixels + ui.session.grids.carried;
     let lines = (carried / line) as i32;
-    ui.agent.carried = carried - lines as f32 * line;
+    ui.session.grids.carried = carried - lines as f32 * line;
     lines
 }
 
-/// The rail's rows, or the feed under them.
-fn in_rail(y: f32, lines: f32, rows: f32, ui: &mut Ui, hits: &Hits) {
-    let on_feed = hits
-        .rect_of(&Target::Feed)
-        .is_some_and(|head| y >= head.y && !ui.rail.folded);
-    match on_feed {
+/// The rail's rows, or the feed when its tab is up.
+fn in_rail(lines: f32, rows: f32, ui: &mut Ui, hits: &Hits) {
+    match ui.rail.feeding {
         true => ui.wheeled(Scroller::Feed, lines, hits),
         false => ui.wheeled(Scroller::Rail, rows, hits),
-    }
-}
-
-fn column(x: f32, pixels: f32, ui: &mut Ui, hits: &Hits, lists: Rect) {
-    if let Some(list) = crate::views::board::list_at(lists, x) {
-        ui.wheeled(Scroller::Column(list as u8), pixels, hits);
     }
 }

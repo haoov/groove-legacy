@@ -45,7 +45,7 @@ pub fn check(context: &str, args: &[String], attached: &[Attached]) -> Result<Ch
         output
             .split('=')
             .next()
-            .is_some_and(|format| format.ends_with("-file"))
+            .is_some_and(|format| format.ends_with("file"))
     }) {
         return Err(Error::invalid(
             "a read names no file: give the template inline, as -o jsonpath=…",
@@ -53,8 +53,9 @@ pub fn check(context: &str, args: &[String], attached: &[Attached]) -> Result<Ch
     }
     let mut argv = vec!["--context".to_string(), context.to_string()];
     argv.extend(args.iter().cloned());
-    if !UNSCOPED.contains(&verb.as_str()) {
-        argv.extend(scoped(context, &read, attached)?);
+    match UNSCOPED.contains(&verb.as_str()) {
+        true => held(context, attached).map(|_| ())?,
+        false => argv.extend(scoped(context, &read, attached)?),
     }
     if verb == "get" && shows_secrets(&read) {
         let why = "a secret's data is not read: get secrets as a table, describe one, or name its \
@@ -102,7 +103,8 @@ fn asked(words: &[String]) -> String {
 }
 
 /// The namespace the read stands in, as the session holds it; what to add to say it.
-fn scoped(context: &str, read: &Read, attached: &[Attached]) -> Result<Vec<String>, Error> {
+/// What the session holds of `context`; none is refused.
+fn held<'a>(context: &str, attached: &'a [Attached]) -> Result<Vec<&'a Attached>, Error> {
     let held: Vec<&Attached> = attached
         .iter()
         .filter(|one| one.context == context)
@@ -115,6 +117,11 @@ fn scoped(context: &str, read: &Read, attached: &[Attached]) -> Result<Vec<Strin
         );
         return Err(Error::invalid(why));
     }
+    Ok(held)
+}
+
+fn scoped(context: &str, read: &Read, attached: &[Attached]) -> Result<Vec<String>, Error> {
+    let held = held(context, attached)?;
     if held.iter().any(|one| one.namespace.is_none()) {
         return Ok(Vec::new());
     }

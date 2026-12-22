@@ -1,9 +1,9 @@
-//! The writes waiting on a human, and what each one holds until it is decided.
+//! The cluster writes waiting on the user's review, and what each one holds until it is decided.
 
 #[cfg(test)]
 mod tests;
 
-use groove_types::{Approval, ApprovalId, Ask, Origin, SessionId, Timestamp};
+use groove_types::{Approval, ApprovalId, Ask, SessionId};
 
 /// The queue of writes nobody has decided on. `T` is what the caller holds until then.
 #[derive(Debug)]
@@ -27,12 +27,14 @@ impl<T> Queue<T> {
             session: new.session,
             op: new.op,
             payload: new.payload,
-            origin: new.origin,
-            created_at: new.at,
-            claimed_at: None,
         };
-        self.waiting.push((approval.clone(), held));
+        self.hold(approval.clone(), held);
         approval
+    }
+
+    /// An approval already named, queued last.
+    pub fn hold(&mut self, approval: Approval, held: T) {
+        self.waiting.push((approval, held));
     }
 
     /// The write one id names, taken off the queue.
@@ -67,14 +69,6 @@ impl<T> Queue<T> {
             .map(|(one, _)| one)
             .filter(move |one| one.session == session)
     }
-
-    pub fn len(&self) -> usize {
-        self.waiting.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
-    }
 }
 
 /// What a write is, before it stands as an approval.
@@ -83,6 +77,4 @@ pub struct New {
     pub session: SessionId,
     pub op: String,
     pub payload: serde_json::Value,
-    pub origin: Origin,
-    pub at: Timestamp,
 }

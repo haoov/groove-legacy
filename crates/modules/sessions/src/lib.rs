@@ -1,10 +1,11 @@
 //! Sessions on disk: the `sessions` row, its `session_state` leaf, its repos.
 
+mod bind;
 mod clusters;
+mod drafts;
 mod error;
-mod log;
-mod maintenance;
-mod promote;
+mod pins;
+mod plan;
 mod rows;
 mod state;
 
@@ -14,11 +15,9 @@ mod tests;
 pub use error::{Error, Result};
 use groove_db::Db;
 pub use groove_db::Store as Stored;
-use groove_types::{
-    RepoId, Session, SessionId, SessionKind, StatusIntent, Task, Timestamp, WorktreeId,
-};
+use groove_types::{RepoId, Session, SessionId, StatusIntent, Task, Timestamp, WorktreeId};
 
-pub use promote::Moved;
+pub use bind::Moved;
 use rows::SessionRow;
 
 /// The store, cheap to clone: a handle on the pool.
@@ -40,8 +39,7 @@ impl groove_db::Store for Store {
 impl Store {
     pub async fn get(&self, id: &SessionId) -> Result<Option<Session>> {
         let row: Option<SessionRow> = sqlx::query_as(
-            "SELECT s.id, s.kind, s.title, s.external_id, s.review_project, s.review_iid,
-                    s.created_at
+            "SELECT s.id, s.title, s.external_id, s.created_at
              FROM sessions s
              WHERE s.id = ?",
         )
@@ -51,10 +49,10 @@ impl Store {
         Ok(row.map(Session::from))
     }
 
-    /// Inserts an explorer. A task or review session is created by its own path.
+    /// Inserts an explorer: a session no task is bound to yet.
     pub async fn create_explorer(&self, session: &Session) -> Result<()> {
-        if !matches!(session.kind, SessionKind::Explorer) {
-            return Err(promote::wrong("explorer", &session.id));
+        if session.task.is_some() {
+            return Err(bind::wrong("explorer", &session.id));
         }
         sqlx::query(
             "INSERT INTO sessions (id, kind, title, created_at) VALUES (?, 'explorer', ?, ?)",
@@ -69,8 +67,8 @@ impl Store {
 
     /// The session of a task, with the task it works on beside it.
     pub async fn create_task(&self, session: &Session, task: &Task) -> Result<()> {
-        let SessionKind::Task { external_id } = &session.kind else {
-            return Err(promote::wrong("task", &session.id));
+        let Some(external_id) = &session.task else {
+            return Err(bind::wrong("task", &session.id));
         };
         self.remember(task).await?;
         sqlx::query(
@@ -80,25 +78,6 @@ impl Store {
         .bind(session.id.as_str())
         .bind(&session.title)
         .bind(external_id.as_str())
-        .bind(session.created_at.seconds())
-        .execute(self.db.pool())
-        .await?;
-        Ok(())
-    }
-
-    /// The session that reviews someone else's MR.
-    pub async fn create_review(&self, session: &Session) -> Result<()> {
-        let SessionKind::Review { project, iid } = &session.kind else {
-            return Err(promote::wrong("review", &session.id));
-        };
-        sqlx::query(
-            "INSERT INTO sessions (id, kind, title, review_project, review_iid, created_at)
-             VALUES (?, 'review', ?, ?, ?, ?)",
-        )
-        .bind(session.id.as_str())
-        .bind(&session.title)
-        .bind(project)
-        .bind(i64::try_from(*iid).unwrap_or_default())
         .bind(session.created_at.seconds())
         .execute(self.db.pool())
         .await?;

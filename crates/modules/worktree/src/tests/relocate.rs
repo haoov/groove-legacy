@@ -1,4 +1,4 @@
-use groove_types::{Session, SessionId, SessionKind, Timestamp};
+use groove_types::{Session, SessionId, Timestamp};
 
 use crate::WorktreeSpec;
 use crate::tests::fixture::{Fixture, sh};
@@ -6,9 +6,7 @@ use crate::tests::fixture::{Fixture, sh};
 fn task_session() -> Session {
     Session {
         id: SessionId::new("gh-g-7"),
-        kind: SessionKind::Task {
-            external_id: groove_types::ExternalId::new("gh:g#7"),
-        },
+        task: Some(groove_types::ExternalId::new("gh:g#7")),
         title: "Fix the thing".into(),
         created_at: Timestamp::now(),
     }

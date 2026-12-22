@@ -1,37 +1,36 @@
 //! The `session` controller: one function per user action on the `session` service.
 
-mod children;
 mod clusters;
 
 pub(crate) use clusters::{attach as attach_cluster, detach as detach_cluster};
 mod delete;
 pub(crate) mod feed;
-mod log;
 mod open;
 mod place;
 mod rail;
 mod repos;
+mod resume;
 mod review;
 
 use groove_types::{Attached, RepoId, Section, SessionId, WorktreeId, WorktreeSpec};
 
 use crate::asker::Asker;
 
-pub use children::set_maintenance;
-pub(crate) use children::{Child, spawn_child};
 pub use delete::{delete, delete_local, force_delete};
-pub(crate) use log::{Logged, log_work};
-pub(crate) use open::{Start, begun, begun_with};
+pub(crate) use open::{Start, begun_with};
 pub use open::{close, open, open_explorer, restore, select};
 pub use place::place;
+pub(crate) use rail::listed;
 pub use rail::{list, refresh_status, rename_explorer};
-pub(crate) use rail::{listed, set_auto_approve};
 pub(crate) use repos::added;
 pub use repos::{
     add_repo, add_repo_at, add_worktree, close_worktree, list_branches, list_repos, remove_repo,
     select_worktree,
 };
-pub use review::open_review;
+pub use resume::{RESUME, ask as resume};
+pub(crate) use resume::{dropped as resume_dropped, unanswered as resumes_unanswered};
+pub(crate) use review::open_review_with;
+pub use review::{CO_REVIEW, open_review};
 
 use crate::{AppState, Services, Spawner};
 
@@ -40,18 +39,27 @@ fn reviewed(
     state: &mut AppState,
     services: &Services,
     spawner: &dyn Spawner,
-    project: &str,
-    iid: u64,
+    (project, iid): (&str, u64),
+    start: Start,
 ) {
-    let found = state
-        .delivery
-        .reviews
-        .iter()
-        .find(|mr| mr.project == project && mr.iid == iid)
-        .cloned();
-    if let Some(at) = found {
-        open_review(state, services, spawner, &at);
+    if let Some(at) = queued(state, (project, iid)) {
+        open_review_with(state, services, spawner, &at, start);
     }
+}
+
+/// The queue's MR checked out in the selected session.
+fn joined(state: &mut AppState, services: &Services, spawner: &dyn Spawner, at: (&str, u64)) {
+    if let Some(at) = queued(state, at) {
+        review::join_review(state, services, spawner, &at);
+    }
+}
+
+/// The queue's row of the MR `project` numbers `iid`.
+fn queued(state: &AppState, (project, iid): (&str, u64)) -> Option<groove_types::ReviewMr> {
+    let mut queue = state.delivery.reviews.iter();
+    queue
+        .find(|mr| mr.project == project && mr.iid == iid)
+        .cloned()
 }
 
 /// The grid a terminal starts on; its pane resizes it on its first frame.
@@ -59,12 +67,18 @@ pub const FIRST_SIZE: (u16, u16) = (80, 24);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// `session.restore`: the rail as it was when the app last closed, agents started.
+    /// `session.restore`: the rail as it was when the app last closed, each conversation shown.
     Restore,
-    /// `session.open_explorer`: a session with no ticket yet, its agent started.
+    /// `session.open_explorer`: a session with no ticket yet.
     OpenExplorer { title: Option<String> },
     /// `session.open_review`: the session that reviews one of the queue's MRs.
     OpenReview { project: String, iid: u64 },
+    /// `session.co_review`: the review's session opened beside, its agent sent the co-review skill.
+    CoReview { project: String, iid: u64 },
+    /// `session.review_beside`: the review's session opened, the selection left where it is.
+    ReviewBeside { project: String, iid: u64 },
+    /// `session.join_review`: one of the queue's MRs checked out in the selected session.
+    JoinReview { project: String, iid: u64 },
     /// `session.rename_explorer`
     RenameExplorer { session: SessionId, title: String },
     /// `session.delete`: the agent ended, the worktrees and branches removed with any work in them.
@@ -124,13 +138,19 @@ pub enum Command {
         session: SessionId,
         attached: Attached,
     },
-    /// `session.set_maintenance`: a task marked as maintenance, or no longer.
-    SetMaintenance { session: SessionId, on: bool },
-    /// `session.spawn_child`: an explorer spawned from a maintenance task, selected.
-    SpawnChild { parent: SessionId },
-    /// `session.remove_log_entry`: one entry off the session's log.
-    RemoveLogEntry { session: SessionId, entry: i64 },
-    /// `session.place`: a session put at `index` of a rail section; a section change is logged.
+    /// `session.pin`: a list, its kind and its scope, kept under `LISTS`.
+    Pin {
+        session: SessionId,
+        pin: groove_types::Pin,
+    },
+    /// `session.unpin`: a pinned list let go.
+    Unpin {
+        session: SessionId,
+        pin: groove_types::Pin,
+    },
+    /// `session.resume`: the agent asked to write where the session stands, on its Overview.
+    Resume { session: SessionId },
+    /// `session.place`: a session put at `index` of a rail section.
     Place {
         session: SessionId,
         section: Section,
@@ -144,6 +164,9 @@ impl Command {
             Command::Restore => "session.restore",
             Command::OpenExplorer { .. } => "session.open_explorer",
             Command::OpenReview { .. } => "session.open_review",
+            Command::CoReview { .. } => "session.co_review",
+            Command::ReviewBeside { .. } => "session.review_beside",
+            Command::JoinReview { .. } => "session.join_review",
             Command::RenameExplorer { .. } => "session.rename_explorer",
             Command::Delete { .. } => "session.delete",
             Command::DeleteLocal { .. } => "session.delete_local",
@@ -161,9 +184,9 @@ impl Command {
             Command::ListBranches { .. } => "session.list_branches",
             Command::AttachCluster { .. } => "session.attach_cluster",
             Command::DetachCluster { .. } => "session.detach_cluster",
-            Command::SetMaintenance { .. } => "session.set_maintenance",
-            Command::SpawnChild { .. } => "session.spawn_child",
-            Command::RemoveLogEntry { .. } => "session.remove_log_entry",
+            Command::Pin { .. } => "session.pin",
+            Command::Unpin { .. } => "session.unpin",
+            Command::Resume { .. } => "session.resume",
             Command::Place { .. } => "session.place",
         }
     }
@@ -180,17 +203,32 @@ pub fn dispatch(
         Command::OpenExplorer { title } => {
             open_explorer(state, services, spawner, title.as_deref())
         }
-        Command::OpenReview { project, iid } => reviewed(state, services, spawner, &project, iid),
+        Command::OpenReview { project, iid } => {
+            reviewed(state, services, spawner, (&project, iid), Start::default())
+        }
+        Command::CoReview { project, iid } => reviewed(
+            state,
+            services,
+            spawner,
+            (&project, iid),
+            beside(Some(CO_REVIEW)),
+        ),
+        Command::ReviewBeside { project, iid } => {
+            reviewed(state, services, spawner, (&project, iid), beside(None))
+        }
+        Command::JoinReview { project, iid } => joined(state, services, spawner, (&project, iid)),
         Command::RenameExplorer { session, title } => {
             rename_explorer(state, services, spawner, &session, &title)
         }
-        Command::Delete { session } => delete(state, services, spawner, &session, true),
         Command::DeleteLocal { session } => delete_local(state, services, spawner, &session),
-        Command::ForceDelete { session } => force_delete(state, services, spawner, &session),
+        Command::Delete { session } | Command::ForceDelete { session } => {
+            force_delete(state, services, spawner, &session)
+        }
         Command::Select { session } => select(state, services, spawner, &session),
         Command::Open { session } => open(state, services, spawner, &session),
         Command::List => list(services, spawner),
         Command::Close { session } => close(state, services, spawner, &session),
+        Command::Resume { session } => resume(state, spawner, &session),
         Command::AddRepo {
             session,
             name,
@@ -228,6 +266,14 @@ fn worktrees(command: Command, state: &mut AppState, services: &Services, spawne
             section,
             index,
         } => place(state, services, spawner, &session, section, index),
-        other => children::dispatch(other, state, services, spawner),
+        other => clusters::dispatch(other, state, services, spawner),
+    }
+}
+
+/// A session started beside the selection, its agent sent `prompt` first.
+fn beside(prompt: Option<&str>) -> Start {
+    Start {
+        prompt: prompt.map(str::to_string),
+        beside: true,
     }
 }

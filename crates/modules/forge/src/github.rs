@@ -97,6 +97,22 @@ impl Github {
     }
 }
 
+impl Github {
+    /// One Actions job's log, by its run's number.
+    pub async fn job_log(&self, repo: &Repo, job: &str) -> Result<String> {
+        let rest = match self.host.as_str() {
+            "github.com" => "https://api.github.com".to_string(),
+            host => format!("{}/api/v3", groove_types::Forge::root(host)),
+        };
+        let url = format!(
+            "{rest}/repos/{}/{}/actions/jobs/{job}/logs",
+            owner(repo),
+            repo.project
+        );
+        Ok(self.api.beside().text(&url).await?)
+    }
+}
+
 /// Who is asking, as every reply says.
 fn viewer(reply: &serde_json::Value) -> String {
     read::text(&reply["data"]["viewer"]["login"])

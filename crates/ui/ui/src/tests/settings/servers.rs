@@ -8,7 +8,7 @@ use crate::views::settings::Section;
 #[test]
 fn each_server_says_what_it_serves_whether_it_runs_and_switches_off() {
     let (mut app, mut ui) = opened();
-    ui.settings.section = Section::Servers;
+    ui.settings.form.section = Section::Servers;
     app.config.servers = vec![
         ("ty".into(), Some("0.0.89".into())),
         ("yaml-language-server".into(), None),

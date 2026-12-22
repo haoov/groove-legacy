@@ -55,27 +55,29 @@ fn parsed(app: &mut AppState) {
 #[test]
 #[ignore]
 fn time_the_editor_outline_still_and_while_typing() {
-    for classes in [300, 2000] {
-        let mut app = python(classes);
-        let mut ui = on_file();
-        let middle = Caret::new(classes * 3, 8);
-        app.workspace.edit(&Edit::Move(Motion::To(middle)));
-        let still = framed(&mut app, &mut ui, 20, None);
-        let bare = framed(&mut app, &mut ui, 20, Some(&Edit::Insert("y".into())));
-        ui.session.word = Some("x".into());
-        let worded = framed(&mut app, &mut ui, 20, None);
-        let folds = ui.session.folds.entry("src/a.py".into()).or_default();
-        folds
-            .starts
-            .extend((0..classes).step_by(2).map(|at| at * 6));
-        let folded = framed(&mut app, &mut ui, 20, None);
-        let typed = framed(&mut app, &mut ui, 20, Some(&Edit::Insert("y".into())));
-        let broken = framed(&mut app, &mut ui, 20, Some(&Edit::Newline));
-        println!(
-            "{:>6} lines: {still:>10?} still, {bare:>10?} a keystroke unfolded, {worded:>10?} with the word, {folded:>10?} with {} folds, \
+    crate::grid::sound::unchecked(|| {
+        for classes in [300, 2000] {
+            let mut app = python(classes);
+            let mut ui = on_file();
+            let middle = Caret::new(classes * 3, 8);
+            app.workspace.edit(&Edit::Move(Motion::To(middle)));
+            let still = framed(&mut app, &mut ui, 20, None);
+            let bare = framed(&mut app, &mut ui, 20, Some(&Edit::Insert("y".into())));
+            ui.session.word = Some("x".into());
+            let worded = framed(&mut app, &mut ui, 20, None);
+            let folds = ui.session.folds.entry("src/a.py".into()).or_default();
+            folds
+                .starts
+                .extend((0..classes).step_by(2).map(|at| at * 6));
+            let folded = framed(&mut app, &mut ui, 20, None);
+            let typed = framed(&mut app, &mut ui, 20, Some(&Edit::Insert("y".into())));
+            let broken = framed(&mut app, &mut ui, 20, Some(&Edit::Newline));
+            println!(
+                "{:>6} lines: {still:>10?} still, {bare:>10?} a keystroke unfolded, {worded:>10?} with the word, {folded:>10?} with {} folds, \
              {typed:>10?} a keystroke, {broken:>10?} a new line",
-            classes * 6,
-            classes / 2,
-        );
-    }
+                classes * 6,
+                classes / 2,
+            );
+        }
+    });
 }

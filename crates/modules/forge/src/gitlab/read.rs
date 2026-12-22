@@ -1,8 +1,8 @@
 //! What one GitLab reply says, in the same shapes GitHub's reads answer with.
 
 use groove_types::{
-    CiState, CiStatus, Forge, MrApproval, MrDetails, MrNote, MrState, MrThread, NotePosition,
-    ReviewMr, ReviewState, Reviewer, review_for,
+    CiJob, CiStage, CiState, CiStatus, Forge, MrApproval, MrDetails, MrNote, MrState, MrThread,
+    NotePosition, ReviewMr, ReviewState, Reviewer, review_for,
 };
 
 use crate::Snapshot;
@@ -16,7 +16,9 @@ pub(super) fn snapshot(mr: &serde_json::Value, me: &str, host: &str) -> Option<S
         number: iid.to_string(),
         details: details(mr, me),
         ci: ci(mr, host),
-        threads: threads(mr),
+        threads: threads(mr, me),
+        events: super::events::all(mr),
+        revision: groove_types::Revision::next(),
     })
 }
 
@@ -26,6 +28,7 @@ fn details(mr: &serde_json::Value, me: &str) -> MrDetails {
         title: text(&mr["title"]),
         description: text(&mr["description"]),
         author: text(&mr["author"]["username"]),
+        mine: !me.is_empty() && text(&mr["author"]["username"]) == me,
         source_branch: text(&mr["sourceBranch"]),
         target_branch: text(&mr["targetBranch"]),
         state: state(&mr["state"]),
@@ -51,9 +54,8 @@ fn state(value: &serde_json::Value) -> MrState {
     }
 }
 
-/// Every reviewer's verdict, timed by the MR's own last change: it has no time here.
+/// Every reviewer's verdict.
 fn reviewers(mr: &serde_json::Value) -> Vec<Reviewer> {
-    let when = at(&mr["updatedAt"]);
     nodes(&mr["reviewers"])
         .iter()
         .filter_map(|one| {
@@ -61,7 +63,6 @@ fn reviewers(mr: &serde_json::Value) -> Vec<Reviewer> {
             Some(Reviewer {
                 name: text(&one["username"]),
                 state,
-                at: when,
             })
         })
         .collect()
@@ -86,7 +87,24 @@ fn ci(mr: &serde_json::Value, host: &str) -> Option<CiStatus> {
         state: run(status),
         url: page(host, &text(&pipeline["path"])),
         finished_at: at(&pipeline["finishedAt"]),
+        stages: stages(pipeline, host),
     })
+}
+
+/// The pipeline's stages in its order, each with its jobs.
+fn stages(pipeline: &serde_json::Value, host: &str) -> Vec<CiStage> {
+    let job = |one: &serde_json::Value| CiJob {
+        id: text(&one["id"]),
+        name: text(&one["name"]),
+        state: run(&text(&one["status"]).to_ascii_uppercase()),
+        url: page(host, &text(&one["webPath"])),
+    };
+    let stage = |one: &serde_json::Value| CiStage {
+        name: text(&one["name"]),
+        state: run(&text(&one["status"]).to_ascii_uppercase()),
+        jobs: nodes(&one["jobs"]).iter().map(job).collect(),
+    };
+    nodes(&pipeline["stages"]).iter().map(stage).collect()
 }
 
 /// What one of GitLab's pipeline states means for a row.
@@ -108,21 +126,24 @@ fn run(status: &str) -> CiState {
 }
 
 /// Every discussion as a thread. One with no note is not one.
-fn threads(mr: &serde_json::Value) -> Vec<MrThread> {
+fn threads(mr: &serde_json::Value, me: &str) -> Vec<MrThread> {
     nodes(&mr["discussions"])
         .iter()
+        .filter(|one| !super::events::is_system(one))
         .map(|one| MrThread {
             id: text(&one["id"]),
-            notes: notes(one),
+            notes: notes(one, me),
         })
         .filter(|thread| !thread.notes.is_empty())
         .collect()
 }
 
-fn notes(discussion: &serde_json::Value) -> Vec<MrNote> {
+fn notes(discussion: &serde_json::Value, me: &str) -> Vec<MrNote> {
     nodes(&discussion["notes"])
         .iter()
         .map(|note| MrNote {
+            id: text(&note["id"]),
+            mine: !me.is_empty() && text(&note["author"]["username"]) == me,
             author: text(&note["author"]["username"]),
             body: text(&note["body"]),
             created_at: at(&note["createdAt"]).unwrap_or_default(),

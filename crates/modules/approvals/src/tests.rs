@@ -1,4 +1,4 @@
-use groove_types::{Approval, Origin, SessionId, Timestamp};
+use groove_types::{Approval, SessionId};
 
 use crate::{New, Queue};
 
@@ -7,8 +7,6 @@ fn new(session: &str, op: &str) -> New {
         session: SessionId::new(session),
         op: op.to_string(),
         payload: serde_json::json!({ "message": "fix: one" }),
-        origin: Origin::Mcp,
-        at: Timestamp::new(10),
     }
 }
 
@@ -18,8 +16,6 @@ fn said(one: &Approval) -> groove_types::Ask {
         op: one.op.clone(),
         subject: one.payload["message"].as_str().unwrap_or_default().into(),
         text: String::new(),
-        worktree: None,
-        reviewed: false,
     }
 }
 
@@ -27,11 +23,12 @@ fn said(one: &Approval) -> groove_types::Ask {
 fn a_write_waits_until_it_is_resolved() {
     let mut queue: Queue<u32> = Queue::default();
     let approval = queue.queue(new("a", "git_commit"), 7);
-    assert_eq!(queue.len(), 1);
+    assert_eq!(queue.waiting(&SessionId::new("a")).count(), 1);
     let (taken, held) = queue.resolve(&approval.id).expect("the write");
     assert_eq!(held, 7);
     assert_eq!(taken.op, "git_commit");
-    assert!(queue.is_empty(), "it is decided once");
+    let left = queue.waiting(&SessionId::new("a")).count();
+    assert_eq!(left, 0, "it is decided once");
     assert!(queue.resolve(&approval.id).is_none());
 }
 
@@ -62,5 +59,5 @@ fn a_session_that_closes_leaves_nothing_waiting() {
     queue.queue(new("b", "git_push"), 3);
     let dropped = queue.forget(&SessionId::new("a"));
     assert_eq!(dropped.len(), 2, "both are handed back to be failed");
-    assert_eq!(queue.len(), 1);
+    assert_eq!(queue.waiting(&SessionId::new("b")).count(), 1);
 }

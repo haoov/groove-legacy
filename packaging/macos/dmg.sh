@@ -45,7 +45,9 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$out/stage/Applications"
-hdiutil create -volname Groove -srcfolder "$out/stage" -format UDZO -ov "$dmg"
+# hdiutil's own estimate of the volume runs short of the universal binary: size it with margin.
+megabytes=$(($(du -sm "$out/stage" | cut -f1) * 3 / 2 + 20))
+hdiutil create -volname Groove -srcfolder "$out/stage" -size "${megabytes}m" -format UDZO -ov "$dmg"
 
 hdiutil verify "$dmg"
 mount=$(mktemp -d)

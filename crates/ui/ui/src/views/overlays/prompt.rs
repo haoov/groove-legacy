@@ -1,0 +1,192 @@
+//! The band at the command line's foot: the agent's line `›`, Groove's `:` line or its `?` line.
+
+mod commands;
+
+use groove_controllers::AppState;
+use groove_gfx::{Edges, Rect};
+
+use crate::Ui;
+use crate::ctx::Ctx;
+use crate::finder;
+use crate::grid::{Row, Span, paint};
+use crate::hit::read::Typed;
+use crate::hit::{Scroller, Target};
+use crate::palette::line;
+use crate::views::session::Prompt;
+use crate::views::session::agent_pane::{Band, offered};
+use crate::views::session::diff::wrap::{marked, pieces};
+use groove_ui_kit::base::style::Role;
+use groove_ui_kit::base::tokens::Tokens;
+use groove_ui_kit::layout::{Spec, column_in, row_in};
+use groove_ui_kit::shape::band;
+use groove_ui_kit::widgets::Offer;
+
+use self::commands::Listed;
+
+/// The mark and the placeholder of each line.
+const AGENT: (&str, &str) = ("›", "Reply to the agent, or / for commands");
+const GROOVE: (&str, &str) = (":", "A Groove command: noun, verb, arguments");
+const FIND: (&str, &str) = (
+    "?",
+    "A source: file, grep, commit, session, worktree, ns, kind",
+);
+
+fn marks(ui: &Ui) -> (&'static str, &'static str) {
+    match ui.agent.band {
+        Band::Agent => AGENT,
+        Band::Command => GROOVE,
+        Band::Find => FIND,
+    }
+}
+
+/// How tall the band's line stands in a drawer `wide`: a `cell` row per wrapped row.
+pub fn tall(tokens: &Tokens, (cell, advance, wide): (f32, f32, f32), ui: &Ui) -> f32 {
+    let cols = columns(tokens, advance, wide);
+    let rows = pieces(&ui.agent.line().text(), cols).len();
+    (rows.max(1) + 1) as f32 * cell + tokens.sm * 2.0
+}
+
+/// The columns the typed text wraps at in a drawer `wide`, after its mark.
+fn columns(tokens: &Tokens, advance: f32, wide: f32) -> usize {
+    let room = wide - tokens.sm * 2.0 - advance * 2.0;
+    (room / advance).floor().max(1.0) as usize
+}
+
+/// The agent's line across the command line's foot, while it stands open.
+pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui, _open: f32) {
+    let (drawer, tall) = (ctx.app.layout.manual, ctx.app.layout.band);
+    if tall <= 0.0 || drawer.is_empty() || app.session.selected.is_none() {
+        return;
+    }
+    let foot = Spec::tall(ctx.tokens.bar);
+    let [over, rect, _] = column_in(drawer, [Spec::fill(), Spec::tall(tall), foot]);
+    let line = ctx.cell.height;
+    ctx.layer();
+    if over.h > 0.0 {
+        crate::views::session::foot_band(ctx, rect);
+    }
+    ctx.hit(rect, Target::Prompt);
+    let focused = ui.on_line();
+    let inside = above(ctx, app, ui, rect.pad(Edges::all(ctx.tokens.sm)));
+    let (sign, empty) = marks(ui);
+    let mark = Spec::wide(ctx.cell.width * 2.0);
+    let [glyph, room] = row_in(inside, [mark, Spec::fill()]);
+    let mark = Row::of(vec![Span::thin(sign, Role::Accent)]);
+    paint(ctx, band(glyph, 0.0, line), &mark);
+    let prompt = ui.agent.line();
+    let cols = columns(&ctx.tokens, ctx.cell.width, rect.w);
+    let rows = pieces(&prompt.text(), cols);
+    let shown = ((room.h / line).floor() as usize).max(1);
+    if prompt.is_empty() {
+        let hint = Row::of(vec![Span::thin(empty, Role::Faint)]);
+        paint(ctx, band(room, 0.0, line), &hint);
+    }
+    let scroll = scrolled(prompt, &rows, (shown.min(rows.len()), line));
+    let typed = typed(ctx, prompt, (room, scroll), (&rows, focused));
+    let extent = rows.len().saturating_sub(shown) as f32 * line;
+    ctx.app.hits.scrolls(Scroller::Prompt, extent);
+    ctx.app.hits.typing(typed);
+}
+
+/// Groove's row and the `/` offers at the top of `inside`; what is left under them.
+fn above(ctx: &mut Ctx, app: &AppState, ui: &Ui, inside: Rect) -> Rect {
+    let line = ctx.cell.height;
+    let gap = ctx.tokens.xs;
+    let listed = listed(app, ui, (line, gap));
+    let [told, list, rest] =
+        column_in(inside, [Spec::tall(line), Spec::tall(listed), Spec::fill()]);
+    let [list, _] = column_in(list, [Spec::fill(), Spec::tall(gap)]);
+    let selected = app.session.selected.as_ref();
+    if let Some(shell) = selected.and_then(|one| app.shell.shell(one)) {
+        crate::grid::paint(ctx, told, &crate::views::session::told(shell, app));
+    }
+    listing(app, ui, |listed| {
+        commands::draw(ctx, (list, line), &listed, ui.agent.offered)
+    });
+    rest
+}
+
+/// What the band lists, handed to `with`: the `:` or `?` line's rows, or the `/` offers.
+fn listing<R>(app: &AppState, ui: &Ui, with: impl FnOnce(Listed) -> R) -> R {
+    let rows: Vec<(String, String)> = match ui.agent.band {
+        Band::Command => line::rows(app, &ui.agent.command.text())
+            .into_iter()
+            .map(|one| (one.name, one.detail))
+            .collect(),
+        Band::Find => finder::line::rows(app, &ui.recent, &ui.agent.find.text())
+            .into_iter()
+            .map(|one| (one.name, one.detail))
+            .collect(),
+        Band::Agent => return offers(app, ui, with),
+    };
+    let offers = rows.iter().map(|(label, detail)| Offer { label, detail });
+    with(Listed {
+        offers: offers.collect(),
+        own: 0,
+        sign: "",
+    })
+}
+
+fn offers<R>(app: &AppState, ui: &Ui, with: impl FnOnce(Listed) -> R) -> R {
+    let (offers, own) = offered::grouped(app, ui);
+    with(Listed {
+        offers,
+        own,
+        sign: "/",
+    })
+}
+
+/// How tall the `/` offers stand in the band, gap included.
+pub fn listed(app: &AppState, ui: &Ui, (row, gap): (f32, f32)) -> f32 {
+    match listing(app, ui, |listed| commands::rows(&listed, ui.agent.offered)) {
+        0 => 0.0,
+        rows => rows as f32 * row + gap,
+    }
+}
+
+/// How far the rows scroll: as the wheel left them, or to keep the caret in sight.
+fn scrolled(prompt: &Prompt, rows: &[(usize, usize, usize)], (shown, line): (usize, f32)) -> f32 {
+    let extent = rows.len().saturating_sub(shown) as f32 * line;
+    let mut scroll = prompt.scroll;
+    if prompt.follow {
+        let caret = prompt.input.caret();
+        let at = rows
+            .iter()
+            .rposition(|&(on, start, _)| on == caret.line && start <= caret.column)
+            .unwrap_or_default() as f32;
+        let fewest = (at + 1.0) * line - shown as f32 * line;
+        scroll = scroll.min(at * line).max(fewest);
+    }
+    scroll.clamp(0.0, extent)
+}
+
+/// The rows in sight, each with what is held on it and the caret where the keys are.
+fn typed(
+    ctx: &mut Ctx,
+    prompt: &Prompt,
+    (inside, scroll): (Rect, f32),
+    (rows, focused): (&[(usize, usize, usize)], bool),
+) -> Typed {
+    let line = ctx.cell.height;
+    let mut drawn = Vec::new();
+    ctx.clipped(inside, |ctx| {
+        for (at, &piece) in rows.iter().enumerate() {
+            let top = at as f32 * line - scroll;
+            if top + line <= 0.0 || top >= inside.h {
+                continue;
+            }
+            let span = band(inside, top, line);
+            let (body, caret, held) = marked(prompt.input.buffer(), piece);
+            let mut typed = Row::of(vec![Span::thin(body, Role::Text)]);
+            typed.caret = caret.filter(|_| focused);
+            typed.block = prompt.input.normal();
+            typed.selected = held.map(|(from, to, past)| (from, to + usize::from(past)));
+            paint(ctx, span, &typed);
+            drawn.push((span, piece));
+        }
+    });
+    Typed {
+        rows: drawn,
+        scroll,
+    }
+}

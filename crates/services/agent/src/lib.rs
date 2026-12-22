@@ -1,53 +1,59 @@
-//! The agent capability: each session's agent and its asks.
+//! The agent capability: each session's agent, its conversation and its asks.
 
+mod asks;
+mod chat;
 mod files;
 pub(crate) mod launch;
-mod listed;
+mod streamed;
 
 #[cfg(test)]
 mod tests;
 
-use groove_types::{
-    AgentStatus, Approval, ApprovalId, Error, HookKind, SessionActivity, SessionId, Timestamp,
-    ToolCall,
-};
+use groove_types::{AgentStatus, Error, SessionActivity, SessionId, Timestamp};
 
-pub use groove_agent_launch::{forget, fresh, hand_over};
-pub use groove_approvals::{New as NewAsk, Queue};
-pub use groove_hooks::{Post, Receiver};
-pub use groove_mcp::{Answer, Call, Reply, Server};
-pub use groove_terminal::{Hooks, PtySpec, Select, Terminal};
-pub use groove_tools as tools;
-pub use groove_types::Screen;
-
-/// The tool Claude calls to put a question to the user.
-const ASKS_THE_USER: &str = "AskUserQuestion";
+pub use chat::follower;
 pub use files::Held;
+pub use groove_agent_launch::{forget, transcript, transcript_file};
+pub use groove_agent_stream::{Heard as StreamHeard, Hooks as StreamHooks, Stream};
+pub use groove_approvals::New as NewAsk;
+use groove_approvals::Queue;
+pub use groove_mcp::{Answer, Call, Reply, Server};
 pub use groove_sync::Turn;
-pub use launch::{LaunchPaths, launch, palette};
+pub use groove_tools as tools;
+pub use groove_transcript::Heeded;
+pub use launch::{LaunchPaths, launch};
 
-/// One session's agent. `terminal` is `None` when the launch failed.
+/// One session's agent, headless on its stream; none when the launch failed.
 #[derive(Debug)]
 pub struct Agent {
-    pub terminal: Option<Terminal>,
+    pub stream: Option<Stream>,
+    /// The tools the agent waits to be let run.
+    pub permissions: Vec<groove_types::chat::Permission>,
+    /// The commands the agent's prompt takes after `/`.
+    pub commands: Vec<groove_types::chat::Slash>,
+    /// How much of the plan the agent's stream says is used.
+    pub limits: groove_types::chat::Limits,
+    /// How many tokens each model the agent used can hold.
+    pub windows: Vec<(String, u64)>,
     pub activity: SessionActivity,
-    /// When this agent was launched, which says whether a skill is newer than it.
-    pub started_at: Timestamp,
-    /// Which launch of its session it is, as `State::launch` numbered it.
+    /// Which launch of its session it is, as `State::next_launch` numbered it.
     pub launch: u64,
 }
 
 /// The `agent` slice of `AppState`.
 #[derive(Debug, Default)]
 pub struct State {
-    pub agents: Vec<(SessionId, Agent)>,
+    pub agents: groove_types::Stamped<Vec<(SessionId, Agent)>>,
     /// The launches numbered so far.
     launches: u64,
     /// The launch each session waits on.
     pending: Vec<(SessionId, u64)>,
     /// The writes waiting on the user, each holding the answer it owes its agent.
-    asks: Queue<Reply>,
+    asks: groove_types::Stamped<Queue<Reply>>,
     writes: Vec<files::Line>,
+    chats: Vec<(SessionId, chat::Followed)>,
+    /// The model each session's agent was switched to, kept while it sleeps.
+    models: Vec<(SessionId, String)>,
 }
 
 impl State {
@@ -58,35 +64,35 @@ impl State {
             .map(|(_, a)| a)
     }
 
-    pub fn terminal(&self, session: &SessionId) -> Option<&Terminal> {
-        self.agent(session)?.terminal.as_ref()
-    }
-
-    /// Every running agent in these colours.
-    pub fn recolor(&self, palette: groove_types::AnsiPalette) {
-        let running = self.agents.iter().filter_map(|(_, a)| a.terminal.as_ref());
-        running.for_each(|one| one.recolor(palette));
+    /// The revision of the agents and the writes they wait on.
+    pub fn stamp(&self) -> (u64, u64) {
+        (self.agents.stamp(), self.asks.stamp())
     }
 
     pub fn activity(&self, session: &SessionId) -> Option<&SessionActivity> {
         self.agent(session).map(|a| &a.activity)
     }
 
+    /// The status `id`'s agent stands in, when it has one.
+    pub fn status(&self, id: &SessionId) -> Option<AgentStatus> {
+        self.activity(id).map(|one| one.status.clone())
+    }
+
     /// The number the next launch of `session` goes by, which its exit carries; the one it waits on.
-    pub fn launch(&mut self, session: &SessionId) -> u64 {
+    pub fn next_launch(&mut self, session: &SessionId) -> u64 {
         self.launches += 1;
         self.pending.retain(|(id, _)| id != session);
         self.pending.push((session.clone(), self.launches));
         self.launches
     }
 
-    /// The launch's result, on the row; a terminal no row takes, or one it displaces, comes back to end.
+    /// The launch's result, on the row; a stream no row takes, or one it displaces, comes back to end.
     pub fn started(
         &mut self,
         (session, launch): (SessionId, u64),
-        result: Result<Terminal, Error>,
+        result: Result<Stream, Error>,
         now: Timestamp,
-    ) -> Option<Terminal> {
+    ) -> Option<Stream> {
         let awaited = self
             .pending
             .iter()
@@ -95,56 +101,47 @@ impl State {
             return result.ok();
         }
         self.pending.retain(|(id, _)| id != &session);
-        let (terminal, status) = match result {
-            Ok(terminal) => (Some(terminal), AgentStatus::Idle),
+        let (stream, status) = match result {
+            Ok(stream) => (Some(stream), AgentStatus::Idle),
             Err(e) => (None, AgentStatus::Error { message: e.message }),
         };
         let agent = Agent {
-            terminal,
+            stream,
+            permissions: Vec::new(),
+            commands: Vec::new(),
+            limits: Default::default(),
+            windows: Vec::new(),
             activity: activity(status, now),
-            started_at: now,
             launch,
         };
-        let displaced = self.end(&session).and_then(|one| one.terminal);
-        self.agents.push((session, agent));
+        let displaced = self.sleep(&session).and_then(|one| one.stream);
+        self.agents.push((session.clone(), agent));
         displaced
     }
 
-    /// Removes the agent and any launch it waits on; the caller ends its terminal.
+    /// Removes the agent, its conversation and its model; the caller ends its stream.
     pub fn end(&mut self, session: &SessionId) -> Option<Agent> {
+        self.unfollow(session);
+        self.models.retain(|(id, _)| id != session);
+        self.sleep(session)
+    }
+
+    /// Removes the agent but keeps its conversation on screen; the caller ends its stream.
+    pub fn sleep(&mut self, session: &SessionId) -> Option<Agent> {
         self.pending.retain(|(id, _)| id != session);
         let at = self.agents.iter().position(|(id, _)| id == session)?;
         Some(self.agents.remove(at).1)
     }
 
-    /// One write on the queue, and on the row that asks for it.
-    pub fn asked(&mut self, new: NewAsk, reply: Reply) -> Approval {
-        let session = new.session.clone();
-        let approval = self.asks.queue(new, reply);
-        self.told(&session);
-        approval
+    /// Whether a launch of the session's agent is on its way.
+    pub fn launching(&self, session: &SessionId) -> bool {
+        self.pending.iter().any(|(id, _)| id == session)
     }
 
-    /// The cluster write that session waits on, which it answers before anything else.
-    pub fn reviewed(&self, session: &SessionId) -> Option<&Approval> {
-        self.asks
-            .waiting(session)
-            .find(|one| groove_tools::reviewed(&one.op))
-    }
-
-    /// The write one id names, taken off the queue and off the row.
-    pub fn resolved(&mut self, id: &ApprovalId) -> Option<(Approval, Reply)> {
-        let taken = self.asks.resolve(id)?;
-        let session = taken.0.session.clone();
-        self.told(&session);
-        Some(taken)
-    }
-
-    /// Every write of a session, taken off the queue for the caller to refuse.
-    pub fn forget_asks(&mut self, session: &SessionId) -> Vec<(Approval, Reply)> {
-        let dropped = self.asks.forget(session);
-        self.told(session);
-        dropped
+    /// The model the session's agent was last switched to.
+    pub fn model(&self, session: &SessionId) -> Option<&str> {
+        let kept = self.models.iter().find(|(id, _)| id == session);
+        kept.map(|(_, model)| model.as_str())
     }
 
     /// The user looked at the session: a finished turn is no longer news.
@@ -157,38 +154,19 @@ impl State {
         }
         activity.seen_at = Some(now);
     }
-
-    /// The row says what the queue holds.
-    fn told(&mut self, session: &SessionId) {
-        let asks = self.asks.asks(session, ask_of);
-        if let Some(activity) = self.activity_mut(session) {
-            activity.asks = asks;
-        }
-    }
-
-    fn activity_mut(&mut self, session: &SessionId) -> Option<&mut SessionActivity> {
-        self.agents
-            .iter_mut()
-            .find(|(id, _)| id == session)
-            .map(|(_, a)| &mut a.activity)
-    }
 }
 
 pub(crate) fn activity(status: AgentStatus, now: Timestamp) -> SessionActivity {
     SessionActivity {
         status,
-        tool: None,
-        asks: Vec::new(),
         changed_at: now,
         seen_at: None,
     }
 }
 
-/// The reader thread, the hook receiver and the agent's PTY speak here.
+/// The agent's stream and the transcript's follower speak here.
 #[derive(Debug)]
 pub enum Event {
-    /// The terminal's grid changed; the pane redraws.
-    Damaged { session: SessionId },
     /// The process of one launch ended; a launch since then is not its to mark.
     Exited {
         session: SessionId,
@@ -196,17 +174,25 @@ pub enum Event {
         code: u32,
         at: Timestamp,
     },
-    Hook {
+    /// One read of the session's transcript.
+    Heard {
         session: SessionId,
-        kind: HookKind,
-        tool: Option<ToolCall>,
+        transcript: std::path::PathBuf,
+        heard: Vec<groove_types::chat::Heard>,
+    },
+    /// Words sent from Groove's own prompt.
+    Said { session: SessionId, text: String },
+    /// What one launch's stream told beside its transcript.
+    Streamed {
+        session: SessionId,
+        launch: u64,
+        heard: StreamHeard,
         at: Timestamp,
     },
 }
 
 pub fn apply(state: &mut State, event: Event) {
     match event {
-        Event::Damaged { .. } => {}
         Event::Exited {
             session,
             launch,
@@ -221,49 +207,17 @@ pub fn apply(state: &mut State, event: Event) {
                 activity.changed_at = at;
             }
         }
-        Event::Hook {
+        Event::Heard {
             session,
-            kind,
-            tool,
+            transcript,
+            heard,
+        } => state.heard(&session, &transcript, heard),
+        Event::Said { session, text } => state.echoed(&session, text),
+        Event::Streamed {
+            session,
+            launch,
+            heard,
             at,
-        } => {
-            if let Some(activity) = state.activity_mut(&session) {
-                hook(activity, kind, tool, at);
-            }
-        }
-    }
-}
-
-/// What a hook says the agent is doing; a question or a prompt waits on the user.
-fn hook(activity: &mut SessionActivity, kind: HookKind, tool: Option<ToolCall>, at: Timestamp) {
-    let asks = tool.as_ref().is_some_and(|one| one.name == ASKS_THE_USER);
-    let status = match kind {
-        HookKind::SessionStart => AgentStatus::Idle,
-        HookKind::PreToolUse if asks => AgentStatus::Asking,
-        HookKind::UserPromptSubmit | HookKind::PreToolUse | HookKind::PostToolUse => {
-            AgentStatus::Working
-        }
-        HookKind::Stop => AgentStatus::Done { seen: false },
-        HookKind::Notification => AgentStatus::Asking,
-    };
-    activity.tool = match kind {
-        HookKind::PreToolUse => tool,
-        _ => None,
-    };
-    if activity.status != status {
-        activity.changed_at = at;
-    }
-    activity.status = status;
-}
-
-/// A queued write as the rail and the review sheet say it.
-fn ask_of(one: &groove_types::Approval) -> groove_types::Ask {
-    groove_types::Ask {
-        id: one.id.clone(),
-        op: one.op.clone(),
-        subject: groove_tools::subject(&one.op, &one.payload),
-        text: groove_tools::said(&one.op, &one.payload),
-        worktree: groove_tools::acts_in(&one.payload).map(groove_types::WorktreeId::new),
-        reviewed: groove_tools::reviewed(&one.op),
+        } => streamed::heard(state, (&session, launch), heard, at),
     }
 }

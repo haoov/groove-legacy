@@ -7,7 +7,7 @@ use groove_controllers::config_service::SignIn;
 use groove_types::Tool;
 use groove_ui_kit::base::style::Role;
 
-use super::{Row, Section, Value, grouped};
+use super::{Row, Section, grouped, stated};
 use crate::hit::Target;
 
 pub(super) fn setup(app: &AppState) -> Vec<Row> {
@@ -60,11 +60,11 @@ fn paths(app: &AppState) -> Vec<Row> {
 
 /// The way to Providers while no task source is set up.
 fn providers() -> Row {
-    let next = Value::State {
-        shown: "no task source · Notion or GitHub".into(),
-        role: Role::Attention,
-        act: Some(("open", Target::SettingsSection(Section::Providers))),
-    };
+    let next = stated(
+        "no task source · Notion or GitHub".into(),
+        Role::Attention,
+        Some(("open", Target::SettingsSection(Section::Providers))),
+    );
     Row::new(
         Section::Setup,
         "providers",
@@ -120,7 +120,7 @@ fn checked(app: &AppState) -> Row {
         Section::Setup,
         "check",
         "environment tools programs",
-        Value::State { shown, role, act },
+        stated(shown, role, act),
     )
 }
 
@@ -144,7 +144,7 @@ fn tool(one: &Tool, signing_in: bool) -> Row {
         Section::Setup,
         one.name,
         one.purpose,
-        Value::State { shown, role, act },
+        stated(shown, role, act),
     )
 }
 

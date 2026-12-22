@@ -41,7 +41,7 @@ fn no_kubeconfig_is_no_context_and_no_error() {
         &spawner,
     );
     spawner.drain(&mut state, &services);
-    assert_eq!(state.cluster.found, Some(Vec::new()));
+    assert_eq!(*state.cluster.found, Some(Vec::new()));
     assert!(state.errors.is_empty());
 }
 
@@ -208,10 +208,10 @@ fn a_session_s_clusters_are_written_in_the_order_they_changed_whichever_job_runs
         let attach = Cmd::Session(Session::AttachCluster { session, attached });
         dispatch(attach, &mut state, &services, &held);
     }
-    let jobs = held.take();
-    for job in jobs.into_iter().rev() {
-        spawner.block_on(job)(&mut state, &services, &spawner);
-    }
+    let [first, second]: [_; 2] = held.take().try_into().ok().expect("two writes");
+    let (later, earlier) = spawner.block_on(async { tokio::join!(second, first) });
+    earlier(&mut state, &services, &spawner);
+    later(&mut state, &services, &spawner);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     let stored = spawner.block_on(services.session.contents(&session));
     assert_eq!(stored.expect("contents").clusters, [on(Some("shop"))]);
@@ -299,4 +299,72 @@ fn a_settings_scan_asked_while_a_read_runs_still_checks_every_added_context() {
     assert!(state.cluster.scanning);
     dispatch(scan(), &mut state, &services, &spawner);
     assert!(state.cluster.checking("kind"));
+}
+
+#[test]
+fn a_pinned_list_comes_back_with_its_session_and_an_unpinned_one_does_not() {
+    use crate::session::Command as Session;
+    use groove_types::{Attached, Pin};
+    let (_home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    let run = |state: &mut crate::AppState, command| {
+        dispatch(command, state, &services, &spawner);
+        spawner.drain(state, &services);
+    };
+    run(
+        &mut state,
+        Cmd::Session(Session::OpenExplorer { title: None }),
+    );
+    let session = state.session.selected.clone().expect("the explorer");
+    let shop = Attached {
+        context: "kind".into(),
+        namespace: Some("shop".into()),
+    };
+    let kind = groove_types::KubeKind {
+        group: String::new(),
+        version: "v1".into(),
+        kind: "Pod".into(),
+        plural: "pods".into(),
+        namespaced: true,
+        watchable: true,
+        short_names: Vec::new(),
+    };
+    let pods = Pin::new(&kind, [shop.clone()]);
+    let whole = Pin::new(
+        &kind,
+        [
+            shop.clone(),
+            Attached {
+                namespace: None,
+                ..shop
+            },
+        ],
+    );
+    for pin in [pods.clone(), whole.clone(), pods.clone()] {
+        let session = session.clone();
+        run(&mut state, Cmd::Session(Session::Pin { session, pin }));
+    }
+    let unpin = Session::Unpin {
+        session: session.clone(),
+        pin: whole,
+    };
+    run(&mut state, Cmd::Session(unpin));
+    let held = |state: &crate::AppState| state.session.get(&session).map(|one| one.pins.clone());
+    assert_eq!(held(&state), Some(vec![pods.clone()]));
+    let close = Session::Close {
+        session: session.clone(),
+    };
+    run(&mut state, Cmd::Session(close));
+    assert_eq!(held(&state), None, "the rail let it go");
+    let open = Session::Open {
+        session: session.clone(),
+    };
+    run(&mut state, Cmd::Session(open));
+    crate::tests::fixture::until(&spawner, &services, &mut state, |state| {
+        state
+            .session
+            .get(&session)
+            .is_some_and(|one| !one.pins.is_empty())
+    });
+    assert_eq!(held(&state), Some(vec![pods]));
+    assert!(state.errors.is_empty(), "{:?}", state.errors);
 }

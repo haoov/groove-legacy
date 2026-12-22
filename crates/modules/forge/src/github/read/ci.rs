@@ -1,6 +1,6 @@
 //! The checks on the last commit, reduced to one state for the row.
 
-use groove_types::{CiState, CiStatus, Timestamp};
+use groove_types::{CiJob, CiStage, CiState, CiStatus, Timestamp};
 
 use super::reviews::nodes;
 use super::{at, text};
@@ -25,7 +25,40 @@ pub(super) fn status(pr: &serde_json::Value) -> Option<CiStatus> {
             false => shown.url.clone(),
         },
         finished_at: shown.at,
+        stages: workflows(&nodes(&rollup["contexts"])),
     })
+}
+
+/// Each workflow as a stage, its check runs as its jobs, in the order they first appear.
+fn workflows(contexts: &[serde_json::Value]) -> Vec<CiStage> {
+    let mut out: Vec<CiStage> = Vec::new();
+    for one in contexts
+        .iter()
+        .filter(|one| one["__typename"] == "CheckRun")
+    {
+        let workflow = text(&one["checkSuite"]["workflowRun"]["workflow"]["name"]);
+        let job = CiJob {
+            id: one["databaseId"]
+                .as_i64()
+                .map(|id| id.to_string())
+                .unwrap_or_default(),
+            name: text(&one["name"]),
+            state: check(one).state,
+            url: text(&one["detailsUrl"]),
+        };
+        match out.iter_mut().find(|stage| stage.name == workflow) {
+            Some(stage) => {
+                stage.state = stage.state.worst(job.state);
+                stage.jobs.push(job);
+            }
+            None => out.push(CiStage {
+                name: workflow,
+                state: job.state,
+                jobs: vec![job],
+            }),
+        }
+    }
+    out
 }
 
 /// A check run reports a status and a conclusion; a commit status reports a state.

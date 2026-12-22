@@ -164,6 +164,22 @@ fn a_file_is_read_as_the_worktree_holds_it() {
 }
 
 #[test]
+fn a_path_out_of_the_worktree_or_an_option_as_commit_is_refused() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    fixture::pooled_clone(home.path());
+    let (id, worktree, _) = changed(&mut state, &services, &spawner);
+
+    for asks in [
+        json!({ "worktree_id": worktree, "path": "/etc/passwd" }),
+        json!({ "worktree_id": worktree, "path": "../../x" }),
+        json!({ "worktree_id": worktree, "path": "a.txt", "commit": "--output=/tmp/x" }),
+    ] {
+        let answer = asked(&mut state, &services, &spawner, &id, "read_file", asks);
+        assert!(answer.failed, "{}", answer.text);
+    }
+}
+
+#[test]
 fn a_worktree_no_session_holds_is_refused() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     fixture::pooled_clone(home.path());
@@ -233,48 +249,6 @@ fn the_skills_a_session_is_offered_are_the_ones_for_its_kind() {
     assert!(
         !ids.contains(&"groove:save-task"),
         "an explorer has no task to land: {ids:?}"
-    );
-}
-
-#[test]
-fn the_agent_writes_a_skill_of_the_users_own_and_reads_it_back() {
-    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    fixture::pooled_clone(home.path());
-    let dir = worktree(&mut state, &services, &spawner);
-    assert!(!dir.is_empty());
-    let id = state.session.selected.clone().expect("a session");
-    crate::tests::fixture::auto_approve(&mut state, &id);
-    crate::agent::skills::list(&mut state, &spawner);
-    spawner.drain(&mut state, &services);
-
-    let body = "---\ndescription: Ship it.\ngroove-label: ship it\n---\n\nDo it.\n";
-    let wrote = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "save_user_skill",
-        json!({ "name": "ship-it", "body": body }),
-    );
-    assert!(!wrote.failed, "{}", wrote.text);
-    assert!(wrote.text.contains("user:ship-it"), "{}", wrote.text);
-
-    let read = asked(
-        &mut state,
-        &services,
-        &spawner,
-        id.as_str(),
-        "read_user_skill",
-        json!({ "name": "ship-it" }),
-    );
-    assert_eq!(read.text, body);
-    assert!(
-        state
-            .skill
-            .skills
-            .iter()
-            .any(|one| one.id == "user:ship-it"),
-        "the list holds it at once"
     );
 }
 
@@ -372,57 +346,6 @@ fn a_template_asked_of_a_source_that_is_not_set_up_is_refused() {
 }
 
 #[test]
-fn the_notes_left_on_the_session_are_read_back_with_their_ids() {
-    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    fixture::pooled_clone(home.path());
-    let (id, worktree, _) = changed(&mut state, &services, &spawner);
-    crate::tests::fixture::auto_approve(&mut state, &groove_types::SessionId::new(&id));
-    let note =
-        json!({ "worktree_id": worktree, "path": "a.txt", "line": 1, "content": "issue: one" });
-    asked(
-        &mut state,
-        &services,
-        &spawner,
-        &id,
-        "create_annotation",
-        note,
-    );
-    fixture::until(&spawner, &services, &mut state, |s| {
-        !s.delivery
-            .notes_of(&groove_types::SessionId::new(&id))
-            .unwrap_or_default()
-            .is_empty()
-    });
-
-    let answer = asked(
-        &mut state,
-        &services,
-        &spawner,
-        &id,
-        "get_annotations",
-        json!({}),
-    );
-    let notes = said(&answer)["annotations"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    assert_eq!(notes.len(), 1, "{notes:?}");
-    assert_eq!(
-        notes[0]["id"],
-        state
-            .delivery
-            .notes_of(&groove_types::SessionId::new(&id))
-            .unwrap_or_default()[0]
-            .id
-            .as_str()
-    );
-    assert_eq!(
-        notes[0]["content"], "issue (agent): one",
-        "the agent's own note says so"
-    );
-}
-
-#[test]
 fn the_forge_reads_name_a_worktree_of_an_open_session() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     fixture::pooled_clone(home.path());
@@ -433,4 +356,30 @@ fn the_forge_reads_name_a_worktree_of_an_open_session() {
         let answer = asked(&mut state, &services, &spawner, id.as_str(), tool, args);
         assert!(answer.failed, "{tool}: {}", answer.text);
     }
+}
+
+#[test]
+fn pull_repo_fast_forwards_the_clone_it_names() {
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    let clone = fixture::pooled_clone(home.path());
+    let seed = home.path().join("seed");
+    std::fs::write(seed.join("a.txt"), "two\n").unwrap();
+    fixture::sh(&seed, &["commit", "-am", "second"]);
+    fixture::sh(&seed, &["push", "origin", "main"]);
+    worktree(&mut state, &services, &spawner);
+    let id = state.session.selected.clone().unwrap();
+
+    let answer = asked(
+        &mut state,
+        &services,
+        &spawner,
+        id.as_str(),
+        "pull_repo",
+        json!({ "repo": "kiwi" }),
+    );
+    assert_eq!(said(&answer)["repo"], "gitlab.example.com/g/kiwi");
+    assert_eq!(
+        std::fs::read_to_string(clone.join("a.txt")).unwrap(),
+        "two\n"
+    );
 }

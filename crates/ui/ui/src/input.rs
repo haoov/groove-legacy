@@ -1,10 +1,15 @@
 //! Keys and clicks to commands; the agent pane takes every key but the app ring, copy, file search and paste.
 
+mod answer;
+pub(crate) mod ask;
+mod drift;
+pub(crate) mod finding;
 pub(crate) mod follow;
 mod keys;
 mod paste;
 mod pointer;
 mod rest;
+mod reveal;
 mod scroll;
 mod selection;
 mod typed;
@@ -18,7 +23,16 @@ use groove_ui_kit::base::ctx::Metrics;
 pub use follow::{follow, land};
 pub use keys::encode;
 pub use paste::{Aim, aim};
-pub use rest::{hovering, pointed, rest, resting, word};
+pub use rest::{hovering, pointed, rest, resting, shelled, word};
+pub use reveal::reveal;
+
+/// Whether a session field holds the keys and types.
+pub(crate) use keys::slash::typed as slashed;
+pub(crate) use typed::input_of;
+
+pub(crate) fn field_typed(ui: &Ui, app: &AppState) -> bool {
+    typed::keyed(ui, app).is_some()
+}
 
 /// A key as the ui reads it, free of the window library's types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,12 +154,23 @@ pub fn handle(
                     out.extend(selection::let_go(ui, app, grid, hits, metrics))
                 }
                 Some(Held::Selecting(grid)) => out.extend(selection::copied(app, grid)),
+                Some(Held::Reading) => out.extend(pointer::read_out(ui, hits)),
                 _ => {}
             }
             out
         }
         Input::Scroll { x, y, delta } => scroll::scroll((x, y), delta, ui, app, hits, metrics),
     }
+}
+
+/// Whether a popup or the agent's permission card takes Enter now.
+pub fn asks(ui: &Ui, app: &AppState) -> bool {
+    let card = app
+        .session
+        .selected
+        .as_ref()
+        .is_some_and(|session| !app.agent.permissions(session).is_empty());
+    ui.asking().is_some() || card
 }
 
 /// The row under the pointer. True when it changed, and the window must redraw.
@@ -163,6 +188,8 @@ pub fn cursor(ui: &Ui, hits: &Hits, x: f32, y: f32) -> Cursor {
         Some(Held::Edge(drag)) if drag.edge.upright() => Cursor::ColResize,
         Some(Held::Edge(_)) => Cursor::RowResize,
         Some(Held::Column(_)) => Cursor::ColResize,
+        Some(Held::PaneRule(_, true)) => Cursor::ColResize,
+        Some(Held::PaneRule(_, false)) => Cursor::RowResize,
         _ => hits.cursor_at(x, y),
     }
 }
@@ -170,48 +197,25 @@ pub fn cursor(ui: &Ui, hits: &Hits, x: f32, y: f32) -> Cursor {
 /// What a palette row asks of the window, done as its chord or its click would.
 pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     use crate::palette::Act;
-    use crate::views::session::{Noting, Pane, Tab};
+    use crate::views::session::View;
     match act {
         Act::Key(action) => return keys::run(action, ui, app),
-        Act::View(view) => {
-            ui.session.view = view;
-            ui.session.tab = Tab::Diff;
+        Act::Layout(view) => {
+            ui.session.layout = view;
+            ui.session.bring(View::Diff);
         }
-        Act::Mode(mode) => {
-            ui.session.tab = Tab::Diff;
+        Act::Against(mode) => {
+            ui.session.bring(View::Diff);
             let set = groove_controllers::workspace::Command::SetMode { mode };
             return vec![Command::Workspace(set)];
         }
-        Act::Note => {
-            let Some(open) = app.workspace.active() else {
-                return Vec::new();
-            };
-            let line = open.new.caret().line as u32;
-            let anchor = groove_types::Anchor::line(open.path.clone(), line);
-            ui.session.noting = Some(Noting::new(anchor));
-            ui.focus = crate::Focus::Workspace;
-        }
-        Act::Notes(showing) => {
-            ui.session.pane = Pane::Notes;
-            ui.session.showing = showing;
-            ui.session.folded = false;
-        }
-        Act::Examine(id) => ui.examine(id),
-        Act::Kind(value) => {
-            let open = app.session.selected();
-            let kind = open.and_then(|open| crate::palette::kind_chosen(app, open, &value));
-            let held = &mut ui.session.resources;
-            (held.kind, held.scroll, held.showing) = (kind.or(held.kind.take()), 0.0, None);
-            ui.surface = crate::Surface::Session;
-            ui.session.tab = Tab::Resources;
-            ui.focus = crate::Focus::Workspace;
-        }
         Act::Open(path) => {
-            ui.session.tab = Tab::Files;
-            ui.focus = crate::Focus::Workspace;
+            ui.session.bring(View::Files);
+            ui.focus = crate::Focus::Middle;
             let open = groove_controllers::workspace::Command::OpenFile { path, at: None };
             return vec![Command::Workspace(open)];
         }
+        Act::Split(_) => {}
     }
     Vec::new()
 }

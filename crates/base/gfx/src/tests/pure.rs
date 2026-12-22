@@ -60,7 +60,7 @@ fn a_rect_becomes_a_scissor_clamped_to_the_surface() {
 fn frame_clips_nest_and_layers_stack() {
     let mut frame = Frame::new(Size::new(100, 100), Color::BLACK);
     let style = TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight: Weight::Regular,
         size: 12.0,
         color: Color::WHITE,
@@ -127,7 +127,7 @@ fn a_record_bullet_draws_as_a_plain_dot_not_an_emoji() {
 
 #[test]
 fn grid_write_stops_at_the_edge() {
-    let mut grid = CellGrid::new(0.0, 0.0, 3, 1, 12.0);
+    let mut grid = CellGrid::new(0.0, 0.0, 3, 1, 12.0, super::cell_of(12.0));
     grid.set(
         2,
         0,
@@ -146,10 +146,10 @@ fn grid_write_stops_at_the_edge() {
 
 #[test]
 fn palettes_carry_the_design_values() {
-    assert_eq!(Palette::MOCHA.base, Color::hex(0x1e1e2e));
-    assert_eq!(Palette::MOCHA.peach, Color::hex(0xfab387));
-    assert_eq!(Palette::LATTE.base, Color::hex(0xeff1f5));
-    assert_eq!(Palette::LATTE.text, Color::hex(0x4c4f69));
+    assert_eq!(Palette::DEFENSE.base, Color::hex(0x0b1216));
+    assert_eq!(Palette::DEFENSE.peach, Color::hex(0xf2a65a));
+    assert_eq!(Palette::RETRO.base, Color::hex(0x080c10));
+    assert_eq!(Palette::RETRO.text, Color::hex(0xebe4d4));
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn text_with_a_paragraph_break_and_right_to_left_words_is_measured_as_one_line()
 }
 
 #[test]
-fn light_text_takes_lilex_s_light_face_and_regular_where_a_family_has_none() {
+fn light_text_takes_lilex_s_light_face() {
     use glyphon::fontdb::{Family as Named, Query, Weight as Wanted};
     let fonts = crate::Fonts::embedded();
     let weight_of = |family: &str| {
@@ -194,14 +194,13 @@ fn light_text_takes_lilex_s_light_face_and_regular_where_a_family_has_none() {
             .map(|face| face.weight.0)
     };
     assert_eq!(weight_of("Lilex"), Some(300));
-    assert_eq!(weight_of("IBM Plex Mono"), Some(400));
 }
 
 #[test]
 fn a_line_with_no_room_is_not_drawn() {
     let mut frame = Frame::new(Size::new(64, 64), Color::BLACK);
     let style = TextStyle {
-        font: Font::Sans,
+        font: Font::Mono,
         weight: Weight::Regular,
         size: 13.0,
         color: Color::WHITE,

@@ -34,7 +34,7 @@ impl Backdrop {
             label: Some("blur"),
             source: wgpu::ShaderSource::Wgsl(include_str!("blur.wgsl").into()),
         });
-        let made = |entry| fullscreen(device, &layout, &shader, entry, format);
+        let made = |entry| fullscreen(device, &[Some(&layout)], (&shader, entry), format);
         Self {
             down: made("down"),
             up: made("up"),
@@ -78,11 +78,11 @@ impl Backdrop {
     pub fn blur(&self, encoder: &mut wgpu::CommandEncoder, t: &Targets) {
         let mut from = &t.scene.read;
         for level in &t.levels {
-            fill(encoder, &self.down, from, &level.view);
+            fill(encoder, &self.down, &[from], &level.view);
             from = &level.read;
         }
         for level in t.levels.iter().rev().skip(1) {
-            fill(encoder, &self.up, from, &level.view);
+            fill(encoder, &self.up, &[from], &level.view);
             from = &level.read;
         }
     }
@@ -133,6 +133,10 @@ impl Targets {
         &self.scene.view
     }
 
+    pub fn read(&self) -> &wgpu::BindGroup {
+        &self.scene.read
+    }
+
     pub fn blurred(&self) -> &wgpu::BindGroup {
         self.levels.first().map_or(&self.scene.read, |l| &l.read)
     }
@@ -144,10 +148,11 @@ fn halved(size: Size, n: usize) -> Size {
     Size::new(cut(size.width), cut(size.height))
 }
 
-fn fill(
+/// `to` cleared, then covered by `pipeline` reading `from`.
+pub(crate) fn fill(
     encoder: &mut wgpu::CommandEncoder,
     pipeline: &wgpu::RenderPipeline,
-    from: &wgpu::BindGroup,
+    from: &[&wgpu::BindGroup],
     to: &wgpu::TextureView,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -167,7 +172,9 @@ fn fill(
         multiview_mask: None,
     });
     pass.set_pipeline(pipeline);
-    pass.set_bind_group(0, from, &[]);
+    for (at, group) in (0u32..).zip(from) {
+        pass.set_bind_group(at, *group, &[]);
+    }
     pass.draw(0..3, 0..1);
 }
 
@@ -196,16 +203,16 @@ fn source_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-fn fullscreen(
+/// One triangle over the whole target, through `entry` of `shader`.
+pub(crate) fn fullscreen(
     device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    shader: &wgpu::ShaderModule,
-    entry: &str,
+    layouts: &[Option<&wgpu::BindGroupLayout>],
+    (shader, entry): (&wgpu::ShaderModule, &str),
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("blur"),
-        bind_group_layouts: &[Some(layout)],
+        bind_group_layouts: layouts,
         immediate_size: 0,
     });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

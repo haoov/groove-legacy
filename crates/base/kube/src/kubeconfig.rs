@@ -32,6 +32,19 @@ pub async fn contexts(paths: &[PathBuf]) -> Result<Vec<Context>> {
     Ok(merged.contexts.iter().map(|one| of(&merged, one)).collect())
 }
 
+/// The context the files make current, and the namespace it names; `None` when none is current.
+pub async fn current(paths: &[PathBuf]) -> Result<Option<(String, Option<String>)>> {
+    let merged = merged(paths.to_vec()).await?;
+    let Some(name) = merged.current_context.clone().filter(|one| !one.is_empty()) else {
+        return Ok(None);
+    };
+    let named = merged.contexts.iter().find(|one| one.name == name);
+    let namespace = named
+        .and_then(|one| one.context.as_ref())
+        .and_then(|one| one.namespace.clone());
+    Ok(Some((name, namespace)))
+}
+
 /// The files read and merged off the main thread, as one kubeconfig.
 pub(crate) async fn merged(paths: Vec<PathBuf>) -> Result<Kubeconfig> {
     let read = tokio::task::spawn_blocking(move || {

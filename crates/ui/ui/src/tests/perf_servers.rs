@@ -92,7 +92,7 @@ fn time_the_popup_and_the_completion_list() {
     let at = Caret::new(0, 5);
     app.workspace.edit(&Edit::Move(Motion::To(at)));
     let mut ui = Ui {
-        focus: crate::Focus::Workspace,
+        focus: crate::Focus::Middle,
         ..Ui::default()
     };
     crate::tests::set_face(&mut ui, crate::views::session::Face::File);

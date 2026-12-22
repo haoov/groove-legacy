@@ -2,7 +2,7 @@
 
 use groove_controllers::{AppState, Command, workspace};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::{REST_MS, WORD_MS};
+use groove_ui_kit::base::tokens::{REST_MS, WHICH_MS, WORD_MS};
 
 use crate::Ui;
 use crate::hit::Hits;
@@ -24,7 +24,20 @@ pub fn rest(ui: &mut Ui, app: &AppState, tick: u64) -> Option<Command> {
     }))
 }
 
-/// How many milliseconds the caret or the pointer has yet to rest, the soonest of them.
+/// A terminal for the session just entered, when it holds none.
+pub fn shelled(ui: &mut Ui, app: &AppState) -> Option<Command> {
+    let session = ui.session.owed_shell.take()?;
+    let held = app.shell.shell(&session).is_some();
+    let (cols, rows) = groove_controllers::session::FIRST_SIZE;
+    let open = groove_controllers::shell::Command::Open {
+        session,
+        cols,
+        rows,
+    };
+    (!held).then_some(Command::Shell(open))
+}
+
+/// How many milliseconds the caret, the pointer or a prefix has yet to rest, the soonest of them.
 pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
     let caret = ui.session.rest.as_ref().map(|(_, since)| since + REST_MS);
     let pointer = ui
@@ -35,16 +48,22 @@ pub fn resting(ui: &Ui, tick: u64) -> Option<u64> {
     let unread = ui.session.word.is_none();
     let word = ui.session.word_rest.as_ref().filter(|_| unread);
     let left = |due: u64| due.checked_sub(tick).filter(|left| *left > 0);
-    [caret, pointer, word.map(|(_, since)| since + WORD_MS)]
-        .into_iter()
-        .flatten()
-        .filter_map(left)
-        .min()
+    let which = (!ui.prefix.is_empty()).then(|| ui.prefixed + WHICH_MS);
+    [
+        caret,
+        pointer,
+        word.map(|(_, since)| since + WORD_MS),
+        which,
+    ]
+    .into_iter()
+    .flatten()
+    .filter_map(left)
+    .min()
 }
 
 /// The word the caret stands in, read once the caret and the text have rested.
 pub fn word(ui: &mut Ui, app: &AppState, tick: u64) {
-    let keyed = ui.focus == crate::Focus::Workspace && !ui.session.typing();
+    let keyed = ui.focus == crate::Focus::Middle && !ui.session.typing();
     let here = keyed.then_some(()).and_then(|_| {
         let editor = crate::views::session::diff::edited(app, ui)?;
         let at = editor.buffer.caret();

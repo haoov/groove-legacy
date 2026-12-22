@@ -1,13 +1,14 @@
 //! What the agent's tools answer, from a session the fixture opened.
 
-mod adopt;
-pub(crate) mod children;
+mod bind;
 mod clusters;
 mod execs;
 mod forge;
 mod owned;
 mod patches;
+mod proposed;
 mod reads;
+mod syncs;
 mod writes;
 
 use groove_agent_service::{Answer, Call, Reply};
@@ -91,11 +92,7 @@ pub(super) fn said(answer: &Answer) -> Value {
 
 /// The approval that session waits on.
 pub(super) fn waiting(state: &AppState, session: &str) -> Vec<groove_types::Ask> {
-    state
-        .agent
-        .activity(&groove_types::SessionId::new(session))
-        .map(|activity| activity.asks.clone())
-        .unwrap_or_default()
+    state.agent.asks(&groove_types::SessionId::new(session))
 }
 
 /// A session with one worktree, and a file changed in it.

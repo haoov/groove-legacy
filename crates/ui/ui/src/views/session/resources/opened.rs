@@ -24,7 +24,7 @@ impl Link {
         )
     }
 
-    /// The pod's context, namespace and name, which its usage is kept under.
+    /// Its context, namespace and name: a pod's usage and an Application's windows are kept so.
     pub fn pod(&self) -> groove_controllers::cluster_service::Named {
         let namespace = self.namespace.clone().unwrap_or_default();
         (self.context.clone(), namespace, self.name.clone())
@@ -57,7 +57,8 @@ pub enum Section {
     Operation,
     Conditions,
     Summary,
-    Sources,
+    Sync,
+    Policy,
     Relations,
     Containers,
     Labels,
@@ -69,36 +70,47 @@ pub enum Section {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Opened {
     pub link: Link,
-    pub view: super::View,
+    pub view: super::ObjectView,
     pub logs: super::LogsUi,
-    pub argo: super::ArgoUi,
+    pub argo: groove_types::Stamped<super::ArgoUi>,
     /// The column the rows of each group sort by, and whether descending.
-    pub sort: Option<(String, bool)>,
+    pub sort: groove_types::Stamped<Option<(String, bool)>>,
     /// The groups and rows folded against how they start.
-    pub toggled: std::collections::BTreeMap<String, bool>,
+    pub toggled: groove_types::Stamped<std::collections::BTreeMap<String, bool>>,
     /// The sections folded shut; the annotations, the relations and the events until opened.
-    pub shut: std::collections::BTreeSet<Section>,
-    pub scroll: f32,
+    pub shut: groove_types::Stamped<std::collections::BTreeSet<Section>>,
+    pub place: crate::grid::Place,
     /// How far the YAML is scrolled sideways.
     pub across: f32,
-    /// The value last copied from the tab.
-    pub copied: Option<String>,
+    pub counted: crate::grid::Counted,
+    pub(crate) sheet: super::tab::Kept,
 }
 
 impl Opened {
     pub fn new(link: Link) -> Self {
         Self {
             link,
-            view: super::View::Describe,
+            view: super::ObjectView::Describe,
             logs: super::LogsUi::default(),
-            argo: super::ArgoUi::default(),
-            sort: None,
-            toggled: std::collections::BTreeMap::new(),
-            shut: [Section::Annotations, Section::Relations, Section::Events].into(),
-            scroll: 0.0,
+            argo: Default::default(),
+            sort: Default::default(),
+            toggled: Default::default(),
+            shut: std::collections::BTreeSet::from([
+                Section::Annotations,
+                Section::Relations,
+                Section::Events,
+            ])
+            .into(),
+            place: Default::default(),
             across: 0.0,
-            copied: None,
+            counted: Default::default(),
+            sheet: Default::default(),
         }
+    }
+
+    /// `view` shown from its top.
+    pub fn show(&mut self, view: super::ObjectView) {
+        (self.view, self.place) = (view, Default::default());
     }
 
     /// `key` turned the other way from how it was drawn, `shut` or open.
@@ -138,6 +150,21 @@ impl super::ResourcesUi {
         };
     }
 
+    /// What a row of an open object's menu closes: it, the others, or all.
+    pub fn closed(&mut self, at: usize, act: Option<crate::views::overlays::actions::Act>) {
+        use crate::views::overlays::actions::Act;
+        match act {
+            Some(Act::Close) => self.close(at),
+            Some(Act::CloseOthers) if at < self.opened.len() => {
+                let kept = self.opened.swap_remove(at);
+                self.showing = self.showing.map(|_| 0);
+                self.opened = vec![kept].into();
+            }
+            Some(Act::CloseAll) => (self.opened, self.showing) = (Vec::new().into(), None),
+            _ => {}
+        }
+    }
+
     pub fn tab(&self) -> Option<&Opened> {
         self.opened.get(self.showing?)
     }
@@ -152,19 +179,19 @@ impl super::ResourcesUi {
         match at {
             Some(at) => {
                 let tab = &mut self.opened[at];
-                tab.logs.following &= tab.view != super::View::Logs;
-                &mut tab.scroll
+                tab.logs.following &= tab.view != super::ObjectView::Logs;
+                &mut tab.place.scroll
             }
-            None => &mut self.scroll,
+            None => &mut self.place.scroll,
         }
     }
 
     /// How far down the panel shown is scrolled; past the end while its logs follow.
     pub fn scroll(&self) -> f32 {
         match self.tab() {
-            Some(one) if one.view == super::View::Logs && one.logs.following => f32::MAX,
-            Some(one) => one.scroll,
-            None => self.scroll,
+            Some(one) if one.view == super::ObjectView::Logs && one.logs.following => f32::MAX,
+            Some(one) => one.place.scroll,
+            None => self.place.scroll,
         }
     }
 

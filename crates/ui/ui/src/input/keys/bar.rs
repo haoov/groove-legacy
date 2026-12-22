@@ -1,20 +1,19 @@
-//! The keys of the two search bars: the sidebar's terms and the bar over the rows.
+//! The keys of a code view's find: `/` opens it, `n` and `N` step through its hits.
 
 use groove_controllers::{AppState, Command, workspace};
 use groove_types::{Caret, Edit, Motion, Selection};
 
 use super::super::{Key, Modifiers};
-use crate::hit::{Hits, Scroller, Target};
+use super::inputs::typing;
+use crate::hit::{Hits, Scroller};
 use crate::input::follow::across_at;
-use crate::keymap::{Action, Keymap};
-use crate::views::session::diff::Inline;
+use crate::keymap::{Keymap, Normal};
+use crate::views::session::Face;
 use crate::views::session::find::Finding;
-use crate::views::session::{Face, Term};
 use crate::{Focus, Ui};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::widgets::Field;
 
-/// The find bar's keys: it takes what is typed until `Enter`, and the chords step either way.
+/// The find's keys while it is typed or its hits are marked: one `Escape` closes it.
 pub(super) fn finding(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
@@ -28,50 +27,45 @@ pub(super) fn finding(
     if !ui.session.finds() {
         return None;
     }
-    let view = ui.session.face();
-    if keymap.is(Action::Find, key, mods) && ui.focus == Focus::Workspace {
-        let find = ui.session.find.get_or_insert_with(|| Finding::open(view));
-        find.typing = true;
-        return Some(Vec::new());
-    }
     let find = ui.session.find.as_mut()?;
-    if ui.focus != Focus::Workspace && !find.typing {
+    if ui.focus != Focus::Middle && !find.typing {
         return None;
     }
     match key {
-        Key::Escape => {
-            ui.session.find = None;
-            return Some(Vec::new());
+        Key::Escape => ui.session.find = None,
+        Key::Enter if find.typing => find.typing = false,
+        key if find.typing => {
+            let took = typing((key, mods), &mut find.query, keymap);
+            let mut sent = took.sent;
+            if took.changed {
+                sent.extend(refound(ui, app, seen));
+            }
+            return Some(sent);
         }
-        key if find.typing && keymap.is(Action::FindNext, key, mods) => find.step(true),
-        key if find.typing && keymap.is(Action::FindPrevious, key, mods) => find.step(false),
-        key if find.typing => match typing(key, mods, &mut find.query) {
-            true => return Some(refound(ui, app, seen)),
-            false => return Some(Vec::new()),
-        },
         _ => return None,
     }
-    Some(reached(ui, app, seen))
+    Some(Vec::new())
 }
 
-/// One keystroke in a field. True when what it holds changed, which a motion does not.
-pub(super) fn typing(key: Key, mods: Modifiers, field: &mut Field) -> bool {
-    match key {
-        Key::Left => field.left(),
-        Key::Right => field.right(),
-        Key::Home => field.home(),
-        Key::End => field.end(),
-        Key::Backspace => return took(field, Field::backspace),
-        Key::Delete => return took(field, Field::delete),
-        Key::Char(c) if !mods.ctrl && !mods.alt => return took(field, |field| field.insert(c)),
-        _ => {}
+/// `/` and `n` or `N` on a code view: the find opened, or stepped to its next hit.
+pub(super) fn slashed(
+    act: Normal,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Option<Vec<Command>> {
+    if !ui.session.finds() {
+        return None;
     }
-    false
-}
-
-fn took(field: &mut Field, act: impl FnOnce(&mut Field)) -> bool {
-    act(field);
-    true
+    match act {
+        Normal::Search => ui.session.find = Some(Finding::open(ui.session.face())),
+        Normal::Next | Normal::Previous => {
+            ui.session.find.as_mut()?.step(act == Normal::Next);
+            return Some(reached(ui, app, seen));
+        }
+        _ => return None,
+    }
+    Some(Vec::new())
 }
 
 /// The find bar's text changed: its matches read again, the first one reached.
@@ -108,9 +102,18 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
     };
     let holds =
         crate::views::session::diff::edited(app, ui).is_some_and(|one| one.path == hit.path);
-    let row = Inline::of(app, ui, find.view, hits.wrap()).shifted(hit.row);
+    let caret = hit.line.map(|line| Caret::new(line, hit.range.start));
+    let wrapped = caret.filter(|_| holds && find.view == Face::File);
+    let row = match wrapped.and_then(|one| crate::input::follow::row_of(ui, app, one)) {
+        Some(row) => row as usize,
+        None => match find.view {
+            Face::File => hit.row,
+            _ => crate::views::session::diff::wrapping::first_row(app, ui, hit.row),
+        },
+    };
     let same = holds || find.view != Face::File;
-    *ui.session.scroll_mut() = centred(row, metrics.tokens().code_line, hits, same);
+    let surface = ui.session.surface();
+    *ui.session.scroll_mut() = centred(row, metrics.tokens().line, (hits, surface), same);
     let Some(at) = hit.line.map(|line| Caret::new(line, hit.range.start)) else {
         return Vec::new();
     };
@@ -137,89 +140,16 @@ fn reached(ui: &mut Ui, app: &AppState, (hits, metrics): (&Hits, Metrics)) -> Ve
 }
 
 /// The scroll that puts `row` in the middle of the rows drawn, within them when they are the same.
-fn centred(row: usize, line: f32, hits: &Hits, same: bool) -> f32 {
-    let tall = hits.rect_of(&Target::Code).map_or(0.0, |rows| rows.h);
+fn centred(
+    row: usize,
+    line: f32,
+    (hits, surface): (&Hits, crate::views::session::Surface),
+    same: bool,
+) -> f32 {
+    let tall = hits.code_rect(surface).map_or(0.0, |rows| rows.h);
     let top = row as f32 * line - (tall - line) / 2.0;
     match same {
-        true => top.clamp(0.0, hits.extent(Scroller::Code).max(0.0)),
+        true => top.clamp(0.0, hits.extent(Scroller::Code(surface)).max(0.0)),
         false => top.max(0.0),
     }
-}
-
-/// The bar open on one term, on the tab that shows it; the board has none.
-pub(super) fn opened(ui: &mut Ui, app: &AppState, term: Term) {
-    if ui.showing(app) != crate::Surface::Session {
-        return;
-    }
-    use crate::views::session::Tab;
-    if !matches!(ui.session.tab, Tab::Diff | Tab::Files) {
-        ui.session.tab = Tab::Diff;
-    }
-    ui.session.folded = false;
-    ui.session.bar.open(term);
-}
-
-/// What a keystroke asks of the bar: a term narrowed, the search run again, or a file opened.
-pub(super) fn in_bar(
-    key: Key,
-    mods: Modifiers,
-    ui: &mut Ui,
-    app: &AppState,
-    keymap: &Keymap,
-) -> Vec<Command> {
-    let Some(term) = ui.session.bar.typing else {
-        return Vec::new();
-    };
-    match key {
-        Key::Escape => ui.session.bar.shut(),
-        Key::Tab => ui.session.bar.open(other(term)),
-        key if keymap.is(Action::OpenPath, key, mods) => ui.session.bar.open(Term::Path),
-        key if keymap.is(Action::SearchFiles, key, mods) => ui.session.bar.open(Term::Text),
-        Key::Enter if ui.session.bar.greps() => ui.session.bar.typing = None,
-        Key::Enter => {
-            let first = crate::views::session::files::narrowed(app, ui)
-                .first()
-                .map(|file| file.path.clone());
-            ui.session.bar.typing = None;
-            let Some(path) = first else {
-                return Vec::new();
-            };
-            if app.workspace.changes.head_of(&path).is_none() {
-                ui.session.tab = crate::views::session::Tab::Files;
-            }
-            return vec![Command::Workspace(workspace::Command::OpenFile {
-                path,
-                at: None,
-            })];
-        }
-        key => {
-            if typing(key, mods, ui.session.bar.of(term)) {
-                return searches(ui);
-            }
-        }
-    }
-    Vec::new()
-}
-
-fn other(term: Term) -> Term {
-    match term {
-        Term::Path => Term::Text,
-        Term::Text => Term::Path,
-    }
-}
-
-/// What the bar asks for: the worktree's files, and the search while it holds text.
-pub(in crate::input) fn searches(ui: &Ui) -> Vec<Command> {
-    let bar = &ui.session.bar;
-    let mut asks = Vec::new();
-    if bar.path.text().chars().count() == 1 {
-        asks.push(Command::Workspace(workspace::Command::ListPaths));
-    }
-    if bar.greps() {
-        asks.push(Command::Workspace(workspace::Command::Grep {
-            query: bar.text.text().to_string(),
-            under: bar.path.text().to_string(),
-        }));
-    }
-    asks
 }

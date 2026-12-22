@@ -13,7 +13,7 @@ pub struct Shared {
 }
 
 /// Where the one copy lives.
-pub fn copy_of(data: &Path) -> PathBuf {
+pub(crate) fn copy_of(data: &Path) -> PathBuf {
     data.join("shared")
 }
 

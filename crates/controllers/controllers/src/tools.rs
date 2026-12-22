@@ -1,8 +1,12 @@
 //! What the agent asks Groove for, answered where the state is.
 
+pub(crate) mod argo;
+mod commands;
 mod files;
 mod forge;
 mod kube;
+mod plan;
+mod review;
 mod session;
 mod task;
 mod work;
@@ -24,19 +28,24 @@ pub fn answer(state: &mut AppState, services: &Services, spawner: &dyn Spawner, 
         "get_active_task" => session::active(state, call),
         "list_tasks" => task::tasks(state, call),
         "list_repos" => session::repos(state, services, spawner, call),
+        "pull_repo" => session::pull(services, spawner, call),
         "get_task_diff" => work::diff(state, spawner, call),
         "get_commit_log" => work::log(state, spawner, call),
         "get_status" => work::status(state, services, spawner, call),
         "get_mr_state" => work::mr(state, services, spawner, call),
         "get_mr_threads" => forge::threads(state, services, spawner, call),
         "get_mr_ci" => forge::ci(state, services, spawner, call),
-        "get_annotations" => files::notes(state, services, spawner, call),
         "list_skills" => session::skills(state, call),
-        "read_user_skill" => session::skill(state, spawner, call),
         "get_task_body" => task::body(state, spawner, call),
         "get_task_template" => task::template(state, spawner, call),
         "read_file" => files::read(state, spawner, call),
         "kube" => kube::read(state, services, spawner, call),
+        "get_plan" => plan::get(state, call),
+        "update_plan" => plan::update(state, services, spawner, call),
+        "write_review" => review::write(state, services, spawner, call),
+        "argo_health" => argo::health(state, services, spawner, call),
+        "argo_diff" => argo::diff(state, services, spawner, call),
+        "propose_command" => commands::propose(state, call),
         tool => match groove_agent_service::tools::named(tool) {
             Some(one) if one.writes => write::asked(state, services, spawner, call),
             _ => call.reply.failed(format!("groove answers no {tool} yet")),
@@ -63,14 +72,14 @@ pub(crate) fn about<'a>(state: &'a AppState, call: &Call) -> Option<&'a Open> {
 /// The task a read is about: the one its `task_id` names, or the session's own.
 pub(crate) fn task_of(state: &AppState, call: &Call) -> Option<ExternalId> {
     let Some(named) = call.text("task_id") else {
-        return about(state, call).and_then(|open| open.session.kind.task().cloned());
+        return about(state, call).and_then(|open| open.session.task().cloned());
     };
     Some(state.task.resolve(named))
 }
 
 /// Every worktree of that session.
 pub(crate) fn worktrees(state: &AppState, call: &Call) -> Option<Vec<Worktree>> {
-    about(state, call).map(|open| open.worktrees.clone())
+    about(state, call).map(|open| open.worktrees.to_vec())
 }
 
 /// The worktree a call names, in whichever open session holds it.
@@ -78,8 +87,33 @@ pub(crate) fn worktree(state: &AppState, call: &Call) -> Option<Worktree> {
     worktree_named(state, call.text("worktree_id"))
 }
 
+/// The worktree a call names, only among its own session's.
+pub(crate) fn own_worktree(state: &AppState, call: &Call) -> Option<Worktree> {
+    let named = WorktreeId::new(call.text("worktree_id")?);
+    let open = state.session.get(&session(call))?;
+    open.worktrees.iter().find(|one| one.id == named).cloned()
+}
+
 /// The same, by the id itself.
 pub(crate) fn worktree_named(state: &AppState, named: Option<&str>) -> Option<Worktree> {
     let (_, _, worktree) = state.session.find(&WorktreeId::new(named?))?;
     Some(worktree.clone())
+}
+
+/// Each file's change as unified text, `marker` where it passes `limit` bytes.
+pub(crate) fn unified_cut(
+    files: &[groove_cluster_service::DriftFile],
+    limit: usize,
+    marker: &str,
+) -> String {
+    let mut out = String::new();
+    for (path, old, new) in files {
+        let one = groove_workspace_service::unified(path, old, new);
+        if out.len() + one.len() > limit {
+            out.push_str(marker);
+            break;
+        }
+        out.push_str(&one);
+    }
+    out
 }

@@ -10,6 +10,7 @@ publish.workspace = true
 groove-types = { path = "../../shared/types" }
 ropey.workspace = true
 tree-sitter.workspace = true
+unicode-width.workspace = true
 tree-sitter-bash.workspace = true
 tree-sitter-go.workspace = true
 tree-sitter-md.workspace = true

@@ -6,8 +6,7 @@ use crate::{Focus, Ui};
 /// The pane a click lands in, the search bars let go of the keys when it is none of theirs.
 pub(super) fn focused(target: &Option<Target>, ui: &mut Ui) {
     ui.focus = pane(target, ui.focus);
-    if matches!(ui.focus, Focus::Agent | Focus::Terminal | Focus::Rail) {
-        ui.session.bar.typing = None;
+    if matches!(ui.focus, Focus::Drawer | Focus::Rail) {
         if let Some(find) = ui.session.find.as_mut() {
             find.typing = false;
         }
@@ -19,33 +18,26 @@ pub(super) fn focused(target: &Option<Target>, ui: &mut Ui) {
 fn listed(target: &Option<Target>) -> bool {
     matches!(
         target,
-        Some(
-            Target::File(_)
-                | Target::Dir(_)
-                | Target::Group(_)
-                | Target::Commit(_)
-                | Target::NoteAt(_)
-                | Target::Pane(_)
-                | Target::Showing(_)
-        )
+        Some(Target::File(_) | Target::Dir(_) | Target::Group(_) | Target::Commit(_))
     )
 }
 
 /// The pane a click lands in. What it lands on says which.
 fn pane(target: &Option<Target>, focus: Focus) -> Focus {
     match target {
-        Some(Target::Session(_) | Target::FeedLine(_)) => Focus::Rail,
-        Some(Target::Agent) => Focus::Agent,
-        Some(Target::Shell(_)) => Focus::Terminal,
-        Some(Target::AlertRow(_) | Target::AlertColumn(_) | Target::AlertsFold) => Focus::Alerts,
-        Some(Target::Code) | Some(Target::View(_)) | Some(Target::Mode(_)) => Focus::Workspace,
+        Some(Target::Session(_) | Target::FeedLine(..)) => Focus::Rail,
+        Some(Target::Agent | Target::Chat) => Focus::Middle,
+        Some(Target::Prompt) => Focus::Drawer,
+        Some(Target::File(_) | Target::Commit(_)) => Focus::Middle,
+        Some(Target::Shell(_)) => Focus::Drawer,
+        Some(Target::Code) | Some(Target::Layout(_)) | Some(Target::Against(_)) => Focus::Middle,
         Some(
-            Target::Tab(_)
-            | Target::Overview
+            Target::Overview
+            | Target::Resume(_)
             | Target::Worktree(_)
             | Target::Link(_)
-            | Target::ResourceList
             | Target::ResourceRow(_)
+            | Target::ResourceShow(..)
             | Target::ResourceSearch
             | Target::ArgoSearch
             | Target::ResourceKind(_)
@@ -54,6 +46,8 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::ResourceTab(_)
             | Target::ResourceClose(_)
             | Target::ResourceView(_)
+            | Target::ArgoSync
+            | Target::ArgoRefresh
             | Target::YamlWrite(_)
             | Target::YamlApply
             | Target::ArgoFilter(_)
@@ -61,20 +55,18 @@ fn pane(target: &Option<Target>, focus: Focus) -> Focus {
             | Target::ContainerUsage(..)
             | Target::ResourceSection(_)
             | Target::ResourceOpen(_)
+            | Target::ResourceDrift(..)
             | Target::ResourceCopy(..)
+            | Target::ResourceFollow(_)
             | Target::LogSource(_)
             | Target::LogPrevious(_)
             | Target::LogRange
-            | Target::LogFollow,
-        ) => Focus::Workspace,
+            | Target::LogFollow
+            | Target::ResourcePin
+            | Target::PinnedList(_)
+            | Target::Unpin(_),
+        ) => Focus::Middle,
         Some(target) if listed(&Some(target.clone())) => Focus::Sidebar,
-        Some(
-            Target::File(_)
-            | Target::Stage(_)
-            | Target::Unstage(_)
-            | Target::Discard
-            | Target::Keep,
-        ) => Focus::Sidebar,
         _ => focus,
     }
 }

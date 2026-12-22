@@ -21,6 +21,16 @@ impl<'a, T: TokenSource> Rest<'a, T> {
             .await
     }
 
+    /// A call whose plain text answer the caller reads, past any redirect.
+    pub async fn text(&self, url: &str) -> Result<String> {
+        let reply = self
+            .client
+            .request(Method::GET, url)
+            .send_authed(self.token)
+            .await?;
+        Ok(reply.ok()?.body)
+    }
+
     /// A call whose answer nothing reads: it either happened or it is an error.
     pub async fn post(&self, url: &str) -> Result<()> {
         self.client

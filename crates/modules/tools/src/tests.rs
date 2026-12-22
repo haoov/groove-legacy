@@ -64,12 +64,7 @@ fn a_tool_that_changes_something_says_so() {
         .filter(|tool| tool.writes)
         .map(|tool| tool.name)
         .collect();
-    for named in [
-        "git_commit",
-        "create_mr",
-        "create_annotation",
-        "finish_task",
-    ] {
+    for named in ["git_commit", "create_mr", "comment_mr", "finish_task"] {
         assert!(writes.contains(&named), "{named}");
     }
     let reads: Vec<&str> = all()
@@ -97,8 +92,8 @@ fn the_rules_for_what_a_human_reads_are_said_at_the_call() {
     assert!(body.contains("## What"), "{body}");
     assert!(body.contains(wording::TIGHT), "{body}");
 
-    let note = named("create_annotation").expect("the note tool");
-    let said = note.schema["properties"]["content"]["description"]
+    let comment = named("comment_mr").expect("the comment tool");
+    let said = comment.schema["properties"]["body"]["description"]
         .as_str()
         .expect("what a note says");
     assert!(said.contains("Conventional Comment"), "{said}");
@@ -119,22 +114,34 @@ fn a_name_nothing_answers_for_is_none() {
 }
 
 #[test]
-fn a_write_says_what_it_acts_on() {
-    let said = |tool, arguments| crate::subject(tool, &arguments);
+fn a_reviewed_write_says_what_it_acts_on_and_its_whole_text() {
+    let arguments = serde_json::json!({ "target": "deploy/api
+more", "diff": "- 1
++ 2" });
+    assert_eq!(crate::subject("kube_patch", &arguments), "deploy/api");
     assert_eq!(
-        said(
-            "git_commit",
-            serde_json::json!({ "message": "fix: one\n\nbody" })
-        ),
-        "fix: one"
+        crate::said("argo_sync", &arguments),
+        "deploy/api
+more
+
+- 1
++ 2"
     );
+    let exec = serde_json::json!({ "target": "pod/api-0", "shown": "ls -la" });
     assert_eq!(
-        said("create_mr", serde_json::json!({ "title": "feat: two" })),
-        "feat: two"
+        crate::said("kube_exec", &exec),
+        "pod/api-0
+
+ls -la"
     );
-    assert_eq!(
-        said("resolve_thread", serde_json::json!({ "thread": "t-1" })),
-        "t-1"
-    );
-    assert_eq!(said("git_push", serde_json::json!({})), "");
+}
+
+#[test]
+fn the_plan_is_read_and_changed_with_no_human_deciding_and_write_resume_is_gone() {
+    let update = named("update_plan").expect("the plan's write");
+    assert!(!update.writes, "it writes only Groove's own state");
+    let op = &update.schema["properties"]["ops"]["items"]["properties"];
+    assert!(op["before"].is_object(), "a step goes before another");
+    assert!(named("get_plan").is_some_and(|one| !one.writes));
+    assert!(named("write_resume").is_none());
 }

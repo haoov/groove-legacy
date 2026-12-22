@@ -1,16 +1,22 @@
 //! The surfaces: `view` draws the state into a `Frame`, `input` turns keys and clicks into commands.
 
+mod about;
+mod columns;
 mod components;
 mod ctx;
 mod editor;
+pub mod finder;
+mod grid;
 mod hit;
 pub mod input;
 pub mod keymap;
+mod keymode;
 mod layout;
 mod menu;
 mod motion;
 mod offsets;
 pub mod palette;
+mod panes;
 mod render;
 mod settle;
 mod ui;
@@ -26,54 +32,31 @@ pub use groove_ui_kit::base::tokens::{SPINNER_MS, Tokens};
 pub use groove_ui_kit::widgets::Corner;
 pub use groove_ui_kit::widgets::NEURON_MS;
 pub use hit::{Cursor, Hits, Target};
+pub use keymode::{KeyMode, Region};
 pub use layout::{Edge, Split};
-pub use menu::{Menu, Of, Offer, Shelled};
+pub use menu::{Acted, Menu, Of, Offer, Shelled};
 pub use motion::{MOTION_MS, Motion};
-pub use render::{ages_due, code_size, fires, frame_commands, spins, view};
-pub use ui::{AgentUi, Click, Grid, Held, Losing, Overlay, Ui};
+pub use render::{ages_due, drew_change, fires, frame_commands, spins, view};
+pub use ui::{AgentUi, Asking, Click, Grid, Held, Overlay, Ui};
 pub use views::board::BoardUi;
 pub use views::rail::RailUi;
-pub use views::session::{Asked, Naming, SessionUi, Tab};
-
-/// What the window shows beside the rail.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum Surface {
-    #[default]
-    Session,
-    Board,
-}
+pub use views::session::{NameFor, Naming, SessionUi, View};
 
 /// Which pane the keyboard belongs to.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Focus {
     Rail,
+    /// The middle: what its view shows takes the keys.
     #[default]
-    Agent,
-    Workspace,
-    /// The manual section's selected terminal.
-    Terminal,
+    Middle,
+    /// The command line: its input takes the keys, the terminal or a line.
+    Drawer,
     Sidebar,
-    /// A maintenance task's alerts.
-    Alerts,
 }
 
 impl Focus {
-    /// The panes left to right, for a chord that moves between them.
-    pub const ALL: [Focus; 4] = [Focus::Rail, Focus::Agent, Focus::Workspace, Focus::Sidebar];
-
-    /// The pane beside this one, or this one at the edge.
-    pub fn beside(self, right: bool) -> Self {
-        let from = match self {
-            Focus::Terminal => Focus::Workspace,
-            Focus::Alerts => Focus::Agent,
-            one => one,
-        };
-        let at = Self::ALL.iter().position(|it| *it == from).unwrap_or(1);
-        let next = match right {
-            true => at + 1,
-            false => at.saturating_sub(1),
-        };
-        Self::ALL.get(next).copied().unwrap_or(from)
+    pub fn in_middle(self) -> bool {
+        self == Focus::Middle
     }
 }
 

@@ -8,11 +8,9 @@ publish.workspace = true
 
 [dependencies]
 groove-agent-service = { path = "../../services/agent" }
-groove-alert-service = { path = "../../services/alert" }
 groove-cluster-service = { path = "../../services/cluster" }
 groove-config-service = { path = "../../services/config" }
 groove-delivery-service = { path = "../../services/delivery" }
-groove-routine-service = { path = "../../services/routine" }
 groove-session-service = { path = "../../services/session" }
 groove-shell-service = { path = "../../services/shell" }
 groove-skill-service = { path = "../../services/skill" }

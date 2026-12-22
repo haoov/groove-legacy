@@ -22,24 +22,27 @@ fn a_gap_gives_up_its_lines_from_the_end_that_was_asked() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.rows() > 1
+        s.workspace.own.changes.get("a.txt").is_some()
     });
+    focused(&mut state, &services, &spawner, "a.txt");
+    assert!(state.workspace.own.changes.rows() > 1);
     dispatch(
         Cmd::Workspace(workspace::Command::Show {
-            rows: 0..state.workspace.changes.rows(),
+            rows: 0..state.workspace.own.changes.rows(),
         }),
         &mut state,
         &services,
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("a.txt")
+        s.workspace.own.coloured.contains_key("a.txt")
     });
 
     let gap = gap_row(&state).expect("a gap stands");
-    let before = state.workspace.changes.rows();
+    let before = state.workspace.own.changes.rows();
     dispatch(
         Cmd::Workspace(workspace::Command::OpenGap {
+            slot: crate::workspace::Slot::Worktree,
             row: gap,
             way: workspace::Way::Down,
         }),
@@ -48,19 +51,20 @@ fn a_gap_gives_up_its_lines_from_the_end_that_was_asked() {
         &spawner,
     );
     assert_eq!(
-        state.workspace.changes.rows(),
+        state.workspace.own.changes.rows(),
         before + 20,
         "twenty lines stand where the gap was"
     );
     let wanted: Vec<std::ops::Range<u32>> = vec![4..24];
     assert_eq!(
-        state.workspace.changes.opened_of("a.txt"),
+        state.workspace.own.changes.opened_of("a.txt"),
         wanted.as_slice()
     );
 
     let gap = gap_row(&state).expect("what is left of it");
     dispatch(
         Cmd::Workspace(workspace::Command::OpenGap {
+            slot: crate::workspace::Slot::Worktree,
             row: gap,
             way: workspace::Way::All,
         }),
@@ -71,12 +75,26 @@ fn a_gap_gives_up_its_lines_from_the_end_that_was_asked() {
     assert!(gap_row(&state).is_none(), "nothing is hidden any more");
 }
 
+/// Only this file takes rows, as the Diff focuses it.
+fn focused(
+    state: &mut crate::AppState,
+    services: &crate::Services,
+    spawner: &SyncSpawner,
+    path: &str,
+) {
+    let focus = workspace::Command::Focus {
+        slot: crate::workspace::Slot::Worktree,
+        path: Some(path.to_string()),
+    };
+    dispatch(Cmd::Workspace(focus), state, services, spawner);
+}
+
 /// The first row of the change that hides lines.
 fn gap_row(state: &crate::AppState) -> Option<usize> {
-    (0..state.workspace.changes.rows()).find(|row| {
+    (0..state.workspace.own.changes.rows()).find(|row| {
         matches!(
-            state.workspace.changes.at(*row),
-            Some(groove_workspace_service::At::Row(file, at))
+            state.workspace.own.changes.at(*row),
+            Some((file, at))
                 if file.row(at).is_some_and(|one| matches!(one.kind, groove_types::RowKind::Gap(_)))
         )
     })
@@ -90,20 +108,21 @@ fn reading_a_file_keeps_the_colours_the_others_already_have() {
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "two\n").unwrap();
     std::fs::write(std::path::Path::new(&dir).join("b.rs"), "fn b() {}\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().len() == 2
+        s.workspace.own.changes.files().len() == 2
     });
+    focused(&mut state, &services, &spawner, "b.rs");
 
     let before = state.workspace.stamp;
     dispatch(
         Cmd::Workspace(workspace::Command::Show {
-            rows: 0..state.workspace.changes.rows(),
+            rows: 0..state.workspace.own.changes.rows(),
         }),
         &mut state,
         &services,
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.len() == 2
+        s.workspace.own.coloured.contains_key("b.rs")
     });
     assert_eq!(
         state.workspace.stamp, before,
@@ -118,18 +137,24 @@ fn opening_a_file_the_stream_holds_runs_no_job() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("b.rs"), "fn b() {}\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().iter().any(|f| f.path == "b.rs")
+        s.workspace
+            .own
+            .changes
+            .files()
+            .iter()
+            .any(|f| f.path == "b.rs")
     });
+    focused(&mut state, &services, &spawner, "b.rs");
     dispatch(
         Cmd::Workspace(workspace::Command::Show {
-            rows: 0..state.workspace.changes.rows(),
+            rows: 0..state.workspace.own.changes.rows(),
         }),
         &mut state,
         &services,
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("b.rs")
+        s.workspace.own.coloured.contains_key("b.rs")
     });
 
     dispatch(
@@ -159,11 +184,13 @@ fn a_change_loaded_again_under_the_same_rows_reads_its_files() {
     std::fs::write(root.join("a.txt"), "two\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
         s.workspace
+            .own
             .changes
             .files()
             .iter()
             .any(|f| f.path == "a.txt")
     });
+    focused(&mut state, &services, &spawner, "a.txt");
     let rows = 0..40;
     dispatch(
         Cmd::Workspace(workspace::Command::Show { rows: rows.clone() }),
@@ -172,7 +199,7 @@ fn a_change_loaded_again_under_the_same_rows_reads_its_files() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("a.txt")
+        s.workspace.own.coloured.contains_key("a.txt")
     });
 
     std::fs::write(root.join("b.rs"), "fn b() {}\n").unwrap();
@@ -183,8 +210,14 @@ fn a_change_loaded_again_under_the_same_rows_reads_its_files() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().iter().any(|f| f.path == "b.rs")
+        s.workspace
+            .own
+            .changes
+            .files()
+            .iter()
+            .any(|f| f.path == "b.rs")
     });
+    focused(&mut state, &services, &spawner, "b.rs");
     dispatch(
         Cmd::Workspace(workspace::Command::Show { rows }),
         &mut state,
@@ -192,7 +225,7 @@ fn a_change_loaded_again_under_the_same_rows_reads_its_files() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("b.rs")
+        s.workspace.own.coloured.contains_key("b.rs")
     });
 }
 
@@ -204,8 +237,14 @@ fn a_file_changed_on_disk_is_never_opened_from_what_was_read_before() {
     let file = std::path::Path::new(&dir).join("b.rs");
     std::fs::write(&file, "fn b() {}\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.changes.files().iter().any(|f| f.path == "b.rs")
+        s.workspace
+            .own
+            .changes
+            .files()
+            .iter()
+            .any(|f| f.path == "b.rs")
     });
+    focused(&mut state, &services, &spawner, "b.rs");
     dispatch(
         Cmd::Workspace(workspace::Command::Show { rows: 0..40 }),
         &mut state,
@@ -213,7 +252,7 @@ fn a_file_changed_on_disk_is_never_opened_from_what_was_read_before() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("b.rs")
+        s.workspace.own.coloured.contains_key("b.rs")
     });
 
     std::fs::write(&file, "fn b() { edited() }\n").unwrap();
@@ -225,6 +264,7 @@ fn a_file_changed_on_disk_is_never_opened_from_what_was_read_before() {
     );
     until(&spawner, &services, &mut state, |s| {
         s.workspace
+            .own
             .changes
             .get("b.rs")
             .is_some_and(|f| f.texts().any(|line| line.contains("edited")))
@@ -287,8 +327,9 @@ fn a_gap_in_a_committed_change_keeps_the_change_it_stands_in() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.pending.is_empty() && s.workspace.changes.get("a.txt").is_some()
+        s.pending.is_empty() && s.workspace.own.changes.get("a.txt").is_some()
     });
+    focused(&mut state, &services, &spawner, "a.txt");
     dispatch(
         Cmd::Workspace(workspace::Command::Show { rows: 0..80 }),
         &mut state,
@@ -296,10 +337,10 @@ fn a_gap_in_a_committed_change_keeps_the_change_it_stands_in() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("a.txt")
+        s.workspace.own.coloured.contains_key("a.txt")
     });
     let changed = |state: &crate::AppState| {
-        state.workspace.changes.get("a.txt").map(|f| {
+        state.workspace.own.changes.get("a.txt").map(|f| {
             f.rows()
                 .filter(|row| {
                     !matches!(
@@ -316,6 +357,7 @@ fn a_gap_in_a_committed_change_keeps_the_change_it_stands_in() {
     let gap = gap_row(&state).expect("a gap between the two changes");
     dispatch(
         Cmd::Workspace(workspace::Command::OpenGap {
+            slot: crate::workspace::Slot::Worktree,
             row: gap,
             way: workspace::Way::Down,
         }),
@@ -339,8 +381,9 @@ fn a_committed_change_opened_and_edited_keeps_what_it_changed() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.pending.is_empty() && s.workspace.changes.get("a.txt").is_some()
+        s.pending.is_empty() && s.workspace.own.changes.get("a.txt").is_some()
     });
+    focused(&mut state, &services, &spawner, "a.txt");
     dispatch(
         Cmd::Workspace(workspace::Command::Show { rows: 0..80 }),
         &mut state,
@@ -348,7 +391,7 @@ fn a_committed_change_opened_and_edited_keeps_what_it_changed() {
         &spawner,
     );
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.coloured.contains_key("a.txt")
+        s.workspace.own.coloured.contains_key("a.txt")
     });
     dispatch(
         Cmd::Workspace(workspace::Command::OpenFile {

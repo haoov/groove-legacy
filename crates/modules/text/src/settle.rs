@@ -21,7 +21,8 @@ impl Document {
         if let Some(tree) = syntax.as_mut() {
             later.iter().for_each(|edit| tree.shift(*edit));
         }
-        self.syntax = syntax;
+        let old = std::mem::replace(&mut self.syntax, syntax);
+        self.recolour(old.as_ref());
         self.edits.trim(settled.seen);
         true
     }

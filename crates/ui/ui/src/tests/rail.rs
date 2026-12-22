@@ -14,13 +14,7 @@ use groove_ui_kit::text::ago;
 
 /// Every text the rail drew, with where it drew it.
 fn rail_texts(app: &AppState, ui: &Ui) -> Vec<TextRun> {
-    let rail = crate::layout::Layout::new(
-        groove_gfx::Size::new(WINDOW.0, WINDOW.1),
-        &groove_ui_kit::base::tokens::Tokens::new(1.0),
-        ui.split,
-        false,
-    )
-    .rail;
+    let rail = crate::layout::Layout::of(window(), ui).rail;
     let (frame, _) = view(app, ui, window(), &mut Fonts::embedded());
     frame.layers()[0]
         .texts
@@ -37,15 +31,16 @@ fn working(app: &mut AppState, id: &str, changed_at: i64) {
 fn stands(app: &mut AppState, id: &str, status: AgentStatus, changed_at: i64) {
     let activity = SessionActivity {
         status,
-        tool: None,
-        asks: Vec::new(),
         changed_at: Timestamp::new(changed_at),
         seen_at: None,
     };
     let agent = Agent {
-        terminal: None,
+        stream: None,
+        permissions: Vec::new(),
+        commands: Vec::new(),
+        limits: Default::default(),
+        windows: Vec::new(),
         activity,
-        started_at: Timestamp::new(0),
         launch: 0,
     };
     app.agent.agents.push((SessionId::new(id), agent));
@@ -77,6 +72,33 @@ fn a_row_says_how_long_the_agent_has_waited() {
     let (texts, _) = render(&app, &Ui::default(), metrics);
     assert!(texts.iter().any(|t| t == "2h"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "working"));
+}
+
+#[test]
+fn a_frame_that_shows_now_asks_a_redraw_when_it_turns_to_a_minute() {
+    let mut app = full_app();
+    working(&mut app, "a", 0);
+    let mut metrics = window();
+    metrics.now = Timestamp::new(10);
+    let (texts, hits) = render(&app, &Ui::default(), metrics);
+    assert!(texts.iter().any(|t| t == "now"), "{texts:?}");
+    assert_eq!(hits.wake(), Some(Timestamp::new(60)));
+}
+
+#[test]
+fn a_frame_with_no_age_asks_no_redraw() {
+    let (_, hits) = render(&app(), &Ui::default(), window());
+    assert_eq!(hits.wake(), None);
+}
+
+#[test]
+fn an_age_turns_where_its_text_changes() {
+    use groove_ui_kit::text::ago_turn;
+    let turn = |seconds| ago_turn(Duration::from_secs(seconds)).as_secs();
+    assert_eq!(turn(59), 1, "now to 1m");
+    assert_eq!(turn(3_599), 1, "59m to 1h");
+    assert_eq!(turn(29 * 86_400), 86_400, "4w to 1mo");
+    assert_eq!(turn(364 * 86_400), 86_400, "12mo to 1y");
 }
 
 #[test]
@@ -113,9 +135,13 @@ fn the_selected_row_stands_edge_to_edge_on_the_held_ground_and_the_hovered_one_l
             .any(|quad| quad.rect == rect && quad.color == color && quad.shape.radius == 0.0)
     };
     let window_ = crate::layout::Layout::of(window(), &ui).sessions;
-    assert_eq!((alpha.x, alpha.w), (window_.x, window_.w), "edge to edge");
+    let inside = (
+        window_.x + tokens.hairline,
+        window_.w - tokens.hairline * 2.0,
+    );
+    assert_eq!((alpha.x, alpha.w), inside, "edge to edge, inside the frame");
     assert!(
-        on(&frame, alpha, styles.glass_chosen()),
+        on(&frame, alpha, styles.here_ground()),
         "the selected row is held, square"
     );
     assert!(
@@ -142,11 +168,11 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
     for n in 0..20 {
         app.session
             .open
-            .push(open(&format!("s{n}"), &format!("Session {n}")));
+            .push(open(&format!("s{n}"), &format!("Session {n}")).into());
     }
     let mut ui = Ui::default();
     let (_, hits) = view(&app, &ui, window(), &mut Fonts::embedded());
-    let top = crate::views::rail::shown(&app, Default::default())[0]
+    let top = crate::views::rail::shown(&app, &Default::default())[0]
         .session
         .id
         .clone();
@@ -166,7 +192,7 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
         &hits,
         metrics(WINDOW.0, WINDOW.1, 1.0),
     );
-    assert!(ui.rail.scroll > 0.0);
+    assert!(ui.rail.sessions.scroll > 0.0);
     let (_, scrolled) = view(&app, &ui, window(), &mut Fonts::embedded());
     assert!(
         scrolled.rect_of(&first).is_none(),
@@ -177,8 +203,12 @@ fn the_wheel_scrolls_the_rows_and_a_row_off_the_top_cannot_be_clicked() {
 /// Alpha idle, Beta working, Gamma done and not seen, Delta failed, opened in that order.
 fn four_states() -> AppState {
     let mut app = app();
-    app.session.open.push(crate::tests::open("c", "Gamma"));
-    app.session.open.push(crate::tests::open("d", "Delta"));
+    app.session
+        .open
+        .push(crate::tests::open("c", "Gamma").into());
+    app.session
+        .open
+        .push(crate::tests::open("d", "Delta").into());
     working(&mut app, "b", 0);
     stands(&mut app, "c", AgentStatus::Done { seen: false }, 0);
     let error = AgentStatus::Error {
@@ -195,7 +225,7 @@ fn rows_keep_the_user_s_order_whatever_their_state_and_paused_ones_stand_below()
     paused.state.section = groove_types::Section::Paused;
     let ranked = app.session.get_mut(&SessionId::new("c")).unwrap();
     ranked.state.rank = Some(0);
-    let order: Vec<String> = crate::views::rail::shown(&app, Default::default())
+    let order: Vec<String> = crate::views::rail::shown(&app, &Default::default())
         .into_iter()
         .map(|one| one.session.id.to_string())
         .collect();
@@ -215,11 +245,11 @@ fn the_arrows_walk_the_rows_in_the_order_drawn() {
         ..Ui::default()
     };
     let none = crate::input::Modifiers::default();
-    let walked = crate::tests::press(crate::input::Key::Down, none, &mut ui, &app);
-    let select = groove_controllers::session::Command::Select {
-        session: SessionId::new("a"),
-    };
-    assert_eq!(walked, [groove_controllers::Command::Session(select)]);
+    crate::tests::press(crate::input::Key::Down, none, &mut ui, &app);
+    assert_eq!(
+        super::rail_keys::held(&app, &ui),
+        super::rail_keys::rows_of("a")
+    );
 }
 
 #[test]
@@ -232,10 +262,10 @@ fn the_sessions_window_is_headed_by_its_name_and_count_and_its_plus_opens_an_exp
     let head = frame.layers()[0].texts.iter().find(|run| run.text == named);
     let head = head.expect("the header");
     let sessions = crate::layout::Layout::of(window(), &ui).sessions;
-    let board = hits.rect_of(&Target::Board).expect("the Board row");
+    let fold = hits.rect_of(&Target::RailFold).expect("the header");
     assert!(
-        head.y >= sessions.y && head.y < board.y,
-        "above the Board row"
+        head.y >= sessions.y && fold.contains(head.x + 1.0, head.y + 1.0),
+        "on the header"
     );
     let plus = hits.rect_of(&Target::NewExplorer).expect("the plus");
     let acted = crate::tests::click(plus, &mut ui, &app, &hits);

@@ -75,7 +75,9 @@ fn a_repo_that_reads_as_a_marketplace_is_named_and_written() {
     let copy = state.skill.shared.as_ref().expect("the copy");
     assert_eq!(copy.marketplace.name, "groove-agent");
     assert_eq!(copy.marketplace.plugins[0].name, "acme");
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     assert_eq!(
         written.and_then(|one| one.shared),
         Some(wanted),
@@ -216,19 +218,19 @@ fn switch(id: &str, on: bool, state: &mut AppState, services: &Services, spawner
 }
 
 #[test]
-fn a_skill_of_the_users_switched_off_is_written_listed_off_and_marks_agents_stale() {
+fn a_skill_of_the_users_switched_off_is_written_and_listed_off() {
     let (home, spawner, services, mut state) = fresh();
     let dirs = crate::agent::skills::dirs(&state);
     spawner
         .block_on(groove_skill_service::skills::sync(&dirs))
         .unwrap();
-    let saved = groove_skill_service::skills::save(&dirs, "ship-it", "---\n---\nGo.\n", None);
-    spawner.block_on(saved).unwrap();
-    let before = groove_types::Timestamp::now();
+    own_skill(&dirs);
     switch("user:ship-it", false, &mut state, &services, &spawner);
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     assert_eq!(state.config.skills_off(), ["user:ship-it"]);
-    let written = groove_config_service::load(&home.path().join("config")).unwrap();
+    let written = spawner
+        .block_on(groove_config_service::load(&home.path().join("config")))
+        .unwrap();
     assert_eq!(
         written.map(|one| one.skills_off),
         Some(vec!["user:ship-it".into()])
@@ -239,10 +241,6 @@ fn a_skill_of_the_users_switched_off_is_written_listed_off_and_marks_agents_stal
         .iter()
         .find(|one| one.id == "user:ship-it");
     assert_eq!(held.map(|one| one.enabled), Some(false));
-    assert!(
-        state.skill.switched >= before,
-        "a running agent reads as stale"
-    );
 
     switch("user:ship-it", true, &mut state, &services, &spawner);
     assert!(state.config.skills_off().is_empty(), "on again");
@@ -263,8 +261,7 @@ fn a_listing_out_when_a_skill_is_switched_off_never_switches_it_back_on() {
     spawner
         .block_on(groove_skill_service::skills::sync(&dirs))
         .unwrap();
-    let saved = groove_skill_service::skills::save(&dirs, "ship-it", "---\n---\nGo.\n", None);
-    spawner.block_on(saved).unwrap();
+    own_skill(&dirs);
     let late = SyncSpawner::new().unwrap();
     let list = Cmd::Agent(crate::agent::Command::ListSkills);
     dispatch(list, &mut state, &services, &late);
@@ -355,7 +352,7 @@ fn a_leave_whose_write_failed_forgets_the_copy_once_a_later_write_lands() {
     send(&mut state, &services, &spawner, Command::LeaveShared);
     assert!(copy.exists(), "the file still names it");
     std::fs::remove_dir(&blocker).unwrap();
-    let preference = groove_config_service::Preference::AutoApproveDefault(true);
+    let preference = groove_config_service::Preference::PollIntervalSecs(120);
     send(
         &mut state,
         &services,
@@ -367,4 +364,11 @@ fn a_leave_whose_write_failed_forgets_the_copy_once_a_later_write_lands() {
         !copy.exists(),
         "the copy goes with the leave that landed late"
     );
+}
+
+/// `user:ship-it`, written where the user keeps their own skills.
+fn own_skill(dirs: &groove_skill_service::skills::Dirs) {
+    let own = dirs.user.join("skills/ship-it");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("SKILL.md"), "---\n---\nGo.\n").unwrap();
 }

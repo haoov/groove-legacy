@@ -38,13 +38,14 @@ impl Timestamp {
         Self(since_epoch.as_secs() as i64)
     }
 
+    /// The seconds from this to `now`, below zero when `now` comes first.
+    pub fn seconds_to(self, now: Timestamp) -> i64 {
+        now.0 - self.0
+    }
+
     /// How long ago this was at `now`; zero when it is in the future.
     pub fn age_at(self, now: Timestamp) -> Duration {
         Duration::from_secs((now.0 - self.0).max(0) as u64)
-    }
-
-    pub fn days_before(self, now: Timestamp) -> i64 {
-        (now.0 - self.0).div_euclid(SECONDS_PER_DAY)
     }
 
     /// The UTC calendar day this falls on.
@@ -179,11 +180,6 @@ impl Day {
 
     pub fn plus_days(self, n: i64) -> Self {
         Self::from_days(self.days() + n)
-    }
-
-    /// Signed days from `self` to `other`.
-    pub fn days_until(self, other: Day) -> i64 {
-        other.days() - self.days()
     }
 }
 

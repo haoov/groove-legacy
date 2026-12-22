@@ -1,9 +1,9 @@
 //! What the session capability asks of the store and the pool.
 
-mod children;
+mod bind;
 mod clusters;
 mod log;
-mod promote;
+mod plan;
 mod repos;
 
 use std::path::Path;
@@ -29,9 +29,9 @@ pub struct Contents {
     /// The files marked read, by the worktree they belong to.
     pub read: Vec<(WorktreeId, String)>,
     pub clusters: Vec<groove_types::Attached>,
-    pub children: Vec<Session>,
-    pub log: Vec<groove_types::LogEntry>,
-    pub alerted: Vec<groove_types::AlertChild>,
+    pub pins: Vec<groove_types::Pin>,
+    pub plan: groove_types::Plan,
+    pub drafts: Vec<(WorktreeId, groove_types::ReviewDraft)>,
 }
 
 /// A worktree just made, with what the user should hear about it.
@@ -48,7 +48,6 @@ pub struct Service {
     store: Store,
     pool: Pool,
     timeline: Timeline,
-    clusters: clusters::Held,
 }
 
 impl Service {
@@ -58,7 +57,6 @@ impl Service {
             store,
             pool,
             timeline,
-            clusters: clusters::Held::default(),
         }
     }
 
@@ -98,7 +96,7 @@ impl Service {
         let name = at
             .repo_in(&self.pool.list().await?)
             .ok_or_else(|| unsourced(at))?;
-        self.store.create_review(session).await?;
+        self.store.create_explorer(session).await?;
         self.on_rail(&session.id, now).await?;
         self.add_repo(session, &name, spec, None).await
     }
@@ -118,7 +116,7 @@ impl Service {
         Ok(self.store.rename_explorer(id, title).await?)
     }
 
-    /// The session gone: worktrees, log to its parent, row. Unforced, lost work stops it.
+    /// The session gone: worktrees, then row. Unforced, lost work stops it.
     pub async fn remove(
         &self,
         id: &SessionId,
@@ -126,7 +124,6 @@ impl Service {
         landed: &std::collections::BTreeSet<WorktreeId>,
     ) -> Result<(), Error> {
         self.pool.cleanup_session(id, force, landed).await?;
-        self.store.hand_log_over(id).await?;
         Ok(self.store.remove(id).await?)
     }
 
@@ -159,17 +156,15 @@ impl Service {
         Ok(self.store.set_selected_worktree(id, worktree).await?)
     }
 
-    pub async fn set_auto_approve(&self, id: &SessionId, on: bool) -> Result<(), Error> {
-        Ok(self.store.set_auto_approve(id, on).await?)
-    }
-
     /// Every session on disk, with its repos and worktrees.
     pub async fn living(&self) -> Result<Vec<Living>, Error> {
         let mut out = Vec::new();
-        for (session, _) in self.store.living().await? {
+        for (session, state) in self.store.living().await? {
             let worktrees = self.pool.worktrees_of(&session.id).await?;
             let repos = self.store.repos_of(&session.id).await?.len();
+            let opened = state.seen_at.or(state.opened_at);
             out.push(Living {
+                opened: opened.unwrap_or(session.created_at),
                 session,
                 worktrees,
                 repos,
@@ -208,9 +203,9 @@ impl Service {
         Ok(Contents {
             read: self.store.reads_of(id).await?,
             clusters: self.store.clusters_of(id).await?,
-            children: self.store.children(id).await?,
-            log: self.store.log_of(id).await?,
-            alerted: self.store.alert_children(id).await?,
+            pins: self.store.pins_of(id).await?,
+            plan: self.store.plan_of(id).await?,
+            drafts: self.store.drafts_of(id).await?,
             repos,
             worktrees,
             status,

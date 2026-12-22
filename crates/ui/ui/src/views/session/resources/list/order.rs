@@ -2,12 +2,10 @@
 //! The order is kept between frames while the rows, the search and the sort stay the same.
 
 use std::cell::RefCell;
-use std::cmp::Ordering;
 use std::rc::Rc;
 
 use groove_controllers::AppState;
 use groove_types::{ObjectRow, WatchKey};
-use groove_ui_kit::widgets::Sorted;
 
 use super::plan::Plan;
 use crate::views::session::resources::scope::{self, ResourcesUi};
@@ -23,20 +21,21 @@ struct Stamp {
 /// Each row by its key's place and its own.
 type Order = Rc<Vec<(usize, usize)>>;
 
-/// The last order built.
+/// The last order built, and how many were built before it.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Kept {
     kept: RefCell<Option<(Stamp, Order)>>,
+    built: std::cell::Cell<u64>,
 }
 
 impl Kept {
-    /// The order for this frame, built again only when what it was built for moved.
+    /// The order for this frame, built again only when what it was built for moved; and its build.
     pub(super) fn of(
         &self,
         app: &AppState,
         (keys, search, sort): (&[WatchKey], &str, Option<&(String, bool)>),
         build: impl FnOnce() -> Vec<(usize, usize)>,
-    ) -> Order {
+    ) -> (Order, u64) {
         let revision =
             |key: &WatchKey| app.cluster.store.watched(key).map_or(0, |one| one.revision);
         let stamp = Stamp {
@@ -51,22 +50,20 @@ impl Kept {
         if let Some((at, order)) = kept.as_ref()
             && *at == stamp
         {
-            return order.clone();
+            return (order.clone(), self.built.get());
         }
         let order = Rc::new(build());
         *kept = Some((stamp, order.clone()));
-        order
+        self.built.set(self.built.get() + 1);
+        (order, self.built.get())
     }
 }
 
-/// Where the header's sort mark stands, for the column `sort` names.
-pub(super) fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<Sorted> {
+/// The column `sort` names, and whether downwards.
+fn mark(plan: &Plan, sort: Option<&(String, bool)>) -> Option<(usize, bool)> {
     let (label, descending) = sort?;
     let column = plan.labels.iter().position(|one| one == label)?;
-    Some(Sorted {
-        column,
-        descending: *descending,
-    })
+    Some((column, *descending))
 }
 
 /// The rows ordered by the column `sort` names, each cell read once; `at` is each row, aligned.
@@ -76,7 +73,7 @@ pub(super) fn sorted<'a>(
     plan: &Plan,
     sort: Option<&(String, bool)>,
 ) -> Vec<(usize, usize)> {
-    let Some(Sorted { column, descending }) = mark(plan, sort) else {
+    let Some((column, descending)) = mark(plan, sort) else {
         return rows;
     };
     let named = usize::from(plan.clusters) + usize::from(plan.namespaces);
@@ -91,19 +88,24 @@ pub(super) fn sorted<'a>(
         }
     };
     let texts: Vec<&str> = at.iter().map(text).collect();
-    let values: Vec<Option<f64>> = texts
+    let cell = column.checked_sub(named).map(|one| plan.shown[one]);
+    let values: Vec<Option<f64>> = at
         .iter()
-        .map(|one| groove_types::cell_value(one))
+        .zip(&texts)
+        .map(|((_, row), one)| born(row, cell).or_else(|| groove_types::cell_value(one)))
         .collect();
-    let mut places: Vec<usize> = (0..rows.len()).collect();
-    places.sort_by(|a, b| {
-        let order = match (values[*a], values[*b]) {
-            (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-            _ => texts[*a].cmp(texts[*b]),
-        };
-        if descending { order.reverse() } else { order }
-    });
+    let places = groove_ui_kit::widgets::ranked(&texts, &values, descending);
     places.into_iter().map(|at| rows[at]).collect()
+}
+
+/// An age's place in the order: the later it counts from, the younger.
+fn born(row: &ObjectRow, cell: Option<usize>) -> Option<f64> {
+    let cell = cell?;
+    let aged = row
+        .aging
+        .iter()
+        .find(|one| one.cell == cell && one.lead.is_none())?;
+    Some(-(aged.born().seconds() as f64))
 }
 
 /// Every row whose name holds every name word: by the column picked, else the best match first.
@@ -135,6 +137,6 @@ pub(super) fn ordered(
     }
     let found: Vec<(usize, usize)> = found.into_iter().map(|(at, _)| at).collect();
     let rows = super::resolved(app, keys, &found);
-    let plan = super::plan(app, keys, &rows);
+    let plan = super::plan::plan(app, keys, &rows);
     sorted(found, &rows, &plan, held.sort.as_ref())
 }

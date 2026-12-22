@@ -12,9 +12,11 @@ pub struct Follow {
     pub objects: Vec<Arc<Described>>,
     pub synced: bool,
     pub failed: Option<String>,
+    /// Moves on with every batch.
+    pub stamp: u64,
 }
 
-/// Context, namespace and name: one pod, or one Helm release.
+/// Context, namespace and name: one pod, one Helm release, or one Application.
 pub type Named = (String, String, String);
 
 #[derive(Debug, Default)]
@@ -27,6 +29,8 @@ pub struct Follows {
     asking: BTreeSet<Named>,
     /// The pods whose last usage read failed.
     failing: BTreeSet<Named>,
+    /// The usage and Helm reads, by the pod or release read.
+    once: super::Stamps<Named>,
 }
 
 impl Follows {
@@ -91,6 +95,7 @@ impl Follows {
         let Some(one) = self.followed.get_mut(key) else {
             return;
         };
+        one.stamp = super::stamps::tick();
         match batch {
             Followed::Reset(objects) => {
                 one.objects = objects.into_iter().map(Arc::new).collect();
@@ -110,6 +115,11 @@ impl Follows {
             Followed::Watching => one.failed = None,
             Followed::Failed(why) => one.failed = Some(why),
         }
+    }
+
+    /// The revision of the usage or Helm read of `named`.
+    pub fn once(&self, named: &Named) -> u64 {
+        self.once.get(named)
     }
 
     pub fn usage(&self, pod: &Named) -> Option<&(Option<Usage>, Timestamp)> {
@@ -132,18 +142,21 @@ impl Follows {
     pub fn set_usage(&mut self, pod: Named, usage: Option<Usage>, at: Timestamp) {
         self.asking.remove(&pod);
         self.failing.remove(&pod);
+        self.once.touch(pod.clone());
         self.usage.insert(pod, (usage, at));
     }
 
     /// A usage read failed: none held; true unless the last one failed too.
     pub fn fail_usage(&mut self, pod: Named, at: Timestamp) -> bool {
         self.asking.remove(&pod);
+        self.once.touch(pod.clone());
         self.usage.insert(pod.clone(), (None, at));
         self.failing.insert(pod)
     }
 
     pub fn set_helm(&mut self, release: Named, revision: Option<u32>) {
         self.asking.remove(&release);
+        self.once.touch(release.clone());
         self.helm.insert(release, revision);
     }
 

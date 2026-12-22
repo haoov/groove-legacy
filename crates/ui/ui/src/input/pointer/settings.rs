@@ -7,7 +7,7 @@ use crate::hit::{Hits, Target};
 use crate::keymap;
 use crate::views::settings::Draft;
 use crate::views::settings::rows::choices;
-use crate::{Corner, Menu, Of, Overlay, Ui};
+use crate::{Asking, Corner, Menu, Of, Overlay, Ui};
 
 pub(super) fn acted(
     target: &Target,
@@ -21,6 +21,8 @@ pub(super) fn acted(
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
+                acts: Vec::new(),
                 of: Of::Mapping(choices(app, *source, *slot)),
             }));
             return Some(Vec::new());
@@ -30,30 +32,47 @@ pub(super) fn acted(
             ui.overlay = Some(Overlay::Menu(Menu {
                 at: (under.x, under.bottom()),
                 corner: Corner::TopLeft,
+                opened: Default::default(),
+                acts: Vec::new(),
                 of: Of::Hues(context.clone()),
             }));
             return Some(Vec::new());
         }
         Target::SettingsBind(action) => {
-            ui.settings.binding = Some(*action);
+            ui.settings.form.binding = Some(*action);
             return Some(Vec::new());
         }
         Target::SettingsUnbind(action) => {
             config::Command::Rebind(keymap::reset(app.config.config.as_ref(), *action))
         }
-        Target::SettingsBack => return Some(ui.close_settings()),
+        Target::SettingsPanel => return Some(Vec::new()),
         Target::SettingsCheck => config::Command::CheckEnvironment,
         Target::SettingsLogin => login(SignIn::Claude),
-        Target::SettingsIncLogin => login(SignIn::Inc),
         Target::SettingsLoginEnd => config::Command::EndLogin,
         _ => {
             let picked = sourced(target, ui).or_else(|| skilled(target, ui));
-            let picked = picked.or_else(|| routined(target));
             let picked = picked.or_else(|| super::clusters::acted(target));
             return picked.or_else(|| chosen(target, ui));
         }
     };
     Some(vec![Command::Config(asked)])
+}
+
+/// A click outside Settings' panel closes it; outside the board's, the board.
+pub(super) fn outside(
+    ui: &mut Ui,
+    hits: &Hits,
+    (target, x, y): (&Option<Target>, f32, f32),
+) -> Option<Vec<Command>> {
+    let panel = hits.rect_of(&Target::SettingsPanel);
+    if ui.settings.open && !panel.is_some_and(|one| one.contains(x, y)) {
+        return Some(ui.close_settings());
+    }
+    let board = ui.board.open && ui.overlay.is_none() && !ui.settings.open;
+    (board && !super::board::inside(target)).then(|| {
+        ui.board.open = false;
+        Vec::new()
+    })
 }
 
 /// That CLI's login, on a terminal of the agent's first size.
@@ -62,40 +81,38 @@ fn login(to: SignIn) -> config::Command {
     config::Command::Login { to, cols, rows }
 }
 
-/// A task source turned on through its fields, or off once confirmed.
+/// A task source turned on through its fields, or asked off in the popup.
 fn sourced(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
+    let asked = match target {
+        Target::SettingsTurnOff(source) => Some(Asking::TurnOff(*source)),
+        Target::SettingsUnshare => Some(Asking::Unshare),
+        _ => None,
+    };
+    if let Some(asked) = asked {
+        ui.ask(asked);
+        return Some(Vec::new());
+    }
     let settings = &mut ui.settings;
     match target {
         Target::SettingsTurnOn(source) => {
-            settings.draft = Some(Draft::of(*source));
+            settings.form.draft = Some(Draft::of(*source));
             settings.typing = false;
         }
         Target::SettingsDraftField(at) => {
             settings.typing = false;
-            if let Some(draft) = settings.draft.as_mut() {
+            if let Some(draft) = settings.form.draft.as_mut() {
                 draft.at = Some(*at);
             }
         }
         Target::SettingsConnect => {
-            let draft = settings.draft.as_mut()?;
+            let draft = settings.form.draft.as_mut()?;
             draft.at = None;
             return Some(vec![draft.command()]);
         }
-        Target::SettingsDraftCancel => settings.draft = None,
-        Target::SettingsTurnOff(source) => settings.leaving = Some(*source),
-        Target::SettingsTurnOffSure(source) => {
-            settings.leaving = None;
-            return Some(vec![Command::Config(config::Command::TurnOff(*source))]);
-        }
+        Target::SettingsDraftCancel => settings.form.draft = None,
         Target::SettingsShare => {
-            settings.draft = Some(Draft::shared());
+            settings.form.draft = Some(Draft::shared());
             settings.typing = false;
-        }
-        Target::SettingsUnshare => settings.unsharing = true,
-        Target::SettingsUnshareSure => {
-            settings.unsharing = false;
-            settings.draft = None;
-            return Some(vec![Command::Config(config::Command::LeaveShared)]);
         }
         _ => return None,
     }
@@ -106,14 +123,14 @@ fn chosen(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     let settings = &mut ui.settings;
     match target {
         Target::SettingsSection(section) => {
-            settings.section = *section;
-            settings.scroll = 0.0;
-            settings.search.clear();
+            settings.form.section = *section;
+            settings.place = crate::grid::Place::default();
+            settings.form.search.clear();
             settings.typing = false;
         }
         Target::SettingsSearch => {
             settings.typing = true;
-            if let Some(draft) = settings.draft.as_mut() {
+            if let Some(draft) = settings.form.draft.as_mut() {
                 draft.at = None;
             }
         }
@@ -127,48 +144,18 @@ fn chosen(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
     Some(Vec::new())
 }
 
-/// A skill switched, or one of the user's own deleted once confirmed.
+/// A skill switched, or one of the user's own asked deleted in the popup.
 fn skilled(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
-    let settings = &mut ui.settings;
     let asked = match target {
         Target::SkillSwitch(id, on) => agent::Command::SwitchSkill {
             id: id.clone(),
             on: *on,
         },
         Target::SkillDelete(id) => {
-            settings.deleting = Some(id.clone());
+            ui.ask(Asking::DeleteSkill(id.clone()));
             return Some(Vec::new());
-        }
-        Target::SkillDeleteKeep => {
-            settings.deleting = None;
-            return Some(Vec::new());
-        }
-        Target::SkillDeleteSure(id) => {
-            settings.deleting = None;
-            agent::Command::DeleteSkill { id: id.clone() }
         }
         _ => return None,
     };
     Some(vec![Command::Agent(asked)])
-}
-
-/// A routine switched on or off; one of its triggers switched.
-fn routined(target: &Target) -> Option<Vec<Command>> {
-    let asked = match target {
-        Target::RoutineOn(id) => config::Command::SwitchRoutine {
-            id: id.clone(),
-            on: true,
-        },
-        Target::RoutineOff(id) => config::Command::SwitchRoutine {
-            id: id.clone(),
-            on: false,
-        },
-        Target::TriggerSwitch(id, trigger, on) => config::Command::SwitchTrigger {
-            id: id.clone(),
-            trigger: *trigger,
-            on: *on,
-        },
-        _ => return None,
-    };
-    Some(vec![Command::Config(asked)])
 }

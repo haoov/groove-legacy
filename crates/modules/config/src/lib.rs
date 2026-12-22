@@ -21,8 +21,8 @@ pub fn path(config_dir: &Path) -> PathBuf {
 }
 
 /// The file's content, or `None` before first run.
-pub fn load(path: &Path) -> Result<Option<Config>> {
-    load_json(path)
+pub async fn load(path: &Path) -> Result<Option<Config>> {
+    load_json(path).await
 }
 
 /// The whole file written again off the calling thread; the old one stays until the new is on disk.
@@ -31,8 +31,8 @@ pub async fn write(path: &Path, config: &Config) -> Result<()> {
 }
 
 /// A JSON file read back, or `None` when there is none yet.
-pub(crate) fn load_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
-    let text = match std::fs::read_to_string(path) {
+pub(crate) async fn load_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let text = match tokio::fs::read_to_string(path).await {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(source) => {

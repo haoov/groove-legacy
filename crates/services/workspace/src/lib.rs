@@ -2,18 +2,17 @@
 
 use std::path::{Path, PathBuf};
 
+pub use groove_clipboard::Clipboard;
 pub use groove_diff::{
-    Aligned, At, Changes, Derived, Document, HEAD_ROWS, Opened, UNSHOWN, aligned, column_of,
+    Aligned, Changes, Derived, Document, Opened, UNSHOWN, aligned, breaks, bytes_of, column_of,
     display_of, from_documents, from_text, shown, unified,
 };
-pub use groove_editor::Clipboard;
-pub use groove_grep::{Found, Search};
+pub use groove_grep::Found;
 pub use groove_sync::lock;
 pub use groove_text::{
-    Block, Buffer, Colours, Language, Touched, is_word, whole_words, word_around, word_start,
+    Block, Buffer, Colours, Language, Touched, whole_words, word_around, word_start,
 };
 use std::collections::BTreeMap;
-use std::ops::Range;
 
 use groove_types::{CommitEntry, DiffMode, FileDiff, Result, WorktreeId, WorktreeStatus};
 use groove_watch::{QUIET, Watch};
@@ -21,6 +20,7 @@ use groove_watch::{QUIET, Watch};
 mod blame;
 mod buffer;
 mod buffers;
+mod diffed;
 mod drift;
 mod filing;
 mod git;
@@ -30,19 +30,20 @@ mod review;
 mod revision;
 mod rows;
 mod servers;
+mod stand_in;
 
 #[cfg(test)]
 mod tests;
 
 pub use blame::{Blames, Read, blame};
 pub use buffers::Buffers;
-pub use drift::{Drift, DriftKey, DriftRead, Prepared, in_sync, prepare, prepared};
-pub use git::{UNPUSHED_MAX, commit, pull, push, stage, unpushed, unstage};
+pub use diffed::{Diffed, Slot};
+pub use drift::{DriftKey, DriftRead};
+pub use git::{commit, pull, push};
 pub use paths::{PathOp, path_op};
 pub use read::{
-    COMMITS_MAX, FOUND_MAX, HEAD, PATHS_MAX, against, at_commit, base_rev, changes, commits,
-    derived, files_in, grep, opened, opened_at, opens_in, painted, paths, reopened, revision,
-    summary, summary_against,
+    COMMITS_MAX, HEAD, PATHS_MAX, against, at_commit, changes, commits, derived, files_in, opened,
+    opened_at, opens_in, painted, paths, reopened, revision, search_text, summary,
 };
 pub use revision::{Revision, Step};
 pub use rows::Way;
@@ -50,6 +51,7 @@ pub use servers::{
     Client, Hooks, Hovered, Landing, Launch, Offered, Offering, ServerKey, Servers, Tell, Telling,
     Up, landing, launch, matching, none_up, serving, start,
 };
+pub use stand_in::{Prepared, Source, StandIn, prepare, prepared};
 
 /// What the workspace holds for the selected worktree.
 #[derive(Debug, Default)]
@@ -58,9 +60,14 @@ pub struct State {
     pub worktree: Option<WorktreeId>,
     pub mode: DiffMode,
     pub status: Option<WorktreeStatus>,
-    pub files: Vec<FileDiff>,
-    /// Every changed file's rows, the whole change as one surface.
-    pub changes: Changes,
+    /// The worktree's change, or the commit's it shows.
+    pub own: Diffed,
+    /// An Application's drift, apart from the worktree's change.
+    pub drift: Option<StandIn>,
+    /// The cluster write waiting on the user, apart from both.
+    pub write: Option<StandIn>,
+    /// What a slot holding nothing reads as.
+    none: Diffed,
     /// How many summary reads were asked for; only the last one lands.
     pub reads: u64,
     /// The worktree and mode a summary read is out for, and whether another is owed after it.
@@ -68,29 +75,21 @@ pub struct State {
     pub again: bool,
     /// Each worktree's open files, kept while another worktree is selected.
     buffers: BTreeMap<WorktreeId, Buffers>,
-    /// Both sides parsed, for the files whose rows are on screen.
-    pub coloured: BTreeMap<String, Painted>,
-    /// The rows the surface last drew.
-    pub showing: Range<usize>,
-    /// What the last search across the worktree has found so far.
-    pub found: Vec<Found>,
     /// Every file of the worktree, for the path term to narrow by, and a count that moves with it.
     paths: Vec<FileDiff>,
     paths_stamp: u64,
     /// A walk of the worktree is out.
     pub walking: bool,
-    /// That search, while it still runs.
-    pub searching: Option<std::sync::Arc<Search>>,
+    /// The finder's last text search: what it asked, and the lines that hold it.
+    pub found: Option<(String, Vec<Found>)>,
+    /// Moves on with each text search asked; only the last one asked lands.
+    pub searching: u64,
+    /// The branch's commits, for the finder.
+    pub logged: Vec<CommitEntry>,
     /// Bumped whenever a document is read again, for a cache to know.
     pub stamp: u64,
-    /// The branch's own commits, newest first.
-    pub log: Vec<CommitEntry>,
-    /// The worktree whose commits it holds, or has a read out for.
-    pub logged: Option<WorktreeId>,
     /// The commit the surface shows instead of the working tree.
     pub commit: Option<CommitEntry>,
-    /// The Argo CD drift the surface shows instead of the working tree.
-    pub drift: Option<Drift>,
     pub drift_read: DriftRead,
     /// A repo's slug to select a worktree of in a session, and a commit of it to show once read.
     pub revision: Option<Revision>,
@@ -140,21 +139,20 @@ impl State {
         self.moved();
         if !self.holds(&worktree) {
             self.clear_paths();
-            self.stop();
-            self.found.clear();
         }
         self.worktree = Some(worktree);
-        self.files = files;
-        let shut = self.changes.folds();
-        self.changes = changes;
-        self.changes.refold(shut);
-        self.coloured.clear();
-        self.showing = 0..0;
+        let own = &mut self.own;
+        own.files = files;
+        let focus = own.changes.focused().map(str::to_string);
+        own.changes = changes;
+        own.changes.focus(focus);
+        own.coloured.clear();
+        own.showing = 0..0;
     }
 
-    /// Whether what it shows is a commit or a drift, which nothing may write.
+    /// Whether the worktree's slot shows a commit, which nothing may write.
     pub fn readonly(&self) -> bool {
-        self.commit.is_some() || self.drift.is_some()
+        self.commit.is_some()
     }
 
     /// Shuts every open file the path that is gone is, or holds.
@@ -186,7 +184,7 @@ impl State {
     /// The changed files, and nothing at all when they are another worktree's.
     pub fn files_of(&self, worktree: Option<&WorktreeId>) -> &[FileDiff] {
         match worktree {
-            Some(id) if self.holds(id) => &self.files,
+            Some(id) if self.holds(id) => &self.own.files,
             _ => &[],
         }
     }
@@ -198,18 +196,11 @@ impl State {
     /// Forgets what was loaded and stops watching.
     pub fn clear(&mut self) {
         self.moved();
-        self.stop();
-        self.found.clear();
         self.clear_paths();
         self.walking = false;
-        self.log.clear();
-        self.logged = None;
         self.commit = None;
         self.worktree = None;
-        self.files.clear();
-        self.changes = Changes::default();
-        self.coloured.clear();
-        self.showing = 0..0;
+        self.own = Diffed::default();
         self.status = None;
         self.watching = None;
         self.deriving.clear();
@@ -229,15 +220,6 @@ impl State {
 pub struct Painted {
     pub old: Document,
     pub new: Document,
-}
-
-impl State {
-    /// The search across the worktree gives up, for a new one or for nothing.
-    pub fn stop(&mut self) {
-        if let Some(search) = self.searching.take() {
-            search.stop();
-        }
-    }
 }
 
 /// Whether any of these paths is git's own state rather than a file of it.

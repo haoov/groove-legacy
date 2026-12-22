@@ -1,46 +1,24 @@
 use crate::{ExternalId, SessionId, Timestamp, WorktreeId};
 
-/// What a session is about. The variant carries the identity that kind needs.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum SessionKind {
-    Task { external_id: ExternalId },
-    Explorer,
-    Review { project: String, iid: u64 },
+pub struct Session {
+    pub id: SessionId,
+    pub title: String,
+    /// The task it is bound to; none until one is bound.
+    pub task: Option<ExternalId>,
+    pub created_at: Timestamp,
 }
 
-impl SessionKind {
-    /// The task this session works, if it works one.
+impl Session {
+    /// The task this session works, if one is bound.
     pub fn task(&self) -> Option<&ExternalId> {
-        match self {
-            SessionKind::Task { external_id } => Some(external_id),
-            _ => None,
-        }
+        self.task.as_ref()
     }
 
     /// Whether this session works that task.
     pub fn works(&self, task: &ExternalId) -> bool {
         self.task() == Some(task)
     }
-
-    /// Every kind's name, in the order the board offers them.
-    pub const NAMES: [&'static str; 3] = ["task", "explorer", "review"];
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            SessionKind::Task { .. } => "task",
-            SessionKind::Explorer => "explorer",
-            SessionKind::Review { .. } => "review",
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Session {
-    pub id: SessionId,
-    pub title: String,
-    pub kind: SessionKind,
-    pub created_at: Timestamp,
 }
 
 /// The volatile part of a session, one leaf row per session.
@@ -48,14 +26,7 @@ pub struct Session {
 pub struct SessionState {
     pub opened_at: Option<Timestamp>,
     pub seen_at: Option<Timestamp>,
-    pub auto_approve: bool,
     pub selected_worktree: Option<WorktreeId>,
-    /// The user marked this task as maintenance.
-    #[serde(default)]
-    pub maintenance: bool,
-    /// The maintenance task that spawned this session.
-    #[serde(default)]
-    pub parent: Option<SessionId>,
     #[serde(default)]
     pub section: Section,
     /// Its place in that section, smallest first; none stands above every ranked one.
@@ -103,19 +74,6 @@ impl Section {
     }
 }
 
-/// One entry of a session's log: what was done, why, and the MR that carries it.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct LogEntry {
-    /// Its row in the store.
-    pub id: i64,
-    /// The child that wrote it, by its title then; none when the session wrote it itself.
-    pub from: Option<String>,
-    pub what: String,
-    pub why: Option<String>,
-    pub mr_url: Option<String>,
-    pub at: Timestamp,
-}
-
 /// One skill an agent can be sent, from the core plugin or the user's own.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Skill {
@@ -128,8 +86,9 @@ pub struct Skill {
     /// The one line the ui shows under the label; never the description.
     pub hint: String,
     pub label: String,
-    /// The kinds of session that offer it, by name; empty offers it to every kind.
-    pub kinds: Vec<String>,
+    /// Offered only where a task is bound (true), only where none is (false), or everywhere.
+    #[serde(default)]
+    pub bound: Option<bool>,
     /// The Kubernetes kinds it acts on, lower case, `*` for every one; empty for none.
     #[serde(default)]
     pub resources: Vec<String>,
@@ -142,10 +101,10 @@ pub struct Skill {
 }
 
 impl Skill {
-    /// Whether a session of this kind offers it; a skill of resources is offered on them only.
-    pub fn offered_to(&self, kind: &SessionKind) -> bool {
-        let session = self.kinds.is_empty() || self.kinds.iter().any(|one| one == kind.name());
-        session && self.resources.is_empty()
+    /// Whether this session offers it; a skill of resources is offered on them only.
+    pub fn offered_to(&self, session: &Session) -> bool {
+        let bound = self.bound.is_none_or(|one| one == session.task.is_some());
+        bound && self.resources.is_empty()
     }
 
     /// Whether it acts on a resource of this Kubernetes kind.

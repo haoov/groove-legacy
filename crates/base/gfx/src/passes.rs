@@ -1,4 +1,5 @@
-//! The render passes of one frame: one pass, or a backdrop blurred again for each layer of glass.
+//! The render passes of one frame: one pass, or a backdrop blurred again for each layer of glass,
+//! then the tube when the frame asks for it.
 
 use std::ops::Range;
 
@@ -7,6 +8,25 @@ use wgpu::LoadOp;
 use crate::{Frame, Renderer, Result};
 
 impl Renderer {
+    /// The frame prepared and encoded onto `view`, through the tube when it asks for one.
+    pub(crate) fn commands(
+        &mut self,
+        view: &wgpu::TextureView,
+        frame: &Frame,
+    ) -> Result<Vec<wgpu::CommandBuffer>> {
+        self.prepare(frame)?;
+        if frame.tube {
+            self.tube.fit(&self.gpu.device, self.size);
+        }
+        let Some(scene) = self.tube.scene().filter(|_| frame.tube) else {
+            return Ok(vec![self.encode(view, frame)?]);
+        };
+        let drawn = self.encode(scene, frame)?;
+        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        self.tube.show(&mut encoder, view);
+        Ok(vec![drawn, encoder.finish()])
+    }
+
     pub(crate) fn encode(
         &self,
         view: &wgpu::TextureView,

@@ -7,7 +7,7 @@ use groove_types::SessionId;
 
 use crate::views::session::resources::{Link, Write, Written, desired};
 
-use crate::{Corner, Losing, Menu, Of, Offer, Shelled, Ui};
+use crate::{Corner, Menu, Of, Offer, Shelled, Ui};
 
 /// What a list row or an Application's row offers: a list row's writes, then the skills of its kind.
 pub(super) fn menu(
@@ -31,7 +31,7 @@ pub(super) fn menu(
         crate::hit::Target::ResourceRow(uid) => {
             (shells(app, &link), writes(ui, app, (&session, uid), &link))
         }
-        _ => Default::default(),
+        other => (Vec::new(), super::synced::one(ui, app, &session, other)),
     };
     if writes.is_empty() && offered.is_empty() {
         return None;
@@ -39,6 +39,8 @@ pub(super) fn menu(
     Some(Menu {
         at,
         corner: Corner::TopLeft,
+        opened: Default::default(),
+        acts: Vec::new(),
         of: Of::Resource {
             session,
             shells,
@@ -49,7 +51,12 @@ pub(super) fn menu(
 }
 
 /// What a list row asks before it writes: a scale and a restart for a workload, then a delete.
-fn writes(ui: &Ui, app: &AppState, (session, uid): (&SessionId, &str), link: &Link) -> Vec<Losing> {
+fn writes(
+    ui: &Ui,
+    app: &AppState,
+    (session, uid): (&SessionId, &str),
+    link: &Link,
+) -> Vec<Written> {
     let mut writes = Vec::new();
     if scalable(&link.kind) {
         let open = app.session.selected();
@@ -60,14 +67,20 @@ fn writes(ui: &Ui, app: &AppState, (session, uid): (&SessionId, &str), link: &Li
     if restartable(&link.kind) {
         writes.push(Write::Restart);
     }
+    if link.kind.application() {
+        writes.extend([
+            Write::Sync { prune: false },
+            Write::Refresh { hard: false },
+            Write::Refresh { hard: true },
+        ]);
+    }
     writes.push(Write::Delete);
-    let asked = |write| {
-        Losing::Row(Box::new(Written {
-            session: session.clone(),
-            uid: uid.to_string(),
-            link: link.clone(),
-            write,
-        }))
+    let asked = |write| Written {
+        session: session.clone(),
+        uid: uid.to_string(),
+        link: link.clone(),
+        write,
+        resources: Vec::new(),
     };
     writes.into_iter().map(asked).collect()
 }
@@ -114,6 +127,7 @@ fn linked(ui: &Ui, app: &AppState, target: &crate::hit::Target) -> Option<Link> 
             crate::views::session::resources::row_link(app, open, held, uid)
         }
         crate::hit::Target::ResourceOpen(link) => Some((**link).clone()),
+        crate::hit::Target::ResourceDrift(_, link) => link.as_deref().cloned(),
         _ => None,
     }
 }

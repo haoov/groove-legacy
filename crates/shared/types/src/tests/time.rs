@@ -23,7 +23,6 @@ fn a_timestamp_knows_its_day_and_age() {
     let t = Timestamp::new(1_788_886_029);
     assert_eq!(t.day().to_string(), "2026-09-08");
     let later = Timestamp::new(t.seconds() + 3 * 86_400 + 5);
-    assert_eq!(t.days_before(later), 3);
     assert_eq!(later.age_at(t).as_secs(), 0);
     assert_eq!(
         Day::parse("2026-09-08").unwrap().plus_days(30).to_string(),

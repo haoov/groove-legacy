@@ -1,34 +1,24 @@
-//! What a click on the board does: its rows and its columns' headings.
+//! The board's panel: how it opens and closes, and what a press, a drag and a menu do on it.
 
 use groove_controllers::{AppState, Command, delivery, session, task};
-use groove_gfx::Rect;
-use groove_types::{ExternalId, SessionId};
+use groove_types::SessionId;
 
-use crate::hit::Target;
-use crate::layout::Layout;
-use crate::views::board::{List, plan};
-use crate::{Held, Surface, Ui};
+use crate::columns::{Columns, hold};
+use crate::hit::{Hits, Target};
+use crate::views::board::{self, Item, Offered};
+use crate::{Held, Of, Ui};
 use groove_ui_kit::base::ctx::Metrics;
-use groove_ui_kit::base::tokens::Tokens;
+use groove_ui_kit::base::tokens::CLICK_SLOP;
 
-/// What a click on one of the board's own targets does, if it is one.
-pub(super) fn acted(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
-    Some(match target {
-        Target::Board => board(ui),
-        Target::Task(short_id) => task(ui, short_id.clone()),
-        Target::NewExplorer => explorer(ui),
-        Target::Place(_) => Vec::new(),
-        Target::SortReview(by) => {
-            ui.board.reviews = ui.board.reviews.clicked(*by);
-            Vec::new()
-        }
-        _ => return None,
-    })
-}
-
-/// The board, with a read of the sessions and the sources behind it.
-pub(super) fn board(ui: &mut Ui) -> Vec<Command> {
-    ui.surface = Surface::Board;
+/// The panel opened over the session, its lists read again, or closed when it stands open.
+pub(crate) fn toggled(ui: &mut Ui) -> Vec<Command> {
+    if ui.board.open {
+        ui.board.open = false;
+        return Vec::new();
+    }
+    ui.board.open = true;
+    ui.board.place.held = None;
+    ui.overlay = None;
     reads()
 }
 
@@ -42,92 +32,156 @@ pub(crate) fn reads() -> Vec<Command> {
     ]
 }
 
-/// A task picked on the board: its session opens, and the window goes to it.
-pub(super) fn task(ui: &mut Ui, short_id: String) -> Vec<Command> {
-    ui.surface = Surface::Session;
-    vec![Command::Task(task::Command::Open { short_id })]
+/// Whether a click on `target` stands inside the panel.
+pub(super) fn inside(target: &Option<Target>) -> bool {
+    matches!(
+        target,
+        Some(
+            Target::BoardPanel
+                | Target::BoardList(_)
+                | Target::BoardRow(_)
+                | Target::BoardSort(_)
+                | Target::BoardEdge(_)
+                | Target::BoardFind
+        )
+    )
 }
 
-/// A new explorer, which is how a task is started from the board.
-pub(super) fn explorer(ui: &mut Ui) -> Vec<Command> {
-    ui.surface = Surface::Session;
+/// What a click on one of the board's own targets does, if it is one.
+pub(super) fn acted(target: &Target, ui: &mut Ui) -> Option<Vec<Command>> {
+    if target == &Target::NewExplorer {
+        return Some(explorer());
+    }
+    let board = &mut ui.board;
+    match target {
+        Target::BoardPanel => {}
+        Target::BoardList(list) => board.show(*list),
+        Target::BoardSort(column) => board.clicked(*column),
+        Target::BoardFind => {
+            board.find.get_or_insert_with(board::Find::default).typing = true;
+        }
+        _ => return None,
+    }
+    Some(Vec::new())
+}
+
+/// A press on a column's edge holds it, at the width its header was drawn.
+pub(super) fn held(ui: &mut Ui, hits: &Hits, (at, x): (usize, f32)) -> Vec<Command> {
+    let list = ui.board.list;
+    let header = hits.rect_of(&Target::BoardSort(at));
+    if let (Some(label), Some(header)) = (board::label(list, at), header) {
+        hold(ui, Columns::Board(list), label.to_string(), (x, header.w));
+    }
+    Vec::new()
+}
+
+/// A new explorer, which is how a task is started from nothing.
+fn explorer() -> Vec<Command> {
     vec![Command::Session(session::Command::OpenExplorer {
         title: None,
     })]
 }
 
-/// A session picked, wherever it was picked from, with the window back on it.
-pub(super) fn opened_session(ui: &mut Ui, session: SessionId) -> Vec<Command> {
-    ui.surface = Surface::Session;
+/// A session picked, wherever it was picked from.
+pub(super) fn opened_session(session: SessionId) -> Vec<Command> {
     vec![Command::Session(session::Command::Open { session })]
 }
 
-/// A press on a task's place takes hold of it.
-pub(super) fn takes(ui: &mut Ui, id: ExternalId) -> Vec<Command> {
-    ui.held = Some(Held::Task(id));
-    ui.board.drop = None;
-    Vec::new()
-}
-
-/// The dragged row follows the pointer while it stands over the column.
-pub(super) fn carried(x: f32, y: f32, ui: &mut Ui, app: &AppState, metrics: Metrics) {
-    let tokens = metrics.tokens();
-    let layout = Layout::of(metrics, ui);
-    let body = next_column(&tokens, layout);
-    if !body.contains(x, y) {
-        ui.board.drop = None;
-        return;
-    }
-    ui.board.drop = Some(plan::dropped(&tokens, app, ui, body, y));
-}
-
-/// The drag let go: the plan takes the row where it landed.
-pub fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let landing = plan::landing(app, ui);
-    ui.board.drop = None;
-    match landing {
-        Some(landing) => vec![Command::Task(task::Command::Plan(landing))],
+/// A press on a row selects it: Up next's is taken hold of, any other acts, ctrl keeping the panel.
+pub(super) fn pressed(
+    at: usize,
+    (y, ctrl): (f32, bool),
+    ui: &mut Ui,
+    app: &AppState,
+) -> Vec<Command> {
+    board::hold(app, ui, at);
+    let items = board::items(app, ui);
+    match items.get(at) {
+        Some(Item::Next(..)) if ui.board.sort().is_some() => Vec::new(),
+        Some(Item::Next(one, _)) => {
+            ui.held = Some(Held::Task {
+                id: one.external_id.clone(),
+                from: y,
+            });
+            ui.board.drop = None;
+            Vec::new()
+        }
+        Some(item) => {
+            let went = board::went(*item, ctrl);
+            offered(ui, Some(went))
+        }
         None => Vec::new(),
     }
 }
 
-/// Up next's own room, which a drag is measured against.
-fn next_column(tokens: &Tokens, layout: Layout) -> Rect {
-    let mut column = crate::views::board::column_of(layout.lists, List::Next);
-    column.take_top(tokens.header);
-    column
-}
-
-/// One MR of the review column, opened as a session of its own.
-/// A row that opens a session: a live one, a task's, a review's.
-pub(super) fn opens(target: &Target) -> bool {
-    matches!(
-        target,
-        Target::Session(_) | Target::Task(_) | Target::Review(..)
-    )
-}
-
-/// A board row's session opened, the window going to it when `switch`.
-pub(in crate::input) fn opened_from_board(
-    target: Target,
-    ui: &mut Ui,
-    switch: bool,
-) -> Vec<Command> {
-    let commands = match target {
-        Target::Session(session) => vec![Command::Session(session::Command::Open { session })],
-        Target::Task(short_id) => vec![Command::Task(task::Command::Open { short_id })],
-        Target::Review(project, iid) => review(project, iid),
-        _ => return Vec::new(),
+/// Enter on the row selected: what a click does, ctrl keeping the panel.
+pub(in crate::input) fn went(ui: &mut Ui, app: &AppState, keep: bool) -> Vec<Command> {
+    let items = board::items(app, ui);
+    let Some(item) = board::selected(app, ui).and_then(|at| items.get(at)) else {
+        return Vec::new();
     };
-    if switch {
-        ui.surface = Surface::Session;
-    }
-    commands
+    let went = board::went(*item, keep);
+    offered(ui, Some(went))
 }
 
-pub(super) fn review(project: String, iid: u64) -> Vec<Command> {
-    vec![Command::Session(session::Command::OpenReview {
-        project,
-        iid,
-    })]
+/// A line of a row's menu, or Enter's: its commands, the panel closed unless it stays.
+pub(super) fn offered(ui: &mut Ui, offered: Option<Offered>) -> Vec<Command> {
+    let Some(offered) = offered else {
+        return Vec::new();
+    };
+    if !offered.keep {
+        ui.board.open = false;
+    }
+    offered.commands
+}
+
+/// The menu of row `at`, which it selects.
+pub(super) fn menu(ui: &mut Ui, app: &AppState, at: usize) -> Option<Of> {
+    let items = board::items(app, ui);
+    let item = items.get(at)?;
+    let rows = board::menu(app, *item);
+    board::hold(app, ui, at);
+    Some(Of::Board(rows))
+}
+
+/// The carried task lands between the rows nearest the pointer, once it has left the press.
+pub(super) fn carried(y: f32, ui: &mut Ui, app: &AppState, hits: &Hits, metrics: Metrics) {
+    let Some(Held::Task { from, .. }) = &ui.held else {
+        return;
+    };
+    if ui.board.drop.is_none() && (y - *from).abs() <= CLICK_SLOP * metrics.scale {
+        return;
+    }
+    let count = board::items(app, ui).len();
+    let edges = (0..count).filter_map(|at| {
+        let row = hits.rect_of(&Target::BoardRow(at))?;
+        Some([(at, row.y), (at + 1, row.bottom())])
+    });
+    let nearest = edges
+        .flatten()
+        .min_by(|(_, one), (_, two)| (one - y).abs().total_cmp(&(two - y).abs()));
+    ui.board.drop = nearest.map(|(at, _)| at);
+}
+
+/// The drag let go: the plan takes the task where it landed.
+pub fn dropped(ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    let Some(at) = ui.board.drop.take() else {
+        return Vec::new();
+    };
+    let Some(external_id) = ui.carried().cloned() else {
+        return Vec::new();
+    };
+    let items = board::items(app, ui);
+    let before = items.get(at).and_then(|item| match item {
+        Item::Next(one, _) => Some(one.external_id.clone()),
+        _ => None,
+    });
+    if before.as_ref() == Some(&external_id) {
+        return Vec::new();
+    }
+    let landing = task::Landing {
+        external_id,
+        before,
+    };
+    vec![Command::Task(task::Command::Plan(landing))]
 }

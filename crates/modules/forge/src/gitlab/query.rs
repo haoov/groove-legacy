@@ -7,7 +7,7 @@ macro_rules! discussion {
   id resolved
   notes {
     nodes {
-      body createdAt resolvable resolved
+      id body createdAt resolvable resolved system
       author { username }
       position { newPath newLine oldPath oldLine }
     }
@@ -26,7 +26,10 @@ const FIELDS: &str = concat!(
   approved
   approvedBy { nodes { username } }
   reviewers { nodes { username mergeRequestInteraction { reviewState } } }
-  headPipeline { status finishedAt path }
+  headPipeline {
+    status finishedAt path
+    stages { nodes { name status jobs { nodes { id name status webPath } } } }
+  }
   discussions(first: 100) { pageInfo { hasNextPage endCursor } nodes {",
     discussion!(),
     "} }"
@@ -147,15 +150,18 @@ pub fn review_queue() -> String {
 /// A note on the latest diff. Only a note over more than one line names its last.
 pub fn note_on_line(range: bool) -> String {
     let (takes, ends) = match range {
-        true => (", $to: Int!", "endNewLine: $to, "),
+        true => (
+            ", $to: Int!, $endOld: Int",
+            "endNewLine: $to, endOldLine: $endOld, ",
+        ),
         false => ("", ""),
     };
     format!(
-        "mutation($mr: MergeRequestID!, $head: String!, $path: String!, $from: Int!{takes}, \
-         $body: String!) {{
+        "mutation($mr: MergeRequestID!, $head: String!, $path: String!, $from: Int!, \
+         $old: Int{takes}, $body: String!) {{
   createLatestDiffNote(input: {{
     noteableId: $mr, headSha: $head, filePath: $path,
-    newLine: $from, {ends}body: $body
+    newLine: $from, oldLine: $old, {ends}body: $body
   }}) {{ errors note {{ id }} }}
 }}"
     )
@@ -175,6 +181,22 @@ pub fn resolve() -> String {
     r"mutation($thread: DiscussionID!, $resolve: Boolean!) {
   discussionToggleResolve(input: { id: $thread, resolve: $resolve })
     { errors discussion { resolved } }
+}"
+    .to_string()
+}
+
+/// One note written again.
+pub fn edit_note() -> String {
+    r"mutation($note: NoteID!, $body: String!) {
+  updateNote(input: { id: $note, body: $body }) { errors }
+}"
+    .to_string()
+}
+
+/// One note taken away.
+pub fn delete_note() -> String {
+    r"mutation($note: NoteID!) {
+  destroyNote(input: { id: $note }) { errors }
 }"
     .to_string()
 }

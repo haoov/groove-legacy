@@ -1,4 +1,4 @@
-use crate::{RepoId, Timestamp, WorktreeId};
+use crate::Timestamp;
 
 /// What the change is read against.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -132,14 +132,6 @@ pub struct FileDiff {
     pub status: FileStatus,
     /// `Some(true)` staged, `Some(false)` working tree only, `None` no local change.
     pub staged: Option<bool>,
-}
-
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct RepoDiff {
-    pub worktree: WorktreeId,
-    pub repo: RepoId,
-    pub branch: String,
-    pub files: Vec<FileDiff>,
 }
 
 /// A full commit sha: forty hex characters.

@@ -1,84 +1,38 @@
-//! What a row offers the pointer: a file to fold, a gap to open.
+//! What a gap offers the pointer: its lines, from either end.
 
 use groove_gfx::{Align, Rect};
-use groove_types::{DiffView, RowKind};
+use groove_types::DiffView;
 
 use super::row::Side;
 
 use groove_controllers::workspace::Way;
 
-use super::notes::Slot;
-use super::row::Drawn;
-use crate::components::{Gutters, head_mark, head_of};
+use crate::components::Gutters;
 use crate::ctx::Ctx;
 use crate::hit::Target;
 use crate::views::session::Face;
-use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
-use groove_ui_kit::widgets::Button;
-
-/// What a head row offers (fold, mark read) and what a gap offers (its lines, from either end).
-pub(super) fn marks(
-    ctx: &mut Ctx,
-    drawn: &[Rect],
-    slots: &[Slot],
-    rows: &[Drawn],
-    first: usize,
-    (gutters, view, side, rect): (Gutters, Face, Side, Rect),
-) {
-    ctx.clipped(rect, |ctx| {
-        for (line, slot) in drawn.iter().zip(slots) {
-            marked(ctx, *line, slot, rows, first, (gutters, view, side));
-        }
-    });
-}
-
-/// One row's marks: a gap's arrows, or a head's fold and read box.
-fn marked(
-    ctx: &mut Ctx,
-    line: Rect,
-    slot: &Slot,
-    rows: &[Drawn],
-    first: usize,
-    numbers: (Gutters, Face, Side),
-) {
-    let Slot::Code(at) = slot else {
-        return;
-    };
-    let Some(row) = rows.get(at - first) else {
-        return;
-    };
-    if let Some(column) = row.caret {
-        super::popup::anchor(ctx, line, column);
-    }
-    if let RowKind::Gap(_) = row.kind {
-        gap_marks(ctx, line, *at, numbers.0, numbers.1, numbers.2);
-        return;
-    }
-    let split = numbers.1 == Face::Stream(DiffView::Split);
-    let Some(path) = row.file.as_ref().filter(|_| row.head && !split) else {
-        return;
-    };
-    head_hits(ctx, head_of(line, row.part), path);
-}
-
-/// A head folds its file on a click, and its box marks the file read.
-pub(super) fn head_hits(ctx: &mut Ctx, whole: Rect, path: &str) {
-    ctx.hit(whole, Target::Head(path.to_string()));
-    ctx.hit(head_mark(ctx, whole), Target::Read(path.to_string()));
-}
+use groove_ui_kit::text::row as row_text;
+use groove_ui_kit::widgets::glass_hoverable;
 
 /// The arrows a gap wears: down where the old line stands, up where the new one does.
-fn gap_marks(ctx: &mut Ctx, line: Rect, row: usize, gutters: Gutters, view: Face, side: Side) {
+pub(super) fn gap_marks(
+    ctx: &mut Ctx,
+    line: Rect,
+    row: usize,
+    (gutters, view, side): (Gutters, Face, Side),
+) {
     ctx.hit(line, Target::Gap { row, way: Way::All });
     for (at, way) in ways(ctx, line, gutters, view, side) {
-        let turn = match way {
-            Way::Up => Mark::UPWARDS,
-            _ => 0,
+        let arrow = match way {
+            Way::Up => "↑",
+            _ => "↓",
         };
-        let arrow = Button::icon(Mark::Down, turn, Target::Gap { row, way }, Role::Ghost);
-        let slot = at.align((arrow.width(ctx), at.h), Align::Center, Align::Start);
-        arrow.at(ctx, at, slot.x);
+        let style = ctx.styles.body(Role::Ghost);
+        let wide = ctx.measure(arrow, &style);
+        let slot = at.align((wide, at.h), Align::Center, Align::Start);
+        glass_hoverable(ctx, slot, Target::Gap { row, way });
+        row_text(ctx, slot, 0.0, arrow, style);
     }
 }
 

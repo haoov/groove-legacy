@@ -27,7 +27,7 @@ fn served<'a>(app: &'a AppState, open: &Open) -> Vec<&'a KubeKind> {
     kinds
 }
 
-pub(super) fn choices(app: &AppState, open: &Open) -> Vec<(String, String)> {
+pub(crate) fn choices(app: &AppState, open: &Open) -> Vec<(String, String)> {
     let value = |kind: &KubeKind| format!("{}{BETWEEN}{}", kind.group, kind.kind);
     let kinds = served(app, open).into_iter();
     kinds.map(|one| (label(one), value(one))).collect()

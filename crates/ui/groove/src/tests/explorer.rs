@@ -10,13 +10,10 @@ pub(super) fn window() -> Metrics {
         size: groove_gfx::Size::new(1600, 900),
         scale: 1.0,
         text: design.text,
-        code: design.code,
-        terminal: design.code,
         cell: groove_gfx::CellSize {
             width: 8.0,
             height: 17.0,
         },
-        advance: 8.0,
         tick: 0,
         now: groove_types::Timestamp::now(),
     }
@@ -55,7 +52,6 @@ pub(super) fn working(home: &std::path::Path, spawner: &SyncSpawner) -> (AppStat
         home: home.to_path_buf(),
         config_dir: home.join("config"),
         data_dir: home.join("data"),
-        hooks: None,
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: Vec::new(),
@@ -135,11 +131,11 @@ fn picking_the_files_tab_fills_the_tree_it_draws() {
     let spawner = SyncSpawner::new().unwrap();
     let (mut state, services) = working(home.path(), &spawner);
     let mut ui = Ui::default();
-    ui.session.tab = groove_ui::Tab::Diff;
+    ui.session.view = groove_ui::View::Diff;
 
     let (_, hits) = view(&state, &ui, window(), &mut groove_gfx::Fonts::embedded());
     let rect = hits
-        .rect_of(&groove_ui::Target::Tab(groove_ui::Tab::Files))
+        .rect_of(&groove_ui::Target::ViewTab(groove_ui::View::Files))
         .expect("the tab is on screen");
     handle(
         Input::Press {
@@ -152,7 +148,7 @@ fn picking_the_files_tab_fills_the_tree_it_draws() {
         &hits,
         window(),
     );
-    assert_eq!(ui.session.tab, groove_ui::Tab::Files);
+    assert_eq!(ui.session.view, groove_ui::View::Files);
 
     let asked = groove_ui::frame_commands(&state, &ui, window());
     assert!(
@@ -168,9 +164,10 @@ fn picking_the_files_tab_fills_the_tree_it_draws() {
     });
 
     let (frame, _) = view(&state, &ui, window(), &mut groove_gfx::Fonts::embedded());
-    let texts: Vec<String> = frame.layers()[0]
-        .texts
+    let texts: Vec<String> = frame
+        .layers()
         .iter()
+        .flat_map(|layer| layer.texts.iter())
         .map(|one| one.text.clone())
         .collect();
     assert!(
@@ -194,7 +191,6 @@ fn a_session_with_no_worktree_says_there_is_none_to_read() {
         home: home.path().to_path_buf(),
         config_dir: home.path().join("config"),
         data_dir: home.path().join("data"),
-        hooks: None,
         tools: None,
         shell: "/bin/sh".into(),
         kubeconfig: Vec::new(),
@@ -207,8 +203,7 @@ fn a_session_with_no_worktree_says_there_is_none_to_read() {
         &spawner,
     );
     let mut ui = Ui::default();
-    ui.session.tab = groove_ui::Tab::Diff;
-    ui.session.tab = groove_ui::Tab::Files;
+    ui.session.view = groove_ui::View::Files;
 
     assert!(
         !groove_ui::frame_commands(&state, &ui, window())
@@ -217,9 +212,10 @@ fn a_session_with_no_worktree_says_there_is_none_to_read() {
         "with no worktree there is nothing to walk, so nothing is asked"
     );
     let (frame, _) = view(&state, &ui, window(), &mut groove_gfx::Fonts::embedded());
-    let texts: Vec<String> = frame.layers()[0]
-        .texts
+    let texts: Vec<String> = frame
+        .layers()
         .iter()
+        .flat_map(|layer| layer.texts.iter())
         .map(|one| one.text.clone())
         .collect();
     assert!(

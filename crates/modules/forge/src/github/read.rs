@@ -1,6 +1,7 @@
 //! What one reply says: the MR itself, and the parts each file below reads.
 
 mod ci;
+mod events;
 pub(super) mod queue;
 mod reviews;
 mod threads;
@@ -18,7 +19,9 @@ pub(super) fn snapshot(pr: &serde_json::Value, me: &str) -> Option<Snapshot> {
         number: number.to_string(),
         details: details(pr, me),
         ci: ci::status(pr),
-        threads: threads::all(pr),
+        threads: threads::all(pr, me),
+        events: events::all(pr),
+        revision: groove_types::Revision::next(),
     })
 }
 
@@ -27,6 +30,7 @@ fn details(pr: &serde_json::Value, me: &str) -> MrDetails {
         title: text(&pr["title"]),
         description: text(&pr["body"]),
         author: text(&pr["author"]["login"]),
+        mine: !me.is_empty() && text(&pr["author"]["login"]) == me,
         source_branch: text(&pr["headRefName"]),
         target_branch: text(&pr["baseRefName"]),
         state: state(&pr["state"]),

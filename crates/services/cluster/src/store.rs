@@ -4,11 +4,20 @@ mod follows;
 mod leases;
 mod logs;
 mod related;
+mod revisions;
+mod schemas;
+mod stamps;
+mod trees;
+mod windows;
 mod yamls;
 
 pub use follows::{Follow, Follows, Named};
 pub use logs::{CAP, Log, Logs, Streaming};
 pub use related::Up;
+pub use revisions::{Revised, Revisions};
+pub use stamps::Stamps;
+pub use trees::Trees;
+pub use windows::Windows;
 pub use yamls::{Draft, Yamls};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -44,10 +53,15 @@ pub struct Store {
     /// The contexts whose failed discovery waits to try again.
     waiting: BTreeSet<String>,
     namespaces: BTreeMap<String, Vec<String>>,
-    /// When a time cell next reads differently.
-    due: Option<Timestamp>,
+    /// Each kind's fields by context, none while its read is out.
+    schemas: BTreeMap<(String, KubeKind), Option<Vec<groove_types::SchemaField>>>,
+    /// Moves on with every kinds or fields read of any context.
+    pub discovered: u64,
     pub follows: Follows,
     pub logs: Logs,
+    pub trees: Trees,
+    pub revisions: Revisions,
+    pub windows: Windows,
 }
 
 impl Store {
@@ -70,6 +84,7 @@ impl Store {
         self.waiting.remove(context);
         let at = Timestamp::now();
         self.kinds.insert(context.to_string(), (kinds, at));
+        self.discovered = stamps::tick();
     }
 
     /// The namespaces of `context`, as last listed.
@@ -140,47 +155,11 @@ impl Store {
         self.watched.drop_unread(key, released);
     }
 
-    pub fn due(&self) -> Option<Timestamp> {
-        self.due
-    }
-
-    /// Every time cell that turned by `now` written again.
-    pub fn age(&mut self, now: Timestamp) {
-        let mut due: Option<Timestamp> = None;
-        for one in self.watched.values_mut() {
-            let mut wrote = false;
-            for row in &mut one.rows {
-                for aging in &mut row.aging {
-                    if aging.turn <= now {
-                        let (text, turn) = aging.at(now);
-                        if let Some(cell) = row.cells.get_mut(aging.cell) {
-                            *cell = text;
-                        }
-                        (aging.turn, wrote) = (turn, true);
-                    }
-                    due = Some(due.map_or(aging.turn, |at| at.min(aging.turn)));
-                }
-            }
-            one.revision += u64::from(wrote);
-        }
-        self.due = due;
-    }
-
     /// A batch of a watcher still held; one dropped meanwhile is ignored.
     pub fn apply(&mut self, key: &WatchKey, batch: Batch) {
         let Some(one) = self.watched.get_mut(key) else {
             return;
         };
-        let aging = match &batch {
-            Batch::Reset { rows, .. } => rows.iter().any(|row| !row.aging.is_empty()),
-            Batch::Changes(deltas) => deltas
-                .iter()
-                .any(|delta| matches!(delta, Delta::Put(row) if !row.aging.is_empty())),
-            _ => false,
-        };
-        if aging {
-            self.due = Some(Timestamp::default());
-        }
         one.revision += 1;
         match batch {
             Batch::Reset { columns, rows } => {

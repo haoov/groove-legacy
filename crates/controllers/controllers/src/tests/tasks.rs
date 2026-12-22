@@ -156,18 +156,15 @@ fn opening_a_task_starts_a_session_that_works_it() {
         &services,
         &spawner,
     );
-    until(&spawner, &services, &mut state, |s| {
-        s.agent
-            .agent(&groove_types::SessionId::new("gh-haoov-groove-50"))
-            .is_some()
-    });
+    until(&spawner, &services, &mut state, |_| spawner.idle());
     let open = state.session.open.first().expect("a session on the rail");
     assert_eq!(open.session.title, "Harden Groove");
     assert!(
-        matches!(&open.session.kind, groove_types::SessionKind::Task { external_id }
-            if external_id.as_str().ends_with("/haoov/groove#50")),
+        open.session
+            .task()
+            .is_some_and(|one| one.as_str().ends_with("/haoov/groove#50")),
         "it works that task: {:?}",
-        open.session.kind
+        open.session.task
     );
     assert_eq!(state.session.selected.as_ref(), Some(&open.session.id));
     assert!(state.errors.is_empty(), "{:?}", state.errors);
@@ -276,5 +273,42 @@ fn a_task_with_no_start_of_its_own_starts_where_its_session_did() {
         state.task.tasks[0].dates.start,
         Some(groove_types::Timestamp::now().day()),
         "the day the work began here"
+    );
+}
+
+#[test]
+fn starting_a_task_opens_its_session_beside_on_the_start_task_skill() {
+    let (_runtime, server) = answering();
+    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
+    let host = format!("http://{}", server.address());
+    state.config.config.as_mut().expect("a config").github =
+        Some(serde_json::from_value(source(&host)).expect("the source"));
+    dispatch(
+        Cmd::Task(task::Command::Load),
+        &mut state,
+        &services,
+        &spawner,
+    );
+    until(&spawner, &services, &mut state, |s| {
+        !s.task.tasks.is_empty()
+    });
+    let start = task::Command::Start {
+        short_id: "gh-haoov-groove-50".into(),
+        beside: true,
+    };
+    dispatch(Cmd::Task(start), &mut state, &services, &spawner);
+    let id = groove_types::SessionId::new("gh-haoov-groove-50");
+    until(&spawner, &services, &mut state, |s| {
+        s.agent.stream(&id).is_some()
+            && crate::tests::fixture::heard(home.path(), id.as_str())
+                .is_some_and(|(_, said)| said.first().map(String::as_str) == Some(task::START_TASK))
+    });
+    assert!(
+        state.session.get(&id).is_some(),
+        "its session is on the rail"
+    );
+    assert_eq!(
+        state.session.selected, None,
+        "the user stays where they were"
     );
 }

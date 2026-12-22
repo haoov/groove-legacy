@@ -6,6 +6,7 @@ mod commits;
 mod complete;
 mod definition;
 pub(crate) mod diff;
+mod drift;
 mod editor;
 pub(crate) mod git;
 mod paths;
@@ -13,7 +14,6 @@ pub(crate) mod review;
 mod search;
 mod servers;
 
-use crate::asker::Asker;
 pub(crate) use asked::Asked;
 pub use asked::stale;
 pub(crate) use commits::{due as revision_due, ended as revision_ended};
@@ -23,12 +23,11 @@ pub(crate) use servers::{programs as server_programs, reconfigured as servers_re
 
 use self::diff::{mark_read, reread, show};
 use self::editor::{close_file, copy, cut, edit_file, open_file, paste, save_file};
-use self::git::{Act, Remote, index};
-use self::search::{grep, list_paths};
+use self::search::list_paths;
 use crate::{AppState, Services, Spawner};
 
 pub use diff::{follow, load};
-pub use groove_workspace_service::Way;
+pub use groove_workspace_service::{Slot, Way};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -48,12 +47,10 @@ pub enum Command {
     CloseFile { path: String },
     /// `workspace.mark_read`: one file read, or the mark taken off it.
     MarkRead { path: String },
-    /// `workspace.grep`: every line holding this text, in the files `under` keeps.
-    Grep { query: String, under: String },
-    /// `workspace.fold`: one file's rows hidden under its head, or shown again.
-    Fold { path: String },
-    /// `workspace.open_gap`: a gap gives up the lines it hides, from one end or whole.
-    OpenGap { row: usize, way: Way },
+    /// `workspace.focus`: only this file of the slot's change takes rows, or none with none.
+    Focus { slot: Slot, path: Option<String> },
+    /// `workspace.open_gap`: a gap of the slot's change gives up the lines it hides, from one end or whole.
+    OpenGap { slot: Slot, row: usize, way: Way },
     /// `workspace.show`: which rows of the whole change are on screen.
     Show { rows: std::ops::Range<usize> },
     /// `workspace.edit`: one keystroke on the open buffer.
@@ -70,24 +67,25 @@ pub enum Command {
     Paste,
     /// `workspace.read_clipboard`: the clipboard read off the main thread, for the surface to paste.
     ReadClipboard,
-    /// `workspace.stage`: one path into the index.
-    Stage { path: String },
-    /// `workspace.unstage`: one path back out of it.
-    Unstage { path: String },
-    /// `workspace.push`: the branch to its own name on origin.
-    Push,
-    /// `workspace.pull`: origin's own head, fast-forward only.
-    Pull,
     /// `workspace.list_paths`: every file of the worktree, for the path term.
     ListPaths,
+    /// `workspace.search_text`: the worktree's lines that hold `needle`, in `only` when it names files.
+    SearchText { needle: String, only: Vec<String> },
+    /// `workspace.list_commits`: the branch's commits, for the finder.
+    ListCommits,
     /// `workspace.path`: one file or directory made, moved, copied or taken away.
     Path(groove_workspace_service::PathOp),
-    /// `workspace.get_commits`: the newest commits of the worktree's branch.
-    GetCommits,
     /// `workspace.open_commit`: one commit shown as the change it made.
     OpenCommit { sha: String },
     /// `workspace.leave_commit`: the working tree shown again.
     LeaveCommit,
+    /// `workspace.show_drift`: an Argo CD Application's drift, read at its resourceVersion, shown as the change.
+    ShowDrift {
+        app: groove_workspace_service::DriftKey,
+        at: String,
+    },
+    /// `workspace.leave_drift`: the working tree shown again.
+    LeaveDrift,
     /// `workspace.show_repo`: the repo a git URL names, added from `target` when missing, and one of its commits.
     ShowRepo {
         repo: String,
@@ -121,8 +119,7 @@ impl Command {
             Command::KeepFile { .. } => "workspace.keep_file",
             Command::CloseFile { .. } => "workspace.close_file",
             Command::MarkRead { .. } => "workspace.mark_read",
-            Command::Grep { .. } => "workspace.grep",
-            Command::Fold { .. } => "workspace.fold",
+            Command::Focus { .. } => "workspace.focus",
             Command::OpenGap { .. } => "workspace.open_gap",
             Command::Show { .. } => "workspace.show",
             Command::Edit(_) => "workspace.edit",
@@ -132,15 +129,14 @@ impl Command {
             Command::CopyText { .. } => "workspace.copy_text",
             Command::Paste => "workspace.paste",
             Command::ReadClipboard => "workspace.read_clipboard",
-            Command::Stage { .. } => "workspace.stage",
-            Command::Unstage { .. } => "workspace.unstage",
-            Command::Push => "workspace.push",
-            Command::Pull => "workspace.pull",
             Command::ListPaths => "workspace.list_paths",
+            Command::SearchText { .. } => "workspace.search_text",
+            Command::ListCommits => "workspace.list_commits",
             Command::Path(_) => "workspace.path",
-            Command::GetCommits => "workspace.get_commits",
             Command::OpenCommit { .. } => "workspace.open_commit",
             Command::LeaveCommit => "workspace.leave_commit",
+            Command::ShowDrift { .. } => "workspace.show_drift",
+            Command::LeaveDrift => "workspace.leave_drift",
             Command::ShowRepo { .. } => "workspace.show_repo",
             Command::Blame { .. } => "workspace.blame",
             Command::RestartServers => "workspace.restart_servers",
@@ -157,13 +153,7 @@ impl Command {
     pub fn writes(&self) -> bool {
         matches!(
             self,
-            Command::Edit(_)
-                | Command::SaveFile
-                | Command::Cut
-                | Command::Paste
-                | Command::Stage { .. }
-                | Command::Unstage { .. }
-                | Command::Path(_)
+            Command::Edit(_) | Command::SaveFile | Command::Cut | Command::Paste | Command::Path(_)
         )
     }
 }
@@ -184,9 +174,8 @@ pub fn dispatch(
         Command::KeepFile { path } => state.workspace.keep(&path),
         Command::CloseFile { path } => close_file(state, &path),
         Command::MarkRead { path } => mark_read(state, services, spawner, path),
-        Command::Grep { query, under } => grep(state, spawner, query, under),
-        Command::Fold { path } => state.workspace.changes.fold(&path),
-        Command::OpenGap { row, way } => state.workspace.open_gap_at(row, way),
+        Command::Focus { slot, path } => state.workspace.focus_in(slot, path),
+        Command::OpenGap { slot, row, way } => state.workspace.open_gap_at(slot, row, way),
         Command::Show { rows } => show(state, spawner, rows),
         Command::Edit(edit) => edit_file(state, spawner, edit),
         Command::SaveFile => save_file(state, spawner),
@@ -195,15 +184,14 @@ pub fn dispatch(
         Command::CopyText { text } => copied(services, spawner, text),
         Command::Paste => paste(state, services, spawner),
         Command::ReadClipboard => editor::read_clipboard(services, spawner),
-        Command::Stage { path } => index(state, spawner, Act::Stage, path),
-        Command::Unstage { path } => index(state, spawner, Act::Unstage, path),
-        Command::Push => on_remote(state, services, spawner, Remote::Push),
-        Command::Pull => on_remote(state, services, spawner, Remote::Pull),
         Command::ListPaths => list_paths(state, spawner),
+        Command::SearchText { needle, only } => search::text(state, spawner, (needle, only)),
+        Command::ListCommits => search::commits(state, spawner),
         Command::Path(op) => paths::act(state, spawner, op),
-        Command::GetCommits => commits::list(state, spawner),
         Command::OpenCommit { sha } => commits::open(state, spawner, sha),
         Command::LeaveCommit => commits::leave(state, spawner),
+        Command::ShowDrift { app, at } => drift::show(state, spawner, (app, at)),
+        Command::LeaveDrift => drift::leave(state),
         Command::ShowRepo { repo, target, sha } => {
             commits::revision(state, services, spawner, (repo, target), sha)
         }
@@ -222,12 +210,4 @@ fn read_of_file(state: &mut AppState, spawner: &dyn Spawner, command: Command) {
         Command::Dismiss => state.workspace.servers.dismiss(),
         _ => {}
     }
-}
-
-/// A push or a pull of the selected worktree, from the surface.
-fn on_remote(state: &mut AppState, services: &Services, spawner: &dyn Spawner, act: Remote) {
-    let Some(worktree) = state.session.selected_worktree().cloned() else {
-        return;
-    };
-    git::remote(state, services, spawner, worktree, act, Asker::Ui);
 }

@@ -8,32 +8,22 @@ use crate::views::session::Face;
 /// The scroll that keeps the same line in view once the view changes.
 pub(crate) fn scrolled(
     app: &AppState,
-    ui: &crate::Ui,
     (from, to): (Face, Face),
     (scroll, line): (f32, f32),
-    cols: usize,
 ) -> f32 {
     let at = (scroll / line).floor().max(0.0) as usize;
-    moved(app, ui, (from, to), at, cols) as f32 * line
+    moved(app, (from, to), at) as f32 * line
 }
 
 /// The row that holds the same line once the view changes.
-pub(crate) fn moved(
-    app: &AppState,
-    ui: &crate::Ui,
-    (from, to): (Face, Face),
-    row: usize,
-    cols: usize,
-) -> usize {
-    let there = super::notes::Inline::of(app, ui, to, cols);
-    let row = super::notes::Inline::of(app, ui, from, cols).base(row);
+fn moved(app: &AppState, (from, to): (Face, Face), row: usize) -> usize {
     let Some(file) = app.workspace.active() else {
-        return there.shifted(row);
+        return row;
     };
     let Some(number) = number(file, from, row) else {
-        return there.shifted(row);
+        return row;
     };
-    let at = match to {
+    match to {
         Face::File => number as usize,
         _ => file
             .hunked
@@ -41,8 +31,7 @@ pub(crate) fn moved(
             .all()
             .position(|at| at.new.is_some_and(|line| line >= number))
             .unwrap_or(row),
-    };
-    there.shifted(at)
+    }
 }
 
 /// The new-side line the top of the view is on.

@@ -16,8 +16,7 @@ pub(super) fn read(state: &mut AppState, services: &Services, spawner: &dyn Spaw
             if let Err(e) = pool {
                 return state.failed(e);
             }
-            state.delivery.reviews = found;
-            state.delivery.reviews_read = true;
+            *state.delivery.reviews = found;
             for one in failed {
                 state.failed(one);
             }

@@ -28,8 +28,6 @@ pub struct Button<'a, T> {
     pub open: bool,
     /// A caret after the word, at this turn, for a button that opens a choice.
     pub caret: Option<u8>,
-    /// Drawn, but not a target: an action that cannot run now.
-    pub inert: bool,
     /// On a pill of glass, its hover laid over the ground.
     pub glass: bool,
     /// Its glass squared, as a grid's cells are.
@@ -56,7 +54,6 @@ impl<'a, T: Clone + PartialEq> Button<'a, T> {
             hover: None,
             open: false,
             caret: None,
-            inert: false,
             glass: false,
             square: false,
             edge: None,
@@ -134,11 +131,6 @@ impl<'a, T: Clone + PartialEq> Button<'a, T> {
         self
     }
 
-    pub fn inert(mut self, inert: bool) -> Self {
-        self.inert = inert;
-        self
-    }
-
     /// How wide it stands, its padding and its caret included.
     pub fn width<A: App<Target = T>>(&self, ctx: &mut Ctx<'_, A>) -> f32 {
         let style = self.style(ctx);
@@ -168,7 +160,7 @@ impl<'a, T: Clone + PartialEq> Button<'a, T> {
     }
 
     fn lit_now<A: App<Target = T>>(&self, ctx: &Ctx<'_, A>) -> bool {
-        self.open || (!self.inert && ctx.hovered(&self.target))
+        self.open || ctx.hovered(&self.target)
     }
 
     fn style<A: App<Target = T>>(&self, ctx: &Ctx<'_, A>) -> TextStyle {
@@ -261,9 +253,7 @@ impl<'a, T: Clone + PartialEq> Button<'a, T> {
             let mark = box_in(box_, box_.right() - ctx.tokens.sm - style.size, style.size);
             ctx.icon(mark, Mark::Down, turn, ctx.styles.color(Role::Faint));
         }
-        if !self.inert {
-            ctx.hit(box_, self.target);
-        }
+        ctx.hit(box_, self.target);
         box_
     }
 }

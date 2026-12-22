@@ -10,7 +10,6 @@ pub enum Window {
 #[derive(Debug)]
 pub enum Event {
     Task(groove_task_service::Event),
-    Session(groove_session_service::Event),
     Workspace(groove_workspace_service::Event),
     Agent(groove_agent_service::Event),
     Shell(groove_shell_service::Event),
@@ -23,10 +22,10 @@ pub enum Event {
 pub fn apply(event: Event, state: &mut AppState) {
     match event {
         Event::Task(e) => groove_task_service::apply(&mut state.task, e),
-        Event::Session(e) => groove_session_service::apply(&mut state.session, e),
         Event::Workspace(e) => groove_workspace_service::apply(&mut state.workspace, e),
         Event::Agent(e) => {
             groove_agent_service::apply(&mut state.agent, e);
+            crate::session::resumes_unanswered(state);
             looked(state);
         }
         Event::Shell(e) => groove_shell_service::apply(&mut state.shell, e),

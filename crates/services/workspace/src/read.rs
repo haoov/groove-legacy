@@ -2,21 +2,21 @@
 
 use std::path::Path;
 
-use groove_types::{CommitEntry, DiffMode, FileDiff, FileStatus, Result, SessionKind};
+use groove_types::{CommitEntry, DiffMode, FileDiff, FileStatus, Result};
 
-use crate::{Changes, Derived, Document, Found, Opened, Painted, Search};
+use crate::{Changes, Derived, Document, Opened, Painted};
 
 pub async fn summary(dir: &Path) -> Result<Vec<FileDiff>> {
     groove_diff::summary(dir).await
 }
 
 /// Every file the branch changed since `rev`, committed or not.
-pub async fn summary_against(dir: &Path, rev: &str) -> Result<Vec<FileDiff>> {
+async fn summary_against(dir: &Path, rev: &str) -> Result<Vec<FileDiff>> {
     groove_diff::summary_against(dir, rev).await
 }
 
 /// Where the branch left the one it is based on on origin, or HEAD when none resolves.
-pub async fn base_rev(dir: &Path, base: Option<&str>) -> String {
+async fn base_rev(dir: &Path, base: Option<&str>) -> String {
     let git = groove_git::Git::at(dir);
     let Ok(base) = git.base_ref(base).await else {
         return HEAD.to_string();
@@ -45,11 +45,11 @@ pub async fn against(dir: &Path, mode: DiffMode, base: Option<&str>) -> String {
     }
 }
 
-/// A review opens on the whole change; every other session on what is not committed.
-pub fn opens_in(kind: Option<&SessionKind>) -> DiffMode {
-    match kind {
-        Some(SessionKind::Review { .. }) => DiffMode::Base,
-        _ => DiffMode::Working,
+/// Someone else's MR opens on the whole change; every other worktree on what is not committed.
+pub fn opens_in(foreign: bool) -> DiffMode {
+    match foreign {
+        true => DiffMode::Base,
+        false => DiffMode::Working,
     }
 }
 
@@ -86,20 +86,6 @@ pub async fn opened_at(dir: &Path, sha: &str, path: &str) -> Result<Opened> {
 
 /// How many commits the list holds.
 pub const COMMITS_MAX: usize = 100;
-
-/// Every line under the worktree holding `query`, in batches as they are found.
-pub async fn grep(
-    dir: &Path,
-    query: &str,
-    under: &str,
-    search: std::sync::Arc<Search>,
-    found: impl FnMut(Vec<Found>) + Send + 'static,
-) -> Result<()> {
-    groove_grep::walk(dir, (query, under), FOUND_MAX, search, found).await
-}
-
-/// How many matches a search across the worktree keeps.
-pub const FOUND_MAX: usize = 500;
 
 /// Every file of the worktree, for the path term to narrow by.
 pub async fn paths(dir: &Path) -> Result<Vec<FileDiff>> {
@@ -151,4 +137,16 @@ pub async fn reopened(dir: &Path, path: &str, old: Document) -> Opened {
 /// The colours and the alignment of the document the buffer now holds.
 pub fn derived(path: &str, old: &Document, new: Document) -> Derived {
     groove_diff::derived(path, old, new)
+}
+
+/// How many lines a text search lists.
+pub const FOUND_MAX: usize = 500;
+
+/// The lines of the worktree that hold `needle`, in `only` when it names files.
+pub async fn search_text(
+    dir: &Path,
+    needle: &str,
+    only: &[String],
+) -> Result<Vec<groove_grep::Found>> {
+    groove_grep::search(dir, needle, only, FOUND_MAX).await
 }

@@ -34,8 +34,9 @@ pub(super) fn in_file(
         Key::Backspace => Edit::Backspace,
         Key::Delete => Edit::Delete,
         _ => {
+            let down = key == Key::Down;
             let wrapped = matches!(key, Key::Up | Key::Down)
-                .then(|| along(app, ui, key == Key::Down))
+                .then(|| along(app, ui, down).or_else(|| shown(app, ui, down)))
                 .flatten();
             return moved(&editing, (key, mods), wrapped).into_iter().collect();
         }
@@ -47,17 +48,83 @@ pub(super) fn in_file(
 fn along(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
     use crate::views::session::diff::{edited, text_at, wrapping};
     use groove_controllers::workspace_service::{column_of, display_of};
+    if ui.session.face() != crate::views::session::Face::File {
+        return None;
+    }
     let (starts, cols) = wrapping::wrap_of(app, ui)?;
     let editor = edited(app, ui)?;
     let caret = editor.buffer.caret();
     let (text, width) = text_at((app, ui), &editor.path, caret.line)?;
     let display = display_of(&text, caret.column, width);
-    let (line, at) = wrapping::stepped(&starts, cols, (caret.line, display), down)?;
+    let wrap = |line| {
+        let (text, width) = text_at((app, ui), &editor.path, line).unwrap_or_default();
+        crate::components::cells::Wrap::of(&text, width, cols)
+    };
+    let (line, at) = wrapping::stepped(&starts, wrap, (caret.line, display), down)?;
     let (text, width) = text_at((app, ui), &editor.path, line)?;
     Some(Motion::To(groove_types::Caret::new(
         line,
         column_of(&text, at, width),
     )))
+}
+
+/// On the diff, the next line up or down that a row shows; a gap's lines are skipped.
+fn shown(app: &AppState, ui: &Ui, down: bool) -> Option<Motion> {
+    use crate::views::session::Face;
+    if !matches!(ui.session.face(), Face::Stream(_)) {
+        return None;
+    }
+    let buffer = crate::views::session::diff::edited(app, ui)?.buffer;
+    let line = buffer.caret().line;
+    let edge = if down {
+        line + 1 >= buffer.lines()
+    } else {
+        line == 0
+    };
+    match away(app, ui, down, 1)? {
+        Motion::To(to) if to.line.abs_diff(line) == 1 || edge => None,
+        motion => Some(motion),
+    }
+}
+
+/// The caret `count` shown lines up or down, half a page in NORMAL.
+pub(super) fn paged(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Command> {
+    let editing = Editing::keyed(app, ui)?;
+    Some(editing.edit(Edit::Move(away(app, ui, down, count)?)))
+}
+
+/// `count` lines up or down that the surface shows, kept on the last one there is.
+pub(super) fn away(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Motion> {
+    use crate::views::session::{Face, diff::edited};
+    let editor = edited(app, ui)?;
+    let caret = editor.buffer.caret();
+    let lines: Vec<usize> = match ui.session.face() {
+        Face::File => (0..editor.buffer.lines().max(1)).collect(),
+        Face::Stream(_) => {
+            let file = app.workspace.own.changes.get(&editor.path)?;
+            let gap = |row: &groove_types::Row| matches!(row.kind, groove_types::RowKind::Gap(_));
+            let shown = file.rows().filter(|row| !gap(row));
+            shown
+                .filter_map(|row| row.new)
+                .map(|one| one as usize)
+                .collect()
+        }
+    };
+    let next = match down {
+        true => lines
+            .iter()
+            .filter(|one| **one > caret.line)
+            .take(count)
+            .last(),
+        false => lines
+            .iter()
+            .rev()
+            .filter(|one| **one < caret.line)
+            .take(count)
+            .last(),
+    };
+    let next = next.copied().unwrap_or(caret.line);
+    Some(Motion::To(groove_types::Caret::new(next, caret.column)))
 }
 
 /// A motion, extending what the caret holds while shift is down.
@@ -113,50 +180,26 @@ fn bound(editing: &Editing, keymap: &Keymap, key: Key, mods: Modifiers) -> Optio
 
 /// The sidebar's list.
 pub(super) fn in_sidebar(
-    (key, mods): (Key, Modifiers),
+    (key, _mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
     seen: (&crate::hit::Hits, groove_ui_kit::base::ctx::Metrics),
 ) -> Vec<Command> {
-    if ui.session.tab == crate::views::session::Tab::Resources {
-        return super::resources::in_kinds_list((key, mods), ui, app, seen);
-    }
     super::listed::in_list(key, ui, app, seen)
 }
 
-/// Up and down select a session, Enter goes to its workspace, `a` and `v` answer its ask.
-pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
-    let ask = app
-        .session
-        .selected
-        .as_ref()
-        .and_then(|session| app.agent.activity(session))
-        .and_then(|one| one.asks.first());
-    match (key, ask) {
-        (Key::Enter, _) => {
-            ui.focus = crate::Focus::Workspace;
-            return Vec::new();
-        }
-        (Key::Char('a'), Some(ask)) if ask.reviewed => {
-            ui.examine(ask.id.clone());
-            return Vec::new();
-        }
-        (Key::Char('a'), Some(ask)) => {
-            let approve = groove_controllers::agent::Command::Approve { id: ask.id.clone() };
-            return vec![Command::Agent(approve)];
-        }
-        (Key::Char('v'), Some(ask)) => {
-            ui.examine(ask.id.clone());
-            return Vec::new();
-        }
-        _ => {}
+/// Up and down select a session, Enter goes to its workspace.
+pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState, half: usize) -> Vec<Command> {
+    if key == Key::Enter {
+        ui.focus = crate::Focus::Middle;
+        return Vec::new();
     }
-    let shown = crate::views::rail::shown(app, ui.rail.shut);
+    let shown = crate::views::rail::shown(app, &ui.rail);
     let selected = app.session.selected.as_ref();
     let at = shown
         .iter()
         .position(|open| Some(&open.session.id) == selected);
-    let Some(open) = stepped(key, at, shown.len()).and_then(|next| shown.get(next)) else {
+    let Some(open) = stepped(key, at, (shown.len(), half)).and_then(|next| shown.get(next)) else {
         return Vec::new();
     };
     vec![Command::Session(session::Command::Select {
@@ -164,22 +207,32 @@ pub(super) fn in_rail(key: Key, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     })]
 }
 
-/// The row up or down from `at` in a list of `len`, the first one when none is held.
-pub(super) fn stepped(key: Key, at: Option<usize>, len: usize) -> Option<usize> {
+/// The row a key steps to from `at` in a list of `len`, half a page being `half` rows.
+pub(super) fn stepped(key: Key, at: Option<usize>, (len, half): (usize, usize)) -> Option<usize> {
+    let last = len.saturating_sub(1);
     match (key, at) {
+        (Key::Home, _) => (len > 0).then_some(0),
+        (Key::End, _) => len.checked_sub(1),
         (Key::Up, Some(at)) => Some(at.saturating_sub(1)),
-        (Key::Down, Some(at)) => Some((at + 1).min(len.saturating_sub(1))),
-        (Key::Up | Key::Down, None) => Some(0),
+        (Key::Down, Some(at)) => Some((at + 1).min(last)),
+        (Key::PageUp, Some(at)) => Some(at.saturating_sub(half)),
+        (Key::PageDown, Some(at)) => Some((at + half).min(last)),
+        (Key::Up | Key::Down | Key::PageUp | Key::PageDown, None) => (len > 0).then_some(0),
         _ => None,
     }
 }
 
-/// The sessions unfolded and given the keys, or folded away under the agent when they have them.
+/// Half the rows of `row` tall that stand in `tall`, one at least.
+pub(super) fn halved(tall: f32, row: f32) -> usize {
+    ((tall / row / 2.0) as usize).max(1)
+}
+
+/// The rail opened and given the keys, or folded away under the agent when it has them.
 pub(super) fn rail(ui: &mut Ui) {
     let held = !ui.rail.stowed && ui.focus == crate::Focus::Rail;
     ui.rail.stowed = held;
     ui.focus = match held {
-        true => crate::Focus::Agent,
+        true => crate::Focus::Middle,
         false => crate::Focus::Rail,
     };
 }

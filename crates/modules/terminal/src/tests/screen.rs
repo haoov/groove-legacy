@@ -5,10 +5,10 @@ use groove_types::{AnsiPalette, Rgb};
 
 use crate::{Hooks, PtySpec, Terminal};
 
-const P: AnsiPalette = AnsiPalette::MOCHA;
+pub(super) const P: AnsiPalette = AnsiPalette::DEFENSE;
 
 /// `sh -c script` on a terminal; the receiver gets the exit code.
-fn run(script: &str, cols: u16, rows: u16) -> (Terminal, mpsc::Receiver<u32>) {
+pub(super) fn run(script: &str, cols: u16, rows: u16) -> (Terminal, mpsc::Receiver<u32>) {
     let (tx, rx) = mpsc::channel();
     let spec = PtySpec {
         program: "sh".into(),
@@ -51,7 +51,7 @@ fn shown(term: &Terminal, text: &str) {
     }
 }
 
-fn wait(rx: &mpsc::Receiver<u32>) -> u32 {
+pub(super) fn wait(rx: &mpsc::Receiver<u32>) -> u32 {
     rx.recv_timeout(Duration::from_secs(10))
         .expect("the child exits")
 }
@@ -97,11 +97,11 @@ fn ansi_colours_resolve_through_the_palette() {
 fn a_new_palette_recolours_what_is_already_on_the_grid() {
     let (term, rx) = run("printf '\\033[31mr\\033[0mp'", 20, 2);
     wait(&rx);
-    let latte = AnsiPalette::LATTE;
-    term.recolor(latte);
+    let retro = AnsiPalette::RETRO;
+    term.recolor(retro);
     let s = term.screen();
-    assert_eq!(s.cell(0, 0).fg, latte.colors[1]);
-    assert_eq!(s.cell(1, 0).fg, latte.foreground);
+    assert_eq!(s.cell(0, 0).fg, retro.colors[1]);
+    assert_eq!(s.cell(1, 0).fg, retro.foreground);
 }
 
 #[test]
@@ -190,10 +190,6 @@ fn a_selection_takes_the_cells_it_covers() {
     let spans = term.screen().selected;
     assert_eq!(spans.len(), 1);
     assert_eq!((spans[0].row, spans[0].from, spans[0].to), (0, 0, 5));
-
-    term.select_nothing();
-    assert!(term.selected().is_none());
-    assert!(term.screen().selected.is_empty());
 }
 
 #[test]
@@ -217,10 +213,10 @@ fn what_the_program_repaints_does_not_take_the_selection_away() {
     let script = format!("{paint}; read -r a; {paint}; printf again; read -r b");
     let (term, rx) = run(&script, 20, 3);
     shown(&term, "hello world");
-    term.select_from((0, 0), crate::Select::Cells);
+    term.select_from((0, term.shape().above), crate::Select::Cells);
     term.write(b"\n").unwrap();
     shown(&term, "again");
-    term.select_to((4, 0));
+    term.select_to((4, term.shape().above));
     assert_eq!(
         term.selected().as_deref(),
         Some("hello"),

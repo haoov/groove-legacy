@@ -142,6 +142,7 @@ fn a_read_of_no_namespace_needs_none() {
     for line in ["api-resources", "explain deployments", "version"] {
         let argv = asked("prod", line, &some).unwrap();
         assert!(!argv.contains(&"--namespace".to_string()), "{line}");
+        assert!(asked("staging", line, &some).is_err(), "{line}");
     }
 }
 
@@ -210,6 +211,7 @@ fn a_template_is_never_read_from_a_file() {
         "get pods --output=go-template-file=/x",
         "get pods -ocustom-columns-file=/x",
         "get pods -o template-file=/x",
+        "get pods -o templatefile=/x",
     ] {
         let why = asked("prod", line, &whole).unwrap_err();
         assert!(why.contains("names no file"), "{line}: {why}");
@@ -247,6 +249,8 @@ fn a_secret_s_metadata_is_read_by_named_field_and_nothing_else() {
     for line in [
         "get secret db -o jsonpath={.metadata}",
         "get secret db -o jsonpath={.metadata.annotations}",
+        "get secret db -o jsonpath={.metadata.annotations.*}",
+        "get secrets -o jsonpath={.items[*].metadata.annotations[*]}",
         "get secret db -o jsonpath={.metadata.annotations.kubectl\\.kubernetes\\.io/last-applied-configuration}",
         "get secret db -o jsonpath={..data}",
         "get secret db -o jsonpath={.metadata.name}{.data.password}",

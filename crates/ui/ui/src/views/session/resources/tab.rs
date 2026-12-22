@@ -2,87 +2,110 @@
 
 mod argo;
 mod containers;
-mod copy;
 mod describe;
 mod destined;
-mod found;
-mod grouped;
-mod logs;
+mod filters;
 mod managed;
+mod pane;
 mod read;
 mod relations;
+mod revisions;
+mod schema;
 mod sections;
 mod stages;
+mod stamped;
 mod syncing;
 mod wants;
 mod written;
 
 use groove_controllers::AppState;
-use groove_gfx::{Edges, Rect};
+use groove_gfx::Rect;
 use groove_types::Described;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Badge, Tab};
 
+pub(crate) use pane::Kept;
+pub(crate) use pane::ObjectPane;
+#[cfg(test)]
+pub(crate) use pane::sheets_laid;
+pub use schema::folded_key as schema_key;
 pub use wants::{due, wants};
 
-use super::View;
+use super::ObjectView;
 use super::health::{colour, status_colour};
 use super::opened::Opened;
 use crate::ctx::Ctx;
+use crate::grid::{Row, Span, drawn};
 use crate::hit::Target;
 
-pub fn draw(ctx: &mut Ctx, body: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
-    let tall = Spec::default().height(ctx.tokens.row + ctx.tokens.sm * 2.0);
-    let [top, rest] = column_in(body, [tall, Spec::fill()]);
-    let object = tab.link.read(app);
-    heading(ctx, top, tab, object.map(|one| &**one));
-    let Some(object) = object else {
-        return standing(ctx, rest, app, tab);
-    };
-    match tab.view {
-        View::Yaml => {
+/// The view shown under the band: a pane of the grid, YAML, logs or the drift.
+pub(super) fn shown(ctx: &mut Ctx, rest: Rect, app: &AppState, (ui, tab): (&crate::Ui, &Opened)) {
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    match view {
+        _ if pane::gridded(app, tab, view) => _ = drawn::<ObjectPane>(ctx, app, ui, rest),
+        ObjectView::Yaml => {
             let bar = Spec::default().height(ctx.tokens.row + ctx.tokens.sm);
             let [bar, yaml] = column_in(rest, [bar, Spec::fill()]);
             written::draw(ctx, bar, app, &tab.link.key());
             crate::views::session::diff::editor(ctx, app, ui, yaml)
         }
-        View::Logs => logs::draw(ctx, rest, app, (ui, tab)),
-        View::Describe => describe::draw(ctx, rest, app, (tab, object)),
-        View::Resources => match object.app.as_deref() {
-            Some(part) => {
-                let dragged = &ui.session.resources.tab_widths;
-                managed::draw(ctx, rest, (app, tab, part), dragged)
-            }
-            None => describe::draw(ctx, rest, app, (tab, object)),
-        },
+        _ => crate::views::session::diff::moded::draw(ctx, app, ui, rest),
     }
 }
 
-/// The status in its colour, then the views.
-fn heading(ctx: &mut Ctx, line: Rect, tab: &Opened, object: Option<&Described>) {
-    let mut room = line.pad(Edges::across(ctx.tokens.md, ctx.tokens.sm));
-    let gap = ctx.tokens.sm;
-    let views: &[View] = match object {
-        Some(one) if one.pod.is_some() => &[View::Logs, View::Yaml, View::Describe],
-        Some(one) if one.app.is_some() => &[View::Yaml, View::Resources, View::Describe],
-        _ => &[View::Yaml, View::Describe],
+/// Whether the middle shows the open object on rows of the grid.
+pub fn gridded(app: &AppState, ui: &crate::Ui) -> bool {
+    let Some(tab) = ui.session.resources.tab() else {
+        return false;
     };
-    let shown: Vec<_> = views
-        .iter()
-        .map(|view| Tab::new(view.label(), Target::ResourceView(*view), tab.view == *view).tight())
-        .collect();
-    let side = groove_ui_kit::widgets::Side::Right;
-    groove_ui_kit::widgets::tab_group(ctx, &mut room, shown, (side, ctx.tokens.xs));
-    let mut at = room.x;
-    for (said, role) in object.map(stands).unwrap_or_default() {
-        let badge = Badge::new(&said, role);
-        if at + badge.width(ctx) > room.right() {
-            break;
-        }
-        at = badge.at(ctx, room, at).right() + gap;
+    let view = ui.session.object_view().unwrap_or(tab.view);
+    ui.session.code_view().kube() && pane::gridded(app, tab, view)
+}
+
+/// What the object says of itself, each word in its colour, two cells apart.
+pub(super) fn said(row: &mut Row, object: Option<&Described>) {
+    let mut said = object.map(stands).unwrap_or_default();
+    said.extend(object.and_then(|one| one.app.as_deref()).and_then(revision));
+    for (word, role) in said {
+        row.push(Span::gap(2)).push(Span::named(word, role));
     }
+}
+
+/// The views the open object offers, from the left.
+pub fn object_views(app: &AppState, tab: &Opened) -> &'static [ObjectView] {
+    views(tab.link.read(app).map(|one| &**one))
+}
+
+/// The views the object offers, from the left.
+pub(super) fn views(object: Option<&Described>) -> &'static [ObjectView] {
+    match object {
+        Some(one) if one.pod.is_some() => &[
+            ObjectView::Schema,
+            ObjectView::Logs,
+            ObjectView::Yaml,
+            ObjectView::Describe,
+        ],
+        Some(one) if one.app.is_some() => &[
+            ObjectView::Schema,
+            ObjectView::Yaml,
+            ObjectView::Resources,
+            ObjectView::Diff,
+            ObjectView::Describe,
+        ],
+        _ => &[ObjectView::Schema, ObjectView::Yaml, ObjectView::Describe],
+    }
+}
+
+/// An Application's `SYNC`, asked over its diff, and its `REFRESH`, left of its views.
+pub(super) fn acts(end: &mut Vec<Span>) {
+    end.push(Span::named("SYNC", Role::Accent).on(Target::ArgoSync).lit());
+    end.push(Span::gap(2));
+    end.push(
+        Span::named("REFRESH", Role::Muted)
+            .on(Target::ArgoRefresh)
+            .lit(),
+    );
+    end.push(Span::gap(2));
 }
 
 /// What the object says of itself: a pod's status, a workload's ready replicas, an Application's sync and health.
@@ -104,15 +127,51 @@ fn stands(object: &Described) -> Vec<(String, Role)> {
     vec![(format!("{ready}/{desired} ready"), role)]
 }
 
-/// Why the tab holds nothing yet: the object being read, or gone, or the read refused.
-fn standing(ctx: &mut Ctx, body: Rect, app: &AppState, tab: &Opened) {
-    let held = app.cluster.store.follows.get(&tab.link.key());
-    let (said, role) = match held {
+/// The commit an Application's first git source on a branch synced to, short.
+fn revision(part: &groove_types::AppPart) -> Option<(String, Role)> {
+    let sha = part.synced_commit()?;
+    Some((groove_types::short_sha(sha), Role::Muted))
+}
+
+/// Why an Application on `context` cannot be read from Argo CD: no hub marked, or another one.
+pub(super) fn off_hub(app: &AppState, context: &str) -> Option<String> {
+    match app.config.argo_hub() {
+        Some(hub) if hub == context => None,
+        Some(hub) => Some(format!("{context} is not the Argo CD hub; {hub} is")),
+        None => Some("no context is the Argo CD hub: mark one in Settings › Clusters".into()),
+    }
+}
+
+/// Why the tab shows no view: the object unread, or its drift not drawn.
+pub(super) fn standing(app: &AppState, tab: &Opened, view: ObjectView) -> Option<(String, Role)> {
+    if tab.link.read(app).is_none() {
+        return Some(unread(app, tab));
+    }
+    if view != ObjectView::Diff {
+        return None;
+    }
+    let workspace = &app.workspace;
+    let key = tab.link.pod();
+    let failed = workspace.drift_read.failed.as_ref();
+    let empty = workspace.drift.as_ref().is_some_and(|one| one.empty());
+    if let Some(off) = off_hub(app, &tab.link.context) {
+        return Some((off, Role::Warn));
+    }
+    Some(match workspace.drift().filter(|(one, _)| **one == key) {
+        Some(_) if !empty => return None,
+        Some(_) => ("in sync: nothing differs".to_string(), Role::Ok),
+        None => match failed.filter(|(one, _, _)| *one == key) {
+            Some((_, _, why)) => (why.clone(), Role::Bad),
+            None => ("reading the drift from Argo CD…".to_string(), Role::Working),
+        },
+    })
+}
+
+/// The object being read, or gone, or the read refused.
+fn unread(app: &AppState, tab: &Opened) -> (String, Role) {
+    match app.cluster.store.follows.get(&tab.link.key()) {
         Some(one) if one.failed.is_some() => (one.failed.clone().unwrap_or_default(), Role::Bad),
         Some(one) if one.synced => ("this object is gone".to_string(), Role::Faint),
         _ => (format!("reading {}…", tab.link.name), Role::Working),
-    };
-    let line = body.pad(Edges::all(ctx.tokens.md));
-    let [line, _] = column_in(line, [Spec::default().height(ctx.tokens.row), Spec::fill()]);
-    Label::new(&said, ctx.styles.body(role)).draw(ctx, line);
+    }
 }

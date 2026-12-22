@@ -1,65 +1,62 @@
 mod drag;
 mod feed;
+mod grid;
 mod item;
 mod kind;
 mod order;
 
 pub use drag::Slot;
 pub(crate) use drag::{landing, slot_at, top_of};
-pub(crate) use item::{asks_to, state_of};
+pub(crate) use feed::FeedPane;
+pub(crate) use feed::tip::{Tip, draw as tip};
+pub(crate) use grid::{SessionsPane, let_go};
 pub use order::Shut;
 pub(crate) use order::shown;
 
 use groove_controllers::AppState;
 use groove_controllers::session_service::Open;
-use groove_types::SessionId;
-
-use self::order::Entry;
 use groove_gfx::{Edges, Rect};
-use groove_types::Section;
 
+use crate::Ui;
 use crate::ctx::Ctx;
-use crate::hit::{Scroller, Target};
-use crate::offsets::listed;
-use crate::{Surface, Ui};
+use crate::grid::{Counted, Place, Row, Span, drawn};
+use crate::hit::Target;
+use crate::views::session::status::tinted;
 use groove_ui_kit::base::ground::Ground;
 use groove_ui_kit::base::mark::Mark;
 use groove_ui_kit::base::style::Role;
 use groove_ui_kit::base::tokens::Tokens;
+use groove_ui_kit::grid::{status, tab};
 use groove_ui_kit::layout::{Spec, column_in};
-use groove_ui_kit::shape::top_rule;
-use groove_ui_kit::text::Label;
-use groove_ui_kit::widgets::{Button, flat_row, ground_under, lead, panel_head, solid_pane};
+use groove_ui_kit::widgets::{Pane, ground_under};
 
 /// What the rail remembers between frames.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct RailUi {
-    /// How far the rows are scrolled, in pixels.
-    pub scroll: f32,
-    /// How far the feed is scrolled, in pixels.
-    pub feed: f32,
-    /// The feed is folded to its own heading.
-    pub folded: bool,
-    /// The sessions' window is folded to its own header.
+    /// The panel is folded away.
     pub stowed: bool,
-    /// The feed shows the selected session alone.
-    pub mine: bool,
+    /// The FEED tab is up, not SESSIONS.
+    pub feeding: bool,
     /// Where a carried session would land.
     pub drop: Option<Slot>,
     pub shut: Shut,
     /// The feed's folded run that stands open.
     pub open: Option<RunKey>,
+    /// The sessions' scroll, and the heading held while one is; else the selected session is.
+    pub sessions: Place,
+    pub fed: Place,
+    pub(crate) counted: [Counted; 2],
 }
 
 /// A folded run of the feed: what kind it folds, and when its newest one happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RunKey {
     pub fold: Fold,
     pub newest: groove_types::Timestamp,
 }
 
 /// What a run of the feed folds together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Fold {
     Error,
     Note,
@@ -67,154 +64,72 @@ pub enum Fold {
     Event(groove_types::TimelineKind),
 }
 
-/// Two opaque windows in the rail's place: the sessions' header, the Board row and the
-/// sessions by state, then the feed under them.
+/// The rail's panel in its place: the sessions by state, or the feed.
 pub fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
     let layout = ctx.app.layout;
     ground_under(ctx, layout.rail, Ground::Deep);
     groove_ui_kit::widgets::ground_lattice(ctx, layout.rail);
-    solid_pane(ctx, layout.sessions);
-    solid_pane(ctx, layout.feed);
-    let [head, board, rows] = parts_of(&ctx.tokens, layout.sessions);
-    panel_head(ctx, head, ui.rail.stowed);
-    header(ctx, app, ui, head);
-    feed::draw(ctx, layout.feed, app, ui);
-    if ui.rail.stowed {
+    if !ui.rail.stowed {
+        windows(ctx, app, ui);
+    }
+}
+
+/// The panel on the rail's ground: its rows, then its status line.
+pub fn windows(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
+    let layout = ctx.app.layout;
+    let focused = ui.focus == crate::Focus::Rail;
+    let mut room = Pane::new().edged(focused).draw(ctx, layout.sessions).room;
+    header(ctx, app, ui, &mut room);
+    let rows = rows_of(&ctx.tokens, layout.sessions);
+    if ui.rail.feeding {
+        if let Some(laid) = drawn::<FeedPane>(ctx, app, ui, rows) {
+            feed::tipped(ctx, (app, ui), (&laid.0, laid.1, rows));
+        }
         return;
     }
-    board_row(ctx, app, ui, board);
-    top_rule(ctx, rows, ctx.styles.line());
-    let rows = rows_in(&ctx.tokens, rows);
-    items(ctx, app, ui, rows);
-    ctx.clipped(rows, |ctx| drag::draw(ctx, app, ui, rows));
+    if let Some((grid, _)) = drawn::<SessionsPane>(ctx, app, ui, rows) {
+        ctx.clipped(rows, |ctx| drag::lifted(ctx, ui, (&grid, rows)));
+    }
 }
 
-/// The sessions' window cut in its header, its Board row and its list.
-fn parts_of(tokens: &Tokens, sessions: Rect) -> [Rect; 3] {
-    let tall = |height: f32| Spec::default().height(height);
-    column_in(
-        sessions,
-        [tall(tokens.bar), tall(tokens.header), Spec::fill()],
-    )
-}
-
-fn rows_in(tokens: &Tokens, rows: Rect) -> Rect {
-    rows.pad(Edges::xy(0.0, tokens.xs))
-}
-
-/// The room the rail's list stands in, within the sessions' window.
+/// The room the rail's rows stand in, within the sessions' window and inside its frame.
 pub(crate) fn rows_of(tokens: &Tokens, sessions: Rect) -> Rect {
-    let [_, _, rows] = parts_of(tokens, sessions);
-    rows_in(tokens, rows)
+    let [rows, _] = column_in(sessions, [Spec::fill(), Spec::default().height(tokens.bar)]);
+    rows.pad(Edges::xy(tokens.hairline, tokens.xs))
 }
 
-/// The window's name and how many sessions are open, a click on it folding the window to it,
-/// and the `+` that opens a new explorer.
-fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, line: Rect) {
-    let md = ctx.tokens.md;
-    let row = flat_row(ctx, line, Target::SessionsFold, false);
-    let mut room = row.pad(Edges::across(md, ctx.tokens.sm));
-    let plus = Button::icon(Mark::Add, 0, Target::NewExplorer, Role::Faint);
-    plus.right(ctx, &mut room, 0.0);
+/// The two tabs, how many sessions ask, and the `+` that opens a new explorer; a click
+/// elsewhere on it folds the panel to it.
+fn header(ctx: &mut Ctx, app: &AppState, ui: &Ui, room: &mut Rect) {
+    let mut row = Row::blank();
+    row.target = Some(Target::RailFold);
+    if ui.focus == crate::Focus::Rail {
+        tinted(&mut row, app, ui);
+    }
+    let sessions = format!("SESSIONS \u{b7} {}", app.session.open.len());
+    let feeding = ui.rail.feeding;
+    row.spans
+        .extend(tab(sessions, (!feeding, Target::RailTab(false))));
+    row.spans
+        .extend(tab("FEED", (feeding, Target::RailTab(true))));
     let asking = ask_count(app);
-    let asks = format!("{asking} ask");
-    groove_ui_kit::widgets::Heading::new("sessions")
-        .count(app.session.open.len())
-        .also((asking > 0).then_some((asks.as_str(), Role::Attention)))
-        .fold(!ui.rail.stowed)
-        .within(ctx, row, room);
+    if asking > 0 {
+        row.end.extend([
+            Span::named(format!("{asking} ASK"), Role::Attention),
+            Span::gap(2),
+        ]);
+    }
+    row.end.push(
+        Span::icon(Mark::Add, Role::Faint)
+            .on(Target::NewExplorer)
+            .lit(),
+    );
+    status(ctx, room, row);
 }
 
 /// How many of the rail's sessions ask the user.
 fn ask_count(app: &AppState) -> usize {
-    let asks = |open: &&Open| {
-        let activity = app.agent.activity(&open.session.id);
-        activity.is_some_and(|one| one.class() == groove_types::AttentionClass::NeedsYou)
-    };
-    app.session.open.iter().filter(asks).count()
-}
-
-/// The board. It carries the attention count when it is not zero.
-fn board_row(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect) {
-    let up = ui.showing(app) == Surface::Board;
-    let row = flat_row(ctx, rect, Target::Board, up);
-    let md = ctx.tokens.md;
-    let mut room = row.pad(Edges::across(md, md));
-    asking(ctx, &mut room, app.task.attention.len());
-    lead(ctx, &mut room, Mark::Board, Role::Faint);
-    Label::new("Board", ctx.styles.label(Role::Text)).draw(ctx, room);
-}
-
-/// How many items need the user, at the right of `room`.
-fn asking(ctx: &mut Ctx, room: &mut Rect, count: usize) {
-    if count > 0 {
-        let style = ctx.styles.small(Role::Attention);
-        Label::new(&count.to_string(), style).right(ctx, room, ctx.tokens.sm);
-    }
-}
-
-/// One item per line of the rail, scrolled and clipped to `area`; the carried one ghosted.
-fn items(ctx: &mut Ctx, app: &AppState, ui: &Ui, area: Rect) {
-    let tokens = ctx.tokens;
-    let dragging = ui.rail.drop.is_some();
-    let items: Vec<_> = order::entries(app, dragging, ui.rail.shut)
-        .into_iter()
-        .map(|entry| {
-            let tall = drag::height_of(&tokens, &entry);
-            (entry, tall)
-        })
-        .collect();
-    let at = (Scroller::Rail, ui.offset(Scroller::Rail));
-    let carried = drag::carried(ui).filter(|_| dragging).map(|one| one.0);
-    listed(
-        ctx,
-        area,
-        at,
-        &items,
-        |(_, tall)| *tall,
-        |ctx, rect, (entry, _)| {
-            let ghost = ghosted(entry, carried);
-            if ghost {
-                ctx.fading(groove_ui_kit::base::tokens::GHOST);
-            }
-            line(ctx, app, ui, rect, entry);
-            if ghost {
-                ctx.fading(1.0);
-            }
-        },
-    );
-}
-
-/// Whether `entry` is the carried session, or one of its children.
-fn ghosted(entry: &Entry, carried: Option<&SessionId>) -> bool {
-    let Some(carried) = carried else {
-        return false;
-    };
-    match entry {
-        Entry::Heading(..) => false,
-        Entry::Session(open) => &open.session.id == carried,
-        Entry::Child { open, .. } => open.state.parent.as_ref() == Some(carried),
-    }
-}
-
-fn line(ctx: &mut Ctx, app: &AppState, ui: &Ui, rect: Rect, entry: &Entry) {
-    match entry {
-        Entry::Session(open) => item::draw(ctx, app, ui, rect, open),
-        Entry::Child { open, last } => item::draw_child(ctx, app, ui, rect, open, *last),
-        Entry::Heading(section, count) => {
-            let named = groove_ui_kit::widgets::Heading::new(label_of(*section))
-                .count(*count)
-                .fold(!ui.rail.shut.holds(*section))
-                .target(Target::SectionFold(*section));
-            let room = rect.pad(Edges::across(ctx.tokens.md, ctx.tokens.md));
-            named.within(ctx, rect, room);
-        }
-    }
-}
-
-fn label_of(section: Section) -> &'static str {
-    match section {
-        Section::Active => "active",
-        Section::Paused => "paused",
-    }
+    let asks =
+        |open: &&Open| app.agent.class(&open.session.id) == groove_types::AttentionClass::NeedsYou;
+    app.session.opens().filter(asks).count()
 }

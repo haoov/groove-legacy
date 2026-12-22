@@ -4,7 +4,8 @@ use groove_controllers::AppState;
 use groove_ui_kit::base::style::Role;
 
 use super::super::SettingsUi;
-use super::{Row, Section, Value};
+use super::{Row, Section};
+use crate::grid::Field;
 use crate::hit::Target;
 use crate::keymap::{Keymap, TABLE, rebinds};
 
@@ -17,7 +18,10 @@ pub(super) fn keymap(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
             .iter()
             .map(ToString::to_string)
             .collect();
-        let (shown, role) = match (settings.binding == Some(spec.action), chords.is_empty()) {
+        let (shown, role) = match (
+            settings.form.binding == Some(spec.action),
+            chords.is_empty(),
+        ) {
             (true, _) => ("press a chord · esc".to_string(), Role::Working),
             (false, true) => ("unbound".to_string(), Role::Muted),
             (false, false) => (chords.join(" · "), Role::Text),
@@ -29,13 +33,23 @@ pub(super) fn keymap(app: &AppState, settings: &SettingsUi) -> Vec<Row> {
             group: spec.group,
             label: spec.label.into(),
             words: spec.id,
-            value: Value::Picker {
-                shown,
-                role,
-                target: Target::SettingsBind(spec.action),
-                act: reset,
-            },
+            value: picked((shown, role), Target::SettingsBind(spec.action), reset),
         }
     };
     TABLE.iter().map(row).collect()
+}
+
+/// A value as what picks another, and the act beside it.
+fn picked(
+    (shown, role): (String, Role),
+    target: Target,
+    act: Option<(&'static str, Target)>,
+) -> super::Value {
+    let mut out = vec![Field::Pick {
+        shown,
+        role,
+        target,
+    }];
+    out.extend(act.map(|(word, target)| Field::act(word, target)));
+    out
 }

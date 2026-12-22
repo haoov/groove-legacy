@@ -1,25 +1,19 @@
-use groove_types::{ExternalId, Session, SessionId, SessionKind, Timestamp};
+use groove_types::{ExternalId, Session, SessionId, Timestamp};
 
 use crate::layout::worktree_leaf;
 use crate::naming::{session_branch, validate_branch_name};
 
-fn session(kind: SessionKind, id: &str, title: &str) -> Session {
+fn session(task: Option<ExternalId>, id: &str, title: &str) -> Session {
     Session {
         id: SessionId::new(id),
         title: title.into(),
-        kind,
+        task,
         created_at: Timestamp::new(0),
     }
 }
 
 fn task(id: &str, title: &str) -> Session {
-    session(
-        SessionKind::Task {
-            external_id: ExternalId::new("page"),
-        },
-        id,
-        title,
-    )
+    session(Some(ExternalId::new("page")), id, title)
 }
 
 #[test]
@@ -52,7 +46,7 @@ fn task_branches_follow_type_slug_id() {
 #[test]
 fn explorer_branches_are_named_after_the_explorer_whatever_its_title() {
     for title in ["Try sqlite vacuum", "Explorer", "!!!"] {
-        let s = session(SessionKind::Explorer, "explorer-ab12cd34", title);
+        let s = session(None, "explorer-ab12cd34", title);
         assert_eq!(session_branch(&s, None), "explorer/ab12cd34", "{title}");
     }
 }

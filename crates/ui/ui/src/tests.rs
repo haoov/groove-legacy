@@ -1,65 +1,71 @@
 mod agent;
-mod alerts;
 mod appearance;
 mod asks;
 mod attaching;
 mod board;
 mod budget;
+mod chat;
 mod chords;
 mod clusters;
+mod colon_line;
+mod command_line;
 mod completion;
 mod definition;
 mod diagnostics;
 mod diff;
+mod diff_budget;
 mod editing;
 mod feed;
 mod field;
+mod file_budget;
 mod files;
+mod finder_picks;
+mod finder_sources;
 mod finding;
 mod first_run;
 mod focus;
-mod focus_ring;
+mod focus_line;
 mod frame;
-mod glass;
+mod grounds;
 mod hover;
 mod keymap;
+mod keymode;
+mod leader;
 mod manual;
 mod mapping;
+mod menu_rows;
+mod modes;
 mod motion;
 mod mouse;
 mod overview;
-mod painted;
-mod palette;
-mod palette_look;
-mod palette_more;
-mod palette_skills;
 mod panels;
 mod pasting;
 mod pending;
 mod perf;
+mod perf_chat;
 mod perf_editor;
+mod perf_moves;
 mod perf_servers;
+mod perf_slash;
 mod rail;
-mod rail_children;
 mod rail_drag;
 mod rail_fold;
+mod rail_keys;
 mod regions;
 mod resources;
 mod reviews;
-mod routines;
 mod scoping;
-mod screen;
 mod settings;
-mod staging;
-mod strip;
+mod slash;
 mod structure;
+mod terminal;
 
 use groove_controllers::session_service::Open;
 use groove_controllers::{AppState, Command};
-use groove_gfx::{CellSize, Rect, Size};
+use groove_gfx::{Rect, Size};
 use groove_types::{
-    FileDiff, FileStatus, PoolEntry, Repo, RepoId, Session, SessionId, SessionKind, SessionState,
-    Timestamp, Worktree, WorktreeId,
+    FileDiff, FileStatus, PoolEntry, Repo, RepoId, Session, SessionId, SessionState, Timestamp,
+    Worktree, WorktreeId,
 };
 
 use crate::hit::Hits;
@@ -80,11 +86,6 @@ const ALT_SHIFT: Modifiers = Modifiers {
     shift: true,
     alt: true,
 };
-const CTRL_ONLY: Modifiers = Modifiers {
-    ctrl: true,
-    shift: false,
-    alt: false,
-};
 const CTRL_SHIFT: Modifiers = Modifiers {
     ctrl: true,
     shift: true,
@@ -104,13 +105,6 @@ fn typed(text: &str, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         last = press(Key::Char(c), Modifiers::default(), ui, app);
     }
     last
-}
-
-/// Each character of `text` as a key in the palette.
-fn typed_into(palette: &mut crate::palette::Palette, text: &str, app: &AppState) {
-    for c in text.chars() {
-        palette.key(Key::Char(c), app);
-    }
 }
 
 /// A click in the middle of what was drawn there.
@@ -161,15 +155,15 @@ fn texts_of(frame: &groove_gfx::Frame) -> Vec<String> {
         .collect()
 }
 
-/// The opaque panes a frame drew, each with its layer: rounded quads in the theme's base.
+/// The raised panes a frame drew, each with its layer: rounded quads in the pane's tint.
 fn panes(frame: &groove_gfx::Frame, app: &AppState) -> Vec<(usize, Rect)> {
     let tokens = groove_ui_kit::base::tokens::Tokens::new(1.0);
-    let base = groove_ui_kit::base::style::Styles::new(app.config.theme(), tokens).ground();
+    let tint = groove_ui_kit::base::style::Styles::new(app.config.theme(), tokens).pane();
     let layers = frame.layers().iter().enumerate();
     let quads = layers.flat_map(|(at, one)| one.quads.iter().map(move |quad| (at, quad)));
     quads
         .filter(|(_, quad)| {
-            quad.color == base && quad.shape.radius > 0.0 && quad.shape.stroke == 0.0
+            quad.color == tint && quad.shape.radius > 0.0 && quad.shape.stroke == 0.0
         })
         .map(|(at, quad)| (at, quad.rect))
         .collect()
@@ -184,10 +178,10 @@ fn all_texts(frame: &groove_gfx::Frame) -> Vec<String> {
         .collect()
 }
 
-/// One frame drawn: what its bottom layer says, and its hits.
+/// One frame drawn: what every layer of it says, and its hits.
 fn render(app: &AppState, ui: &Ui, metrics: Metrics) -> (Vec<String>, Hits) {
     let (frame, hits) = crate::view(app, ui, metrics, &mut groove_gfx::Fonts::embedded());
-    (texts_of(&frame), hits)
+    (all_texts(&frame), hits)
 }
 
 /// The frame's texts, a line drawn in lit pieces read back whole.
@@ -202,22 +196,24 @@ fn whole_texts(runs: &[groove_gfx::TextRun]) -> Vec<String> {
     out.into_iter().map(|(text, ..)| text).collect()
 }
 
-/// The open file, and the whole change it belongs to.
+/// The open file, and the change it belongs to, focused on it.
 fn shows(app: &mut AppState, path: &str, before: &str, after: &str) {
     use groove_controllers::workspace_service::from_text;
     open_file(app, from_text(path, before, after));
     changed_files(app, &[(path, before, after)]);
 }
 
-/// Several changed files, as one change with nothing open.
+/// Several changed files, as one change with nothing open, the first one focused.
 fn changed_files(app: &mut AppState, files: &[(&str, &str, &str)]) {
     use groove_controllers::workspace_service::{Changes, aligned};
     let read = files
         .iter()
         .map(|(path, before, after)| aligned(path, before, after))
         .collect();
-    app.workspace.changes = Changes::new(read);
-    app.workspace.files = files
+    app.workspace.own.changes = Changes::new(read);
+    let first = files.first().map(|(path, ..)| path.to_string());
+    app.workspace.own.changes.focus(first);
+    app.workspace.own.files = files
         .iter()
         .map(|(path, _, _)| FileDiff {
             path: (*path).to_string(),
@@ -229,10 +225,10 @@ fn changed_files(app: &mut AppState, files: &[(&str, &str, &str)]) {
         .collect();
 }
 
-/// The sidebar with the keyboard, for the bar's own clicks.
+/// The Diff's sidebar with the keyboard, for its own clicks.
 fn sidebar_ui() -> Ui {
     let mut ui = Ui::default();
-    ui.session.tab = crate::views::session::Tab::Diff;
+    ui.session.view = crate::views::session::View::Diff;
     ui.focus = crate::Focus::Sidebar;
     ui.split.sidebar = WIDE_SIDEBAR;
     ui
@@ -251,6 +247,33 @@ fn drawn_hits(app: &AppState, ui: &Ui) -> Hits {
     drawn(app, ui).1
 }
 
+/// The key a test writes as `c`: `\n` enter, `\t` Tab, `⇤` shift+Tab, else the letter.
+pub(crate) fn typed_key(c: char) -> Input {
+    let (key, shift) = match c {
+        '\n' => (Key::Enter, false),
+        '\t' => (Key::Tab, false),
+        '⇤' => (Key::Tab, true),
+        c => (Key::Char(c), false),
+    };
+    let mods = Modifiers {
+        shift,
+        ..Modifiers::default()
+    };
+    Input::Key { key, mods }
+}
+
+/// The words of the row pane `P` holds, laid as the last frame laid it.
+pub(crate) fn held_words<P: crate::grid::Pane>(app: &AppState, ui: &Ui) -> String {
+    let hits = drawn_hits(app, ui);
+    let grid = P::grid(app, ui, P::laid(&hits).cols).expect("a grid");
+    let at = grid.find(P::held(app, ui).expect("a row held"));
+    let row = grid
+        .line(at.expect("the row held stands"))
+        .expect("its row")
+        .0;
+    row.text(groove_types::Timestamp::now())
+}
+
 /// A click in the middle of a target a fresh frame draws.
 fn hit(target: &crate::hit::Target, ui: &mut Ui, app: &AppState) -> Vec<Command> {
     let hits = drawn_hits(app, ui);
@@ -260,17 +283,17 @@ fn hit(target: &crate::hit::Target, ui: &mut Ui, app: &AppState) -> Vec<Command>
     click(rect, ui, app, &hits)
 }
 
-/// The workspace keyboard on the Files tab.
+/// The middle's keyboard on the Files mode.
 fn on_file() -> Ui {
     let mut ui = Ui {
-        focus: crate::Focus::Workspace,
+        focus: crate::Focus::Middle,
         ..Ui::default()
     };
-    ui.session.tab = crate::views::session::Tab::Files;
+    ui.session.view = crate::views::session::View::Files;
     ui
 }
 
-fn window() -> Metrics {
+pub(crate) fn window() -> Metrics {
     metrics(WINDOW.0, WINDOW.1, 1.0)
 }
 
@@ -280,13 +303,7 @@ pub(crate) fn metrics(w: u32, h: u32, scale: f32) -> Metrics {
         size: Size::new(w, h),
         scale,
         text: design.text,
-        code: design.code,
-        terminal: design.code,
-        cell: CellSize {
-            width: 8.0 * scale,
-            height: 17.0 * scale,
-        },
-        advance: groove_gfx::Fonts::embedded().advance(design.code * scale),
+        cell: Metrics::cell(&mut groove_gfx::Fonts::embedded(), scale, design.text),
         tick: 0,
         now: Timestamp::new(0),
     }
@@ -297,25 +314,26 @@ fn open(id: &str, title: &str) -> Open {
         session: Session {
             id: SessionId::new(id),
             title: title.into(),
-            kind: SessionKind::Explorer,
+            task: None,
             created_at: Timestamp::new(0),
         },
         state: SessionState::default(),
         repos: vec![],
-        worktrees: vec![],
+        worktrees: Default::default(),
         status: Default::default(),
         read: Default::default(),
         clusters: vec![],
-        children: vec![],
-        log: vec![],
-        alerted: vec![],
+        pins: vec![],
+        plan: Default::default(),
+        resuming: false,
+        drafts: Default::default(),
     }
 }
 
 fn app() -> AppState {
     let mut app = AppState::default();
-    app.session.open.push(open("a", "Alpha"));
-    app.session.open.push(open("b", "Beta"));
+    app.session.open.push(open("a", "Alpha").into());
+    app.session.open.push(open("b", "Beta").into());
     app.session.selected = Some(SessionId::new("a"));
     app.session.pool = vec![PoolEntry {
         slug: "gitlab.example.com/g/kiwi".into(),
@@ -354,10 +372,12 @@ fn with_repo(mut app: AppState) -> AppState {
         .iter()
         .map(|open| groove_controllers::session_service::Living {
             session: open.session.clone(),
-            worktrees: open.worktrees.clone(),
+            worktrees: open.worktrees.to_vec(),
             repos: open.repos.len(),
+            opened: open.session.created_at,
         })
-        .collect();
+        .collect::<Vec<_>>()
+        .into();
     app
 }
 
@@ -398,14 +418,14 @@ fn open_file(app: &mut AppState, file: groove_controllers::workspace_service::Op
     app.workspace.arrived(&worktree, file, None, true);
 }
 
-/// The session surface on the tab and view that draw this face.
+/// The session surface on the mode and view that draw this face.
 fn set_face(ui: &mut Ui, face: crate::views::session::Face) {
-    use crate::views::session::{Face, Tab};
+    use crate::views::session::{Face, View};
     match face {
-        Face::File => ui.session.tab = Tab::Files,
+        Face::File => ui.session.view = View::Files,
         Face::Stream(view) => {
-            ui.session.tab = Tab::Diff;
-            ui.session.view = view;
+            ui.session.view = View::Diff;
+            ui.session.layout = view;
         }
     }
 }

@@ -72,14 +72,16 @@ impl Pool {
         let dest = self
             .layout
             .repo_dir(&remote.host, &remote.group, &remote.project);
-        if dest.exists() {
+        if tokio::fs::try_exists(&dest).await.unwrap_or(false) {
             return Err(Error::Exists { path: dest });
         }
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent).map_err(|source| Error::Io {
-                path: parent.to_path_buf(),
-                source,
-            })?;
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|source| Error::Io {
+                    path: parent.to_path_buf(),
+                    source,
+                })?;
         }
         Git::clone(url, &dest).await?;
         self.register(&PoolEntry {

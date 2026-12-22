@@ -59,7 +59,7 @@ fn nothing_open_is_never_shown() {
 fn a_file_that_stopped_changing_stays_open() {
     let mut state = showing("src/lib.rs");
     selected(&mut state, "w1");
-    assert!(state.files.is_empty(), "nothing changed any more");
+    assert!(state.own.files.is_empty(), "nothing changed any more");
     assert!(
         state.active().is_some(),
         "the editor keeps the file it was showing"

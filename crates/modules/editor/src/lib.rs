@@ -1,12 +1,9 @@
-//! The files of one worktree and the clipboard; a path that leaves the worktree is refused.
+//! The files of one worktree; a path that leaves the worktree is refused.
 
-mod clipboard;
 mod files;
 
 #[cfg(test)]
 mod tests;
-
-pub use clipboard::Clipboard;
 
 use std::path::{Path, PathBuf};
 

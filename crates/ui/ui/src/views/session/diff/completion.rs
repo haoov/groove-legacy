@@ -6,7 +6,7 @@ use groove_types::{Caret, Completion, Edit, Motion};
 use groove_ui_kit::widgets::{Offer, completions};
 
 use crate::ctx::Ctx;
-use crate::views::session::Tab;
+use crate::views::session::View;
 use crate::{Focus, Ui};
 
 /// The offer standing at the caret, narrowed to the word typed before it.
@@ -22,11 +22,11 @@ pub(crate) struct Shown<'a> {
 /// The offer at the caret of the open file while the keyboard is on it; none once nothing matches.
 pub(crate) fn shown<'a>(app: &'a AppState, ui: &Ui) -> Option<Shown<'a>> {
     let offered = app.workspace.servers.offered.as_ref()?;
-    let code = matches!(ui.session.tab, Tab::Diff | Tab::Files);
+    let code = matches!(ui.session.view, View::Diff | View::Files);
     let open = app.workspace.active()?;
     let caret = open.new.caret();
     let here = open.path == offered.path && caret == offered.at;
-    if !(here && code && ui.focus == Focus::Workspace) {
+    if !(here && code && ui.focus == Focus::Middle) {
         return None;
     }
     let (line, _) = super::text_at((app, ui), &open.path, caret.line)?;
@@ -73,7 +73,7 @@ pub(crate) fn accepted(shown: &Shown) -> Vec<Edit> {
 
 /// The list under the caret, while an offer stands there.
 pub(crate) fn draw(ctx: &mut Ctx, app: &AppState, ui: &Ui) {
-    let (Some(shown), Some(at)) = (shown(app, ui), ctx.app.hits.caret()) else {
+    let (Some(shown), Some(at)) = (shown(app, ui), ctx.app.hits.caret(ui.session.surface())) else {
         return;
     };
     let offers: Vec<Offer> = shown

@@ -1,61 +1,26 @@
 //! What a click on the sidebar's own rows does: its scope, its twisties, its bars.
 
-use groove_controllers::{AppState, Command};
+use groove_controllers::Command;
+use groove_controllers::workspace::Slot;
 
 use crate::Ui;
-use crate::views::session::Term;
 
-/// One of the sidebar's lists up, or which notes its list shows; the frame reads what it shows.
-pub(super) fn paned(ui: &mut Ui, target: crate::hit::Target) -> Vec<Command> {
-    match target {
-        crate::hit::Target::Pane(pane) => ui.session.pane = pane,
-        crate::hit::Target::Showing(showing) => ui.session.showing = showing,
-        _ => return Vec::new(),
-    }
-    ui.session.files = 0.0;
-    Vec::new()
+/// `DIFF` on the anchor's file at its line.
+pub(super) fn revealed(ui: &mut Ui, anchor: groove_types::Anchor) -> Vec<Command> {
+    ui.focus = crate::Focus::Middle;
+    ui.session.pick(crate::views::session::View::Diff);
+    ui.session.revealing = Some((anchor.path.clone(), anchor.start_line));
+    shown(ui, Slot::Worktree, anchor.path)
 }
 
-/// One note of the list, which opens the line it stands on in the tab that shows it.
-pub(super) fn note_at(
-    ui: &mut Ui,
-    app: &AppState,
-    metrics: groove_ui_kit::base::ctx::Metrics,
-    at: usize,
-) -> Vec<Command> {
-    let Some(anchor) = app
-        .delivery
-        .shown
-        .get(at)
-        .and_then(|note| note.anchor.clone())
-    else {
-        return Vec::new();
+/// The change of `slot` on one file, from its top.
+pub(super) fn shown(ui: &mut Ui, slot: Slot, path: String) -> Vec<Command> {
+    (*ui.session.scroll_mut(), *ui.session.across_mut()) = (0.0, 0.0);
+    let focus = groove_controllers::workspace::Command::Focus {
+        slot,
+        path: Some(path),
     };
-    let line = anchor.start_line as usize;
-    ui.focus = crate::Focus::Workspace;
-    if let Some(note) = app.delivery.shown.get(at).filter(|one| one.resolved)
-        && !ui.session.unfolded.contains(&note.origin)
-    {
-        ui.session.unfolded.push(note.origin.clone());
-    }
-    let height = metrics.tokens().code_line;
-    let above = |row: usize| row.saturating_sub(groove_ui_kit::base::tokens::ABOVE_MATCH) as f32;
-    let row = app.workspace.changes.row_of(&anchor.path, line as u32);
-    if let Some(row) = row.filter(|_| ui.session.tab == crate::views::session::Tab::Diff) {
-        ui.session.diff = above(row) * height;
-        ui.session.diff_across = 0.0;
-        return Vec::new();
-    }
-    ui.session.tab = crate::views::session::Tab::Files;
-    ui.session.file = above(line) * height;
-    ui.session.file_across = 0.0;
-    let open = groove_controllers::workspace::Command::OpenFile {
-        path: anchor.path,
-        at: Some(groove_types::Selection::at(groove_types::Caret::new(
-            line, 0,
-        ))),
-    };
-    vec![Command::Workspace(open)]
+    vec![Command::Workspace(focus)]
 }
 
 /// A directory's twisty: the explorer's opens or shuts, the changed list's folds or opens.
@@ -69,17 +34,11 @@ pub(super) fn twisty(ui: &mut Ui, target: crate::hit::Target) -> Vec<Command> {
     Vec::new()
 }
 
-/// The keyboard into one term of the sidebar's bar.
-pub(super) fn narrowing(ui: &mut Ui, term: Term) -> Vec<Command> {
-    ui.session.bar.focus(term);
-    Vec::new()
-}
-
 /// The keyboard back into the find bar, at the end of what it holds.
 pub(super) fn finding(ui: &mut Ui) -> Vec<Command> {
     if let Some(find) = ui.session.find.as_mut() {
         find.typing = true;
-        find.query.end();
+        find.query.entered();
     }
     Vec::new()
 }

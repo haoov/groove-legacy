@@ -1,9 +1,9 @@
 //! Finding text in what the surface shows: the open file, or the whole change.
 
+use groove_controllers::workspace_service::Diffed;
 use std::ops::Range;
 
 use groove_controllers::AppState;
-use groove_controllers::workspace_service::At;
 
 use crate::views::session::Face;
 
@@ -21,7 +21,7 @@ pub struct Hit {
 /// The bar over the rows: what is typed, and what it found.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Finding {
-    pub query: groove_ui_kit::widgets::Field,
+    pub query: crate::components::Input,
     /// The keyboard is in the bar; on `Enter` it goes back to the code.
     pub typing: bool,
     pub hits: Vec<Hit>,
@@ -89,7 +89,8 @@ impl Finding {
 pub fn read_of(app: &AppState, ui: &crate::Ui) -> (u64, u64) {
     let edited = crate::views::session::diff::edited(app, ui);
     let revision = edited.map_or(0, |one| one.buffer.revision());
-    (app.workspace.stamp, revision)
+    let slot = ui.session.slot();
+    (crate::grid::key_of((app.workspace.stamp, slot)), revision)
 }
 
 /// Every match of `query` in what the view shows, in reading order.
@@ -99,7 +100,7 @@ pub fn found(app: &AppState, ui: &crate::Ui, view: Face, query: &str) -> Vec<Hit
     }
     match view {
         Face::File => in_file(app, ui, query),
-        _ => in_change(app, query),
+        _ => in_change(crate::views::session::diff::diffed(app, ui), query),
     }
 }
 
@@ -123,13 +124,10 @@ fn in_file(app: &AppState, ui: &crate::Ui, query: &str) -> Vec<Hit> {
 }
 
 /// Every changed file, read from the rows the surface draws.
-fn in_change(app: &AppState, query: &str) -> Vec<Hit> {
-    let changes = &app.workspace.changes;
+fn in_change(diffed: &Diffed, query: &str) -> Vec<Hit> {
+    let changes = &diffed.changes;
     (0..changes.rows())
-        .filter_map(|row| match changes.at(row) {
-            Some(At::Row(file, at)) => Some((row, file, at)),
-            _ => None,
-        })
+        .filter_map(|row| changes.at(row).map(|(file, at)| (row, file, at)))
         .flat_map(|(row, file, at)| {
             let text = file.text(at);
             let line = file

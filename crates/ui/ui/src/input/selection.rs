@@ -1,10 +1,10 @@
-//! A selection of our own on a terminal's grid, the agent's or a shell's: press, drag, let go.
+//! A selection of our own on a shell's grid: press, drag, let go.
 
-use groove_controllers::agent_service::Select;
-use groove_controllers::{AppState, Command, agent, shell};
+use groove_controllers::shell_service::Select;
+use groove_controllers::{AppState, Command, shell};
 
 use crate::hit::{Hits, Target};
-use crate::layout::{Layout, cell_at};
+use crate::layout::cell_at;
 use crate::{Grid, Held, Ui};
 use groove_ui_kit::base::ctx::Metrics;
 
@@ -15,7 +15,7 @@ pub(super) fn pressed(
     grid: Grid,
     cell: (usize, usize),
 ) -> Vec<Command> {
-    if reads_mouse(app, grid) && !ui.agent.bypassed {
+    if reads_mouse(app, grid) && !ui.session.grids.bypassed {
         ui.held = Some(Held::Clicking(grid));
         return sent(app, grid, cell, Some(true));
     }
@@ -41,7 +41,7 @@ pub(super) fn carried(
         Some(Held::Clicking(grid)) => (grid, true),
         _ => return Vec::new(),
     };
-    match (cell(grid, point, ui, hits, metrics), sending) {
+    match (cell(grid, point, hits, metrics), sending) {
         (Some(cell), true) => sent(app, grid, cell, None),
         (Some(cell), false) => said(app, grid, cell, Select::Cells, false),
         (None, _) => Vec::new(),
@@ -56,7 +56,7 @@ pub(super) fn let_go(
     hits: &Hits,
     metrics: Metrics,
 ) -> Vec<Command> {
-    match cell(grid, ui.at, ui, hits, metrics) {
+    match cell(grid, ui.at, hits, metrics) {
         Some(cell) => sent(app, grid, cell, Some(false)),
         None => Vec::new(),
     }
@@ -68,16 +68,12 @@ fn reads_mouse(app: &AppState, grid: Grid) -> bool {
         return false;
     };
     let terminal = match grid {
-        Grid::Agent => app
-            .agent
-            .agent(session)
-            .and_then(|one| one.terminal.as_ref()),
         Grid::Shell(id) => app.shell.terminal(session, id),
     };
     terminal.is_some_and(|one| one.reads_mouse())
 }
 
-/// The left button to the program: pressed, let go, or `None` for a drag.
+/// The left button to the program at its screen's cell: pressed, let go, or `None` for a drag.
 fn sent(
     app: &AppState,
     grid: Grid,
@@ -87,29 +83,28 @@ fn sent(
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
-    let command = match (grid, down) {
-        (Grid::Agent, Some(down)) => Command::Agent(agent::Command::Click {
-            session,
-            col,
-            row,
-            down,
-        }),
-        (Grid::Agent, None) => Command::Agent(agent::Command::Drag { session, col, row }),
-        (Grid::Shell(id), Some(down)) => Command::Shell(shell::Command::Click {
-            session,
-            id,
-            col,
-            row,
-            down,
-        }),
-        (Grid::Shell(id), None) => Command::Shell(shell::Command::Drag {
+    let Grid::Shell(id) = grid;
+    let above = app
+        .shell
+        .terminal(&session, id)
+        .map_or(0, |one| one.shape().above);
+    let row = row.saturating_sub(above);
+    let command = match down {
+        Some(down) => shell::Command::Click {
             session,
             id,
             col,
             row,
-        }),
+            down,
+        },
+        None => shell::Command::Drag {
+            session,
+            id,
+            col,
+            row,
+        },
     };
-    vec![command]
+    vec![Command::Shell(command)]
 }
 
 /// What the grid's selection holds, to the clipboard.
@@ -118,34 +113,35 @@ pub(super) fn copied(app: &AppState, grid: Grid) -> Vec<Command> {
         return Vec::new();
     };
     let command = match grid {
-        Grid::Agent => Command::Agent(agent::Command::Copy { session }),
         Grid::Shell(id) => Command::Shell(shell::Command::Copy { session, id }),
     };
     vec![command]
 }
 
 /// The cell of the grid the point stands on.
-fn cell(
-    grid: Grid,
-    point: (f32, f32),
-    ui: &Ui,
-    hits: &Hits,
-    metrics: Metrics,
-) -> Option<(usize, usize)> {
+fn cell(grid: Grid, point: (f32, f32), hits: &Hits, metrics: Metrics) -> Option<(usize, usize)> {
     match grid {
-        Grid::Agent => Some(agent_cell(point, ui, metrics)),
         Grid::Shell(id) => shell_cell(id, point, hits, metrics),
     }
 }
 
-/// The cell of the agent's own grid the point stands on.
-pub(super) fn agent_cell(point: (f32, f32), ui: &Ui, metrics: Metrics) -> (usize, usize) {
-    let tokens = metrics.tokens();
-    let origin = Layout::of(metrics, ui).agent_origin(&tokens);
-    cell_at(origin, metrics.cell, point)
+/// The cell of the terminal's screen the point stands on, its rows counted from the screen's top.
+pub(super) fn screen_cell(
+    app: &AppState,
+    id: u64,
+    point: (f32, f32),
+    (hits, metrics): (&Hits, Metrics),
+) -> Option<(usize, usize)> {
+    let (col, row) = shell_cell(id, point, hits, metrics)?;
+    let session = app.session.selected.as_ref()?;
+    let above = app
+        .shell
+        .terminal(session, id)
+        .map_or(0, |one| one.shape().above);
+    Some((col, row.saturating_sub(above)))
 }
 
-/// The cell of one shell's grid the point stands on, while that grid is drawn.
+/// The cell of the terminal's lines the point stands on, its rows counted from the oldest kept.
 pub(super) fn shell_cell(
     id: u64,
     point: (f32, f32),
@@ -154,11 +150,19 @@ pub(super) fn shell_cell(
 ) -> Option<(usize, usize)> {
     let pane = hits.rect_of(&Target::Shell(id))?;
     let tokens = metrics.tokens();
-    Some(cell_at(
-        (pane.x + tokens.sm, pane.y + tokens.sm),
-        metrics.cell,
-        point,
-    ))
+    let (origin, lifted) = hits
+        .grid(id)
+        .unwrap_or(((pane.x + tokens.sm, pane.y + tokens.sm), None));
+    if let Some((from, lift)) = lifted {
+        let above = cell_at((origin.0, origin.1 - lift), metrics.cell, point);
+        let below = cell_at(origin, metrics.cell, point);
+        return Some(if above.1 < from {
+            above
+        } else {
+            (below.0, below.1.max(from))
+        });
+    }
+    Some(cell_at(origin, metrics.cell, point))
 }
 
 fn said(
@@ -172,13 +176,6 @@ fn said(
         return Vec::new();
     };
     let command = match grid {
-        Grid::Agent => Command::Agent(agent::Command::Select {
-            session,
-            col,
-            row,
-            kind,
-            from,
-        }),
         Grid::Shell(id) => Command::Shell(shell::Command::Select {
             session,
             id,

@@ -5,7 +5,8 @@ use groove_controllers::config_service::Preference;
 use groove_types::{Config, LanguageServer};
 use groove_ui_kit::base::style::Role;
 
-use super::{Row, Section, Value, grouped};
+use super::switch::switched;
+use super::{Row, Section, grouped};
 use crate::hit::Target;
 
 pub(super) fn servers(app: &AppState) -> Vec<Row> {
@@ -34,12 +35,9 @@ fn server(app: &AppState, one: &LanguageServer) -> Row {
         Some((_, Some(version))) => (version.clone(), Role::Ok),
         Some((_, None)) => ("not found on the login PATH".to_string(), Role::Warn),
     };
-    let value = Value::Source {
-        on,
-        target: Target::SetPreference(Preference::Server(one.name.clone(), !on)),
-        said: Some((format!("{serves} · {command} · {state}"), role)),
-        act: None,
-    };
+    let target = Target::SetPreference(Preference::Server(one.name.clone(), !on));
+    let said = Some((format!("{serves} · {command} · {state}"), role));
+    let value = switched((on, target), said, None);
     let words = "language server lsp diagnostics completion python yaml";
     Row::new(Section::Servers, one.name.clone(), words, value)
 }

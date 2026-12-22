@@ -49,7 +49,7 @@ pub(crate) fn of(app: &AppState, ui: &Ui) -> Arc<Vec<Block>> {
         return blocks;
     }
     let key = (editor.path.to_string(), editor.buffer.revision());
-    let mut kept = ui.blocked.kept.borrow_mut();
+    let mut kept = ui.session.coded().blocked.kept.borrow_mut();
     if let Some((at, blocks)) = kept.as_ref()
         && *at == key
     {
@@ -70,19 +70,23 @@ pub(crate) fn folded(app: &AppState, ui: &Ui) -> Rc<Vec<Block>> {
     };
     let blocks = of(app, ui);
     let caret = editor.buffer.caret().line;
-    let mut picked = ui.blocked.picked.borrow_mut();
+    let mut picked = ui.session.coded().blocked.picked.borrow_mut();
     if let Some(((read, line, held), folded)) = picked.as_ref()
         && Arc::ptr_eq(read, &blocks)
         && (*line, held) == (caret, folds)
     {
         return folded.clone();
     }
+    let opening = |start: &usize| {
+        let at = blocks.partition_point(|one| one.start < *start);
+        blocks.get(at).filter(|one| one.start == *start).copied()
+    };
     let folded: Rc<Vec<Block>> = Rc::new(
-        blocks
+        folds
+            .starts
             .iter()
-            .filter(|one| folds.starts.contains(&one.start))
+            .filter_map(opening)
             .filter(|one| !(one.start < caret && caret <= one.end))
-            .copied()
             .collect(),
     );
     *picked = Some(((blocks.clone(), caret, folds.clone()), folded.clone()));

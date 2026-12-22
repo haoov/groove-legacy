@@ -1,45 +1,9 @@
-//! The index, the commit, the push and the pull, as the controller drives them.
+//! The commit, the push and the pull, as the controller drives them.
 
 use super::*;
-
-#[test]
-fn a_file_is_staged_then_taken_back_out() {
-    let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
-    pooled_clone(home.path());
-    let dir = worktree(&mut state, &services, &spawner);
-    std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
-    until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
-    });
-    assert_eq!(changed(&state), [("a.txt".to_string(), Some(false))]);
-
-    act(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::Stage {
-            path: "a.txt".into(),
-        },
-    );
-    until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(true))
-    });
-    assert_eq!(changed(&state), [("a.txt".to_string(), Some(true))]);
-
-    act(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::Unstage {
-            path: "a.txt".into(),
-        },
-    );
-    until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(false))
-    });
-    assert_eq!(changed(&state), [("a.txt".to_string(), Some(false))]);
-    assert!(state.errors.is_empty(), "{:?}", state.errors);
-}
+use crate::AppState;
+use crate::asker::Asker;
+use crate::workspace::git::Remote;
 
 #[test]
 fn a_commit_takes_the_index() {
@@ -48,23 +12,16 @@ fn a_commit_takes_the_index() {
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
-    act(
-        &mut state,
-        &services,
-        &spawner,
-        workspace::Command::Stage {
-            path: "a.txt".into(),
-        },
-    );
+    sh(std::path::Path::new(&dir), &["add", "a.txt"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(true))
+        s.workspace.own.files.iter().any(|f| f.staged == Some(true))
     });
 
     crate::tests::fixture::commit(&mut state, &spawner, "fix(a): change it");
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
     assert!(state.errors.is_empty(), "{:?}", state.errors);
 }
@@ -102,19 +59,19 @@ fn a_commit_whose_index_cannot_be_read_says_why() {
 }
 
 #[test]
-fn a_stage_from_outside_the_window_reaches_the_list() {
+fn a_git_add_from_outside_the_window_reaches_the_list() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
     let dir = worktree(&mut state, &services, &spawner);
     std::fs::write(std::path::Path::new(&dir).join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     assert_eq!(changed(&state), [("a.txt".to_string(), Some(false))]);
 
     sh(std::path::Path::new(&dir), &["add", "a.txt"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.iter().any(|f| f.staged == Some(true))
+        s.workspace.own.files.iter().any(|f| f.staged == Some(true))
     });
     assert_eq!(
         changed(&state),
@@ -131,16 +88,16 @@ fn a_commit_from_outside_the_window_reaches_the_diff() {
     let at = std::path::Path::new(&dir);
     std::fs::write(at.join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
 
     sh(at, &["add", "a.txt"]);
     sh(at, &["commit", "-m", "fix(a): change it"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
     assert!(
-        state.workspace.files.is_empty(),
+        state.workspace.own.files.is_empty(),
         "nothing is changed any more, since HEAD has it"
     );
 }
@@ -153,15 +110,15 @@ fn a_commit_is_pushed_and_the_branch_stops_being_ahead() {
     let at = std::path::Path::new(&dir);
     std::fs::write(at.join("a.txt"), "changed\n").unwrap();
     until(&spawner, &services, &mut state, |s| {
-        !s.workspace.files.is_empty()
+        !s.workspace.own.files.is_empty()
     });
     sh(at, &["add", "a.txt"]);
     sh(at, &["commit", "-m", "fix(a): change it"]);
     until(&spawner, &services, &mut state, |s| {
-        s.workspace.files.is_empty()
+        s.workspace.own.files.is_empty()
     });
 
-    act(&mut state, &services, &spawner, workspace::Command::Push);
+    remote(&mut state, &services, &spawner, Remote::Push);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(state.errors.is_empty(), "{:?}", state.errors);
     let pushed = sh(at, &["rev-parse", "HEAD"]);
@@ -174,7 +131,7 @@ fn pulling_a_branch_that_never_moved_says_nothing_went_wrong() {
     let (home, spawner, services, mut state) = crate::tests::fixture::fresh();
     pooled_clone(home.path());
     worktree(&mut state, &services, &spawner);
-    act(&mut state, &services, &spawner, workspace::Command::Pull);
+    remote(&mut state, &services, &spawner, Remote::Pull);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(state.errors.is_empty(), "{:?}", state.errors);
 }
@@ -214,7 +171,7 @@ fn a_push_origin_refuses_says_why_and_leaves_the_branch_as_it_was() {
     sh(at, &["commit", "-am", "ours"]);
     let ours = sh(at, &["rev-parse", "HEAD"]);
 
-    act(&mut state, &services, &spawner, workspace::Command::Push);
+    remote(&mut state, &services, &spawner, Remote::Push);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     let said: Vec<&str> = state
         .errors
@@ -235,10 +192,20 @@ fn a_pull_from_an_origin_that_is_gone_says_so() {
     pooled_clone(home.path());
     worktree(&mut state, &services, &spawner);
     std::fs::remove_dir_all(home.path().join("origin.git")).unwrap();
-    act(&mut state, &services, &spawner, workspace::Command::Pull);
+    remote(&mut state, &services, &spawner, Remote::Pull);
     until(&spawner, &services, &mut state, |s| s.pending.is_empty());
     assert!(
         !state.errors.is_empty(),
         "the pull failed and the feed says so"
     );
+}
+
+/// The selected worktree pushed or pulled, as the agent's tool asks it.
+fn remote(state: &mut AppState, services: &Services, spawner: &SyncSpawner, act: Remote) {
+    let worktree = state
+        .session
+        .selected_worktree()
+        .cloned()
+        .expect("a worktree");
+    crate::workspace::git::remote(state, services, spawner, worktree, act, Asker::Ui);
 }

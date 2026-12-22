@@ -1,7 +1,7 @@
 mod activity;
 mod aging;
 mod argo;
-mod attention;
+mod chat;
 mod chord;
 mod clusters;
 mod config;
@@ -13,6 +13,7 @@ mod naming;
 mod narrowing;
 mod note;
 mod objects;
+mod plan;
 mod quantity;
 mod referenced;
 mod review;

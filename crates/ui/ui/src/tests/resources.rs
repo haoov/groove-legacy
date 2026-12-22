@@ -8,21 +8,31 @@ use groove_types::{Attached, KubeKind, ObjectRow, SessionId, TableColumn, WatchK
 use super::drawn;
 use super::*;
 use crate::hit::Target;
-use crate::views::session::Tab;
+use crate::views::session::View;
 
 mod argo;
+mod argo_actions;
+mod argo_drift;
 mod argo_find;
+mod argo_health;
 mod argo_links;
+mod argo_panes;
+mod argo_revisions;
 mod argo_sync;
+mod band;
 mod copy;
-mod fixture;
+pub(super) mod fixture;
+mod held;
 mod keys;
 mod kinds;
 mod list;
 mod load;
 mod logs;
+mod logs_budget;
+mod perf_logs;
 mod sessions;
 mod skilled;
+mod stamps;
 mod tab;
 mod yaml;
 
@@ -114,7 +124,7 @@ pub(super) fn listing() -> (AppState, Ui) {
             .apply(&key, Batch::Reset { columns, rows });
     }
     let mut ui = Ui::default();
-    ui.session.tab = Tab::Resources;
+    ui.session.view = View::KUBERNETES;
     (app, ui)
 }
 
@@ -122,9 +132,15 @@ pub(super) fn listing() -> (AppState, Ui) {
 fn the_tab_stands_only_while_the_session_holds_a_cluster() {
     let (app, ui) = listing();
     let (_, hits) = drawn(&app, &ui);
-    assert!(hits.rect_of(&Target::Tab(Tab::Resources)).is_some());
+    assert!(
+        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
+            .is_some()
+    );
     let (_, hits) = drawn(&full_app(), &Ui::default());
-    assert!(hits.rect_of(&Target::Tab(Tab::Resources)).is_none());
+    assert!(
+        hits.rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
+            .is_none()
+    );
 }
 
 #[test]
@@ -147,13 +163,7 @@ fn the_list_tab_names_the_kind_and_its_count_over_rows_told_apart_by_namespace()
         !texts.iter().any(|one| one == "IP"),
         "a wide column stays out: {texts:?}"
     );
-    for heading in [
-        "WORKLOADS",
-        "Deployments",
-        "CLUSTER",
-        "Nodes",
-        "all namespaces",
-    ] {
+    for heading in ["WORKLOADS", "Deployments", "CLUSTER", "Nodes"] {
         assert!(
             texts.iter().any(|one| one == heading),
             "{heading}: {texts:?}"
@@ -226,9 +236,11 @@ fn the_find_key_opens_the_list_s_bar_and_esc_shuts_it_while_empty() {
     let (texts, _) = drawn(&app, &ui);
     assert!(texts.iter().any(|one| one == "PODS · 1"), "{texts:?}");
     press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
+    press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     assert!(ui.session.resources.finding, "a bar with words stays");
     ui.session.resources.search.clear();
     ui.session.resources.typing = true;
+    press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     press(crate::input::Key::Escape, Default::default(), &mut ui, &app);
     assert!(!ui.session.resources.finding);
 }
@@ -254,14 +266,14 @@ fn a_lone_context_picked_wears_its_hue_in_its_picker() {
 
 /// The focus where a session opens it, then a click on the Resources tab, as the user gives it.
 fn clicked_in(app: &AppState, ui: &mut Ui) {
-    if ui.session.tab == Tab::Resources && !ui.session.stowed {
-        ui.focus = crate::Focus::Workspace;
+    if ui.session.view.kube() {
+        ui.focus = crate::Focus::Middle;
         return;
     }
-    ui.focus = crate::Focus::Agent;
+    ui.focus = crate::Focus::Middle;
     let (_, hits) = drawn(app, ui);
     let tab = hits
-        .rect_of(&Target::Tab(Tab::Resources))
+        .rect_of(&Target::ModeTab(crate::views::session::Mode::Kubernetes))
         .expect("the Kubernetes tab");
     click(tab, ui, app, &hits);
 }
@@ -269,6 +281,7 @@ fn clicked_in(app: &AppState, ui: &mut Ui) {
 #[test]
 fn a_failing_watch_says_the_list_is_not_live_over_the_rows_it_holds() {
     let (mut app, ui) = listing();
+    _ = drawn(&app, &ui);
     let key = key("staging", Some("shop"));
     app.cluster
         .store
@@ -310,19 +323,19 @@ fn the_strip_names_the_cluster_tab_kubernetes_in_capitals() {
 }
 
 #[test]
-fn the_list_rows_read_at_the_body_size_under_small_headers() {
+fn the_list_s_header_and_rows_stand_at_one_size_on_the_grid() {
     let (app, ui) = listing();
     use groove_ui_kit::base::style::Role;
     let (frame, _) = crate::view(&app, &ui, window(), &mut groove_gfx::Fonts::embedded());
     let styles = groove_ui_kit::base::style::Styles::new(app.config.theme(), window().tokens());
-    let (body, small) = (styles.body(Role::Text).size, styles.small(Role::Text).size);
+    let body = styles.body(Role::Text).size;
     let size = |text: &str| {
         let runs = frame.layers().iter().flat_map(|layer| layer.texts.iter());
         runs.clone()
             .find(|one| one.text == text)
             .map(|one| one.style.size)
     };
-    for (text, wanted) in [("api-0", body), ("CrashLoopBackOff", body), ("NAME", small)] {
-        assert_eq!(size(text), Some(wanted), "{text}");
+    for text in ["api-0", "CrashLoopBackOff", "NAME"] {
+        assert_eq!(size(text), Some(body), "{text}");
     }
 }

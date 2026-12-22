@@ -3,13 +3,16 @@
 pub mod answers;
 mod arguments;
 mod cluster;
+mod commands;
+mod plan;
 mod reads;
+mod review;
 mod said;
 pub mod wording;
 mod writes;
 
 pub use arguments::Arguments;
-pub use said::{acts_in, said, verb};
+pub use said::{said, verb};
 
 #[cfg(test)]
 mod tests;
@@ -21,7 +24,7 @@ pub struct Tool {
     pub description: String,
     /// The arguments it takes, as JSON Schema.
     pub schema: serde_json::Value,
-    /// It changes something, and a human decides first.
+    /// It changes something.
     pub writes: bool,
     /// What the rail says it asks to do, after "asks to".
     pub verb: &'static str,
@@ -44,6 +47,9 @@ impl Tool {
 pub fn all() -> Vec<Tool> {
     let mut out = reads::all();
     out.extend(cluster::all());
+    out.extend(plan::all());
+    out.push(review::write_review());
+    out.push(commands::propose_command());
     out.extend(writes::all());
     out
 }
@@ -53,21 +59,16 @@ pub fn named(name: &str) -> Option<Tool> {
     all().into_iter().find(|tool| tool.name == name)
 }
 
-/// Whether the tool's write is approved only from the review sheet, whatever auto-approve says.
+/// Whether the tool's write waits for the user's review.
 pub fn reviewed(name: &str) -> bool {
     matches!(
         name,
-        "kube_patch" | "kube_delete" | "kube_exec" | APPLY_EDIT
+        "kube_patch" | "kube_delete" | "kube_exec" | "argo_sync" | APPLY_EDIT
     )
 }
 
 /// The user's own edit of an object's YAML, reviewed as the agent's cluster writes are.
 pub const APPLY_EDIT: &str = "apply_edit";
-
-/// Whether the tool acts on a worktree it may name.
-pub fn takes_worktree(name: &str) -> bool {
-    named(name).is_some_and(|tool| tool.schema["properties"].get("worktree_id").is_some())
-}
 
 /// A tool that only reads takes no object at all.
 pub(crate) fn nothing() -> serde_json::Value {
@@ -125,7 +126,7 @@ pub(crate) fn task() -> (&'static str, serde_json::Value) {
 /// What a write acts on, as a human reads it on the row that asks.
 pub fn subject(tool: &str, arguments: &serde_json::Value) -> String {
     let named: &[&str] = named(tool).map_or(&[], |one| one.subject);
-    let fallback = ["thread", "id", "worktree_id", "task_id", "target"];
+    let fallback = ["target"];
     let said = named
         .iter()
         .chain(fallback.iter())

@@ -27,20 +27,20 @@ pub fn slug(name: &str) -> String {
 /// The `session` slice of `AppState`: the open sessions in the order opened.
 #[derive(Debug, Default)]
 pub struct State {
-    pub open: Vec<Open>,
+    pub open: Vec<groove_types::Stamped<Open>>,
     /// Every session on disk, for the board's Live column.
-    pub living: Vec<Living>,
+    pub living: groove_types::Stamped<Vec<Living>>,
     pub selected: Option<SessionId>,
     /// The pool as last listed, for the pickers.
     pub pool: Vec<groove_types::PoolEntry>,
     /// Origin's heads per repo as last listed, for the pickers.
     pub branches: Vec<(RepoId, Vec<String>)>,
     /// What the opened sessions have done, newest first.
-    pub feed: Vec<groove_types::TimelineEvent>,
+    pub feed: groove_types::Stamped<Vec<groove_types::TimelineEvent>>,
     /// The rail is back as the last run left it.
     pub restored: bool,
-    /// Each explorer made a task's session, with that session, oldest first.
-    pub promoted: Vec<(SessionId, SessionId)>,
+    /// The end of the last cluster write asked, which the next one waits on.
+    cluster_writes: Option<groove_sync::Ended>,
 }
 
 /// How many lines the feed holds, over every session it reads.
@@ -52,6 +52,8 @@ pub struct Living {
     pub session: Session,
     pub worktrees: Vec<Worktree>,
     pub repos: usize,
+    /// When the user last had it in hand: seen, else opened, else made.
+    pub opened: groove_types::Timestamp,
 }
 
 impl State {
@@ -66,19 +68,29 @@ impl State {
     }
 
     pub fn get(&self, id: &SessionId) -> Option<&Open> {
-        self.open.iter().find(|o| &o.session.id == id)
+        self.opens().find(|o| &o.session.id == id)
+    }
+
+    pub fn opens(&self) -> impl Iterator<Item = &Open> {
+        self.open.iter().map(|one| &**one)
     }
 
     /// The tasks the sessions on disk are working.
     pub fn worked(&self) -> Vec<groove_types::ExternalId> {
         self.living
             .iter()
-            .filter_map(|living| living.session.kind.task().cloned())
+            .filter_map(|living| living.session.task().cloned())
             .collect()
     }
 
     pub fn selected(&self) -> Option<&Open> {
         self.get(self.selected.as_ref()?)
+    }
+
+    pub fn selected_stamp(&self) -> Option<u64> {
+        let id = self.selected.as_ref()?;
+        let held = self.open.iter().find(|one| &one.session.id == id)?;
+        Some(held.stamp())
     }
 
     /// The worktree the selected session has selected.
@@ -88,27 +100,16 @@ impl State {
 
     /// A worktree by id, with the session and the repo that hold it.
     pub fn find(&self, id: &WorktreeId) -> Option<(&Open, &Repo, &Worktree)> {
-        self.open.iter().find_map(|open| {
+        self.opens().find_map(|open| {
             let worktree = open.worktrees.iter().find(|one| &one.id == id)?;
             let repo = open.repos.iter().find(|one| one.id == worktree.repo)?;
             Some((open, repo, worktree))
         })
     }
 
-    /// The session each worktree of the rail belongs to, and its branch.
-    pub fn owners(&self) -> std::collections::BTreeMap<WorktreeId, (SessionId, String)> {
-        let each = self.open.iter().flat_map(|open| {
-            let id = &open.session.id;
-            open.worktrees
-                .iter()
-                .map(move |one| (one.id.clone(), (id.clone(), one.branch.clone())))
-        });
-        each.collect()
-    }
-
     /// The session on the rail that works this task.
     pub fn working(&self, task: &groove_types::ExternalId) -> Option<&Open> {
-        self.open.iter().find(|open| open.session.kind.works(task))
+        self.opens().find(|open| open.session.works(task))
     }
 
     /// Every worktree of the sessions on the rail.
@@ -118,7 +119,8 @@ impl State {
     }
 
     pub fn get_mut(&mut self, id: &SessionId) -> Option<&mut Open> {
-        self.open.iter_mut().find(|o| &o.session.id == id)
+        let held = self.open.iter_mut().find(|o| o.session.id == *id)?;
+        Some(&mut **held)
     }
 
     /// Adds a row and selects it.
@@ -134,12 +136,12 @@ impl State {
             return;
         };
         open.repos = contents.repos;
-        open.worktrees = contents.worktrees;
+        *open.worktrees = contents.worktrees;
         open.status = contents.status;
         open.clusters = contents.clusters;
-        open.children = contents.children;
-        open.log = contents.log;
-        open.alerted = contents.alerted;
+        open.pins = contents.pins;
+        open.plan = contents.plan;
+        *open.drafts = contents.drafts.into_iter().collect();
         for (worktree, path) in contents.read {
             open.mark(&worktree, &path, true);
         }
@@ -148,22 +150,12 @@ impl State {
         }
     }
 
-    /// The explorer's row become the task's session: its lines, its worktrees and the selection follow.
-    pub fn promoted(&mut self, explorer: &SessionId, session: Session, worktrees: Vec<Worktree>) {
-        let id = session.id.clone();
-        let lines = self
-            .feed
-            .iter_mut()
-            .filter(|line| &line.session == explorer);
-        lines.for_each(|line| line.session = id.clone());
-        if let Some(open) = self.get_mut(explorer) {
+    /// The explorer bound to its task: its row and its worktrees as the bind left them.
+    pub fn bound(&mut self, session: Session, worktrees: Vec<Worktree>) {
+        if let Some(open) = self.get_mut(&session.id) {
             open.session = session;
-            open.worktrees = worktrees;
+            *open.worktrees = worktrees;
         }
-        if self.selected.as_ref() == Some(explorer) {
-            self.selected = Some(id.clone());
-        }
-        self.promoted.push((explorer.clone(), id));
     }
 
     /// On the rail, the selection left where it was.
@@ -192,18 +184,22 @@ impl State {
     /// A row read back from disk, in the order stored; nothing selected by it.
     pub fn restore(&mut self, session: Session, state: SessionState) {
         self.open.retain(|o| o.session.id != session.id);
-        self.open.push(Open {
-            session,
-            state,
-            repos: Vec::new(),
-            worktrees: Vec::new(),
-            status: BTreeMap::new(),
-            read: BTreeMap::new(),
-            clusters: Vec::new(),
-            children: Vec::new(),
-            log: Vec::new(),
-            alerted: Vec::new(),
-        });
+        self.open.push(
+            Open {
+                session,
+                state,
+                repos: Vec::new(),
+                worktrees: Default::default(),
+                status: BTreeMap::new(),
+                read: BTreeMap::new(),
+                clusters: Vec::new(),
+                pins: Vec::new(),
+                plan: Default::default(),
+                resuming: false,
+                drafts: Default::default(),
+            }
+            .into(),
+        );
     }
 
     /// A line one of the rail's sessions just made, at the top of the feed.
@@ -218,7 +214,7 @@ impl State {
     /// Removes the row and its lines; the selection moves to its neighbour.
     pub fn close(&mut self, id: &SessionId) -> Option<Open> {
         let at = self.open.iter().position(|o| &o.session.id == id)?;
-        let closed = self.open.remove(at);
+        let closed = self.open.remove(at).into_inner();
         self.feed.retain(|line| &line.session != id);
         if self.selected.as_ref() == Some(id) {
             let next = self.open.get(at).or(self.open.last());
@@ -226,11 +222,4 @@ impl State {
         }
         Some(closed)
     }
-}
-
-#[derive(Debug)]
-pub enum Event {}
-
-pub fn apply(_state: &mut State, event: Event) {
-    match event {}
 }

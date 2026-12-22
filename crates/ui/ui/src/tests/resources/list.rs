@@ -8,7 +8,7 @@ use super::{key, listing, on, row};
 use crate::Ui;
 use crate::hit::Target;
 use crate::tests::drawn;
-use crate::tests::{click, window};
+use crate::tests::{click, render, window};
 
 /// Run with `cargo test --release -p groove-ui time_a_frame_of -- --ignored --nocapture`.
 #[test]
@@ -121,10 +121,12 @@ fn a_header_orders_the_rows_by_its_column_and_again_the_other_way() {
         .expect("the status header");
     click(status, &mut ui, &app, &hits);
     assert_eq!(order(&app, &ui), ["api-0", "cnpg-1", "worker-0"]);
+    click(status, &mut ui, &app, &hits);
+    assert_eq!(ui.session.resources.sort, None, "a third click lets it go");
 }
 
 #[test]
-fn a_column_s_edge_drags_its_width_kept_for_the_kind_and_drawn_wider() {
+fn a_column_s_edge_drags_its_width_in_whole_cells_kept_for_the_kind_and_drawn_wider() {
     let (app, mut ui) = listing();
     let (_, hits) = drawn(&app, &ui);
     let edge = hits
@@ -160,11 +162,8 @@ fn a_column_s_edge_drags_its_width_kept_for_the_kind_and_drawn_wider() {
         .get("pods")
         .and_then(|one| one.get("READY"))
         .copied();
-    let moved = header.w + 40.0;
-    assert!(
-        wide.is_some_and(|wide| (wide - moved).abs() < 0.01),
-        "{wide:?} {moved}"
-    );
+    let moved = ((header.w + 40.0) / window().cell.width).round();
+    assert_eq!(wide, Some(moved), "kept in whole cells");
     let (_, hits) = drawn(&app, &ui);
     let after = hits
         .rect_of(&Target::ResourceSort("READY".into()))
@@ -224,11 +223,9 @@ fn a_table_narrower_than_its_columns_shrinks_them_all_and_overflows_nothing() {
 }
 
 #[test]
-fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
-    use groove_controllers::Command;
-    use groove_controllers::cluster::Command as Cluster;
+fn a_listed_age_is_painted_from_its_instant_and_wakes_the_frame_when_it_turns() {
     use groove_types::{Aging, Timestamp};
-    let (mut app, mut ui) = listing();
+    let (mut app, ui) = listing();
     let key = key("staging", Some("shop"));
     let young = ObjectRow {
         aging: vec![Aging {
@@ -236,7 +233,6 @@ fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
             since: Timestamp::new(1_000),
             said: 0,
             lead: None,
-            turn: Timestamp::default(),
         }],
         ..row("young", "shop", "Running")
     };
@@ -244,23 +240,16 @@ fn an_age_due_asks_a_tick_while_the_list_shows_and_the_list_reads_it_after() {
         &key,
         Batch::Changes(vec![groove_controllers::cluster_service::Delta::Put(young)]),
     );
-    let now = Timestamp::new(1_179);
-    let at = crate::Metrics { now, ..window() };
-    let tick = Command::Cluster(Cluster::Age { now });
-    assert!(crate::frame_commands(&app, &ui, at).contains(&tick));
-    app.cluster.store.age(now);
-    assert!(
-        !crate::frame_commands(&app, &ui, at).contains(&tick),
-        "not before its next turn"
-    );
-    assert_eq!(crate::ages_due(&app, &ui), Some(Timestamp::new(1_180)));
-    assert!(drawn(&app, &ui).0.iter().any(|one| one == "2m59s"));
-    ui.session.tab = crate::Tab::Diff;
-    assert_eq!(
-        crate::ages_due(&app, &ui),
-        None,
-        "no wake while the list is hidden"
-    );
+    let at = |now| crate::Metrics {
+        now: Timestamp::new(now),
+        ..window()
+    };
+    let (texts, hits) = render(&app, &ui, at(1_179));
+    assert!(texts.iter().any(|one| one.trim() == "2m59s"), "{texts:?}");
+    assert_eq!(hits.wake(), Some(Timestamp::new(1_180)));
+    let (texts, _) = render(&app, &ui, at(1_180));
+    assert!(texts.iter().any(|one| one.trim() == "3m"), "{texts:?}");
+    assert_eq!(crate::ages_due(&app, &ui), None, "the store keeps no clock");
 }
 
 #[test]
@@ -293,9 +282,9 @@ fn the_kept_order_gives_way_to_a_row_that_lands_and_to_a_sort_picked() {
 #[test]
 fn a_sideways_offset_with_the_list_shown_leaves_its_scroll_down() {
     let (_, mut ui) = listing();
-    ui.session.resources.scroll = 40.0;
+    ui.session.resources.place.scroll = 40.0;
     *ui.session.resources.across_mut() = 120.0;
-    assert_eq!(ui.session.resources.scroll, 40.0);
+    assert_eq!(ui.session.resources.place.scroll, 40.0);
 }
 
 #[test]
@@ -318,14 +307,15 @@ fn the_list_search_puts_the_best_name_first_until_a_column_is_picked() {
     ui.session.resources.search.set("web");
     let lit = |app: &AppState, ui: &Ui| {
         let (texts, _) = drawn(app, ui);
-        let table = texts
-            .iter()
-            .position(|one| one == "STATUS")
-            .expect("the table");
-        let at = |piece: &str| texts[table..].iter().position(|one| one == piece);
         (
-            at("web").expect("web lit whole"),
-            at("w").expect("worker lit in pieces"),
+            texts
+                .iter()
+                .rposition(|one| one == "web")
+                .expect("web lit whole"),
+            texts
+                .iter()
+                .position(|one| one == "w")
+                .expect("worker lit in pieces"),
         )
     };
     let (web, worker) = lit(&app, &ui);
@@ -333,4 +323,20 @@ fn the_list_search_puts_the_best_name_first_until_a_column_is_picked() {
     ui.session.resources.sort = Some(("NAME".into(), true));
     let (web, worker) = lit(&app, &ui);
     assert!(worker < web, "a picked column wins");
+}
+
+#[test]
+fn a_list_shorter_than_its_room_starts_at_its_top() {
+    let (app, ui) = listing();
+    let (_, hits) = drawn(&app, &ui);
+    let first = crate::views::session::resources::row_uids(&app, &ui)[0].clone();
+    let row = hits
+        .rect_of(&Target::ResourceRow(first))
+        .expect("the first row");
+    let room = hits.listed().room;
+    assert_eq!(
+        row.y,
+        room.y + 2.0 * row.h,
+        "right under the band and the header"
+    );
 }

@@ -30,8 +30,6 @@ pub enum Role {
     /// An MR that landed.
     Merged,
     Accent,
-    /// On an accent ground.
-    Inverse,
     /// The colour a cluster context was given.
     Hue(groove_types::Hue),
 }
@@ -68,61 +66,60 @@ impl Styles {
             Role::Bad => p.red,
             Role::Merged => p.mauve,
             Role::Accent => p.rosewater,
-            Role::Inverse => p.crust,
             Role::Hue(hue) => crate::base::palette::hue(p, hue),
         }
     }
 
     /// A surface's name.
     pub fn title(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.title, Weight::Medium, role)
+        self.mono(self.tokens.title, Weight::Medium, role)
     }
 
-    /// A session's name in the strip's header.
+    /// A session's name on its bar.
     pub fn session_title(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.h3, Weight::Medium, role)
+        self.mono(self.tokens.h3, Weight::Medium, role)
     }
 
     /// A section's name inside a surface; drawn upper case.
     pub fn heading(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.heading, Weight::Medium, role)
+        self.mono(self.tokens.heading, Weight::Medium, role)
     }
 
     /// A file's name where it heads its own rows.
     pub fn file_head(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.h3, Weight::Medium, role)
+        self.mono(self.tokens.h3, Weight::Medium, role)
     }
 
     pub fn body(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.text, Weight::Regular, role)
+        self.mono(self.tokens.text, Weight::Regular, role)
+    }
+
+    /// Words to read, as the conversation's: the body's size in the light face.
+    pub fn thin(&self, role: Role) -> TextStyle {
+        self.mono(self.tokens.text, Weight::Light, role)
     }
 
     /// Prose that names something: a tab, a row, a button.
     pub fn label(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.text, Weight::Medium, role)
+        self.mono(self.tokens.text, Weight::Medium, role)
     }
 
     /// A name cut to its initials.
     pub fn initials(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Bold, role)
+        self.mono(self.tokens.small, Weight::Bold, role)
     }
 
     pub fn small(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Regular, role)
-    }
-
-    /// A small word that names what was done.
-    pub fn strong(&self, role: Role) -> TextStyle {
-        self.sans(self.tokens.small, Weight::Bold, role)
+        self.mono(self.tokens.small, Weight::Regular, role)
     }
 
     /// Markdown prose: a paragraph at level 0, a heading at 1 to 3.
     pub fn prose(&self, level: u8, role: Role) -> TextStyle {
         match level {
             0 => self.body(role),
-            1 => self.sans(self.tokens.h1, Weight::SemiBold, role),
-            2 => self.sans(self.tokens.h2, Weight::SemiBold, role),
-            _ => self.sans(self.tokens.h3, Weight::SemiBold, role),
+            1 => self.mono(self.tokens.h1, Weight::SemiBold, role),
+            2 => self.mono(self.tokens.h2, Weight::SemiBold, role),
+            _ => self.mono(self.tokens.h3, Weight::SemiBold, role),
         }
     }
 
@@ -185,8 +182,16 @@ impl Styles {
         TextStyle {
             font: Font::Mono,
             weight: Weight::Regular,
-            size: self.tokens.code,
+            size: self.tokens.text,
             color: self.color(role),
+        }
+    }
+
+    /// The terminal's text at its font `size`, light as the editor's source.
+    pub fn shell(&self, role: Role, size: f32) -> TextStyle {
+        TextStyle {
+            size,
+            ..self.source(role)
         }
     }
 
@@ -246,11 +251,6 @@ impl Styles {
         self.palette.rosewater
     }
 
-    /// The rules above and below the caret's row, in the text's own colour.
-    pub fn here(&self) -> Color {
-        self.palette.text
-    }
-
     /// The bar where the caret sits.
     pub fn caret(&self) -> Color {
         self.palette.text
@@ -276,13 +276,18 @@ impl Styles {
     }
 
     /// The shade under what stands over the rows.
+    /// A sunk well over a tinted card, its ground still showing through.
+    pub fn well(&self) -> Color {
+        Color::BLACK.with_alpha(self.alpha(crate::base::tokens::WELL_ALPHA))
+    }
+
     pub fn shadow(&self) -> Color {
         Color::BLACK.with_alpha(self.alpha(SHADOW_ALPHA))
     }
 
-    fn sans(&self, size: f32, weight: Weight, role: Role) -> TextStyle {
+    fn mono(&self, size: f32, weight: Weight, role: Role) -> TextStyle {
         TextStyle {
-            font: Font::Sans,
+            font: Font::Mono,
             weight,
             size,
             color: self.color(role),

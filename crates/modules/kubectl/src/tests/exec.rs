@@ -58,4 +58,7 @@ fn a_shell_in_a_pod_takes_the_keys_on_a_terminal() {
     let wanted = "exec db-0 --stdin --tty --container postgres -- sh -c";
     assert!(said.contains(wanted), "{said}");
     assert!(!shell.argv().unwrap().contains(&"--tty".to_string()));
+    let line = shell.line().unwrap();
+    assert!(line.starts_with("kubectl --context prod"), "{line}");
+    assert!(line.ends_with("-- sh -c 'command -v bash >/dev/null && exec bash || exec sh'"));
 }

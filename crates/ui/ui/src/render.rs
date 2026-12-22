@@ -1,14 +1,15 @@
 //! The one owner of a `Frame`, and what a new window size asks of the agents.
 
-use groove_controllers::{AppState, Command, agent};
+use groove_controllers::{AppState, Command};
 use groove_gfx::{Fonts, Frame};
+use groove_types::chat::Chat;
 
+use crate::Ui;
 use crate::ctx::{Ctx, Drawn};
 use crate::hit::Hits;
 use crate::layout::Layout;
-use crate::views::session::{Tab, resources};
-use crate::views::{board, focus, overlays, rail, session, settings, splitter};
-use crate::{Surface, Ui};
+use crate::views::session::{View, resources};
+use crate::views::{board, overlays, rail, session, settings, splitter};
 use groove_ui_kit::base::ctx::Metrics;
 use groove_ui_kit::base::style::Styles;
 
@@ -17,45 +18,42 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
     let tokens = metrics.tokens();
     let styles = Styles::new(app.config.theme(), tokens);
     let mut frame = Frame::new(metrics.size, styles.ground());
+    frame.tube = app.config.theme() == groove_types::ThemeName::Retro;
     let mut hits = Hits::default();
     {
         let drawn = Drawn {
-            layout: Layout::of(metrics, ui),
+            layout: listed(Layout::of(metrics, ui), app, ui, metrics),
             hits: &mut hits,
+            tip: None,
         };
         let theme = app.config.theme();
         let mut ctx = Ctx::new(theme, metrics, drawn, &mut frame, fonts, ui.hover.clone());
-        if ui.settings.open {
-            settings::draw(&mut ctx, app, ui);
-        } else {
-            rail::draw(&mut ctx, app, ui);
-            match ui.showing(app) {
-                Surface::Session => session::draw(&mut ctx, app, ui),
-                Surface::Board => {
-                    board::draw(&mut ctx, app, ui);
-                    focus::draw(&mut ctx, app, ui);
-                }
-            }
-            splitter::draw(&mut ctx, ui.showing(app), (ui.rail.stowed, ui.rail.folded));
-            if ui.showing(app) == Surface::Session {
-                session::diff::popup::draw(&mut ctx, app, ui);
-                session::diff::completion::draw(&mut ctx, app, ui);
-            }
+        rail::draw(&mut ctx, app, ui);
+        session::draw(&mut ctx, app, ui);
+        if ui.line_shown() && !ui.board.open && !ui.settings.open {
+            overlays::prompt::draw(&mut ctx, app, ui, 1.0);
         }
+        splitter::draw(&mut ctx, ui.rail.stowed);
+        session::diff::popup::draw(&mut ctx, app, ui);
+        session::diff::completion::draw(&mut ctx, app, ui);
+        rail::tip(&mut ctx);
+        board::draw(&mut ctx, app, ui);
+        settings::draw(&mut ctx, app, ui);
         // What opens over the window appears: its layers fade in as it drops into place.
         let open = ui.motion.opening(metrics.tick);
         if open < 1.0 {
             ctx.fading(open);
         }
         if let Some(menu) = ui.menu() {
-            overlays::actions::draw(&mut ctx, menu);
+            overlays::actions::draw(&mut ctx, app, ui, menu);
         }
-        if let Some(palette) = ui.palette() {
-            overlays::palette::draw(&mut ctx, app, (palette, open));
+        if let Some(ask) = ui.asking() {
+            overlays::asking::draw(&mut ctx, app, ui, ask);
         }
-        if let Some(crate::Overlay::Scope(scoping)) = &ui.overlay {
-            overlays::scope::draw(&mut ctx, app, ui, scoping);
+        if ui.line_shown() && (ui.board.open || ui.settings.open) {
+            overlays::prompt::draw(&mut ctx, app, ui, open);
         }
+        overlays::which::draw(&mut ctx, app, ui);
     }
     (frame, hits)
 }
@@ -63,13 +61,14 @@ pub fn view(app: &AppState, ui: &Ui, metrics: Metrics, fonts: &mut Fonts) -> (Fr
 /// What the frame needs before it draws: the reads it lacks, every terminal fitted to its pane.
 pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
     let mut out = walks(app, ui);
-    out.extend(notes(app));
-    out.extend(log(app, ui));
-    out.extend(fitted(app, ui, metrics));
     out.extend(shells_fitted(app, ui, metrics));
     out.extend(login_fitted(app, ui, metrics));
     out.extend(schemas(app, ui));
-    let up = ui.showing(app) == Surface::Session && ui.session.tab == Tab::Resources;
+    out.extend(focuses(app, ui));
+    out.extend(session::files::moded::keyed(app, ui));
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     out.extend(resources::wants(
         app,
         up,
@@ -82,42 +81,31 @@ pub fn frame_commands(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command>
         &ui.session.resources,
         metrics.now,
     ));
-    let listed = up && ui.session.resources.tab().is_none();
-    if app
-        .cluster
-        .store
-        .due()
-        .is_some_and(|due| due <= metrics.now)
-        && listed
-    {
-        let age = groove_controllers::cluster::Command::Age { now: metrics.now };
-        out.push(Command::Cluster(age));
-    }
     out
 }
 
-/// The size code is drawn at: the small text's while a pod's logs show, else the config's.
-pub fn code_size(app: &AppState, ui: &Ui, (text, code): (f32, f32)) -> f32 {
-    let resources = ui.showing(app) == Surface::Session && ui.session.tab == Tab::Resources;
-    let tab = ui.session.resources.tab().filter(|_| resources);
-    match tab.is_some_and(|one| one.view == resources::View::Logs) {
-        true => text * groove_ui_kit::base::tokens::SMALL,
-        false => code,
-    }
-}
-
-/// When the Resources panel next changes on its own: a time cell turns, a pod's usage is due.
+/// When the Resources next change on their own: a time cell turns.
 pub fn ages_due(app: &AppState, ui: &Ui) -> Option<groove_types::Timestamp> {
-    let up = ui.showing(app) == Surface::Session && ui.session.tab == Tab::Resources;
-    let held = &ui.session.resources;
-    let listed = held.tab().is_none().then(|| app.cluster.store.due());
-    let due = [listed.flatten(), resources::tab_due(app, held)];
-    up.then(|| due.into_iter().flatten().min()).flatten()
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
+    up.then(|| resources::tab_due(app, &ui.session.resources))
+        .flatten()
 }
 
 /// Whether the object's tab shown holds an Application syncing, whose mark turns.
 pub fn spins(app: &AppState, ui: &Ui) -> bool {
-    let up = ui.showing(app) == Surface::Session && ui.session.tab == Tab::Resources;
+    let chat = app
+        .session
+        .selected
+        .as_ref()
+        .and_then(|one| app.agent.chat(one));
+    if chat.is_some_and(Chat::sending) {
+        return true;
+    }
+    let up = ui
+        .session
+        .shows_mode(crate::views::session::Mode::Kubernetes);
     let read = ui
         .session
         .resources
@@ -128,18 +116,18 @@ pub fn spins(app: &AppState, ui: &Ui) -> bool {
 }
 
 /// Whether signals fire across the lattice: a defense theme, on the session whose agent works.
-pub fn fires(app: &AppState, ui: &Ui) -> bool {
+pub fn fires(app: &AppState) -> bool {
     let working = app.session.selected().is_some_and(|open| {
         let activity = app.agent.activity(&open.session.id);
-        activity.is_some_and(|one| one.class() == groove_types::AttentionClass::Moving)
+        activity.is_some_and(|one| one.class(false) == groove_types::AttentionClass::Moving)
     });
-    app.config.theme().defense() && ui.showing(app) == Surface::Session && working
+    app.config.theme().defense() && working
 }
 
 /// Each source's properties, read once while Providers shows its mapping.
 fn schemas(app: &AppState, ui: &Ui) -> Vec<Command> {
-    let shown =
-        ui.settings.section == settings::Section::Providers || !ui.settings.search.is_empty();
+    let shown = ui.settings.form.section == settings::Section::Providers
+        || !ui.settings.form.search.is_empty();
     if !ui.settings.open || !shown {
         return Vec::new();
     }
@@ -161,24 +149,23 @@ fn login_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Option<Command> {
     (terminal.size() != (cols, rows)).then_some(Command::Config(resize))
 }
 
-/// The commits the sidebar's list needs before it can show them.
-fn log(app: &AppState, ui: &Ui) -> Vec<Command> {
-    match crate::views::session::files::needs_commits(app, ui) {
-        true => vec![Command::Workspace(
-            groove_controllers::workspace::Command::GetCommits,
-        )],
-        false => Vec::new(),
-    }
+/// The rows of the worktree's change the frame drew; none while no pane draws it.
+pub fn drew_change(ui: &Ui, hits: &Hits) -> Option<std::ops::Range<usize>> {
+    let drawn = ui.session.shows(View::Diff);
+    drawn.then(|| hits.shown(session::Surface::Diff))
 }
 
-/// The notes the sidebar's list needs before it can show them.
-fn notes(app: &AppState) -> Vec<Command> {
-    match crate::views::session::files::needs_notes(app) {
-        true => vec![Command::Delivery(
-            groove_controllers::delivery::Command::GetNotes,
-        )],
-        false => Vec::new(),
-    }
+/// The focus each change a pane shows needs.
+fn focuses(app: &AppState, ui: &Ui) -> Vec<Command> {
+    let mut slots: Vec<_> = ui
+        .session
+        .shown()
+        .into_iter()
+        .map(|one| ui.session.slot_of(one))
+        .collect();
+    slots.dedup();
+    let focus = |slot| session::files::moded::focused(app, ui, slot);
+    slots.into_iter().filter_map(focus).collect()
 }
 
 /// The walk the explorer needs before it can draw a tree.
@@ -191,56 +178,42 @@ fn walks(app: &AppState, ui: &Ui) -> Vec<Command> {
     }
 }
 
-/// Every agent's grid to the pane it stands in.
-fn fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
-    let tokens = metrics.tokens();
-    let layout = Layout::of(metrics, ui);
-    let (cols, rows) = layout.agent_grid(&tokens, metrics.cell);
-    app.agent
-        .agents
-        .iter()
-        .filter(|(_, agent)| {
-            agent
-                .terminal
-                .as_ref()
-                .is_some_and(|t| t.size() != (cols, rows))
-        })
-        .map(|(session, _)| {
-            Command::Agent(agent::Command::Resize {
-                session: session.clone(),
-                cols,
-                rows,
-            })
-        })
-        .collect()
+/// The session's terminal to the grid its pane now holds.
+fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
+    let Some(session) = app.session.selected.clone() else {
+        return Vec::new();
+    };
+    let Some(shell) = app.shell.shell(&session) else {
+        return Vec::new();
+    };
+    let (tokens, layout) = (metrics.tokens(), Layout::full(metrics, ui));
+    let (cols, rows) = crate::layout::grid_in(layout.shell_pane(&tokens), &tokens, metrics.cell);
+    let Some(terminal) = shell.terminal.as_ref() else {
+        return Vec::new();
+    };
+    if terminal.size() == (cols, rows) {
+        return Vec::new();
+    }
+    let id = shell.id;
+    let resize = groove_controllers::shell::Command::Resize {
+        session,
+        id,
+        cols,
+        rows,
+    };
+    vec![Command::Shell(resize)]
 }
 
-/// The open section's terminals, each to the grid its pane now holds.
-fn shells_fitted(app: &AppState, ui: &Ui, metrics: Metrics) -> Vec<Command> {
-    let Some(session) = app.session.selected.clone().filter(|_| ui.session.manual) else {
-        return Vec::new();
-    };
-    let Some(shells) = app.shell.shells(&session) else {
-        return Vec::new();
-    };
-    let (tokens, layout) = (metrics.tokens(), Layout::of(metrics, ui));
-    let shown = shells.shown();
-    let panes = layout.shell_panes(&tokens, shown.len());
-    shown
-        .iter()
-        .zip(panes)
-        .filter_map(|(shell, pane)| {
-            let (cols, rows) = crate::layout::grid_in(pane, &tokens, metrics.cell);
-            let terminal = shell.terminal.as_ref()?;
-            (terminal.size() != (cols, rows)).then(|| {
-                let (session, id) = (session.clone(), shell.id);
-                Command::Shell(groove_controllers::shell::Command::Resize {
-                    session,
-                    id,
-                    cols,
-                    rows,
-                })
-            })
-        })
-        .collect()
+/// The band grown by the rows it lists, the command line grown up into the middle to hold it.
+fn listed(mut layout: Layout, app: &AppState, ui: &Ui, metrics: Metrics) -> Layout {
+    if layout.band <= 0.0 {
+        return layout;
+    }
+    let (tokens, row) = (metrics.tokens(), metrics.cell.height);
+    let band = layout.band + overlays::prompt::listed(app, ui, (row, tokens.xs));
+    let grow = (band + tokens.bar - layout.manual.h).clamp(0.0, layout.agent.h);
+    (layout.manual.y, layout.manual.h) = (layout.manual.y - grow, layout.manual.h + grow);
+    layout.agent.h -= grow;
+    layout.band = band.min((layout.manual.h - tokens.bar).max(0.0));
+    layout
 }

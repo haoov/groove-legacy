@@ -1,12 +1,18 @@
 //! Every action a chord runs, its default chords, and the ones the config binds instead.
 
 mod action;
+mod bare;
 mod rebind;
+mod spec;
 mod table;
 
 use groove_types::{Chord, Config, Stroke};
 
 use crate::input::{Key, Modifiers};
+pub use bare::{
+    BARE, Bare, GROUPS, Normal, Part, Piece, Spot, action, edits, every, normal, passes, prefixes,
+    shifted,
+};
 pub use rebind::{rebinds, rebound, reset};
 pub use table::{Action, Spec, TABLE};
 

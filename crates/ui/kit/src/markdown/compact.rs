@@ -9,6 +9,8 @@ use crate::base::ctx::{App, Ctx};
 use crate::base::style::Role;
 use crate::text::words;
 
+mod table;
+
 /// One row: its spans, the mark it opens with, how deep it stands.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Row {
@@ -23,8 +25,8 @@ pub struct Row {
 pub fn compact(text: &str, cols: usize) -> Vec<Row> {
     let mut out: Vec<Row> = Vec::new();
     let mut before: Option<Kind> = None;
-    for block in blocks(text) {
-        let block = block.flattened();
+    let mut all = blocks(text).into_iter().peekable();
+    while let Some(block) = all.next() {
         let joined = matches!(
             (before, block.kind),
             (Some(Kind::Item(_)), Kind::Item(_)) | (Some(Kind::Code), Kind::Code)
@@ -33,6 +35,13 @@ pub fn compact(text: &str, cols: usize) -> Vec<Row> {
             out.push(Row::default());
         }
         match block.kind {
+            Kind::Row { .. } => {
+                let mut rows = vec![block.clone()];
+                while let Some(row) = all.next_if(|one| matches!(one.kind, Kind::Row { .. })) {
+                    rows.push(row);
+                }
+                out.extend(table::table(&rows, cols));
+            }
             Kind::Code => out.extend(block.spans.iter().map(|span| coded(&block, span))),
             Kind::Rule => {}
             _ => out.extend(wrapped(&block, cols)),
@@ -99,10 +108,10 @@ fn wrapped(block: &Block, cols: usize) -> Vec<Row> {
     rows
 }
 
-fn put(row: &mut Row, span: Span) {
+pub(super) fn put(row: &mut Row, span: Span) {
     if let Some(last) = row.spans.last_mut()
-        && (last.strong, last.em, last.code, &last.link)
-            == (span.strong, span.em, span.code, &span.link)
+        && (last.strong, last.em, last.code, last.rule, &last.link)
+            == (span.strong, span.em, span.code, span.rule, &span.link)
     {
         last.text.push_str(&span.text);
         return;
@@ -116,6 +125,27 @@ pub fn row<A: App>(
     rect: Rect,
     one: &Row,
     role: Role,
+    link: &dyn Fn(&str) -> A::Target,
+) {
+    drawn(ctx, rect, one, (role, false), link);
+}
+
+/// [`row`] in the light face, bold and code aside.
+pub fn thin_row<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    rect: Rect,
+    one: &Row,
+    role: Role,
+    link: &dyn Fn(&str) -> A::Target,
+) {
+    drawn(ctx, rect, one, (role, true), link);
+}
+
+fn drawn<A: App>(
+    ctx: &mut Ctx<'_, A>,
+    rect: Rect,
+    one: &Row,
+    (role, thin): (Role, bool),
     link: &dyn Fn(&str) -> A::Target,
 ) {
     let step = ctx.tokens.lg;
@@ -133,10 +163,21 @@ pub fn row<A: App>(
     if let Some(bullet) = one.mark {
         marked(ctx, rect, x - step, bullet);
     }
-    let base = ctx.styles.body(if one.quoted { Role::Faint } else { role });
+    let quiet = if one.quoted { Role::Faint } else { role };
+    let base = match thin {
+        true => ctx.styles.thin(quiet),
+        false => ctx.styles.body(quiet),
+    };
+    let faint = match thin {
+        true => ctx.styles.thin(Role::Faint),
+        false => ctx.styles.body(Role::Faint),
+    };
     ctx.clipped(rect, |ctx| {
         for span in &one.spans {
-            let style = style_of(ctx, span, base, role);
+            let style = match span.rule {
+                true => faint,
+                false => style_of(ctx, span, base, role),
+            };
             let wide = ctx.measure(&span.text, &style);
             ctx.text(&span.text, x, rect.y, rect.h, style);
             if let Some(url) = &span.link {

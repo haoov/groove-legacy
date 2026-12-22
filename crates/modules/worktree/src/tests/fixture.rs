@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use groove_db::Db;
-use groove_types::{Session, SessionId, SessionKind, Timestamp};
+use groove_types::{Session, SessionId, Timestamp};
 
 use crate::Pool;
 
@@ -75,7 +75,7 @@ impl Fixture {
         let session = Session {
             id: SessionId::new("explorer-ab12cd34"),
             title: "Try sqlite vacuum".into(),
-            kind: SessionKind::Explorer,
+            task: None,
             created_at: Timestamp::new(0),
         };
         sqlx::query(

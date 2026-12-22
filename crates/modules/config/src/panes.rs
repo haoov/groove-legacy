@@ -14,8 +14,8 @@ pub fn path(data_dir: &Path) -> PathBuf {
 }
 
 /// What the last run left, or `None` when nothing was ever dragged.
-pub fn load(path: &Path) -> Result<Option<Panes>> {
-    crate::load_json(path)
+pub async fn load(path: &Path) -> Result<Option<Panes>> {
+    crate::load_json(path).await
 }
 
 pub async fn write(path: &Path, panes: &Panes) -> Result<()> {

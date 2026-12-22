@@ -1,6 +1,6 @@
 //! The feed as the rail holds it: a new line on top, a closed session's lines gone.
 
-use groove_types::{Session, SessionId, SessionKind, TimelineEvent, TimelineKind, Timestamp};
+use groove_types::{Session, SessionId, TimelineEvent, TimelineKind, Timestamp};
 
 use crate::{FEED_MAX, State};
 
@@ -8,7 +8,7 @@ fn session(id: &str) -> Session {
     Session {
         id: SessionId::new(id),
         title: id.into(),
-        kind: SessionKind::Explorer,
+        task: None,
         created_at: Timestamp::new(0),
     }
 }
@@ -63,4 +63,61 @@ fn closing_a_session_takes_its_lines_off_the_feed() {
     state.logged(line("b", "of b"));
     state.close(&SessionId::new("a"));
     assert_eq!(subjects(&state), ["of b"]);
+}
+
+#[test]
+fn a_list_is_pinned_once_and_let_go_once() {
+    use groove_types::{Attached, KubeKind, Pin};
+    let mut state = State::default();
+    state.open(session("a"), Timestamp::new(0));
+    let kind = KubeKind {
+        group: String::new(),
+        version: "v1".into(),
+        kind: "Pod".into(),
+        plural: "pods".into(),
+        namespaced: true,
+        watchable: true,
+        short_names: vec!["po".into()],
+    };
+    let hub = Attached {
+        context: "hub".into(),
+        namespace: None,
+    };
+    let pin = Pin::new(&kind, [hub.clone(), hub]);
+    assert_eq!(pin.scope.len(), 1, "each pair once");
+    let open = state.get_mut(&SessionId::new("a")).expect("open");
+    assert!(open.pin(pin.clone()));
+    assert!(!open.pin(pin.clone()), "already pinned");
+    assert_eq!(open.pins, std::slice::from_ref(&pin));
+    assert!(open.unpin(&pin));
+    assert!(!open.unpin(&pin));
+    assert!(open.pins.is_empty());
+}
+
+#[test]
+fn a_plan_stored_fills_the_row_and_a_new_summary_replaces_it_and_ends_the_wait() {
+    use groove_types::{Plan, Summary};
+    let summary = |text: &str| Summary {
+        text: text.into(),
+        written_at: Timestamp::new(5),
+        turns: Some(3),
+    };
+    let plan = |text: &str| Plan {
+        summary: Some(summary(text)),
+        ..Plan::default()
+    };
+    let mut state = State::default();
+    state.open(session("a"), Timestamp::new(0));
+    let id = SessionId::new("a");
+    let contents = crate::service::Contents {
+        plan: plan("first"),
+        ..Default::default()
+    };
+    state.filled(&id, contents);
+    let open = state.get_mut(&id).expect("open");
+    assert_eq!(open.plan, plan("first"));
+    open.resuming = true;
+    open.summed(summary("second"));
+    assert_eq!(open.plan, plan("second"));
+    assert!(!open.resuming);
 }
