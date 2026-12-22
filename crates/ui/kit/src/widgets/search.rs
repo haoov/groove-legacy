@@ -100,8 +100,8 @@ impl<'a, T: Clone + PartialEq> Search<'a, T> {
             let head: String = text.chars().take(from).collect();
             let span: String = text.chars().take(to).collect();
             let band = (ctx.measure(&head, &style), ctx.measure(&span, &style));
-            let held = ctx.styles.held();
-            text_band(ctx, room, band, held);
+            let color = ctx.styles.selection();
+            text_band(ctx, room, band, color);
         }
         row(ctx, room, 0.0, &text, style);
         if self.typing {

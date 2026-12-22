@@ -37,6 +37,7 @@ pub enum Action {
     ListUp,
     NextTab,
     PreviousTab,
+    Back,
     CloseOpen,
     NextOpen,
     PreviousOpen,

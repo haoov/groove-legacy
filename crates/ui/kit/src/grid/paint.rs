@@ -28,8 +28,8 @@ pub fn painted<A: App>(ctx: &mut Ctx<'_, A>, (line, whole): (Rect, Rect), row: &
         flat_row(ctx, whole, target.clone(), false);
     }
     if let Some((from, to)) = row.selected {
-        let held = ctx.styles.held();
-        text_band(ctx, line, (from as f32 * cell, to as f32 * cell), held);
+        let color = ctx.styles.selection();
+        text_band(ctx, line, (from as f32 * cell, to as f32 * cell), color);
     }
     let cols = (line.w / cell).floor() as usize;
     let end = match &row.hovered {
@@ -50,9 +50,13 @@ pub fn painted<A: App>(ctx: &mut Ctx<'_, A>, (line, whole): (Rect, Rect), row: &
     for (at, wide, span) in spans {
         spanned(ctx, sized(line, cell, (at, wide)), (wide, span));
     }
-    if let Some(at) = row.caret {
-        let x = sized(line, cell, (at, 0)).x;
-        caret_bar(ctx, x, line, ctx.styles.color(Role::Accent));
+    match row.caret {
+        Some(at) if row.block => super::overlay::block(ctx, line, row, at),
+        Some(at) => {
+            let x = sized(line, cell, (at, 0)).x;
+            caret_bar(ctx, x, line, ctx.styles.color(Role::Accent));
+        }
+        None => {}
     }
 }
 

@@ -4,7 +4,7 @@ use crate::input::Key;
 use crate::keymode::Region::{
     self, Chat, Code, Forge, Object, Overview, Rail, Reading, Sidebar, Table, Terminal,
 };
-pub use normal::{Normal, Part, Spot, passes, shifted};
+pub use normal::{Normal, Part, Piece, Spot, passes, shifted};
 
 /// One NORMAL key, after the keys of its prefix.
 pub struct Bare {
@@ -22,7 +22,6 @@ pub(super) const ALL: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
 const LISTS: &[Region] = &[Rail, Sidebar];
-const SPLITS: &[Region] = &[Sidebar, Forge, Object];
 pub(super) const PAGES: &[Region] = &[
     Rail, Sidebar, Code, Table, Chat, Forge, Overview, Object, Reading, Terminal,
 ];
@@ -35,6 +34,7 @@ mod lists;
 mod made;
 mod motions;
 mod normal;
+mod objects;
 
 pub use leader::{GROUPS, LEADER};
 
@@ -124,7 +124,7 @@ pub const BARE: [Bare; 55] = [
         (Key::Escape, false, "esc"),
         ("the agent's line", "Mode"),
         &[Terminal],
-        N::Line,
+        N::Line(false),
     ),
     bare(
         (Key::Enter, false, "enter"),
@@ -147,13 +147,13 @@ pub const BARE: [Bare; 55] = [
     bare(
         (C('s'), false, "s"),
         ("open it below", "Open"),
-        SPLITS,
+        &[Sidebar],
         N::Below,
     ),
     bare(
         (C('v'), false, "v"),
         ("open it beside", "Open"),
-        SPLITS,
+        &[Sidebar],
         N::Beside,
     ),
     held(('l', "l"), &[Table], "its logs, on pods"),
@@ -244,6 +244,7 @@ pub const BARE: [Bare; 55] = [
 /// Every NORMAL key: the bare ones, the lists', then the leader's.
 pub fn every() -> impl Iterator<Item = &'static Bare> {
     let bare = BARE.iter().chain(motions::MOTIONS.iter());
+    let bare = bare.chain(objects::OBJECTS.iter());
     bare.chain(lists::LISTED.iter()).chain(LEADER.iter())
 }
 

@@ -44,6 +44,7 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         Action::FocusWorkspace => ui.focus = Focus::Middle,
         Action::FocusSidebar => aside(ui),
         Action::NextTab | Action::PreviousTab => return tabbed(action == Action::NextTab, ui, app),
+        Action::Back => return back(ui, app),
         Action::Overview
         | Action::AgentTab
         | Action::Diff
@@ -55,6 +56,17 @@ pub(super) fn run(action: Action, ui: &mut Ui, app: &AppState) -> Vec<Command> {
         _ => {}
     }
     Vec::new()
+}
+
+/// The MR again from a job's log, the working tree again from a commit.
+fn back(ui: &mut Ui, app: &AppState) -> Vec<Command> {
+    match ui.session.view {
+        View::Job => crate::input::pointer::job_closed(ui),
+        View::Diff | View::Files if app.workspace.commit.is_some() => {
+            vec![Command::Workspace(workspace::Command::LeaveCommit)]
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn close_session(selected: Option<groove_types::SessionId>) -> Vec<Command> {

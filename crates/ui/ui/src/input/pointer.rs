@@ -38,6 +38,7 @@ use self::drag::{counted, drag_to, grab};
 use self::focus::focused;
 pub(crate) use self::menu::{act_picked, menu_chosen};
 use self::menu::{chosen, select_worktree};
+pub(crate) use self::mr::closed as job_closed;
 use self::sidebar::{finding, twisty};
 use self::surface::{blamed, closing, defined, extended, in_files, landed, lensed, switch};
 use super::selection;

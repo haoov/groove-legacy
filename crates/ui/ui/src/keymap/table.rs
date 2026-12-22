@@ -10,7 +10,7 @@ use super::spec::{code, general, opened, pane, spec};
 use Action as A;
 use Ring::{App, Code, List, Terminal};
 
-pub const TABLE: [Spec; 62] = [
+pub const TABLE: [Spec; 63] = [
     general(
         A::Palette,
         ("palette.open", "Groove's `:` line"),
@@ -127,6 +127,14 @@ pub const TABLE: [Spec; 62] = [
         A::PreviousTab,
         ("tab.previous", "previous view of the tab"),
         &["alt+["],
+    ),
+    pane(
+        A::Back,
+        (
+            "view.back",
+            "back: the MR from a job's log, the working tree from a commit",
+        ),
+        &[],
     ),
     opened(
         A::CloseOpen,

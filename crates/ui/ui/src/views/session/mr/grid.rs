@@ -278,6 +278,7 @@ impl<'a> Out<'a, '_> {
             let mut row = lead(inset > INSET);
             row.to(inset).push(Span::thin(text, Role::Text));
             row.caret = caret.map(|column| inset + column);
+            row.block = noting.input.normal();
             row.selected =
                 held.map(|(from, to, past)| (inset + from, inset + to + usize::from(past)));
             (row.ground, row.inset) = (Ground::Well, inset);

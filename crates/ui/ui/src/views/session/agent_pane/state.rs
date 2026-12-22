@@ -27,6 +27,8 @@ pub struct Carded {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AgentUi {
     pub prompt: views::session::Prompt,
+    /// The pane that had the keys before a line took them.
+    pub from: Option<crate::Focus>,
     /// The row the keys hold, and how far the conversation is scrolled up from its end.
     pub place: crate::grid::Place,
     /// What a drag holds of the conversation: where it started and where it is, the scroll taken out.

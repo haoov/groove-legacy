@@ -31,7 +31,9 @@ fn edited(commands: &[Command]) -> Option<&Edit> {
 
 #[test]
 fn the_code_opens_in_normal_and_types_from_i_until_esc() {
-    let app = opened();
+    let mut app = opened();
+    let buffer = &mut app.workspace.active_mut().expect("a file").new;
+    buffer.edit(&Edit::Move(Motion::To(Caret::new(0, 3))));
     let mut ui = on_code();
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
     for key in [Key::Char('x'), Key::Enter, Key::Backspace, Key::Tab] {
@@ -44,7 +46,9 @@ fn the_code_opens_in_normal_and_types_from_i_until_esc() {
     assert_eq!(ui.key_mode(&app), KeyMode::Insert);
     let typed = press(Key::Char('x'), PLAIN, &mut ui, &app);
     assert_eq!(edited(&typed), Some(&Edit::Insert("x".into())));
-    press(Key::Escape, PLAIN, &mut ui, &app);
+    let left = press(Key::Escape, PLAIN, &mut ui, &app);
+    let back = Edit::Move(Motion::To(Caret::new(0, 2)));
+    assert_eq!(edited(&left), Some(&back), "esc steps back onto a letter");
     assert_eq!(ui.key_mode(&app), KeyMode::Normal);
     assert!(press(Key::Char('x'), PLAIN, &mut ui, &app).is_empty());
 }
@@ -310,5 +314,83 @@ fn w_e_and_f_select_on_the_code_and_y_copies_the_letter_under_the_caret() {
     assert_eq!(
         copied,
         [Command::Workspace(workspace::Command::CopyText { text })]
+    );
+}
+
+#[test]
+fn v_extends_the_code_s_selection_shift_v_takes_whole_lines_and_ma_selects_brackets() {
+    let app = opened();
+    let mut ui = on_code();
+    let at = |column| Motion::To(Caret::new(0, column));
+    let selects = |from, to| vec![Edit::Move(at(from)), Edit::Extend(at(to))];
+    let edits = |keys: &str, ui: &mut Ui| -> Vec<Edit> {
+        let sent = keys
+            .chars()
+            .flat_map(|one| press(Key::Char(one), PLAIN, ui, &app));
+        let edit = |one: Command| match one {
+            Command::Workspace(workspace::Command::Edit(edit)) => Some(edit),
+            _ => None,
+        };
+        sent.filter_map(edit).collect()
+    };
+    edits("v", &mut ui);
+    assert_eq!(ui.key_mode(&app), KeyMode::Visual { rows: false });
+    assert_eq!(
+        edits("e", &mut ui),
+        selects(0, 1),
+        "the anchor kept, the head moved"
+    );
+    assert_eq!(edits("V", &mut ui), selects(0, 10), "the whole line");
+    let copied = press(Key::Char('y'), PLAIN, &mut ui, &app);
+    let text = "fn one() {}".to_string();
+    assert_eq!(
+        copied,
+        [Command::Workspace(workspace::Command::CopyText { text })]
+    );
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal, "y leaves VISUAL");
+    assert_eq!(edits("ma(", &mut ui), selects(6, 7), "the next brackets");
+    assert_eq!(edits("ma{", &mut ui), selects(9, 10));
+    assert!(edits("mi(", &mut ui).is_empty(), "nothing inside");
+}
+
+#[test]
+fn a_line_takes_the_code_s_normal_and_visual_keys() {
+    use crate::views::session::agent_pane::Band;
+    let mut app = full_app();
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session);
+    let mut ui = Ui::default();
+    ui.settle(&app);
+    let keys = |text: &str, ui: &mut Ui| {
+        let mut sent = Vec::new();
+        for one in text.chars() {
+            sent = press(Key::Char(one), PLAIN, ui, &app);
+        }
+        sent
+    };
+    keys(" ahello (big) world", &mut ui);
+    assert_eq!(ui.input(), Some(Band::Agent));
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    let copied = |text: &str| {
+        let text = text.to_string();
+        vec![Command::Workspace(workspace::Command::CopyText { text })]
+    };
+    assert_eq!(
+        keys("0wy", &mut ui),
+        copied("("),
+        "w lands on the next word"
+    );
+    assert_eq!(keys("0vey", &mut ui), copied("hello"), "v then e extends");
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal, "y leaves VISUAL");
+    assert_eq!(keys("0mi(y", &mut ui), copied("big"));
+    assert_eq!(keys("0f(;y", &mut ui), copied("("));
+    keys("V", &mut ui);
+    assert_eq!(ui.key_mode(&app), KeyMode::Visual { rows: true });
+    press(Key::Escape, PLAIN, &mut ui, &app);
+    keys("A!", &mut ui);
+    assert_eq!(
+        ui.agent.prompt.text(),
+        "hello (big) world!",
+        "A types at the end"
     );
 }

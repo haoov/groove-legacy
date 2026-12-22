@@ -8,12 +8,15 @@ use crate::keymap::Action as A;
 use Normal::{Find, Run};
 
 /// The groups under the leader, by the keys that open them.
-pub const GROUPS: [(&str, &str); 5] = [
+pub const GROUPS: [(&str, &str); 8] = [
     (" ", "leader"),
     (" w", "panes"),
     (" t", "tabs"),
     (" s", "sessions"),
     (" f", "find"),
+    (" e", "explorer"),
+    ("mi", "inside"),
+    ("ma", "around"),
 ];
 
 const fn lead(prefix: &'static str, (key, label): (char, &'static str), act: Normal) -> Bare {
@@ -29,10 +32,21 @@ const fn lead(prefix: &'static str, (key, label): (char, &'static str), act: Nor
     }
 }
 
-pub const LEADER: [Bare; 33] = [
+pub const LEADER: [Bare; 36] = [
     lead(" ", ('b', "the board"), Run(A::Board)),
     lead(" ", (',', "settings"), Run(A::Settings)),
-    lead(" ", ('a', "the agent's line"), Normal::Line),
+    lead(" ", ('a', "the agent's line"), Normal::Line(true)),
+    lead(" ", ('d', "the drawer's terminal"), Normal::Shell),
+    lead(
+        " ",
+        ('r', "the rail: show and focus, or hide"),
+        Run(A::FocusRail),
+    ),
+    lead(
+        " e",
+        ('e', "the sidebar: show and focus, or hide"),
+        Run(A::FocusSidebar),
+    ),
     Bare {
         regions: &[],
         ..lead(" ", ('j', "jump to a label, later"), Normal::Listed)

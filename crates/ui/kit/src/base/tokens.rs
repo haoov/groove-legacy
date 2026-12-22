@@ -95,6 +95,8 @@ pub const OCCURS: f32 = 0.4;
 /// How much of the comment colour a scope's guide takes, and of the accent under a search match.
 pub const GUIDE: f32 = 0.55;
 pub const FOUND: f32 = 0.25;
+/// How much of VISUAL's purple a selection's ground takes.
+pub const SELECTION: f32 = 0.4;
 
 /// Sizes in pixels, scaled to the window.
 #[derive(Debug, Clone, Copy, PartialEq)]

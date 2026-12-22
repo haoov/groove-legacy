@@ -8,14 +8,16 @@ use super::inputs::{escaped, typing};
 use crate::Ui;
 use crate::hit::Hits;
 use crate::keymap::Keymap;
+use crate::palette::Act;
 use crate::palette::line::{self, Entered};
+use groove_ui_kit::base::ctx::Metrics;
 
 /// A key on the open `:` line.
 pub(super) fn typed(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
-    (keymap, hits): (&Keymap, &Hits),
+    (keymap, (hits, metrics)): (&Keymap, (&Hits, Metrics)),
 ) -> Vec<Command> {
     let plain = mods == Modifiers::default();
     let text = ui.agent.command.text();
@@ -32,7 +34,7 @@ pub(super) fn typed(
                 set(ui, &row.next);
             }
         }
-        Key::Enter => return entered(ui, app, &text, chosen),
+        Key::Enter => return entered(ui, app, (&text, chosen), (hits, metrics)),
         Key::Escape if escaped(&mut ui.agent.command.input) => {}
         Key::Escape => super::prompt::closed(ui),
         key => {
@@ -59,12 +61,25 @@ pub(crate) fn row_taken(ui: &mut Ui, app: &AppState, at: usize) -> Vec<Command> 
 }
 
 /// Enter: a whole line runs and the band closes; else the chosen row stands in the line.
-fn entered(ui: &mut Ui, app: &AppState, text: &str, chosen: usize) -> Vec<Command> {
+fn entered(
+    ui: &mut Ui,
+    app: &AppState,
+    (text, chosen): (&str, usize),
+    seen: (&Hits, Metrics),
+) -> Vec<Command> {
     match line::entered(app, text, chosen) {
-        Entered::Ran(outcome) => {
+        Entered::Ran(mut outcome) => {
             (ui.agent.command, ui.agent.refreshed) = (Default::default(), None);
             super::prompt::closed(ui);
-            ui.ran(outcome, app)
+            let split = match outcome.act.take_if(|one| matches!(one, Act::Split(_))) {
+                Some(Act::Split(beside)) => Some(beside),
+                _ => None,
+            };
+            let mut sent = ui.ran(outcome, app);
+            if let Some(beside) = split {
+                sent.extend(super::normal::split(beside, ui, app, seen));
+            }
+            sent
         }
         Entered::Line(text) => {
             set(ui, &text);

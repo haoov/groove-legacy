@@ -1,14 +1,13 @@
 //! NORMAL: a bare key commands the region that has the keys, and never types.
 
 use groove_controllers::{AppState, Command};
-use groove_gfx::Rect;
 use groove_types::{Caret, Edit, Motion};
 
-use super::super::{Delta, Key, Modifiers};
+use super::super::{Key, Modifiers};
+use super::rooms::{room, scrolled};
 use crate::editor::Editing;
-use crate::hit::{Hits, Target};
+use crate::hit::Hits;
 use crate::keymap::{Keymap, Normal, normal, prefixes, shifted};
-use crate::layout::Layout;
 use crate::views::session::TerminalPane;
 use crate::views::session::agent_pane::Band;
 use crate::views::session::resources::{ListPane, ObjectPane};
@@ -22,10 +21,13 @@ pub(super) fn keyed(
     app: &AppState,
     (keymap, seen): (&Keymap, (&Hits, Metrics)),
 ) -> Option<Vec<Command>> {
-    if mods.alt || ui.key_mode(app) != KeyMode::Normal {
+    if mods.alt || !ui.key_mode(app).commands() {
         return None;
     }
     let region = ui.region(app);
+    if super::visual::left((key, mods), ui, app) {
+        return Some(heard(Normal::Collapse, region, ui, app, (keymap, seen)));
+    }
     let plain = !mods.ctrl && !mods.shift;
     if region == Region::Chat
         && plain
@@ -53,23 +55,16 @@ fn heard(
     app: &AppState,
     (keymap, seen): (&Keymap, (&Hits, Metrics)),
 ) -> Vec<Command> {
+    if let Normal::Visual(rows) = act {
+        super::visual::toggled(rows, ui, app);
+    }
     if matches!(region, Region::Code | Region::Reading)
         && let Some(done) = super::bar::slashed(act, ui, app, seen)
     {
         return done;
     }
     if region == Region::Code
-        && let Some(done) = super::stream::acted(act, ui, app, seen)
-    {
-        return done;
-    }
-    if region == Region::Code
-        && let Some(done) = super::edited::acted(act, ui, app)
-    {
-        return done;
-    }
-    if region == Region::Code
-        && let Some(done) = super::code::acted(act, ui, app, seen)
+        && let Some(done) = coded(act, ui, app, seen)
     {
         return done;
     }
@@ -86,6 +81,14 @@ fn heard(
     acted(act, region, ui, app, seen)
 }
 
+/// What the code's own handlers make of `act`: a log's rows, an object, VISUAL, a motion.
+fn coded(act: Normal, ui: &mut Ui, app: &AppState, seen: (&Hits, Metrics)) -> Option<Vec<Command>> {
+    super::stream::acted(act, ui, app, seen)
+        .or_else(|| super::extended::acted(act, ui, app, seen))
+        .or_else(|| super::edited::acted(act, ui, app))
+        .or_else(|| super::code::acted(act, ui, app, seen))
+}
+
 /// A key of the leader in any NORMAL, a line's too, before the line or the pane takes it.
 pub(super) fn led(
     (key, mods): (Key, Modifiers),
@@ -93,7 +96,7 @@ pub(super) fn led(
     app: &AppState,
     seen: (&Hits, Metrics),
 ) -> Option<Vec<Command>> {
-    let normal = ui.key_mode(app) == KeyMode::Normal && !mods.alt && !mods.ctrl;
+    let normal = ui.key_mode(app).commands() && !mods.alt && !mods.ctrl;
     let started = ui.prefix.is_empty() && key == Key::Char(' ');
     if !normal || !(started || ui.prefix.starts_with(' ')) {
         return None;
@@ -116,7 +119,7 @@ fn act_of(
     if let (Some(seek), Key::Char(letter)) = (super::counts::seeking(region, &pending), key) {
         return Ok(Normal::Sought(seek, letter));
     }
-    if pending.is_empty() && !mods.ctrl && super::counts::counted(ui, key) {
+    if pending.is_empty() && !mods.ctrl && super::counts::counted(&mut ui.count, key) {
         return Err(Some(Vec::new()));
     }
     if let (Key::Char(next), false) = (key, mods.ctrl) {
@@ -185,8 +188,8 @@ fn acted(
             return super::prompt::opened(ui, app, Band::Agent);
         }
         (Normal::Insert, _) => ui.switch_mode(app, KeyMode::Insert),
-        (Normal::Append(spot), Region::Code) => return super::edited::appended(spot, ui, app),
-        (Normal::Line, _) => return super::prompt::opened(ui, app, Band::Agent),
+        (Normal::Line(typing), _) => return super::prompt::lined(ui, app, typing),
+        (Normal::Shell, _) => return super::prompt::inputs(ui, app, None),
         (Normal::Top | Normal::Bottom, Region::Code) => {
             return ended(app, ui, act == Normal::Bottom).into_iter().collect();
         }
@@ -206,6 +209,22 @@ fn acted(
         _ => {}
     }
     Vec::new()
+}
+
+/// The held row of the region with the keys opened in a pane cut below or beside.
+pub(super) fn split(
+    beside: bool,
+    ui: &mut Ui,
+    app: &AppState,
+    seen: (&Hits, Metrics),
+) -> Vec<Command> {
+    let act = if beside {
+        Normal::Beside
+    } else {
+        Normal::Below
+    };
+    ui.focus = ui.agent.from.unwrap_or(ui.focus);
+    own(act, ui.region(app), ui, app, seen).unwrap_or_default()
 }
 
 /// What the region's own rows do with the key.
@@ -252,39 +271,4 @@ fn ended(app: &AppState, ui: &Ui, last: bool) -> Option<Command> {
     let line = if last { usize::MAX } else { 0 };
     let editing = Editing::keyed(app, ui)?;
     Some(editing.edit(Edit::Move(Motion::To(Caret::new(line, 0)))))
-}
-
-/// The region turned as a wheel turns it, `down` pixels up the page.
-fn scrolled(
-    down: f32,
-    region: Region,
-    ui: &mut Ui,
-    app: &AppState,
-    (hits, metrics): (&Hits, Metrics),
-) -> Vec<Command> {
-    let rect = room(ui, app, region, (hits, metrics));
-    let point = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
-    let delta = Delta::Pixels { across: 0.0, down };
-    super::super::scroll::scroll(point, delta, ui, app, hits, metrics)
-}
-
-/// Where the region stands: the half with the keys when the middle is split.
-fn room(ui: &Ui, app: &AppState, region: Region, (hits, metrics): (&Hits, Metrics)) -> Rect {
-    let layout = Layout::of(metrics, ui);
-    match region {
-        Region::Rail => layout.sessions,
-        Region::Sidebar => layout.sidebar,
-        Region::Terminal => shell(app)
-            .and_then(|one| hits.rect_of(&one))
-            .unwrap_or(layout.manual),
-        _ => hits
-            .rect_of(&Target::Half(ui.session.view))
-            .unwrap_or(layout.agent),
-    }
-}
-
-/// The terminal's grid.
-fn shell(app: &AppState) -> Option<Target> {
-    let session = app.session.selected.as_ref()?;
-    Some(Target::Shell(app.shell.held(session)?))
 }

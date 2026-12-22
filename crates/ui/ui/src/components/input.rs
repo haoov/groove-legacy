@@ -9,6 +9,11 @@ pub struct Input {
     buffer: Buffer,
     text: String,
     normal: bool,
+    /// VISUAL by rows or by cells, over NORMAL.
+    visual: Option<bool>,
+    /// The keys of a NORMAL prefix typed, and the count before them.
+    pub(crate) pending: String,
+    pub(crate) count: Option<usize>,
     /// It holds several lines, as a note does.
     many: bool,
 }
@@ -17,6 +22,7 @@ impl PartialEq for Input {
     fn eq(&self, other: &Self) -> bool {
         self.text == other.text
             && self.normal == other.normal
+            && self.visual == other.visual
             && self.many == other.many
             && self.buffer.selections() == other.buffer.selections()
     }
@@ -77,7 +83,7 @@ impl Input {
     /// Takes this text whole, its caret at the end, back in INSERT.
     pub fn set(&mut self, text: &str) {
         self.buffer = Buffer::plain(text);
-        (self.text, self.normal) = (text.to_string(), false);
+        (self.text, self.normal, self.visual) = (text.to_string(), false, None);
     }
 
     /// `text` at the caret; every break a space on one line.
@@ -108,11 +114,20 @@ impl Input {
     }
 
     pub fn set_normal(&mut self) {
-        self.normal = true;
+        (self.normal, self.visual) = (true, None);
     }
 
     pub fn set_insert(&mut self) {
-        self.normal = false;
+        (self.normal, self.visual) = (false, None);
+        (self.pending, self.count) = (String::new(), None);
+    }
+
+    pub fn visual(&self) -> Option<bool> {
+        self.visual
+    }
+
+    pub fn set_visual(&mut self, visual: Option<bool>) {
+        (self.normal, self.visual) = (true, visual);
     }
 
     /// One caret at `caret`, nothing held.
@@ -128,7 +143,7 @@ impl Input {
     /// The keys back in: the caret at the end, in INSERT.
     pub fn entered(&mut self) {
         self.buffer.edit(&Edit::Move(groove_types::Motion::LineEnd));
-        self.normal = false;
+        self.set_insert();
     }
 
     /// What a field draws of it.

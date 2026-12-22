@@ -7,10 +7,10 @@ use super::made::bare;
 use super::{Bare, MOVES, PAGES, Part, Spot};
 use crate::input::Key;
 use crate::keymap::Action as A;
-use crate::keymode::Region::{self, Chat, Code, Forge, Object, Overview, Table};
+use crate::keymode::Region::{self, Chat, Code, Forge, Object, Overview, Reading, Table};
 use Key::Char as C;
 
-const VIEWS: &[Region] = &[Code, Table, Chat, Forge, Overview, Object];
+const VIEWS: &[Region] = &[Code, Table, Chat, Forge, Overview, Object, Reading];
 
 const fn moved(key: char, shown: &'static str, label: &'static str, act: N) -> Bare {
     bare((C(key), false, shown), (label, "Move"), MOVES, act)
@@ -40,7 +40,7 @@ const fn after(prefix: &'static str, (key, shown): (char, &'static str), bare: B
     }
 }
 
-pub const MOTIONS: [Bare; 23] = [
+pub const MOTIONS: [Bare; 26] = [
     bare(
         (C('a'), false, "a"),
         ("type after the cursor", "Mode"),
@@ -90,6 +90,18 @@ pub const MOTIONS: [Bare; 23] = [
     sought('F', "select back to a letter", (true, false)),
     sought('T', "select back to after a letter", (true, true)),
     chose(';', ";", "the selection back to the cursor", N::Collapse),
+    bare(
+        (C('v'), false, "v"),
+        ("VISUAL: extend by cells", "Mode"),
+        MOVES,
+        N::Visual(false),
+    ),
+    bare(
+        (C('V'), false, "V"),
+        ("VISUAL: extend by rows", "Mode"),
+        MOVES,
+        N::Visual(true),
+    ),
     moved('H', "H", "the top row in sight", N::Sight(Part::Top)),
     moved('M', "M", "the middle row in sight", N::Sight(Part::Middle)),
     moved('L', "L", "the last row in sight", N::Sight(Part::Foot)),
@@ -117,6 +129,15 @@ pub const MOTIONS: [Bare; 23] = [
             VIEWS,
             N::Run(A::PreviousTab),
         ),
+    ),
+    bare(
+        (C('q'), false, "q"),
+        (
+            "back: the MR from a job's log, the working tree from a commit",
+            "Move",
+        ),
+        VIEWS,
+        N::Run(A::Back),
     ),
     after(
         "z",

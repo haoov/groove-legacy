@@ -9,6 +9,7 @@ use crate::tests::overview::delivery::{showing, snapshot};
 use crate::tests::{all_texts, click, window};
 use crate::views::session::View;
 use crate::views::session::mr::MrAct;
+use groove_controllers::Command;
 use groove_controllers::delivery_service::JobLog;
 
 fn job(name: &str, state: CiState) -> CiJob {
@@ -309,4 +310,50 @@ fn a_job_s_menu_opens_its_log_in_split_beside_the_forge() {
     click(hits.rect_of(&back).expect("← MR"), &mut ui, &app, &hits);
     assert_eq!(ui.session.view, View::Forge);
     assert!(!ui.session.is_split(), "the log's pane closes");
+}
+
+fn keys(pressed: &str, ui: &mut crate::Ui, app: &groove_controllers::AppState) -> Vec<Command> {
+    let mut sent = Vec::new();
+    for one in pressed.chars() {
+        let (_, hits) = crate::view(app, ui, window(), &mut Fonts::embedded());
+        let key = crate::tests::typed_key(one);
+        sent.extend(crate::input::handle(key, ui, app, &hits, window()));
+    }
+    sent
+}
+
+#[test]
+fn gt_steps_the_change_views_and_q_leaves_a_job_s_log_or_a_commit() {
+    let mut app = staged();
+    let mut log = JobLog::asked("test macos".into(), "test macos".into());
+    log.read("$ cargo test\n");
+    app.delivery.job = Some(log);
+    let mut ui = moded();
+    (ui.session.view, ui.focus) = (View::Forge, crate::Focus::Middle);
+    let mut seen = vec![ui.session.view];
+    for _ in 0..3 {
+        keys("gt", &mut ui, &app);
+        seen.push(ui.session.view);
+    }
+    assert_eq!(seen, [View::Forge, View::Diff, View::Files, View::Job]);
+    keys("gTgT", &mut ui, &app);
+    assert_eq!(ui.session.view, View::Diff);
+    keys("gtgt", &mut ui, &app);
+    let sent = keys("q", &mut ui, &app);
+    let closed = groove_controllers::delivery::Command::CloseJob;
+    assert_eq!(sent, [Command::Delivery(closed)]);
+    assert_eq!(ui.session.view, View::Forge);
+
+    app.delivery.job = None;
+    app.workspace.commit = Some(groove_types::CommitEntry {
+        sha: "3f2a91c0".into(),
+        short_sha: "3f2a91c".into(),
+        message: "fix(ui): light tints\n".into(),
+        author: "Alex".into(),
+        at: groove_types::Timestamp::new(0),
+        is_base: false,
+    });
+    ui.session.view = View::Diff;
+    let left = groove_controllers::workspace::Command::LeaveCommit;
+    assert_eq!(keys("q", &mut ui, &app), [Command::Workspace(left)]);
 }

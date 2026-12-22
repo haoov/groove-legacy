@@ -1,7 +1,6 @@
 //! What NORMAL reads before an act: the count typed, the letter `f t F T` wait for.
 
 use super::super::Key;
-use crate::Ui;
 use crate::keymap::{Normal, normal};
 use crate::keymode::Region;
 
@@ -18,15 +17,15 @@ pub(super) fn seeking(region: Region, pending: &str) -> Option<groove_ui_kit::gr
 }
 
 /// A digit added to the count; `0` only after another digit.
-pub(super) fn counted(ui: &mut Ui, key: Key) -> bool {
+pub(super) fn counted(count: &mut Option<usize>, key: Key) -> bool {
     let Key::Char(digit @ '0'..='9') = key else {
         return false;
     };
-    if digit == '0' && ui.count.is_none() {
+    if digit == '0' && count.is_none() {
         return false;
     }
-    let was = ui.count.unwrap_or(0);
-    ui.count = Some((was * 10 + digit as usize - '0' as usize).min(MOST));
+    let was = count.unwrap_or(0);
+    *count = Some((was * 10 + digit as usize - '0' as usize).min(MOST));
     true
 }
 

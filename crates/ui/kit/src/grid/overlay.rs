@@ -108,7 +108,7 @@ pub fn found<T>(ctx: &mut Ctx<'_, impl App>, line: Rect, key: Option<RowKey>, ma
     let cell = ctx.cell.width;
     let x = |(from, to): (usize, usize)| (from as f32 * cell, to as f32 * cell);
     if let Some((_, cols)) = marks.cells.selected.iter().find(|(at, _)| *at == key) {
-        let color = ctx.styles.held();
+        let color = ctx.styles.selection();
         text_band(ctx, line, x(*cols), color);
     }
     for (_, cols, standing) in marks.found.iter().filter(|(at, ..)| *at == key) {

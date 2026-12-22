@@ -18,6 +18,8 @@ pub enum Act {
     Against(DiffMode),
     /// A file of the selected worktree, opened in the Files mode.
     Open(String),
+    /// The held row opened in a pane cut beside with `true`, else below.
+    Split(bool),
 }
 
 fn act(path: &str, label: &str, act: Act) -> Entry {
@@ -53,11 +55,20 @@ fn going(app: &AppState, open: &Open) -> Vec<Entry> {
     if open.holds_clusters() {
         out.push(act("kube", "Kubernetes", Act::Key(Action::Resources)));
     }
-    out.extend([act(
-        "worktree reload",
-        "Reload the worktree",
-        Act::Key(Action::Reload),
-    )]);
+    out.extend([
+        act(
+            "worktree reload",
+            "Reload the worktree",
+            Act::Key(Action::Reload),
+        ),
+        act(
+            "back",
+            "Back to the MR or the working tree",
+            Act::Key(Action::Back),
+        ),
+        act("open below", "Open the held row below", Act::Split(false)),
+        act("open beside", "Open the held row beside", Act::Split(true)),
+    ]);
     out
 }
 

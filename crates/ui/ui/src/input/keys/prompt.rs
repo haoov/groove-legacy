@@ -12,6 +12,7 @@ use crate::hit::Hits;
 use crate::keymap::Keymap;
 use crate::views::session::agent_pane::Band;
 use crate::views::session::agent_pane::offered::offered;
+use groove_ui_kit::base::ctx::Metrics;
 
 /// The command line's input `band` given the keys, or the middle when it has them already.
 pub(super) fn toggled(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Command> {
@@ -32,6 +33,9 @@ pub(crate) fn inputs(ui: &mut Ui, app: &AppState, band: Option<Band>) -> Vec<Com
     let Some(session) = app.session.selected.clone() else {
         return Vec::new();
     };
+    if ui.focus != crate::Focus::Drawer {
+        ui.agent.from = Some(ui.focus);
+    }
     ui.focus = crate::Focus::Drawer;
     ui.set_input(band);
     if band.is_some() {
@@ -69,15 +73,37 @@ pub(super) fn keyed((key, mods): (Key, Modifiers), ui: &mut Ui, app: &AppState) 
     }
 }
 
+/// The agent's line with the keys, in INSERT with `typing`, else in NORMAL.
+pub(super) fn lined(ui: &mut Ui, app: &AppState, typing: bool) -> Vec<Command> {
+    let sent = opened(ui, app, Band::Agent);
+    if !typing {
+        ui.agent.line_mut().input.set_normal();
+    }
+    sent
+}
+
+/// `:` on a line in NORMAL other than the command line.
+fn colon((key, mods): (Key, Modifiers), ui: &Ui, app: &AppState) -> bool {
+    let lined = super::super::input_of(ui, app).is_some_and(|one| one.normal());
+    let typed = key == Key::Char(':') && !mods.ctrl && !mods.alt;
+    lined && typed && ui.agent.band != Band::Command
+}
+
 /// A key in the open prompt.
 pub(super) fn typed(
     (key, mods): (Key, Modifiers),
     ui: &mut Ui,
     app: &AppState,
-    (keymap, hits): (&Keymap, &Hits),
+    (keymap, (hits, metrics)): (&Keymap, (&Hits, Metrics)),
 ) -> Vec<Command> {
+    if colon((key, mods), ui, app) {
+        return opened(ui, app, Band::Command);
+    }
     match ui.agent.band {
-        Band::Command => return super::commanded::typed((key, mods), ui, app, (keymap, hits)),
+        Band::Command => {
+            let seen = (hits, metrics);
+            return super::commanded::typed((key, mods), ui, app, (keymap, seen));
+        }
         Band::Find => return super::found::typed((key, mods), ui, app, (keymap, hits)),
         Band::Agent => {}
     }
@@ -170,6 +196,7 @@ fn said(ui: &mut Ui, app: &AppState) -> Vec<Command> {
         return Vec::new();
     }
     ui.agent.prompt = Default::default();
+    ui.agent.prompt.input.set_normal();
     ui.agent.place = Default::default();
     vec![Command::Agent(agent::Command::Say { session, text })]
 }

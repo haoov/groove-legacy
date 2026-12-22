@@ -29,6 +29,19 @@ pub enum Spot {
     FirstLetter,
 }
 
+/// What `mi` and `ma` select.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Piece {
+    /// A described value, a table's cell.
+    Value,
+    /// A turn, a step, a thread, a job, a log entry: the rows of one item.
+    Item,
+    /// Brackets or quotes on the code, by their opening letter.
+    Pair(char),
+    /// The code's innermost fold.
+    Block,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Normal {
     Down,
@@ -49,6 +62,10 @@ pub enum Normal {
     Scroll(Part),
     /// `;`: the selection back to the cursor's cell.
     Collapse,
+    /// `v`, or `V` with `true`: VISUAL by cells or by rows, or back to NORMAL.
+    Visual(bool),
+    /// `mi` with `true`, `ma` with `false`: the object selected.
+    Object(bool, Piece),
     /// Tab, or shift+Tab with `false`: a row's next tab, a table's next column.
     Field(bool),
     Top,
@@ -57,8 +74,10 @@ pub enum Normal {
     HalfUp,
     Insert,
     Append(Spot),
-    /// The command line on the agent's line.
-    Line,
+    /// The agent's line with the keys, typing with `true`.
+    Line(bool),
+    /// The drawer's terminal with the keys.
+    Shell,
     TurnBack,
     TurnOn,
     /// Fold or unfold the held row's fold.
@@ -111,7 +130,8 @@ pub fn passes(act: Normal) -> bool {
         Normal::Run(_)
             | Normal::Find(_)
             | Normal::Command
-            | Normal::Line
+            | Normal::Line(_)
+            | Normal::Shell
             | Normal::Delete
             | Normal::Resize
     )

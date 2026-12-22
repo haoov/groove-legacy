@@ -3,6 +3,7 @@
 pub(crate) mod cursor;
 mod out;
 mod pane;
+pub(crate) mod picked;
 pub(crate) mod slash;
 mod walk;
 

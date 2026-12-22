@@ -47,6 +47,7 @@ pub(crate) fn step<'a>(step: &'a Step, planning: Option<&'a Planning>, inset: us
 pub(crate) fn typed<'a>(row: &mut Row<'a>, typing: &'a Planning, at: usize) {
     row.push(Span::thin(typing.field.text(), Role::Text));
     row.caret = Some(at + typing.field.before().chars().count());
+    row.block = typing.field.normal();
     row.ground = Ground::Well;
 }
 

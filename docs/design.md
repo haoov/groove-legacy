@@ -406,7 +406,7 @@ someone else's MR offers no `FIX`. Enforced by
 `resolve_and_delete_ask_the_forge`,
 `fix_sends_fix_notes_at_the_mr_and_fix_ci_at_its_failed_pipeline` and
 `someone_else_s_mr_offers_no_fix`, `forge_holds_a_row_and_its_thread_answers_its_keys` and
-`tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before`.
+`tab_on_the_activity_rule_or_a_row_under_it_shows_its_next_filter`.
 
 **Someone else's MR is reviewed from a draft.** Under the MR section FORGE holds `YOUR REVIEW`:
 `a` asks the agent for a draft through the `co-review` skill, aimed at this MR, and again for a
@@ -782,21 +782,28 @@ too far apart, is left to the row's own ground.
 **Keys are modal.** One [key mode](glossary.md#key-mode) holds at a time: the one of the
 region with the keys. In NORMAL a bare key commands and never types: `j`/`k` walk a list or
 move the caret, `gg`/`G` go to an end, `ctrl+d`/`ctrl+u` turn half a page, `gt`/`gT` show the
-next or previous view, and `:` opens the command line. On a row, `,` opens its menu under it: what a right
+next or previous view of every middle, `q` or `:back` leaves a job's log for the MR and a commit
+for the working tree, and `:` opens the command line. On a row, `,` opens its menu under it: what a right
 click offers, then the row's own actions, each picked by its letter, as `,r` replies to a thread.
 A bare letter no longer acts on a row. `za` folds or unfolds, `zo` only unfolds and `zc` only
-folds. Enter opens a file, a job or logs in the pane with the keys; `s` and `v` cut that pane
-below or beside and open it in the new one, which takes the keys. `i` types where the region types: the code, the terminal, or the agent's line
-from the middle. `esc` leaves INSERT in the code, `alt+esc` in a terminal. Every region opens
+folds. Enter opens a file, a job or logs in the pane with the keys; `s` and `v` on the sidebar, or
+`:open below` and `:open beside` from any pane, cut that pane below or beside and open the row
+held in the new one, which takes the keys. `i` types where the region types: the code, the terminal, or the agent's line
+from the middle. `esc` leaves INSERT in the code and every line, its caret one letter back as in vim, `alt+esc` in a terminal; `esc` in a terminal's
+NORMAL goes to the agent's line in NORMAL, Enter sends the line and leaves it in NORMAL, and `:`
+opens the command line from a line in NORMAL. Every region opens
 in NORMAL, the drawer's terminal and lines included, and a terminal in NORMAL sends its shell
 nothing. The keys leaving a region take it back to NORMAL. Chords with `ctrl` or `alt` run in both. No row, band or action shows a key hint,
 and no list of every key stands anywhere. Enforced by `the_code_opens_in_normal_and_types_from_i_until_esc`,
 `the_keys_leaving_a_region_take_it_back_to_normal`,
 `a_terminal_opens_in_normal_types_from_i_and_alt_esc_holds_its_keys_back`,
 `the_drawer_lands_in_normal_hears_space_and_space_a_types_on_the_agent_s_line`,
+`the_drawer_s_lines_and_terminal_land_in_normal_and_colon_opens_the_command_line_from_them`,
+`gt_steps_the_change_views_and_q_leaves_a_job_s_log_or_a_commit`,
 `comma_opens_the_held_row_s_menu_under_it_and_esc_closes_it`,
 `colon_opens_the_line_from_a_pane_in_normal`, `zc_only_folds_and_zo_only_unfolds`,
-`v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff` and
+`v_and_s_on_a_changed_file_held_open_it_beside_and_below_the_diff`,
+`colon_open_beside_opens_the_row_held_before_the_line_in_a_pane_cut_beside` and
 `the_conversation_has_its_own_keys`.
 
 **NORMAL draws a block cursor, and there is always a selection.** On the code and every pane of
@@ -806,7 +813,7 @@ the row held, its letter dark on the caret's colour; INSERT draws a bar. `h` and
 middle and last row in sight. `w` and `b` land on the first letter of the next and the previous
 word, `e` on the last letter of a word, and each selects that word; `f`, `t`, `F` and `T`
 select up to a letter; `;` brings the selection back to the cursor's cell. A count before a
-motion repeats it. Tab and shift+Tab pick a row's next and previous tab, and select a table's
+motion repeats it. Tab and shift+Tab pick a row's next and previous tab, from the tab row or a row under it, and select a table's
 next and previous cell. `y` copies the selection and nothing more, at least the cursor's cell.
 Enter does what a click on the row does. `zt`, `zz` and `zb` scroll the row held to the top,
 middle or foot. On the code, `a`, `A` and `I` start typing after the cursor, at the line's end
@@ -814,10 +821,25 @@ and at its first letter. A search hit landed on is selected. Enforced by
 `w_b_e_and_f_select_what_they_reach_y_copies_it_and_semicolon_keeps_the_cursor_s_cell`,
 `tab_selects_the_list_s_next_cell_and_y_copies_it_and_l_moves_one_letter`,
 `w_e_and_f_select_on_the_code_and_y_copies_the_letter_under_the_caret` and
-`tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before`.
+`tab_on_the_activity_rule_or_a_row_under_it_shows_its_next_filter`.
+
+**VISUAL extends the selection, and `mi` or `ma` select an object.** `v` enters VISUAL by cells
+and `V` by whole rows, their badge purple: the anchor stays and every motion moves the cursor.
+The same key again goes back to NORMAL and keeps the selection, `esc` goes back and drops it;
+`y` copies it, a line a row, and goes back too. `mi` selects an object on or after the cursor, `ma` the object with its
+marks or blanks: `v` a value or a cell, `i` the rows of an item, its head left out by `mi`. On
+the code, `(`, `[`, `{`, `"`, `'` and `` ` `` select brackets and quotes, and `b` the fold's
+block. Enforced by `v_and_shift_v_extend_across_rows_y_copies_and_mi_ma_select_a_value_or_an_item`
+and `v_extends_the_code_s_selection_shift_v_takes_whole_lines_and_ma_selects_brackets`.
+
+**Every line types and moves as the code does.** The agent's line, the `:` line, a search, a
+note and every field take the code's NORMAL and VISUAL keys from one place: its motions, counts,
+`f t F T`, `w e b`, `v` and `V`, `y`, `a A I` and `mi` `ma` on brackets and quotes. Each line
+keeps its own waiting keys and count, and draws NORMAL's block as the code does. Enforced by
+`a_line_takes_the_code_s_normal_and_visual_keys`.
 
 **`space` leads, and which-key shows what follows.** In NORMAL, `space` starts a key sequence
-in every region: `w` the panes, `t` the tabs, `s` the sessions, `f` the finder, `a` the agent's line, `b` the
+in every region: `w` the panes, `t` the tabs, `s` the sessions, `f` the finder, `a` the agent's line, `d` the drawer's terminal, `e e` the sidebar, `r` the rail, `b` the
 board and `,` Settings, a line's NORMAL included. A prefix that stands 300 ms opens a card at
 the window's lower right with the keys after it, a group as `+name`, from the same table that runs them; the next key closes it. `space w r`
 enters RESIZE, its badge and tint yellow: `hjkl` or the arrows move the boundary of the pane

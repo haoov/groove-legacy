@@ -30,6 +30,8 @@ pub struct Place {
     pub col: usize,
     /// Where the selection starts, while it holds more than the cursor's cell.
     pub anchor: Option<(RowKey, usize)>,
+    /// The selection holds whole rows.
+    pub rows: bool,
 }
 
 /// What a view gives its pane: its rows at a width, where it keeps its place and its room.
@@ -113,7 +115,6 @@ pub(crate) fn drawn<'a, P: Pane>(
     super::cursor::marked::<P>((app, ui), (&grid, held), laid, &mut marks);
     let stuck = grid.stuck(sight, scroll);
     let top = sight.head() + stuck.map_or(0.0, |_| sight.line);
-    let [_, under] = column_in(area, [Spec::default().height(top), Spec::fill()]);
     let laid = |ctx: &mut Ctx, rows: Vec<(usize, &Row<'static>)>, at: Option<f32>| {
         let placed = rows.into_iter().map(|(row, one)| {
             let line = band(body, at.unwrap_or_else(|| sight.y(row, scroll)), sight.line);
@@ -126,16 +127,17 @@ pub(crate) fn drawn<'a, P: Pane>(
         laid_rows(ctx, body, placed.collect(), &marks);
     };
     let shown = grid.chain_head(seen.start.min(grid.len().saturating_sub(1)))..seen.end;
-    ctx.clipped(under, |ctx| laid(ctx, grid.rows(shown), None));
+    ctx.clipped(below(area, body, top), |ctx| {
+        laid(ctx, grid.rows(shown), None)
+    });
     ctx.clipped(area, |ctx| laid(ctx, grid.rows(0..grid.pinned), None));
     if let Some(head) = stuck {
         ctx.clipped(area, |ctx| {
             laid(ctx, grid.rows(head..head + 1), Some(sight.head()))
         });
     }
-    let [_, under] = column_in(body, [Spec::default().height(top), Spec::fill()]);
     let drew = Drew {
-        under,
+        under: below(body, body, top),
         seen,
         pinned: grid.pinned,
         scroll: kept::<P>(sight, scroll),
@@ -167,6 +169,12 @@ fn sighted<'a, P: Pane>(
     };
     ctx.app.hits.scrolls(P::scroller(ui), sight.extent());
     Some((body, grid, sight))
+}
+
+/// Where the scrolled rows show: under the pinned and stuck rows of `body`, as wide as `area`.
+fn below(area: Rect, body: Rect, top: f32) -> Rect {
+    let clip = Spec::default().height(body.y - area.y + top);
+    column_in(area, [clip, Spec::fill()])[1]
 }
 
 /// Each row on its line; the rows a terminal printed painted together as its cells.

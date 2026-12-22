@@ -6,10 +6,10 @@ use groove_ui_kit::grid::motion::{self, Word};
 use groove_ui_kit::grid::search::cells_of;
 
 use super::overlay::Marks;
-use super::{Blocks, Grid, Pane, Place, Row, RowKey};
+use super::{Blocks, Grid, Pane, Place, Row};
+use crate::Ui;
 use crate::hit::Target;
 use crate::keymap::Normal;
-use crate::{KeyMode, Ui};
 
 /// Where a motion takes the cursor: its row, its cell, and the selection's other end on that row.
 pub(crate) struct Moved {
@@ -18,31 +18,89 @@ pub(crate) struct Moved {
     pub anchor: Option<usize>,
 }
 
-/// The cursor's cell on `row` and the cells the selection holds, from the first to past the last.
-pub(crate) fn chosen<P: Pane>(
-    row: &Row,
-    key: RowKey,
-    place: &Place,
+/// The cell after the letter on `col`, past a wide letter's second cell.
+fn past(cells: &[char], col: usize) -> usize {
+    col + 1 + usize::from(cells.get(col + 1) == Some(&'\0'))
+}
+
+/// The rows the selection spans, from the anchor to the cursor on row `at`, with the cells it holds on each.
+pub(crate) fn spans<B: Blocks<Target = Target>>(
+    grid: &Grid<B>,
+    (at, place): (usize, &Place),
     laid: (usize, Timestamp),
-) -> (usize, (usize, usize)) {
+) -> Vec<(usize, (usize, usize))> {
+    let Some((row, _)) = grid.line(at) else {
+        return Vec::new();
+    };
     let cells = cells_of(row, laid);
     let col = motion::lead(&cells, place.col);
-    let past = |at: usize| at + 1 + usize::from(cells.get(at + 1) == Some(&'\0'));
-    let cols = match place.anchor {
-        Some((on, from)) if on == key => (from.min(col), past(from.max(col))),
-        _ => (col, past(col)),
+    let whole = (0, laid.0.max(1));
+    let other = place
+        .anchor
+        .and_then(|(on, from)| Some((grid.find(on)?, from)));
+    let Some((other, from)) = other else {
+        let one = if place.rows {
+            whole
+        } else {
+            (col, past(&cells, col))
+        };
+        return vec![(at, one)];
     };
-    (col, cols)
+    let (top, foot) = (at.min(other), at.max(other));
+    if place.rows {
+        return (top..=foot).map(|one| (one, whole)).collect();
+    }
+    if other == at {
+        return vec![(at, (from.min(col), past(&cells, from.max(col))))];
+    }
+    let (top_col, foot_col) = if other < at { (from, col) } else { (col, from) };
+    let foot_cells = match foot == at {
+        true => cells,
+        false => grid
+            .line(foot)
+            .map_or_else(Vec::new, |one| cells_of(one.0, laid)),
+    };
+    let cut = |one: usize| match one {
+        _ if one == top => (top_col, whole.1),
+        _ if one == foot => (0, past(&foot_cells, foot_col)),
+        _ => whole,
+    };
+    (top..=foot).map(|one| (one, cut(one))).collect()
 }
 
-/// The letters the selection holds on `row`.
-pub(crate) fn said(row: &Row, (from, to): (usize, usize), laid: (usize, Timestamp)) -> String {
-    let cells = cells_of(row, laid);
-    let cells = &cells[from.min(cells.len())..to.min(cells.len())];
-    cells.iter().filter(|one| **one != '\0').collect()
+/// The letters the selection holds, a line a row.
+pub(crate) fn said<B: Blocks<Target = Target>>(
+    grid: &Grid<B>,
+    (at, place): (usize, &Place),
+    laid: (usize, Timestamp),
+) -> String {
+    let (spans, rows) = (spans(grid, (at, place), laid), place.rows);
+    let lines: Vec<String> = spans
+        .iter()
+        .filter_map(|(at, (from, to))| {
+            let cells = cells_of(grid.line(*at)?.0, laid);
+            let cells = &cells[(*from).min(cells.len())..(*to).min(cells.len())];
+            Some(cells.iter().filter(|one| **one != '\0').collect())
+        })
+        .collect();
+    if let ([one], false) = (lines.as_slice(), rows) {
+        return one.clone();
+    }
+    let blank = |one: &&String| one.trim().is_empty();
+    let lead = |one: &String| one.chars().take_while(|c| c.is_whitespace()).count();
+    let indent = match rows {
+        true => lines.iter().filter(|one| !blank(one)).map(lead).min(),
+        false => None,
+    };
+    let cut = |one: &String| one.chars().skip(indent.unwrap_or(0)).collect::<String>();
+    let cut: Vec<String> = lines
+        .iter()
+        .map(|one| cut(one).trim_end().to_string())
+        .collect();
+    cut.join("\n")
 }
 
-/// The block and the selection pane `P` draws while its region has the keys in NORMAL.
+/// The block and the selection pane `P` draws while its region has the keys in NORMAL or VISUAL.
 pub(crate) fn marked<P: Pane>(
     (app, ui): (&AppState, &Ui),
     (grid, held): (&Grid<P::Blocks<'_>>, Option<usize>),
@@ -50,7 +108,7 @@ pub(crate) fn marked<P: Pane>(
     marks: &mut Marks,
 ) {
     let keyed = P::CURSOR.is_some_and(|one| one == ui.region(app));
-    if !keyed || ui.key_mode(app) != KeyMode::Normal {
+    if !keyed || !ui.key_mode(app).commands() {
         return;
     }
     let Some((at, key)) = held.and_then(|at| Some((at, grid.key_at(at)?))) else {
@@ -59,14 +117,18 @@ pub(crate) fn marked<P: Pane>(
     let Some((row, _)) = grid.line(at) else {
         return;
     };
-    let (col, cols) = chosen::<P>(row, key, P::place(ui), laid);
-    let wide = cols.1 - cols.0 > 1;
+    let col = motion::lead(&cells_of(row, laid), P::place(ui).col);
+    let spans = spans(grid, (at, P::place(ui)), laid);
+    let wide = spans.len() > 1 || spans.first().is_some_and(|(_, (from, to))| to - from > 1);
     match row.inked() {
         true => marks.cells.cursor = Some((key, col, true)),
         false => marks.cells.block = Some((key, col)),
     }
     if wide || row.inked() {
-        marks.cells.selected = vec![(key, cols)];
+        let keyed = spans
+            .into_iter()
+            .filter_map(|(at, cols)| Some((grid.key_at(at)?, cols)));
+        marks.cells.selected = keyed.collect();
     }
 }
 
@@ -99,7 +161,7 @@ pub(crate) fn moved<B: Blocks<Target = Target>>(
             })
         }
         Normal::Left => stay(motion::lead(&cells, col.saturating_sub(1))),
-        Normal::Right => stay(motion::lead(&cells, (col + 1).max(next(&cells, col)))),
+        Normal::Right => stay(motion::lead(&cells, (col + 1).max(past(&cells, col)))),
         Normal::LineStart => stay(0),
         Normal::FirstLetter => stay(motion::first_letter(&cells)),
         Normal::LineEnd => stay(last),
@@ -114,11 +176,6 @@ pub(crate) fn moved<B: Blocks<Target = Target>>(
         Normal::Word(word) => worded(grid, (at, &cells, col), word, laid),
         _ => None,
     }
-}
-
-/// The cell after the letter on `col`, past a wide letter's second cell.
-fn next(cells: &[char], col: usize) -> usize {
-    col + 1 + usize::from(cells.get(col + 1) == Some(&'\0'))
 }
 
 /// The column of a table's row whose cells hold `col`.

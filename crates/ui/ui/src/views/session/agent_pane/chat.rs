@@ -135,7 +135,7 @@ fn dragged(ctx: &mut Ctx, ui: &Ui, room: Rect) {
             )
         })
         .collect();
-    let color = ctx.styles.held();
+    let color = ctx.styles.selection();
     ctx.clipped(room, |ctx| {
         for (rect, span) in bands {
             text_band(ctx, rect, span, color);

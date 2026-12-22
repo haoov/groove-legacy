@@ -43,6 +43,8 @@ fn mode(app: &AppState, ui: &Ui) -> (&'static str, Role) {
     match ui.key_mode(app) {
         KeyMode::Normal => ("NORMAL", Role::Accent),
         KeyMode::Insert => ("INSERT", Role::Ok),
+        KeyMode::Visual { rows: false } => ("VISUAL", Role::Merged),
+        KeyMode::Visual { rows: true } => ("V-ROWS", Role::Merged),
         KeyMode::Resize => ("RESIZE", Role::Warn),
     }
 }

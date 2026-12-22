@@ -159,7 +159,7 @@ pub(super) fn job_opened(
 }
 
 /// The job's log closed: its half goes back to the forge, or the split joins.
-fn closed(ui: &mut Ui) -> Vec<Command> {
+pub(crate) fn closed(ui: &mut Ui) -> Vec<Command> {
     use crate::views::session::View;
     ui.session.close_view(View::Job, View::Forge);
     vec![Command::Delivery(delivery::Command::CloseJob)]

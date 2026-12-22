@@ -15,7 +15,7 @@ use crate::ctx::Ctx;
 use crate::grid::{Row, overlay};
 use crate::hit::Target;
 use crate::views::session::diff::row::Marks;
-use crate::{KeyMode, Region, Ui};
+use crate::{Region, Ui};
 
 /// One row's marks, its number when it starts a line, its text's cells, and who last changed it.
 pub(super) struct Marked<'a> {
@@ -139,8 +139,8 @@ fn bands(ctx: &mut Ctx, text: Rect, row: &Marked) {
         if through {
             end += ctx.cell.width;
         }
-        let held = ctx.styles.held();
-        text_band(ctx, text, (start, end), held);
+        let color = ctx.styles.selection();
+        text_band(ctx, text, (start, end), color);
     }
     if let Some(one) = marks.standing {
         let standing = ctx.styles.standing();
@@ -183,5 +183,5 @@ fn cells_of(ctx: &Ctx, (from, to): (usize, usize)) -> (f32, f32) {
 
 /// Whether the code that has the keys draws its caret as NORMAL's block.
 pub(super) fn blocked(app: &AppState, ui: &Ui) -> bool {
-    ui.region(app) == Region::Code && ui.key_mode(app) == KeyMode::Normal
+    ui.region(app) == Region::Code && ui.key_mode(app).commands()
 }

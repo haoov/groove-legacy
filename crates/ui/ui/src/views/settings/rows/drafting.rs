@@ -17,6 +17,7 @@ pub(super) fn fields(draft: &Draft, section: Section) -> Vec<Row> {
             hint: ask.hint,
             secret: ask.secret,
             caret: (draft.at == Some(at)).then(|| field.before().chars().count()),
+            block: field.normal(),
             selected: field.selected().filter(|_| draft.at == Some(at)),
             target: Target::SettingsDraftField(at),
         };

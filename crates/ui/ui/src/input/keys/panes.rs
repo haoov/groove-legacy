@@ -94,7 +94,7 @@ pub(super) fn paged(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option
 }
 
 /// `count` lines up or down that the surface shows, kept on the last one there is.
-fn away(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Motion> {
+pub(super) fn away(app: &AppState, ui: &Ui, down: bool, count: usize) -> Option<Motion> {
     use crate::views::session::{Face, diff::edited};
     let editor = edited(app, ui)?;
     let caret = editor.buffer.caret();

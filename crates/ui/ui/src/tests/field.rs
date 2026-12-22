@@ -61,7 +61,11 @@ fn esc_stops_typing_in_a_field_and_a_second_esc_leaves_it() {
     ] {
         press(key, plain, &mut ui, &app);
     }
-    assert_eq!(query(&ui).as_deref(), Some("onXe"), "h moved, i typed");
+    assert_eq!(
+        query(&ui).as_deref(),
+        Some("oXne"),
+        "esc stood on the last letter, h moved, i typed"
+    );
     press(Key::Escape, plain, &mut ui, &app);
     press(Key::Escape, plain, &mut ui, &app);
     assert_eq!(query(&ui), None, "the second esc leaves");

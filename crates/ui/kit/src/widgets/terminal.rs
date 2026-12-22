@@ -30,7 +30,7 @@ fn drawn<A: App>(
         (Some(Some(accent)), Some(at)) => lit(&mut grid, at, (accent, ground)),
         _ => {}
     }
-    let held = ctx.styles.held();
+    let held = ctx.styles.selection();
     ctx.clipped(rect, |ctx| {
         for one in &screen.selected {
             ctx.quad(selected(one, origin, cell), held);
@@ -58,7 +58,7 @@ pub struct CellRow {
 
 /// Rows of cells clipped to `rect`, each painted as a terminal paints its own.
 pub fn cell_rows<A: App>(ctx: &mut Ctx<'_, A>, rect: Rect, rows: &[CellRow]) {
-    let (cell, ground, held) = (ctx.cell, ctx.styles.deep(), ctx.styles.held());
+    let (cell, ground, held) = (ctx.cell, ctx.styles.deep(), ctx.styles.selection());
     ctx.clipped(rect, |ctx| {
         for row in rows {
             let mut grid = CellGrid::new(

@@ -38,6 +38,8 @@ pub struct Typed<T> {
     pub secret: bool,
     /// The characters before the caret, while it has the keys.
     pub caret: Option<usize>,
+    /// The caret is NORMAL's block.
+    pub block: bool,
     /// The characters selected, from the first to past the last.
     pub selected: Option<(usize, usize)>,
     pub target: T,
@@ -135,6 +137,10 @@ impl<'a, T: Clone> Field<'a, T> {
         };
         let before: String = text.text.chars().take(text.caret?).collect();
         Some(super::width(&masked(&before, text.secret)))
+    }
+
+    pub fn block(&self) -> bool {
+        matches!(self, Field::Text(text) if text.block)
     }
 
     /// The cells selected from the field's first, while it has the keys.

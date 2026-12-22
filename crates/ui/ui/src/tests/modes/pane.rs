@@ -174,3 +174,67 @@ fn a_prefix_shows_the_keys_after_it_until_the_next_key() {
         "esc ends it"
     );
 }
+
+#[test]
+fn v_and_shift_v_extend_across_rows_y_copies_and_mi_ma_select_a_value_or_an_item() {
+    let mut app = talking(Vec::new());
+    planned(&mut app, two_steps());
+    let mut ui = overview();
+    walked_to("[x] port the dock", &mut ui, &app);
+    let copied = |text: &str| {
+        let text = text.to_string();
+        vec![Command::Workspace(workspace::Command::CopyText { text })]
+    };
+    let keys = |chars: &str, ui: &mut crate::Ui| {
+        let sent = chars.chars().map(|one| key(Key::Char(one), ui, &app));
+        sent.last().unwrap_or_default()
+    };
+    let said = |sent: &[Command]| match sent.first() {
+        Some(Command::Workspace(workspace::Command::CopyText { text })) => text.clone(),
+        _ => String::new(),
+    };
+    keys("$v", &mut ui);
+    assert_eq!(ui.key_mode(&app), crate::KeyMode::Visual { rows: false });
+    let two = "t\n  [ ]";
+    assert_eq!(
+        keys("j^lly", &mut ui),
+        copied(two),
+        "from the anchor to the cursor"
+    );
+    assert_eq!(ui.key_mode(&app), crate::KeyMode::Normal, "y leaves VISUAL");
+    keys(";V", &mut ui);
+    let rows = said(&keys("ky", &mut ui));
+    let lines: Vec<&str> = rows.lines().collect();
+    assert!(
+        lines.len() == 2 && lines[0].starts_with("[x] port the dock"),
+        "{rows}"
+    );
+    assert!(
+        lines[1].starts_with("[ ] port the prompt"),
+        "V: whole rows: {rows}"
+    );
+    keys("vl", &mut ui);
+    key(Key::Escape, &mut ui, &app);
+    let place = &ui.session.overview_ui.place;
+    assert_eq!(place.anchor, None, "esc drops the selection");
+    assert_eq!(
+        ui.key_mode(&app),
+        crate::KeyMode::Normal,
+        "esc leaves VISUAL"
+    );
+    walked_to("kiwi", &mut ui, &app);
+    assert_eq!(keys("0mivy", &mut ui), copied("kiwi"));
+    assert_eq!(
+        keys("0mavy", &mut ui),
+        copied("kiwi  "),
+        "the value and its blanks"
+    );
+    walked_to("The dock is done.", &mut ui, &app);
+    let whole = said(&keys("maiy", &mut ui));
+    assert!(whole.starts_with("The dock is done.\nsummed up"), "{whole}");
+    let inside = said(&keys("miiy", &mut ui));
+    assert!(
+        inside.starts_with("summed up"),
+        "mi leaves the head out: {inside}"
+    );
+}

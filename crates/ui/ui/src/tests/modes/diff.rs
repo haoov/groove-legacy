@@ -356,3 +356,26 @@ fn keyed_cut(pane: &crate::panes::Pane) -> Option<bool> {
         false => keyed_cut(&cut.first).or_else(|| keyed_cut(&cut.second)),
     }
 }
+
+#[test]
+fn colon_open_beside_opens_the_row_held_before_the_line_in_a_pane_cut_beside() {
+    let mut app = two();
+    let mut ui = diffing(&mut app);
+    ui.focus = crate::Focus::Sidebar;
+    let alpha = Target::File("src/a/alpha.rs".into());
+    let typed = |text: &str, ui: &mut crate::Ui| {
+        for one in text.chars() {
+            let (_, hits) = texts(&app, ui);
+            handle(crate::tests::typed_key(one), ui, &app, &hits, window());
+        }
+    };
+    for _ in 0..6 {
+        if crate::views::session::aside::held(&app, &ui).as_ref() == Some(&alpha) {
+            break;
+        }
+        typed("j", &mut ui);
+    }
+    typed(":open beside\n", &mut ui);
+    assert_eq!(ui.session.shown(), [View::Diff, View::Files]);
+    assert_eq!(ui.focus, crate::Focus::Middle, "the file has the keys");
+}

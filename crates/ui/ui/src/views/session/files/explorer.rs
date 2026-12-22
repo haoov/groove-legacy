@@ -148,6 +148,7 @@ fn naming<'r>(ui: &Ui, at: usize) -> Line<'r> {
     row.to(from);
     row.push(Span::thin(naming.field.text().to_string(), Role::Text).face(Face::Code));
     row.caret = Some(from + naming.field.before().chars().count());
+    row.block = naming.field.normal();
     row.ground = Ground::Well;
     row
 }

@@ -13,6 +13,7 @@ mod copy;
 mod counts;
 mod cursor;
 mod edited;
+mod extended;
 mod forge;
 pub(crate) mod found;
 mod grid;
@@ -32,10 +33,13 @@ pub(crate) mod prompt;
 mod rail;
 mod resize;
 mod resources;
+mod rooms;
 mod settings;
 pub(crate) mod slash;
 mod stream;
 mod tabbed;
+mod texted;
+mod visual;
 mod worded;
 
 use groove_controllers::{AppState, Command};
@@ -87,7 +91,7 @@ pub(super) fn key_input(
         return app::run(action, ui, app);
     }
     if ui.on_line() {
-        return prompt::typed((key, mods), ui, app, (&keymap, seen.0));
+        return prompt::typed((key, mods), ui, app, (&keymap, seen));
     }
     match (ui.settings.open, panel) {
         (true, _) => settings::in_settings((key, mods), ui, app, seen),
@@ -151,7 +155,10 @@ fn in_pane(
     }
     if stops_typing((key, mods), ui, app) {
         ui.switch_mode(app, crate::KeyMode::Normal);
-        return Vec::new();
+        let editing = crate::editor::Editing::keyed(app, ui);
+        let back =
+            editing.and_then(|one| Some(one.edit(texted::settled(one.editor(app)?.buffer)?)));
+        return back.into_iter().collect();
     }
     to_focused((key, mods), ui, app, (keymap, seen))
 }

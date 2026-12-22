@@ -76,6 +76,8 @@ pub struct Row<'a, T> {
     pub sides: Option<[T; 2]>,
     /// The caret's cell in a field being typed.
     pub caret: Option<usize>,
+    /// The caret is NORMAL's block on its cell.
+    pub block: bool,
     /// The cells a field's selection covers, from the first to past the last.
     pub selected: Option<(usize, usize)>,
     /// It goes on the row above: the walk passes over it, the held band covers both.
@@ -96,6 +98,7 @@ impl<T> Default for Row<'_, T> {
             inset: 0,
             sides: None,
             caret: None,
+            block: false,
             selected: None,
             joined: false,
         }

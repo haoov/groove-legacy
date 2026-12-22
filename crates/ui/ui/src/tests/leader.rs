@@ -45,6 +45,16 @@ fn space_runs_the_keys_under_it_as_their_chords_do() {
     typed(" tc", &mut ui, &app);
     assert_eq!(ui.session.view, View::Diff, "space t c shows CHANGE");
     assert!(ui.prefix.is_empty());
+    ui.focus = Focus::Middle;
+    typed(" ee", &mut ui, &app);
+    assert_eq!(ui.focus, Focus::Sidebar, "space e e: the sidebar");
+    typed(" ee", &mut ui, &app);
+    assert!(
+        ui.session.folded && ui.focus == Focus::Middle,
+        "again: hidden"
+    );
+    typed(" r", &mut ui, &app);
+    assert_eq!(ui.focus, Focus::Rail, "space r: the rail");
 }
 
 #[test]
@@ -109,4 +119,37 @@ fn the_drawer_lands_in_normal_hears_space_and_space_a_types_on_the_agent_s_line(
     typed(" a", &mut ui, &app);
     assert_eq!(ui.input(), Some(Band::Agent));
     assert_eq!(ui.key_mode(&app), KeyMode::Insert, "space a types");
+}
+
+#[test]
+fn the_drawer_s_lines_and_terminal_land_in_normal_and_colon_opens_the_command_line_from_them() {
+    let mut app = full_app();
+    let session = app.session.selected.clone().expect("a session");
+    app.shell.reserve(&session);
+    let mut ui = Ui::default();
+    ui.settle(&app);
+    ui.focus = Focus::Middle;
+    typed(" d", &mut ui, &app);
+    assert_eq!(
+        (ui.focus, ui.input()),
+        (Focus::Drawer, None),
+        "space d: the terminal"
+    );
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    assert_eq!(ui.input(), Some(Band::Agent), "esc: the agent's line");
+    assert_eq!(ui.key_mode(&app), KeyMode::Normal, "esc lands in NORMAL");
+    typed(":", &mut ui, &app);
+    assert_eq!(ui.input(), Some(Band::Command), ": from the agent's line");
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    press(Key::Escape, Modifiers::default(), &mut ui, &app);
+    typed(" ahi", &mut ui, &app);
+    assert_eq!(ui.key_mode(&app), KeyMode::Insert, "space a types");
+    let sent = press(Key::Enter, Modifiers::default(), &mut ui, &app);
+    assert!(matches!(sent.as_slice(), [Command::Agent(_)]), "{sent:?}");
+    assert_eq!(
+        ui.key_mode(&app),
+        KeyMode::Normal,
+        "enter sends, then NORMAL"
+    );
 }

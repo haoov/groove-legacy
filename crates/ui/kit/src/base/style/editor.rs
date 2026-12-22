@@ -19,6 +19,13 @@ impl Styles {
             .mix(self.palette.surface1, crate::base::tokens::HELD)
     }
 
+    /// Under a selection: VISUAL's purple, apart from the held row's ground.
+    pub fn selection(&self) -> Color {
+        self.palette
+            .base
+            .mix(self.palette.mauve, crate::base::tokens::SELECTION)
+    }
+
     /// Under the row the keys hold: the raised ground a chosen tab stands on.
     pub fn here_ground(&self) -> Color {
         self.palette.surface1

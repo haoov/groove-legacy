@@ -150,6 +150,7 @@ fn setting(one: &rows::Row, label: usize) -> Row<'static> {
         if let Some(caret) = field.caret() {
             (row.ground, row.inset) = (Ground::Well, row.width());
             row.caret = Some(row.width() + caret);
+            row.block = field.block();
         }
         row.spans.extend(field.spans());
     }

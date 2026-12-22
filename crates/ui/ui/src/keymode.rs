@@ -6,12 +6,30 @@ use crate::editor::Editing;
 use crate::input::Key;
 use crate::{Focus, Ui};
 
-/// NORMAL keys command, INSERT keys type, RESIZE keys move the pane's boundary.
+/// NORMAL keys command, VISUAL keys extend the selection, INSERT keys type, RESIZE keys move the pane's boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyMode {
     Normal,
+    /// By whole rows with `rows`, else by cells.
+    Visual {
+        rows: bool,
+    },
     Insert,
     Resize,
+}
+
+impl KeyMode {
+    /// Whether a bare key commands: NORMAL and VISUAL.
+    pub fn commands(self) -> bool {
+        matches!(self, KeyMode::Normal | KeyMode::Visual { .. })
+    }
+
+    pub fn visual(self) -> Option<bool> {
+        match self {
+            KeyMode::Visual { rows } => Some(rows),
+            _ => None,
+        }
+    }
 }
 
 /// The region the keys go to, as the NORMAL keys tell them apart.
@@ -78,11 +96,12 @@ impl Ui {
         let field = crate::input::field_typed(self, app);
         let lined = self.on_line();
         if lined || finding || field {
-            let normal = crate::input::input_of(self, app).is_some_and(|one| one.normal());
-            return if normal {
-                KeyMode::Normal
-            } else {
-                KeyMode::Insert
+            return match crate::input::input_of(self, app) {
+                Some(one) if one.visual().is_some() => KeyMode::Visual {
+                    rows: one.visual() == Some(true),
+                },
+                Some(one) if one.normal() => KeyMode::Normal,
+                _ => KeyMode::Insert,
             };
         }
         let here = (self.focus, self.region(app));

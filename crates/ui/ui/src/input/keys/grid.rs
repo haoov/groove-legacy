@@ -73,8 +73,12 @@ fn once<P: Pane>(
             sent
         }
         Then::Walk(held, scroll) => {
+            let visual = ui.key_mode(app).visual().is_some();
             let place = P::place_mut(ui);
-            (place.scroll, place.anchor) = (scroll, None);
+            place.scroll = scroll;
+            if !visual {
+                (place.anchor, place.rows) = (None, false);
+            }
             P::hold(ui, app, held)
         }
         Then::Menu(held, at) => {

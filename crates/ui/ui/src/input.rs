@@ -215,6 +215,7 @@ pub(crate) fn acted(act: crate::palette::Act, ui: &mut Ui, app: &AppState) -> Ve
             let open = groove_controllers::workspace::Command::OpenFile { path, at: None };
             return vec![Command::Workspace(open)];
         }
+        Act::Split(_) => {}
     }
     Vec::new()
 }

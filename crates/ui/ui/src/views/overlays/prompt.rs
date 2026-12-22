@@ -179,6 +179,7 @@ fn typed(
             let (body, caret, held) = marked(prompt.input.buffer(), piece);
             let mut typed = Row::of(vec![Span::thin(body, Role::Text)]);
             typed.caret = caret.filter(|_| focused);
+            typed.block = prompt.input.normal();
             typed.selected = held.map(|(from, to, past)| (from, to + usize::from(past)));
             paint(ctx, span, &typed);
             drawn.push((span, piece));

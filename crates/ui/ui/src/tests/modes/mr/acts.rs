@@ -211,7 +211,7 @@ fn forge_holds_a_row_and_its_thread_answers_its_keys() {
 }
 
 #[test]
-fn tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before() {
+fn tab_on_the_activity_rule_or_a_row_under_it_shows_its_next_filter() {
     use crate::views::session::mr::{ForgePane, Shown};
     let (app, mut ui) = (owned(), on_mr());
     ui.focus = crate::Focus::Middle;
@@ -229,4 +229,10 @@ fn tab_on_the_activity_rule_shows_its_next_filter_and_shift_tab_the_one_before()
     assert_eq!(ui.session.activity, Shown::Commits);
     key('⇤', &mut ui, &app);
     assert_eq!(ui.session.activity, Shown::Threads);
+    key('j', &mut ui, &app);
+    key('j', &mut ui, &app);
+    key('\t', &mut ui, &app);
+    assert_eq!(ui.session.activity, Shown::Commits);
+    let held = crate::tests::held_words::<ForgePane>(&app, &ui);
+    assert!(held.starts_with("ACTIVITY"), "{held}");
 }

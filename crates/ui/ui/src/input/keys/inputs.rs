@@ -4,10 +4,11 @@ use groove_controllers::{Command, workspace};
 use groove_types::{Edit, Motion};
 
 use super::super::{Key, Modifiers};
+use super::texted::{self, Texted};
 use super::worded::asked_of_note;
 use crate::Region;
 use crate::components::Input;
-use crate::keymap::{Keymap, Normal, normal};
+use crate::keymap::{Keymap, Normal, normal, prefixes, shifted};
 
 /// What a key did: whether the text changed, and what goes to the clipboard.
 #[derive(Default)]
@@ -33,13 +34,22 @@ pub(super) fn typing((key, mods): (Key, Modifiers), input: &mut Input, keymap: &
     }
 }
 
-/// Esc in `input`: true when it only left INSERT, so its owner keeps it open.
+/// Esc in `input`: true when it only left INSERT or VISUAL, so its owner keeps it open.
 pub(super) fn escaped(input: &mut Input) -> bool {
+    (input.pending, input.count) = (String::new(), None);
+    if input.visual().is_some() {
+        input.set_normal();
+        input.edit(&Edit::Move(Motion::To(input.caret())));
+        return true;
+    }
     if input.normal() {
         input.set_insert();
         return false;
     }
     input.set_normal();
+    if let Some(back) = texted::settled(input.buffer()) {
+        input.edit(&back);
+    }
     true
 }
 
@@ -52,46 +62,96 @@ fn one_line(edit: Edit) -> Edit {
     }
 }
 
-/// The code's NORMAL keys on `input`: a motion, `i` to type, `y` to copy.
+/// The code's NORMAL and VISUAL keys on `input`, each line its own prefix and count.
 fn moved((key, mods): (Key, Modifiers), input: &mut Input) -> Took {
-    let motion = match normal(Region::Code, ("", key), mods.ctrl) {
-        Some(Normal::Left) => Motion::Left,
-        Some(Normal::Right) => Motion::Right,
-        Some(Normal::Up) if input.many() => Motion::Up,
-        Some(Normal::Down) if input.many() => Motion::Down,
-        Some(Normal::Up) | Some(Normal::Down) => return Took::default(),
-        Some(Normal::LineStart) => Motion::LineStart,
-        Some(Normal::LineEnd) => Motion::LineEnd,
-        Some(Normal::Insert) => {
-            input.set_insert();
-            return Took::default();
+    let arrow = match key {
+        Key::Left => Some(Normal::Left),
+        Key::Right => Some(Normal::Right),
+        Key::Home => Some(Normal::LineStart),
+        Key::End => Some(Normal::LineEnd),
+        _ => None,
+    };
+    let Some(act) = act_of((key, mods), input).or(arrow) else {
+        return Took::default();
+    };
+    let times = input.count.take().unwrap_or(1);
+    match act {
+        Normal::Insert => input.set_insert(),
+        Normal::Visual(rows) => {
+            let now = input.visual();
+            input.set_visual((now != Some(rows)).then_some(rows));
+            if input.visual().is_some() {
+                return texted_on(act, input, times);
+            }
         }
-        Some(Normal::Copy) => return copied(input),
-        _ => match key {
-            Key::Left => Motion::Left,
-            Key::Right => Motion::Right,
-            Key::Home => Motion::LineStart,
-            Key::End => Motion::LineEnd,
-            _ => return Took::default(),
-        },
-    };
-    let edit = match mods.shift {
-        true => Edit::Extend(motion),
-        false => Edit::Move(motion),
-    };
-    input.edit(&edit);
+        Normal::Left | Normal::Right | Normal::LineStart | Normal::LineEnd
+            if input.visual().is_none() =>
+        {
+            let motion = match act {
+                Normal::Left => Motion::Left,
+                Normal::Right => Motion::Right,
+                Normal::LineStart => Motion::LineStart,
+                _ => Motion::LineEnd,
+            };
+            input.edit(&Edit::Move(motion));
+        }
+        Normal::Up | Normal::Down if !input.many() => {}
+        act => return texted_on(act, input, times),
+    }
     Took::default()
 }
 
-/// What the input has selected, else all it holds, to the clipboard.
-fn copied(input: &Input) -> Took {
-    let selected = input.buffer().selected();
-    let text = match selected.is_empty() {
-        true => input.text().to_string(),
-        false => selected,
-    };
-    Took {
-        changed: false,
-        sent: vec![Command::Workspace(workspace::Command::CopyText { text })],
+/// What the text keys do on `input`, done there.
+fn texted_on(act: Normal, input: &mut Input, times: usize) -> Took {
+    let visual = input.visual();
+    let done = texted::acted(act, input.buffer(), (visual, times))
+        .or_else(|| texted::vertical(act, input.buffer(), (visual, times)));
+    match done {
+        Some(Texted::Edits(edits)) => edits.iter().for_each(|one| {
+            input.edit(one);
+        }),
+        Some(Texted::Copy(text)) => {
+            if visual.is_some() {
+                input.set_normal();
+            }
+            let sent = vec![Command::Workspace(workspace::Command::CopyText { text })];
+            return Took {
+                changed: false,
+                sent,
+            };
+        }
+        Some(Texted::Type(edits)) => {
+            edits.iter().for_each(|one| {
+                input.edit(one);
+            });
+            input.set_insert();
+        }
+        None => {}
     }
+    Took::default()
+}
+
+/// The act `key` stands for after the prefix `input` waits on; `None` while a prefix or a count grows.
+fn act_of((key, mods): (Key, Modifiers), input: &mut Input) -> Option<Normal> {
+    let pending = std::mem::take(&mut input.pending);
+    if let (Some(seek), Key::Char(letter)) = (super::counts::seeking(Region::Code, &pending), key) {
+        return Some(Normal::Sought(seek, letter));
+    }
+    if pending.is_empty() && !mods.ctrl && super::counts::counted(&mut input.count, key) {
+        return None;
+    }
+    if let (Key::Char(next), false) = (key, mods.ctrl) {
+        let typed = format!("{pending}{next}");
+        if prefixes(Region::Code, &typed) {
+            input.pending = typed;
+            return None;
+        }
+    }
+    let act = normal(Region::Code, (&pending, key), mods.ctrl)?;
+    let act = if mods.shift { shifted(act) } else { act };
+    if let (Normal::Seeking(_), Key::Char(first)) = (act, key) {
+        input.pending = first.to_string();
+        return None;
+    }
+    Some(act)
 }

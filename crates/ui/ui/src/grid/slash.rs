@@ -140,6 +140,7 @@ pub(crate) fn foot(query: &Input, typing: bool, said: Option<(String, Role)>) ->
     if typing {
         let (caret, selected) = query.typing().cells();
         row.caret = Some(1 + caret);
+        row.block = query.normal();
         row.selected = selected.map(|(from, to)| (1 + from, 1 + to));
     }
     row.end = said
